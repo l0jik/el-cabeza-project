@@ -180,14 +180,15 @@ console.log("The city going to bed as the game goes on, at 10 PM");
   const p1 = await T(() => window.__CIUDAD__.played());
   check(`the game's minutes counted as it's played (${(60 * (p1 - p0)).toFixed(1)} s of 3)`, p1 - p0 > 0.5 / 60 && p1 - p0 < 4 / 60, JSON.stringify({ p0, p1 }));
   const out = await T(() => window.__CIUDAD__.out());
-  check(`1% of the lights out a minute (${out.toFixed(5)} after ${p1.toFixed(3)} min)`, Math.abs(out - p1 * 0.01) < 0.0005);
+  // (1% a minute at first; then the user: "double it ... now it's 2%")
+  check(`2% of the lights out a minute (${out.toFixed(5)} after ${p1.toFixed(3)} min)`, Math.abs(out - p1 * 0.02) < 0.001);
   await T(() => window.__CIUDAD__.played(0));
   await page.waitForTimeout(800);
   const w0 = await light();
-  await T(() => window.__CIUDAD__.played(60));
+  await T(() => window.__CIUDAD__.played(30));
   await page.waitForTimeout(800);
   const w60 = await light();
-  check(`an hour in, 60% of them out: the city's warm light well down (${(100 * w0.warm).toFixed(3)}% to ${(100 * w60.warm).toFixed(3)}%)`, (await T(() => window.__CIUDAD__.out())) > 0.59 && w60.warm < w0.warm * 0.8, JSON.stringify({ w0, w60 }));
+  check(`half an hour in, 60% of them out: the city's warm light well down (${(100 * w0.warm).toFixed(3)}% to ${(100 * w60.warm).toFixed(3)}%)`, (await T(() => window.__CIUDAD__.out())) > 0.59 && w60.warm < w0.warm * 0.8, JSON.stringify({ w0, w60 }));
   await T(() => { window.__CIUDAD__.played(0); window.__CIUDAD_TIME__.set("afternoon", true); });
   check("Afternoon again", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 0 && !window.__CIUDAD_TIME__.get().changing), 6000)));
 }

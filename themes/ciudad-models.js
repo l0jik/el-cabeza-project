@@ -106,7 +106,7 @@ export function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (
 /* And how much of the city has gone to bed (user: "At 10 p.m. in the
    city, the longer you play, every minute of gameplay, another 1% of the
    lights should be turned off in the buildings"): uOut, the share of its
-   lit offices and flats gone dark, 0.01 a minute of a game being played
+   lit offices and flats gone dark, 0.02 a minute of a game being played
    (ciudad-fx.js counts it), each floor or flat at its own moment. The
    pieces' own windows stay as they are (they're the game). */
 export const PLAN_U = { uNight: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 1.15 }, uOut: { value: 0 } };

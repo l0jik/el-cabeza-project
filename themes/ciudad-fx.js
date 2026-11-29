@@ -103,12 +103,14 @@ function makeEnv(renderer, id) {
 }
 let PM = null;
 
-/* How long a game's been played (ms), for the city going to bed: 1% of its
-   lights out a minute (ciudad-models.js uOut). From each game's Begin (the
+/* How long a game's been played (ms), for the city going to bed: 2% of its
+   lights out a minute (ciudad-models.js uOut; 1% at first, then user:
+   "Increase the speed, lights go off, double it. Originally it was 1%, now
+   it's 2%."), all of them at 50 minutes. From each game's Begin (the
    setup's end), only while a game's being played; a frame's step at most a
    second (a page put away and back adds no more). */
 let played = 0, lastTick = 0, wasWaiting = true;
-const OUT_A_MINUTE = 0.01;
+const OUT_A_MINUTE = 0.02;
 function stepPlayed(now) {
   const dt = lastTick ? Math.min(1000, Math.max(0, now - lastTick)) : 0;
   lastTick = now;
