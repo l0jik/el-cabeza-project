@@ -10,6 +10,15 @@
    mouse moving, brings them back; the corner menu opened holds them up
    however long it's read; before Begin nothing fades.
 
+   And on the touch screen, a four-finger tap (user: "if I want it, it
+   might off until it's turned back on again ... Let's make it a 4-finger
+   tap"): over a piece of the side to move, the controls go away and the
+   piece isn't chosen; a turn of the board, a tap, stillness and a tap
+   don't bring them back; a second four-finger tap does, and they fade
+   after four seconds' stillness as before. A pinch whose last finger
+   lifts over a piece chooses nothing (it did: the last finger up was
+   taken for a tap); one finger's tap still chooses it.
+
    (A test's browser has it only when asked, window.__EC_IDLE_MS__.)
 
    node tests/e2e-idle-fade.mjs */
@@ -26,11 +35,11 @@ const look = (page) => page.evaluate((ids) => {
   const op = {};
   ids.forEach((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (e) op[id] = { o: Number(getComputedStyle(e).opacity), pe: getComputedStyle(e).pointerEvents }; });
   for (const sel of ["[data-fullscreen-toggle]", "[data-dock-piece]"]) { const e = document.querySelector(sel); if (e) op[sel] = { o: Number(getComputedStyle(e).opacity), pe: getComputedStyle(e).pointerEvents }; }
-  return { idle: document.documentElement.classList.contains("ec-idle"), op };
+  return { idle: document.documentElement.classList.contains("ec-idle"), off: document.documentElement.classList.contains("ec-ui-off"), op };
 }, UI);
 const allUp = (s) => Object.values(s.op).every((v) => v.o > 0.1) && UI.every((id) => s.op[id]);
 const allDown = (s) => Object.values(s.op).every((v) => v.o < 0.02 && v.pe === "none") && UI.every((id) => s.op[id]);
-const brief = (s) => JSON.stringify({ idle: s.idle, op: Object.fromEntries(Object.entries(s.op).map(([k, v]) => [k, +v.o.toFixed(2)])) });
+const brief = (s) => JSON.stringify({ idle: s.idle, off: s.off, op: Object.fromEntries(Object.entries(s.op).map(([k, v]) => [k, +v.o.toFixed(2)])) });
 
 for (const world of [
   { page: "futuris", view: { width: 898, height: 930 }, touch: true },
@@ -81,6 +90,96 @@ for (const world of [
   await page.waitForTimeout(1200);
   s = await look(page);
   check(`${world.touch ? "a touch on the board" : "the mouse moving"}: back (${brief(s)})`, !s.idle && allUp(s));
+  if (world.touch) {
+    // (Real touches, CDP, timed by their own timestamps: the software
+    // renderer takes a while over each.)
+    const client = await ctx.newCDPSession(page);
+    const touch = (type, pts, at) => client.send("Input.dispatchTouchEvent", { type, timestamp: at, touchPoints: pts });
+    const fourTap = async (x, y) => {
+      const at = Date.now() / 1000;
+      const pts = [[-7, -7], [7, -7], [-7, 7], [7, 7]].map(([dx, dy], i) => ({ x: Math.round(x + dx), y: Math.round(y + dy), id: 40 + i }));
+      for (let i = 1; i <= 4; i++) await touch("touchStart", pts.slice(0, i), at + i * 0.02);
+      await touch("touchEnd", [], at + 0.16);
+      await page.waitForTimeout(900);
+    };
+    const pinchOver = async (x, y) => {
+      const at = Date.now() / 1000, A = (dx) => ({ x: Math.round(x + dx), y: Math.round(y), id: 51 }), B = (dx) => ({ x: Math.round(x + dx), y: Math.round(y), id: 52 });
+      await touch("touchStart", [A(-4)], at);
+      await touch("touchStart", [A(-4), B(4)], at + 0.03);
+      for (let i = 1; i <= 6; i++) await touch("touchMove", [A(-4 - i * 6), B(4 + i * 6)], at + 0.03 + i * 0.05);
+      await touch("touchMove", [B(40)], at + 0.4);
+      // (The second finger back over the piece before it lifts.)
+      for (let i = 1; i <= 6; i++) await touch("touchMove", [B(40 - i * 6.5)], at + 0.4 + i * 0.05);
+      await touch("touchEnd", [], at + 0.8);
+      await page.waitForTimeout(1200);
+    };
+    const turnBy = async (x, y) => {
+      const at = Date.now() / 1000;
+      await touch("touchStart", [{ x, y, id: 61 }], at);
+      for (let i = 1; i <= 8; i++) { await touch("touchMove", [{ x: x + i * 20, y, id: 61 }], at + i * 0.03); await page.waitForTimeout(25); }
+      await touch("touchEnd", [], at + 0.3);
+      await page.waitForTimeout(700);
+    };
+    const chosen = () => page.evaluate(() => (window.__EC_TEST_MARKERS__ ? window.__EC_TEST_MARKERS__().length : 0));
+    const placed = () => page.evaluate(() => JSON.stringify((window.__EC_TEST_PIECES__ || []).map((p) => [p.id, p.row, p.col])));
+    const theta = () => page.evaluate(() => window.__EC_TEST_CAM__().view.theta);
+    // (The touch that brought them back chose a piece: a tap off the
+    // board puts it down.)
+    await page.touchscreen.tap(world.view.width / 2, world.view.height * 0.14);
+    await page.waitForTimeout(900);
+    // A piece of the side to move, on the screen, for the fingers to land on.
+    const spot = await page.evaluate(([w, h]) => {
+      const side = window.__EC_TEST_TO_MOVE__ && window.__EC_TEST_TO_MOVE__();
+      for (const p of window.__EC_TEST_PIECES__ || []) {
+        if (p.owner !== side || p.type === "cabeza") continue;
+        const at = window.__EC_TEST_SCREEN_POS__(p.id);
+        if (at && at.x > 80 && at.x < w - 80 && at.y > 200 && at.y < h - 160) return { id: p.id, x: at.x, y: at.y };
+      }
+      return null;
+    }, [world.view.width, world.view.height]);
+    check("a piece of the side to move on the screen, nothing chosen", !!spot && (await chosen()) === 0, JSON.stringify(spot));
+    const at0 = await placed();
+    await fourTap(spot.x, spot.y);
+    s = await look(page);
+    check(`four fingers tapped over that piece: the controls away (${brief(s)})`, s.off && allDown(s));
+    check("...and the piece under them not chosen, nothing moved", (await chosen()) === 0 && (await placed()) === at0);
+    const th0 = await theta();
+    await turnBy(Math.round(world.view.width * 0.3), Math.round(world.view.height * 0.14));
+    s = await look(page);
+    const turned = Math.abs((await theta()) - th0);
+    check(`one finger turns the board (${turned.toFixed(3)}), and the controls stay away (${brief(s)})`, turned > 0.05 && s.off && allDown(s));
+    await page.touchscreen.tap(world.view.width / 2, world.view.height * 0.14);
+    await page.waitForTimeout(800);
+    s = await look(page);
+    check("a tap: still away", s.off && allDown(s), brief(s));
+    await page.waitForTimeout(4600);
+    await page.touchscreen.tap(world.view.width / 2, world.view.height * 0.14);
+    await page.waitForTimeout(800);
+    s = await look(page);
+    check("still for 4.6 s, then a tap: still away", s.off && allDown(s), brief(s));
+    const spot2 = await page.evaluate((id) => window.__EC_TEST_SCREEN_POS__(id), spot.id);
+    await fourTap(spot2.x, spot2.y);
+    s = await look(page);
+    check(`four fingers again: back (${brief(s)})`, !s.off && !s.idle && allUp(s));
+    check("...the piece under them not chosen this time either", (await chosen()) === 0 && (await placed()) === at0);
+    await page.waitForTimeout(4600);
+    s = await look(page);
+    check(`still for 4.6 s: faded, as before (${brief(s)})`, !s.off && s.idle && allDown(s));
+    await page.touchscreen.tap(world.view.width / 2, world.view.height * 0.14);
+    await page.waitForTimeout(1000);
+    s = await look(page);
+    check("a touch: back", !s.off && !s.idle && allUp(s), brief(s));
+    const spot3 = await page.evaluate((id) => window.__EC_TEST_SCREEN_POS__(id), spot.id);
+    await pinchOver(spot3.x, spot3.y);
+    check("a pinch whose last finger lifts over the piece: not chosen", (await chosen()) === 0 && (await placed()) === at0);
+    const spot4 = await page.evaluate((id) => window.__EC_TEST_SCREEN_POS__(id), spot.id);
+    await page.touchscreen.tap(spot4.x, spot4.y);
+    await page.waitForTimeout(1200);
+    check("one finger's tap on it: chosen", (await chosen()) > 0);
+    await page.touchscreen.tap(spot4.x, spot4.y);
+    await page.waitForTimeout(1200);
+    check("...and again: put down", (await chosen()) === 0);
+  }
   // The corner menu opened holds them up.
   for (let i = 0; i < 3 && !(await page.locator('[data-testid="corner-menu-card"]').count()); i++) {
     const bb = await page.locator('[data-testid="corner-menu-tab"]').boundingBox();

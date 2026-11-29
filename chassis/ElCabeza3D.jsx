@@ -9630,6 +9630,12 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
        until release, which is what makes it feel predictable. */
     let altPanning = false;
     let moved = 0;
+    /* This touch has had more than one finger down. Its last finger's
+       lift is then no tap: it picked whatever piece or marker it lifted
+       over (a pinch ending over a piece chose it; the four-finger tap
+       that puts the controls away, idle-fade.js, chose the piece under
+       the last finger up). */
+    let manyFingers = false;
     let lastX = 0;
     let lastY = 0;
     let pinchDist = 0;
@@ -9993,6 +9999,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       if (ev.isPrimary) for (const id of [...active.keys()]) if (id !== ev.pointerId) onCancel({ pointerId: id });
       active.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       el.setPointerCapture && el.setPointerCapture(ev.pointerId);
+      // (Fingers on the board, as counted here: a thumb resting on the
+      // screen off the board, on a tablet's edge, leaves a tap a tap.)
+      manyFingers = active.size > 1 || (manyFingers && !ev.isPrimary);
 
       if (active.size === 1) {
         dragging = true;
@@ -10563,6 +10572,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       const heldToEnd = !!(eh && eh.done && ev.pointerId === eh.id);
       if (eh && ev.pointerId === eh.id) { if (eh.done) endHoldRef.current = null; else cancelEndHold(); }
       const wasMulti = active.size >= 2;
+      const wasMany = manyFingers;
       // Exactly two, not "two or more" — a third contact having ever
       // joined this gesture already nulled twoFingerStartMid in onDown,
       // so classification below only ever fires for a clean two-finger
@@ -10571,6 +10581,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       const twoFingerSpanNow = wasExactlyTwo ? pinchSpan() : 0;
       const wasAltPan = altPanning;
       active.delete(ev.pointerId);
+      if (active.size === 0) manyFingers = false;
       el.releasePointerCapture && el.releasePointerCapture(ev.pointerId);
       el.style.cursor = "grab";
       if (setOutDragRef.current && setOutPointerRef.current.up(ev)) {
@@ -10643,6 +10654,16 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       }
 
       if (wasMulti) return;
+      // The last of several fingers: no tap, and nothing begun by the first
+      // (a slide or pivot drag, an undo drag) goes on to commit.
+      if (wasMany) {
+        dragging = false;
+        if (slideDrag) { slideDrag = null; updateSlideArrow(null); }
+        if (pivotDrag && pivotDrag.claimed) setHoverShadow(null);
+        pivotDrag = null;
+        undoDragTarget = null;
+        return;
+      }
 
       const wasDrag = moved > DRAG_DEAD_ZONE_PX;
       dragging = false;
@@ -10841,6 +10862,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       }
       if (active.size === 0) {
         dragging = false;
+        manyFingers = false;
         altPanning = false; // an interrupted gesture must not leave the board latched in pan mode
         // An interrupted slide drag must clear its cue and not commit.
         if (slideDrag) { slideDrag = null; updateSlideArrow(null); }

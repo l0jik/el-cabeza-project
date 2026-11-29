@@ -631,3 +631,41 @@ up ... We need to check and see what's causing this logic error."
   the X, then "Can't push the Pink Cabeza and the Pink Diestro / Together
   they have 5 cubes, and your Arco Chico has 5", nothing moved; dragged on
   the diagonal, still "No pushing on a diagonal".
+
+## Four fingers put the controls away; several fingers are never a tap (2026-11-29)
+
+User: "when playing on a touch surface mode or device, a 3-finger tap will
+toggle the UI on or off. It will time out automatically as before, but if
+I want it, it might off until it's turned back on again. I can do the
+3-finger tap. Let's make it a 4-finger tap."
+
+- chassis/idle-fade.js fourFingerTaps (document, touch events, capture,
+  passive), installed by useIdleFade while a game's in play: four fingers
+  down at once (never a fifth), none moving more than 28 px, all up within
+  FOUR_TAP_MS (600) of the first touching, timed by the touches' own
+  timestamps; a touchcancel is no tap. It toggles html.ec-ui-off, which
+  hides IDLE_UI exactly as ec-idle does (`html:is(.ec-idle, .ec-ui-off)`)
+  but which no touch, move, wheel or key takes off: only the next
+  four-finger tap, which then wakes them (up, and the four-second clock
+  started again, so they time out as before). Its end (useIdleFade's
+  cleanup: the game over, a new game's Begin, a replay, the walkthrough)
+  brings them back. The four-finger listener runs in a test's browser even
+  without window.__EC_IDLE_MS__ (only the clock needs it).
+- The board took the last finger up of any several-finger touch for a tap
+  (onUp only skipped lifts while two or more were still down): four
+  fingers over a piece chose it, and a pinch whose last finger lifted over
+  a piece chose it too (over a move's marker it would have made the move).
+  Now the canvas handlers count `manyFingers` (more than one finger on the
+  board in this touch: set in onDown, `active.size > 1`, kept for a later
+  non-primary finger, cleared when the last one's up or cancelled); onUp,
+  for the last of several, is no tap, and drops a slide, pivot or undo drag
+  the first finger began (they'd have committed on that lift). Only fingers
+  the board sees count: a thumb resting off the board (a tablet's edge, on
+  an overlay) leaves a tap on the board a tap.
+- tests/e2e-idle-fade.mjs (Futuris on the foldable, real CDP touches):
+  four fingers over a piece of the side to move put the controls away and
+  don't choose it; one finger still turns the board, and a tap, stillness
+  and a tap leave them away; four fingers again bring them back (nothing
+  chosen), and four seconds' stillness fades them as before; a pinch whose
+  last finger lifts over the piece doesn't choose it; one finger's tap
+  still does.

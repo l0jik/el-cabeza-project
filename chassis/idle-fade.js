@@ -21,7 +21,17 @@
 
    A browser driven by a test (navigator.webdriver) has it only when the
    test asks, window.__EC_IDLE_MS__ (ms): a test that waits more than four
-   seconds and then presses a corner would find it faded and let through. */
+   seconds and then presses a corner would find it faded and let through.
+
+   And on a touch screen, put away till asked back (user: "a 3-finger tap
+   will toggle the UI on or off. It will time out automatically as before,
+   but if I want it, it might off until it's turned back on again ...
+   Let's make it a 4-finger tap."): a tap with four fingers puts the same
+   controls away (html.ec-ui-off) and they stay away, whatever's touched,
+   till another four-finger tap brings them back, timed out after four
+   seconds' stillness again from then. In a game only: its end, or the
+   next one's Begin, brings them back. (The four fingers are the board's
+   no more than any other several: ElCabeza3D's manyFingers.) */
 import { useEffect } from "react";
 
 export const IDLE_MS = 4000;
@@ -40,7 +50,7 @@ export const IDLE_UI = [
   '[data-testid="lab-hud"]:not([data-compact="open"])',
   "[data-masthead]", "[data-fullscreen-toggle]", "[data-dock-piece]",
 ];
-export const IDLE_UI_CSS = `html.ec-idle :is(${IDLE_UI.join(", ")}) {
+export const IDLE_UI_CSS = `html:is(.ec-idle, .ec-ui-off) :is(${IDLE_UI.join(", ")}) {
   opacity: 0 !important; pointer-events: none !important; transition: opacity 0.35s ease !important;
 }`;
 
@@ -78,15 +88,55 @@ function held(doc) {
   try { return !!doc.querySelector(".den-trip, .den-ending, .td-clerk-layer"); } catch (e) { return false; }
 }
 
+/* The four-finger tap: four fingers down together, none of them moving
+   far, all of them up again within FOUR_TAP_MS of the first touching
+   (timed by the touches' own timestamps, as the board's two-finger tap
+   is). A fifth finger, a slide, a hold or a touch the browser takes over
+   (touchcancel) is no such tap. */
+export const FOUR_TAP_MS = 600;
+const FOUR_TAP_MOVE_PX = 28;
+function fourFingerTaps(doc, onTap) {
+  let tap = null; // { at, most, far, from: Map(id -> {x, y}) } while any finger is down
+  const opts = { capture: true, passive: true };
+  const start = (ev) => {
+    if (!tap) tap = { at: ev.timeStamp, most: 0, far: false, from: new Map() };
+    for (const t of ev.changedTouches) tap.from.set(t.identifier, { x: t.clientX, y: t.clientY });
+    tap.most = Math.max(tap.most, ev.touches.length);
+  };
+  const move = (ev) => {
+    if (!tap) return;
+    for (const t of ev.changedTouches) {
+      const f = tap.from.get(t.identifier);
+      if (f && Math.hypot(t.clientX - f.x, t.clientY - f.y) > FOUR_TAP_MOVE_PX) tap.far = true;
+    }
+  };
+  const end = (ev) => {
+    if (!tap || ev.touches.length) return;
+    const t = tap;
+    tap = null;
+    if (ev.type === "touchend" && t.most === 4 && !t.far && ev.timeStamp - t.at < FOUR_TAP_MS) onTap();
+  };
+  doc.addEventListener("touchstart", start, opts);
+  doc.addEventListener("touchmove", move, opts);
+  doc.addEventListener("touchend", end, opts);
+  doc.addEventListener("touchcancel", end, opts);
+  return () => {
+    doc.removeEventListener("touchstart", start, opts);
+    doc.removeEventListener("touchmove", move, opts);
+    doc.removeEventListener("touchend", end, opts);
+    doc.removeEventListener("touchcancel", end, opts);
+  };
+}
+
 /* While `on` (a game being played: not before its Begin, nor a replay,
-   nor the walkthrough), the stillness is timed; off, the controls are up
+   nor the walkthrough), the stillness is timed, and a four-finger tap
+   puts the controls away or brings them back; off, the controls are up
    and stay up. */
 export function useIdleFade(on) {
   useEffect(() => {
     if (!on || typeof document === "undefined") return undefined;
     const asked = typeof window.__EC_IDLE_MS__ === "number" ? window.__EC_IDLE_MS__ : null;
     const ms = asked != null ? asked : typeof navigator !== "undefined" && navigator.webdriver ? 0 : IDLE_MS;
-    if (!(ms > 0)) return undefined;
     const doc = document, root = doc.documentElement;
     let timer = 0;
     const fade = () => {
@@ -94,15 +144,22 @@ export function useIdleFade(on) {
       if (held(doc)) { arm(); return; }
       root.classList.add("ec-idle");
     };
-    const arm = () => { clearTimeout(timer); timer = setTimeout(fade, ms); };
+    const arm = () => { if (!(ms > 0)) return; clearTimeout(timer); timer = setTimeout(fade, ms); };
     const wake = () => { root.classList.remove("ec-idle"); arm(); };
     const EVENTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"];
-    EVENTS.forEach((e) => window.addEventListener(e, wake, { capture: true, passive: true }));
+    if (ms > 0) EVENTS.forEach((e) => window.addEventListener(e, wake, { capture: true, passive: true }));
     arm();
+    // (Away, they stay away: the touches that wake them above are
+    // nothing to ec-ui-off. Back, they're up and the clock starts again.)
+    const stopTaps = fourFingerTaps(doc, () => {
+      if (root.classList.contains("ec-ui-off")) { root.classList.remove("ec-ui-off"); wake(); }
+      else root.classList.add("ec-ui-off");
+    });
     return () => {
       clearTimeout(timer);
-      EVENTS.forEach((e) => window.removeEventListener(e, wake, { capture: true }));
-      root.classList.remove("ec-idle");
+      if (ms > 0) EVENTS.forEach((e) => window.removeEventListener(e, wake, { capture: true }));
+      stopTaps();
+      root.classList.remove("ec-idle", "ec-ui-off");
     };
   }, [on]);
 }

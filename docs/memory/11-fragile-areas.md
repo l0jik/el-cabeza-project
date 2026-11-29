@@ -96,7 +96,15 @@
   A test's browser (navigator.webdriver) has it only with
   window.__EC_IDLE_MS__: a test that waits four seconds and then presses
   a corner would otherwise find it faded and let through
-  (tests/e2e-idle-fade.mjs asks for it).
+  (tests/e2e-idle-fade.mjs asks for it). On a touch screen a four-finger
+  tap puts the same IDLE_UI away under html.ec-ui-off, which no touch
+  takes off, till the next four-finger tap (2026-11-29; 05-camera-input.md).
+- **The last finger of several is no tap** (2026-11-29, ElCabeza3D's
+  canvas handlers, `manyFingers`). onUp treats a lift as a tap only when
+  the touch never had a second finger on the board; before, a pinch or a
+  four-finger tap chose the piece under the last finger up. A new
+  several-finger gesture on the board gets this for free; one that should
+  end in a tap would have to say so there.
 - **The way into the Singularity is two sounds: the code and its
   recordings** (2026-11-09, 03c-singularity-transition.md). On a light
   machine (a phone, a Chromebook, two cores or fewer, 4 GB or less) the
