@@ -178,12 +178,25 @@ float flick(float S, float k, float share) {
   float P = 90.0 + 210.0 * hp(S, k + 0.25);
   return ever * step(fract(uTime / P + hp(S, k + 0.75)), 0.15);
 }
+// How many of a building's offices or flats are lit (user, of the 10 PM
+// city: "there's a little bit too many lights on": a quarter fewer than
+// the 0.30 and 0.87 they were); a dark eighth's next to none.
+float cityOcc(float S, float isDark) {
+  float occ = uKind < 0.5 ? 0.22 + 0.3 * (hp(S, 2.0) - 0.5) : min(0.8, 0.65 + 0.3 * (hp(S, 2.0) - 0.5));
+  return mix(occ, 0.03, isDark);
+}
+/* The building's seed, its face and its count of windows are whole
+   numbers, the same at every corner, but they come to each pixel blended
+   from the corners (and that blend changes as the view turns): 900 as
+   900.0001 one frame and 899.9999 the next. The hash magnifies that, and
+   windows near their lit share's line flickered from pixel to pixel and
+   frame to frame as the board turned (user's video of 10 PM). Rounded
+   back to what they are. */
 vec4 cityPlan() {
-  float S = vSeed;
-  float u = floor(vWin.x), fl = floor(vWin.y), face = vWin.z, n = max(1.0, vWin.w);
+  float S = floor(vSeed + 0.5);
+  float u = floor(vWin.x), fl = floor(vWin.y), face = floor(vWin.z + 0.5), n = max(1.0, floor(vWin.w + 0.5));
   float isDark = step(hp(S, 1.0), 0.12) * (1.0 - uNoDark);
-  float occ = uKind < 0.5 ? 0.3 + 0.36 * (hp(S, 2.0) - 0.5) : min(0.95, 0.88 + 0.3 * (hp(S, 2.0) - 0.5));
-  occ = mix(occ, 0.03, isDark);
+  float occ = cityOcc(S, isDark);
   vec3 c; float a; float on;
   if (uKind < 0.5) {
     // offices, by the floor: a whole floor, or a run of it at one end; a desk or two on a dark one
@@ -218,6 +231,31 @@ vec4 cityPlan() {
   // (drawn on black at that strength on an sRGB canvas, as the stills were: its light goes as a^2.2)
   return vec4(c, pow(a, 2.2) * on);
 }
+// A building's windows on the whole: the share the plan lights (an office
+// floor's run is 0.8 of it on average, a lit flat 0.81 of its rooms), at
+// their usual strength (0.59 and 0.75, to the 2.2), in its usual colour.
+vec4 cityPlanMean() {
+  float S = floor(vSeed + 0.5);
+  float isDark = step(hp(S, 1.0), 0.12) * (1.0 - uNoDark);
+  float occ = cityOcc(S, isDark);
+  if (uKind < 0.5) return vec4(officeCol(hp(S, 70.0)), (occ * 0.8 + 0.025 * (1.0 - occ)) * 0.31);
+  return vec4(homeCol(S, hp(S, 600.0)), occ * 0.81 * 0.53);
+}
+/* Steady as the view turns (user's video of the city at 10 PM: "when you
+   rotate the board, the lights in the windows flicker"). Lit or dark is
+   each window's, read where the pixel's middle falls; where a pixel spans
+   a window or more (fwidth: windows across, floors up, per pixel), the
+   view turning a hair moved that middle onto another window, lit or dark,
+   and the pixel blinked, the window shapes' own texture being smoothed.
+   There the building's whole takes over, from a third of a window a
+   pixel to fully at four fifths: its lit share, steady. Premultiplied:
+   the colour times its strength, the strength 1. */
+vec4 cityPlanSteady() {
+  vec2 fw = fwidth(vWin.xy);
+  float k = smoothstep(0.3, 0.8, max(fw.x, fw.y));
+  vec4 p = cityPlan(), m = cityPlanMean();
+  return vec4(mix(p.rgb * p.a, m.rgb * m.a, k), 1.0);
+}
 `;
 // Where the buildings round the board dissolve out of the camera's way
 // (a point on the board, and how open the lens is: see-lens.js aimLens;
@@ -245,6 +283,8 @@ const SEE_CUT = `
    colour, how strongly, all scaled by the night. Optionally dissolving
    where it stands in the view (the backdrop). */
 export function planMaterial(mat, { kind = 1, pal = 2, noDark = false, see = false, dim = 1 } = {}) {
+  // (fwidth, cityPlanSteady: WebGL 1 asks for it.)
+  mat.extensions = { ...(mat.extensions || {}), derivatives: true };
   mat.emissive = new THREE.Color(1, 1, 1);
   mat.emissiveIntensity = 1;
   mat.onBeforeCompile = (shader) => {
@@ -257,7 +297,7 @@ export function planMaterial(mat, { kind = 1, pal = 2, noDark = false, see = fal
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform float uDim;\n${PLAN_GLSL}${see ? SEE_GLSL : ""}`)
       .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(1.0, uDim, uNight);")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec4 lp = cityPlan(); totalEmissiveRadiance *= lp.rgb * (lp.a * uNight * uGlow); }")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec4 lp = cityPlanSteady(); totalEmissiveRadiance *= lp.rgb * (lp.a * uNight * uGlow); }")
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${see ? SEE_CUT : ""}`);
   };
   mat.customProgramCacheKey = () => (see ? "ciudad-plan-see" : "ciudad-plan");

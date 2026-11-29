@@ -131,6 +131,43 @@ console.log("The night's lights, fainter the farther off");
   check("...the lamp heads and the cars' lamps too", far.alpha, JSON.stringify(far));
 }
 
+console.log("The windows steady as the board turns, at 10 PM");
+{
+  // (User's video of the city at 10 PM: "when you rotate the board, the
+  // lights in the windows flicker". Turned a third of a pixel a frame, a
+  // steady picture slides; a window lit or dark by where each pixel's
+  // middle fell blinked: a jump one way, then straight back. Before the
+  // fix about 1.4% of the picture blinked so; a still board's own life,
+  // the cars and the cranes, about 0.05%.)
+  await T(() => window.__CIUDAD_TIME__.set("night", true));
+  check("night", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 1), 6000)));
+  await page.waitForTimeout(800);
+  const frame = () => T(() => {
+    const t = window.__EC_TEST_THREE__(), r = t.renderer, gl = r.getContext();
+    r.render(t.scene, t.camera);
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const L = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) L[j] = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    const [a, b] = [window.__blinkA, window.__blinkB];
+    let blinks = 0;
+    if (a && b) for (let j = 0; j < L.length; j++) { const d = L[j] - b[j], d0 = b[j] - a[j]; if (Math.abs(d) > 40 && Math.abs(d0) > 40 && Math.sign(d) !== Math.sign(d0)) blinks++; }
+    window.__blinkA = b; window.__blinkB = L;
+    return a && b ? blinks / L.length : null;
+  });
+  const rates = [];
+  for (let k = 0; k < 6; k++) {
+    if (k) await T(() => { const c = window.__EC_TEST_CAM__(); window.__EC_TEST_CAM__({ theta: c.theta + 0.0003, snap: true }); });
+    await page.waitForTimeout(500);
+    const r = await frame();
+    if (r != null) rates.push(r);
+  }
+  const mean = rates.reduce((x, y) => x + y, 0) / Math.max(1, rates.length);
+  check(`the windows don't blink as it turns (${(100 * mean).toFixed(3)}% of the picture)`, rates.length >= 3 && mean < 0.004, JSON.stringify(rates));
+  await T(() => { window.__blinkA = window.__blinkB = null; window.__CIUDAD_TIME__.set("afternoon", true); });
+  check("Afternoon again", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 0 && !window.__CIUDAD_TIME__.get().changing), 6000)));
+}
+
 console.log("The move markers by the hour");
 {
   const shown = () => T(() => { const s = window.__EC_TEST_THREE__().scene, v = (n) => { let on = false; s.traverse((o) => { if (o.name === n) { let p = o, vis = true; while (p) { vis = vis && p.visible; p = p.parent; } on = on || vis; } }); return on; }; return { day: v("ciudad-marker-day"), night: v("ciudad-marker-night") }; });
