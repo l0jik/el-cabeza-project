@@ -117,3 +117,21 @@ of one piece partway along another piece's edge (a T-junction), or a GPU
 leaves hairline cracks there that flicker with the camera (the store's
 aisles, the den's carpet; 10-solved-bugs.md). Split the pieces where
 their lines cross. Test: tests/e2e-floor-seams.mjs.
+- **Cromo's two sides apart at a glance** (2026-11-29; user, a low view of
+  a game on Tungsten: "The piece color differentiation in chromo needs to
+  be increased."). Mirror chrome is the colour of what it mirrors: its
+  sides see the studio's dark floor and read as dark a grey as the Steel's
+  lit tops (a quarter of the Chrome's pixels darker than the Steel's).
+  Brightening the Chrome (its own lighter studio, a light tent, a pearl
+  finish) made it read as white plastic, which the user turned down
+  ("I'm not liking what I'm seeing so far"); ten other metals for the
+  Steel were offered, then ten shades of today's gunmetal, darker each
+  time ("Go with 2"). So: the Chrome as it was; the Steel's colour
+  0x6a6255 -> 0x564f45 (cromo.js HEX.pieceDark), its finish unchanged, and
+  its swatch and the dark player colour with it (#5A5347 -> #49433B:
+  side-names.js, COLORS.bodyDark). The Actions dots stay #b7ad9c (the
+  gunmetal lit; points-glow.smoke still holds). The test renders and their
+  measuring (each side's pixels by a flat-colour second render, their
+  brightness percentiles) were a scratch script; on Shungite the glossy
+  stone mirrors the studio grey at a player's height, and the Steel stands
+  clear of it too.

@@ -351,7 +351,9 @@ export const LOOKS = {
       head: `<span class="scr a"></span><span class="scr b"></span><span class="scr c"></span><span class="scr d"></span><div class="hd"><h3>GAME PARAMETERS</h3></div>`,
       laws: () => "LAWS", pieces: () => "PIECES · EACH SIDE", board: () => "BOARD",
       noLaws: "Standard rules",
-      foot: () => `<div class="ft"><span>▮ not standard</span>${rulesLink("RULES ›")}</div>`,
+      // (In the box a changed count gets, its light ring: user, of the bar
+      // that was here, "Perhaps outline it ... like the green circled zero is.")
+      foot: () => `<div class="ft"><span class="key">not standard</span>${rulesLink("RULES ›")}</div>`,
     },
     css: `
     .cm-cromo { --ink:#E9EAEC; --mut:#9A9DA3; --eng:#D4D8DE; color: var(--ink); }
@@ -374,6 +376,8 @@ export const LOOKS = {
     .cm-cromo .cm-pc.changed .c { color:#fff; box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1px rgba(233,234,236,.7); }
     .cm-cromo .ft { display:flex; justify-content:space-between; gap:10px; margin-top:14px; padding-top:10px; border-top:1px solid rgba(0,0,0,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); font:500 10.5px/1 'Barlow', sans-serif; color:var(--mut); }
     .cm-cromo .ft .go, .cm-cromo .cm-extra { font:400 9.5px/1 'Michroma', sans-serif; letter-spacing:.2em; color:var(--eng); }
+    .cm-cromo .ft { align-items:center; }
+    .cm-cromo .ft .key { color:#fff; padding:3px 7px; border-radius:2px; background:rgba(0,0,0,.35); box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1px rgba(233,234,236,.7); }
     `,
   },
   /* Plano: the drawing's own title block and schedules, set out in white

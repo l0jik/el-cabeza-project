@@ -31,7 +31,7 @@ export const SIDE_NAMES = {
   parrish: WOOD,
   futuris: pair("Photon", "Plasma", ["#0D1116", "#FFFFFF"], ["dark", "light"]),
   lluvia: pair("Mưa", "Nắng", ["#0B3B47", "#FFD0EF"], ["teal", "pink"]), // rain / sun
-  cromo: pair("Steel", "Chrome", ["#5A5347", "#F2F3F5"], ["dark", "bright"]),
+  cromo: pair("Steel", "Chrome", ["#49433B", "#F2F3F5"], ["dark", "bright"]), // (the Steel darker since 2026-11-29: cromo.js HEX.pieceDark)
   plano: pair("Blue", "White", ["#163F75", "#DBE9F8"]), // the blueprint: hatched blue masses, white masses
   luna: pair("Mare", "Terra", ["#2C3038", "#ECEEF0"], ["dark", "light"]), // the moon's dark seas and bright highlands
   noir: pair("Shadow", "Silver", ["#2B2B2B", "#C4C4C4"], ["dark", "light"]), // the night's shadows and the silver screen

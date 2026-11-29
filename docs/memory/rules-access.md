@@ -143,3 +143,15 @@ is lent isoPictures' bright room for its picture, its own given back
 after (the Lab's Corporate Swiss, pale metal with none, as before).
 tests/e2e-corner-menu.mjs (every world: a picture for each kind, before
 its name, drawn, 16 to 44 px tall, the card on the screen).
+
+## Cromo's "not standard" in the changed counts' box (2026-11-29)
+
+User, Cromo's PARAMETERS card, the footer's "▮ not standard" circled in red
+and a changed count's outlined 0 in green: "not standard circled in red
+doesn't Yeah, have a clear meaning. Perhaps outline it. The word's not
+standard, like the green circled zero is." The words now sit in the box a
+changed count gets (corner-menu.js cromo foot, `.ft .key`: the dark inset
+and the light 1 px ring of `.cm-pc.changed .c`). The other looks' keys
+already match their marks (the den's ●, Futuris's Δ, the store's and
+Noir's *, Lluvia's pink, Plano's revision triangle, Luna's outlined
+square, the City's yellow, Parrish's gold).

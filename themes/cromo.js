@@ -49,7 +49,7 @@ export const COLORS = {
   accentDark: "#B7AD9C", // warm gunmetal highlight
   accentLight: "#FFFFFF", // chrome
   accentDanger: "#D8583F",
-  bodyDark: "#5A5347",
+  bodyDark: "#49433B", // (the Steel's swatch, side-names.js)
   bodyLight: "#F2F3F5",
   inkOnAccent: "#0D0E10",
 };
@@ -62,7 +62,9 @@ export const HEX = {
   charcoal: 0x2a2c30, // the slab's edge lines (hidden under the monolith) and top ring
   slate: 0x8d9199,
   pieceLight: 0xf2f3f5,
-  pieceDark: 0x6a6255,
+  // A step darker than it was (0x6a6255), to tell apart from the Chrome at
+  // a glance: the user's pick, 2 of ten shades of it ("Go with 2").
+  pieceDark: 0x564f45,
   // Pivot arrows and similar accents the chassis colours per side.
   glowCyan: 0xd9cfbf,
   glowAmber: 0xffffff,
