@@ -103,7 +103,13 @@ export function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); if (
 /* What the time of day drives (ciudad-fx.js sets these): how far into the
    night (0 by day, 1 at ten), the clock (s, for the switching), the
    windows' strength. Shared by every material that lights by plan. */
-export const PLAN_U = { uNight: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 1.15 } };
+/* And how much of the city has gone to bed (user: "At 10 p.m. in the
+   city, the longer you play, every minute of gameplay, another 1% of the
+   lights should be turned off in the buildings"): uOut, the share of its
+   lit offices and flats gone dark, 0.01 a minute of a game being played
+   (ciudad-fx.js counts it), each floor or flat at its own moment. The
+   pieces' own windows stay as they are (they're the game). */
+export const PLAN_U = { uNight: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 1.15 }, uOut: { value: 0 } };
 /* The night's lights fall off with how far they are from the one looking
    (user: "City lights at night should be dimmer the farther from the
    user's perspective they are"): uViewR the camera's distance from the
@@ -160,7 +166,7 @@ const OFFICE_LIT = ["#f0e2c4", "#e2e4ea", "#ead9b8", "#d9e0ea", "#f2dcb0"];
    building), 2 the city's own; uNoDark: 1 for the pieces (never one of
    the dark eighth). */
 export const PLAN_GLSL = `
-uniform float uNight, uTime, uGlow, uKind, uPal, uNoDark;
+uniform float uNight, uTime, uGlow, uKind, uPal, uNoDark, uOut;
 varying vec4 vWin; varying float vSeed;
 float hp(float a, float b) { vec3 p3 = fract(vec3(a, b, a) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 ${pickFn("officeCol", OFFICE_LIT)}
@@ -206,6 +212,7 @@ vec4 cityPlan() {
     float inRun = hp(S, 50.0 + fl) < 0.5 ? step(u, len - 0.5) : step(n - len - 0.5, u);
     float desk = step(hp(S + face * 7.0, 60.0 + fl * 3.1 + u), 0.025);
     on = max(floorOn * inRun, desk * (1.0 - floorOn));
+    on *= step(uOut * (1.0 - uNoDark), hp(S, 800.0 + fl)); // (gone home: a floor at a time)
     c = officeCol(hp(S, 70.0 + fl));
     a = floorOn > 0.5 ? 0.46 + 0.26 * hp(S, 80.0 + fl) : 0.42;
   } else {
@@ -214,7 +221,7 @@ vec4 cityPlan() {
     float off = floor(hp(S, 5.0) * flatW);
     float stair = (isDark < 0.5 && hp(S, 6.0) < 0.35 && face < 0.5) ? floor(hp(S, 7.0) * n) : -1.0;
     if (u == stair) {
-      on = step(hp(S, 90.0 + fl), 0.85); c = vec3(0.79, 0.83, 0.87); a = 0.36;
+      on = step(hp(S, 90.0 + fl), 0.85) * step(uOut * (1.0 - uNoDark), hp(S, 870.0 + fl)); c = vec3(0.79, 0.83, 0.87); a = 0.36;
     } else {
       float apt = floor((u + off) / flatW) + face * 17.0;
       float k = fl * 31.0 + apt;
@@ -223,7 +230,7 @@ vec4 cityPlan() {
       // a lit flat: one room at least, the others as they fall
       float first = floor(hp(S, 300.0 + k) * flatW), i = mod(u + off, flatW);
       float room = abs(i - first) < 0.5 ? 1.0 : step(hp(S + i * 3.0, 400.0 + k), 0.68);
-      on = flatOn * room;
+      on = flatOn * room * step(uOut * (1.0 - uNoDark), hp(S, 850.0 + k)); // (gone to bed: a flat at a time)
       c = hp(S, 500.0 + k) < 0.08 ? vec3(0.34, 0.46, 1.0) : homeCol(S, hp(S, 600.0 + k));
       a = 0.55 + 0.4 * hp(S, 700.0 + k);
     }
@@ -237,9 +244,9 @@ vec4 cityPlan() {
 vec4 cityPlanMean() {
   float S = floor(vSeed + 0.5);
   float isDark = step(hp(S, 1.0), 0.12) * (1.0 - uNoDark);
-  float occ = cityOcc(S, isDark);
-  if (uKind < 0.5) return vec4(officeCol(hp(S, 70.0)), (occ * 0.8 + 0.025 * (1.0 - occ)) * 0.31);
-  return vec4(homeCol(S, hp(S, 600.0)), occ * 0.81 * 0.53);
+  float occ = cityOcc(S, isDark), up = 1.0 - uOut * (1.0 - uNoDark);
+  if (uKind < 0.5) return vec4(officeCol(hp(S, 70.0)), (occ * 0.8 + 0.025 * (1.0 - occ)) * 0.31 * up);
+  return vec4(homeCol(S, hp(S, 600.0)), occ * 0.81 * 0.53 * up);
 }
 /* Steady as the view turns (user's video of the city at 10 PM: "when you
    rotate the board, the lights in the windows flicker"). Lit or dark is

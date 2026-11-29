@@ -103,6 +103,21 @@ function makeEnv(renderer, id) {
 }
 let PM = null;
 
+/* How long a game's been played (ms), for the city going to bed: 1% of its
+   lights out a minute (ciudad-models.js uOut). From each game's Begin (the
+   setup's end), only while a game's being played; a frame's step at most a
+   second (a page put away and back adds no more). */
+let played = 0, lastTick = 0, wasWaiting = true;
+const OUT_A_MINUTE = 0.01;
+function stepPlayed(now) {
+  const dt = lastTick ? Math.min(1000, Math.max(0, now - lastTick)) : 0;
+  lastTick = now;
+  if (PLAY.awaitingBegin) wasWaiting = true;
+  else if (wasWaiting) { wasWaiting = false; played = 0; }
+  if (PLAY.isPlaying && !PLAY.awaitingBegin) played += dt;
+  PLAN_U.uOut.value = Math.min(1, (played / 60000) * OUT_A_MINUTE);
+}
+
 /* ------------------------------------------------------------ dust, the pool */
 
 let PUFF_T = null;
@@ -160,7 +175,9 @@ export function mountAmbientEffects(refs, { three, cam, audio }) {
     dims = `${BOARD_ROWS}x${BOARD_COLS}`;
     lastVersion = -1;
     if (typeof window !== "undefined" && window.__EC_TEST_HOOKS__) {
-      window.__CIUDAD__ = { lots: () => lots.test(), life: () => life.test(), now: () => ({ id: NOW.id, night: NOW.night, exposure: NOW.exposure }), cabezas: () => cabezas().map((c) => c.id), cabeza: () => cabezaKind(), viewR: () => FAR_U.uViewR.value };
+      window.__CIUDAD__ = { lots: () => lots.test(), life: () => life.test(), now: () => ({ id: NOW.id, night: NOW.night, exposure: NOW.exposure }), cabezas: () => cabezas().map((c) => c.id), cabeza: () => cabezaKind(), viewR: () => FAR_U.uViewR.value,
+        // (minutes played, or set them; the share of the lights gone out)
+        played: (min) => { if (typeof min === "number") played = min * 60000; return played / 60000; }, out: () => PLAN_U.uOut.value };
     }
   }
 
@@ -302,6 +319,7 @@ export function mountAmbientEffects(refs, { three, cam, audio }) {
       if (trace && trace.length < 4000) trace.push(+NOW.night.toFixed(3));
       sky.set(sunWorld);
       PLAN_U.uTime.value = sec;
+      stepPlayed(now);
       if (t.camera) {
         const d = t.camera.position.length();
         FAR_U.uViewR.value = d; // (the night's lights fade beyond it, ciudad-models.js farDim)

@@ -168,6 +168,30 @@ console.log("The windows steady as the board turns, at 10 PM");
   check("Afternoon again", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 0 && !window.__CIUDAD_TIME__.get().changing), 6000)));
 }
 
+console.log("The city going to bed as the game goes on, at 10 PM");
+{
+  // (User: "At 10 p.m. in the city, the longer you play, every minute of
+  // gameplay, another 1% of the lights should be turned off in the
+  // buildings.")
+  await T(() => window.__CIUDAD_TIME__.set("night", true));
+  check("night", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 1), 6000)));
+  const p0 = await T(() => window.__CIUDAD__.played());
+  await page.waitForTimeout(3000);
+  const p1 = await T(() => window.__CIUDAD__.played());
+  check(`the game's minutes counted as it's played (${(60 * (p1 - p0)).toFixed(1)} s of 3)`, p1 - p0 > 0.5 / 60 && p1 - p0 < 4 / 60, JSON.stringify({ p0, p1 }));
+  const out = await T(() => window.__CIUDAD__.out());
+  check(`1% of the lights out a minute (${out.toFixed(5)} after ${p1.toFixed(3)} min)`, Math.abs(out - p1 * 0.01) < 0.0005);
+  await T(() => window.__CIUDAD__.played(0));
+  await page.waitForTimeout(800);
+  const w0 = await light();
+  await T(() => window.__CIUDAD__.played(60));
+  await page.waitForTimeout(800);
+  const w60 = await light();
+  check(`an hour in, 60% of them out: the city's warm light well down (${(100 * w0.warm).toFixed(3)}% to ${(100 * w60.warm).toFixed(3)}%)`, (await T(() => window.__CIUDAD__.out())) > 0.59 && w60.warm < w0.warm * 0.8, JSON.stringify({ w0, w60 }));
+  await T(() => { window.__CIUDAD__.played(0); window.__CIUDAD_TIME__.set("afternoon", true); });
+  check("Afternoon again", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 0 && !window.__CIUDAD_TIME__.get().changing), 6000)));
+}
+
 console.log("The move markers by the hour");
 {
   const shown = () => T(() => { const s = window.__EC_TEST_THREE__().scene, v = (n) => { let on = false; s.traverse((o) => { if (o.name === n) { let p = o, vis = true; while (p) { vis = vis && p.visible; p = p.parent; } on = on || vis; } }); return on; }; return { day: v("ciudad-marker-day"), night: v("ciudad-marker-night") }; });

@@ -50,3 +50,29 @@ little bit too many lights on".
 - tests/e2e-ciudad.mjs "The windows steady as the board turns, at 10 PM":
   the board turned 0.0003 a frame, blinking under 0.4% of the picture (the
   old shader: 0.68% there; the fix: about 0.07%).
+
+### The city going to bed as the game goes on (2026-11-29)
+
+User: "At 10 p.m. in the city, the longer you play, every minute of
+gameplay, another 1% of the lights should be turned off in the
+buildings."
+
+- ciudad-fx.js stepPlayed counts a game's playing time (from each game's
+  Begin, the setup's end: PLAY.awaitingBegin going false; only while
+  PLAY.isPlaying; a frame's step at most a second, so a page put away and
+  back adds no more) and sets PLAN_U.uOut to 0.01 a minute (1 at 100
+  minutes: all of them).
+- ciudad-models.js cityPlan: each office floor, flat and stair has its own
+  bedtime (a hash of the building and the floor or flat); it's dark once
+  uOut passes it, so whole floors and flats go out one at a time, in no
+  order, at the rate asked. cityPlanMean, the far buildings' whole, by the
+  same share. Every hour counts the minutes; only the night shows it.
+- The pieces' own windows (uNoDark) stay as they were: they're the game,
+  and a long game's pieces would otherwise go dark on the board.
+- Not kept: a page reloaded and its game continued starts the city lit
+  again.
+- Test hook: __CIUDAD__.played(minutes) reads or sets the minutes,
+  __CIUDAD__.out() the share out. tests/e2e-ciudad.mjs "The city going to
+  bed as the game goes on, at 10 PM": the minutes counted in real time,
+  1% a minute, an hour in the warm light well down (0.42% to 0.19% of the
+  picture there).
