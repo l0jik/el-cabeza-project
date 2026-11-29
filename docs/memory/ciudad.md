@@ -60,10 +60,12 @@ buildings."
 - ciudad-fx.js stepPlayed counts a game's playing time (from each game's
   Begin, the setup's end: PLAY.awaitingBegin going false; only while
   PLAY.isPlaying; a frame's step at most a second, so a page put away and
-  back adds no more) and sets PLAN_U.uOut to 0.02 a minute (1 at 50
-  minutes: all of them). It was 0.01 at first; then the user: "Increase
-  the speed, lights go off, double it. Originally it was 1%, now it's
-  2%." (OUT_A_MINUTE).
+  back adds no more) and sets PLAN_U.uOut to 0.02 a minute, to 0.8 at
+  most (OUT_AT_MOST: at 40 minutes, then no further). It was 0.01 at
+  first; then the user: "Increase the speed, lights go off, double it.
+  Originally it was 1%, now it's 2%." (OUT_A_MINUTE), and, asked whether
+  it should go all the way: "Do not go fully dark at 100 minutes." So a
+  fifth of the city's lights stay up however long the game.
 - ciudad-models.js cityPlan: each office floor, flat and stair has its own
   bedtime (a hash of the building and the floor or flat); it's dark once
   uOut passes it, so whole floors and flats go out one at a time, in no

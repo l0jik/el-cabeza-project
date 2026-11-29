@@ -189,6 +189,13 @@ console.log("The city going to bed as the game goes on, at 10 PM");
   await page.waitForTimeout(800);
   const w60 = await light();
   check(`half an hour in, 60% of them out: the city's warm light well down (${(100 * w0.warm).toFixed(3)}% to ${(100 * w60.warm).toFixed(3)}%)`, (await T(() => window.__CIUDAD__.out())) > 0.59 && w60.warm < w0.warm * 0.8, JSON.stringify({ w0, w60 }));
+  // (User: "Do not go fully dark at 100 minutes.": four in five out at
+  // most, from 40 minutes on.)
+  const outs = [];
+  for (const m of [40, 100, 300]) { await T((m) => window.__CIUDAD__.played(m), m); await page.waitForTimeout(400); outs.push(await T(() => window.__CIUDAD__.out())); }
+  check(`never fully dark: 80% out at 40 minutes, and no more at 100 or 300 (${outs.map((o) => o.toFixed(2)).join(", ")})`, outs.every((o) => Math.abs(o - 0.8) < 1e-6));
+  const w100 = await light();
+  check(`...100 minutes in, the city's windows still lit here and there (${(100 * w100.warm).toFixed(3)}% warm light, 0 minutes ${(100 * w0.warm).toFixed(3)}%)`, w100.warm > w0.warm * 0.2, JSON.stringify({ w0, w100 }));
   await T(() => { window.__CIUDAD__.played(0); window.__CIUDAD_TIME__.set("afternoon", true); });
   check("Afternoon again", !!(await poll(() => T(() => window.__CIUDAD__.now().night === 0 && !window.__CIUDAD_TIME__.get().changing), 6000)));
 }

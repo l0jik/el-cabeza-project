@@ -106,18 +106,20 @@ let PM = null;
 /* How long a game's been played (ms), for the city going to bed: 2% of its
    lights out a minute (ciudad-models.js uOut; 1% at first, then user:
    "Increase the speed, lights go off, double it. Originally it was 1%, now
-   it's 2%."), all of them at 50 minutes. From each game's Begin (the
+   it's 2%."), to four in five of them at 40 minutes and no further: never
+   all of them (user: "Do not go fully dark at 100 minutes."), a fifth of
+   the city's lights up however long the game. From each game's Begin (the
    setup's end), only while a game's being played; a frame's step at most a
    second (a page put away and back adds no more). */
 let played = 0, lastTick = 0, wasWaiting = true;
-const OUT_A_MINUTE = 0.02;
+const OUT_A_MINUTE = 0.02, OUT_AT_MOST = 0.8;
 function stepPlayed(now) {
   const dt = lastTick ? Math.min(1000, Math.max(0, now - lastTick)) : 0;
   lastTick = now;
   if (PLAY.awaitingBegin) wasWaiting = true;
   else if (wasWaiting) { wasWaiting = false; played = 0; }
   if (PLAY.isPlaying && !PLAY.awaitingBegin) played += dt;
-  PLAN_U.uOut.value = Math.min(1, (played / 60000) * OUT_A_MINUTE);
+  PLAN_U.uOut.value = Math.min(OUT_AT_MOST, (played / 60000) * OUT_A_MINUTE);
 }
 
 /* ------------------------------------------------------------ dust, the pool */
