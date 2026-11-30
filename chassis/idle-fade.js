@@ -9,7 +9,8 @@
    page gets html.ec-idle, and every control and read-out resting over the
    board (IDLE_UI: the corners, the points, the turn's line and its Undo,
    the corner menu's tab, the world's title, the piece in the corner, the
-   music, the phone's bar, the Lab's read-out, the City's clock...) fades
+   music, the phone's bar, the Lab's read-out and its bar of directions,
+   the City's clock...) fades
    out quickly, and lets a press through to the board. The first touch
    anywhere brings them all straight back, and that touch does what it
    would have anyway (turns the view, picks a piece).
@@ -48,6 +49,10 @@ export const IDLE_UI = [
   // (Closed: open, it's being read.)
   '[data-testid="corner-menu"]:not([data-open="true"])',
   '[data-testid="lab-hud"]:not([data-compact="open"])',
+  // (The Lab's bar of directions, LAB 02 MONOLITH ‹ ›, apps/lab.jsx: user,
+  // with it ringed after a four-finger tap, "the circled menu in red did
+  // not disappear".)
+  '[data-testid="lab-bar"]',
   "[data-masthead]", "[data-fullscreen-toggle]", "[data-dock-piece]",
 ];
 export const IDLE_UI_CSS = `html:is(.ec-idle, .ec-ui-off) :is(${IDLE_UI.join(", ")}) {
@@ -62,7 +67,7 @@ const KEEP_UP = [
   '[data-testid="movelog-sheet"]', '[data-testid="saves-sheet"]', '[data-testid="replay-sheet"]',
   '[data-testid="online-panel"]', '[data-testid="end-turn-ask"]', '[data-testid="new-game-choice"]',
   '[data-testid="change-rules-ask"]', '[data-testid="check-alert"]', '[data-testid="tour-card"]',
-  '[data-testid="victory-placard"]', '[data-testid="replay-speed-menu"]',
+  '[data-testid="victory-placard"]', '[data-testid="replay-speed-menu"]', '[data-testid="lab-panel"]',
 ].join(", ");
 // A story scene has the screen (ElCabeza3D's STORY_SCENES): it hides the
 // game's controls its own way.

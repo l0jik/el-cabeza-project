@@ -90,7 +90,9 @@
   chassis/idle-fade.js). Four seconds without a press, a move, a wheel or
   a key in a game, html.ec-idle fades IDLE_UI out and lets presses
   through; the next one brings it back. A new control that should go with
-  the rest goes in IDLE_UI; a new sheet, menu or question that's read
+  the rest goes in IDLE_UI, a world's own page's too, outside the chassis
+  (the Lab's bar of directions had been left up, 2026-11-30); a new
+  sheet, menu or question that's read
   while it's up goes in KEEP_UP (checked as shown: most sheets are always
   in the page, faded out); a new scene in its SCENES as in STORY_SCENES.
   A test's browser (navigator.webdriver) has it only with

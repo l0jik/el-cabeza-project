@@ -669,3 +669,14 @@ I want it, it might off until it's turned back on again. I can do the
   chosen), and four seconds' stillness fades them as before; a pinch whose
   last finger lifts over the piece doesn't choose it; one finger's tap
   still does.
+- Things over the board that a world's own page puts there, outside the
+  chassis, need their own place in IDLE_UI. The Lab's bar of directions
+  (apps/lab.jsx `lab-bar`, LAB 02 MONOLITH ‹ ›) had none, and stayed when
+  four fingers put the rest away (user, with it ringed: "When I did the
+  four-finger tap, the circled menu in red did not disappear."); it's in
+  IDLE_UI now (it fades with the stillness too), and its panel of
+  directions open (`lab-panel`) is in KEEP_UP. A sweep of every world on
+  the foldable with html.ec-ui-off set (2026-11-30: the Lab, Cromo, Plano,
+  Luna, Noir, the City, Parrish, Lluvia, Futuris, the store, the den)
+  found nothing else left over the board. tests/e2e-idle-fade.mjs (the
+  Lab's Monolith: four fingers away and back, stillness, its panel).

@@ -19,6 +19,9 @@
    lifts over a piece chooses nothing (it did: the last finger up was
    taken for a tap); one finger's tap still chooses it.
 
+   And the Lab's bar of directions with the rest: four fingers put it away
+   and bring it back, stillness fades it, its panel open holds it up.
+
    (A test's browser has it only when asked, window.__EC_IDLE_MS__.)
 
    node tests/e2e-idle-fade.mjs */
@@ -190,6 +193,79 @@ for (const world of [
   await page.waitForTimeout(5000);
   s = await look(page);
   check("...open, read for 5 s: nothing fades", !s.idle && (await page.locator('[data-testid="corner-menu-card"]').count()) > 0, brief(s));
+  check("no page errors", errs.length === 0, errs.join(" / "));
+  await ctx.close();
+}
+
+// The Lab's bar of directions (LAB 02 MONOLITH ‹ ›, apps/lab.jsx) with the
+// rest (user, with it ringed after a four-finger tap: "the circled menu in
+// red did not disappear"): four fingers put it away and bring it back; four
+// seconds' stillness fades it; its panel of directions open holds it up.
+console.log("[lab, touch: the bar of directions]");
+{
+  const view = { width: 898, height: 930 };
+  const ctx = await browser.newContext({ viewport: view, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => {
+    window.__EC_TEST_HOOKS__ = true; window.__EC_IDLE_MS__ = 4000; window.__EC_TEST_NO_TOUR__ = true;
+    try {
+      if (!sessionStorage.getItem("seeded")) {
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("el-cabeza:story", JSON.stringify({ owned: true, storeGone: true, ended: true }));
+        localStorage.setItem("el-cabeza:first-game-tour", "done");
+        localStorage.setItem("el-cabeza:check-alert", "0");
+      }
+    } catch (e) { /* none */ }
+  });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.goto(`${DIST}/el-cabeza-lab.html?theme=monolith`);
+  const poll = async (fn, ms) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) return null; await page.waitForTimeout(200); } };
+  await poll(async () => (await page.locator('[data-testid="gate-standard"]').count()) > 0, 30000);
+  await page.locator('[data-testid="gate-standard"]').tap();
+  check("a game in the Lab's Monolith", !!(await poll(() => page.evaluate(() => window.__EC_TEST_ARMED__ === true), 10000)));
+  await page.waitForTimeout(1500);
+  const client = await ctx.newCDPSession(page);
+  const touch = (type, pts, at) => client.send("Input.dispatchTouchEvent", { type, timestamp: at, touchPoints: pts });
+  const fourTap = async (x, y) => {
+    const at = Date.now() / 1000;
+    const pts = [[-7, -7], [7, -7], [-7, 7], [7, 7]].map(([dx, dy], i) => ({ x: Math.round(x + dx), y: Math.round(y + dy), id: 70 + i }));
+    for (let i = 1; i <= 4; i++) await touch("touchStart", pts.slice(0, i), at + i * 0.02);
+    await touch("touchEnd", [], at + 0.16);
+    await page.waitForTimeout(900);
+  };
+  const bar = () => page.evaluate(() => {
+    const e = document.querySelector('[data-testid="lab-bar"]'), cs = e && getComputedStyle(e), h = document.documentElement.classList;
+    return e ? { o: +Number(cs.opacity).toFixed(2), pe: cs.pointerEvents, off: h.contains("ec-ui-off"), idle: h.contains("ec-idle") } : null;
+  });
+  const up = (b) => !!b && b.o > 0.9 && b.pe !== "none", away = (b) => !!b && b.o < 0.02 && b.pe === "none";
+  await page.touchscreen.tap(view.width / 2, view.height * 0.6);
+  await page.waitForTimeout(600);
+  let b = await bar();
+  check(`in play: the bar up (${JSON.stringify(b)})`, up(b));
+  await fourTap(view.width / 2, view.height * 0.55);
+  b = await bar();
+  check(`four fingers: the bar away with the rest (${JSON.stringify(b)})`, b && b.off && away(b));
+  await page.touchscreen.tap(view.width / 2, view.height * 0.9);
+  await page.waitForTimeout(800);
+  b = await bar();
+  check("a tap: still away", b && b.off && away(b), JSON.stringify(b));
+  await fourTap(view.width / 2, view.height * 0.55);
+  b = await bar();
+  check(`four fingers again: back (${JSON.stringify(b)})`, b && !b.off && up(b));
+  await page.waitForTimeout(4600);
+  b = await bar();
+  check(`still for 4.6 s: faded (${JSON.stringify(b)})`, b && b.idle && away(b));
+  await page.touchscreen.tap(view.width / 2, view.height * 0.9);
+  await page.waitForTimeout(900);
+  b = await bar();
+  check("a touch: back", b && !b.idle && up(b), JSON.stringify(b));
+  const open = await page.locator('[data-testid="lab-open"]').boundingBox();
+  await page.touchscreen.tap(open.x + open.width / 2, open.y + open.height / 2);
+  check("its panel of directions opens", !!(await poll(async () => (await page.locator('[data-testid="lab-panel"]').count()) > 0, 3000)));
+  await page.waitForTimeout(5000);
+  b = await bar();
+  check("...open for 5 s: the bar stays", b && !b.idle && up(b), JSON.stringify(b));
   check("no page errors", errs.length === 0, errs.join(" / "));
   await ctx.close();
 }
