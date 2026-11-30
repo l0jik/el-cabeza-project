@@ -2547,4 +2547,14 @@ export default {
   "anywhere in your half": "bất kỳ đâu trên nửa bàn của bạn",
   "shuffled start": "khởi đầu xáo trộn",
   "Punto": "Punto",
+  // Hide controls (chassis/idle-fade.js: the H key, the menu's Hide controls, the Lab's panel).
+  "Hide controls": "Ẩn điều khiển",
+  "Hide controls · H": "Ẩn điều khiển · H",
+  "Four fingers, H or Esc bring them back": "Bốn ngón tay, H hoặc Esc để hiện lại",
+  "The board alone: every control put away. H, Esc or a four-finger tap brings them back.": "Chỉ còn bàn cờ: mọi điều khiển được cất đi. H, Esc hoặc chạm bốn ngón tay để hiện lại.",
+  "Controls hidden. Press H or Esc to bring them back.": "Đã ẩn điều khiển. Nhấn H hoặc Esc để hiện lại.",
+  "Controls hidden. Tap with four fingers to bring them back.": "Đã ẩn điều khiển. Chạm bằng bốn ngón tay để hiện lại.",
+  "The board alone: H, Esc or a four-finger tap brings the controls back": "Chỉ còn bàn cờ: H, Esc hoặc chạm bốn ngón tay để hiện lại điều khiển",
+  "H, Esc or a four-finger tap brings them back": "H, Esc hoặc chạm bốn ngón tay để hiện lại",
+  "In a game": "Trong ván cờ",
 };

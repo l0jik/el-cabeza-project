@@ -98,7 +98,9 @@ stepsUsed, turnBudget, log, status, winner, turns, selectedId,
 hoveredId, pieceCount ...).
 
 Lab controls: picker (01–10, swatches), ‹ › and [ ] step, 1–9/0 jump,
-Random, Full screen, Hide interface (H), Sound on/off (M) + volume,
+Random, Full screen, Hide controls · H (every world's H since
+2026-11-30, chassis/idle-fade.js: in a game; H, Esc or four fingers bring
+them back; 05-camera-input.md), Sound on/off (M) + volume,
 Reset presentation (view + interface, never the game), Return to game,
 L toggles the panel, Esc / outside press closes it. The theme is kept in
 ?theme= and localStorage. Each switch shows a short curtain in the new

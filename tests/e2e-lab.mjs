@@ -263,10 +263,15 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   // The lab's own controls.
   await page.locator('[data-testid="lab-open"]').click();
   check("the lab panel opens", (await page.locator('[data-testid="lab-panel"]').count()) === 1);
+  // (Hide controls · H: every world's, the H key's, chassis/idle-fade.js.)
   await page.locator('[data-testid="lab-toggle-ui"]').click();
-  check("hide interface hides the HUD and the menus", await page.evaluate(() => document.body.classList.contains("lab-ui-hidden") && getComputedStyle(document.querySelector('[data-testid="lab-hud"]')).visibility === "hidden"));
+  check("Hide controls puts the read-out and the menus away", !!(await poll(() => page.evaluate(() => document.documentElement.classList.contains("ec-ui-off") && Number(getComputedStyle(document.querySelector('[data-testid="lab-hud"]')).opacity) < 0.05), 3000)));
   await page.keyboard.press("h");
-  check("...and H brings it back", await page.evaluate(() => !document.body.classList.contains("lab-ui-hidden")));
+  check("...and H brings them back", !!(await poll(() => page.evaluate(() => !document.documentElement.classList.contains("ec-ui-off")), 3000)));
+  // (Pressed, it shut the panel, as the menus do: open it again.)
+  check("...the panel shut by it", (await page.locator('[data-testid="lab-panel"]').count()) === 0);
+  await page.locator('[data-testid="lab-open"]').click();
+  await poll(async () => (await page.locator('[data-testid="lab-panel"]').count()) === 1, 3000);
   const wasMuted = await page.evaluate(() => window.__LAB__.audio().muted);
   await page.locator('[data-testid="lab-audio"]').click();
   check("the sound switch mutes", (await page.evaluate(() => window.__LAB__.audio().muted)) === !wasMuted);

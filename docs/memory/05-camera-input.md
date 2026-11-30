@@ -680,3 +680,69 @@ I want it, it might off until it's turned back on again. I can do the
   Luna, Noir, the City, Parrish, Lluvia, Futuris, the store, the den)
   found nothing else left over the board. tests/e2e-idle-fade.mjs (the
   Lab's Monolith: four fingers away and back, stillness, its panel).
+
+## The H key: the controls away from a keyboard, and Hide controls · H in the menu (2026-11-30)
+
+User: "Add a keyboard equivalent of the four-finger tap: the H key. - H
+toggles the game's controls exactly like the four-finger tap does (the
+same html.ec-ui-off and the same list): pressing H puts them away, and
+they stay away until H is pressed again. Moving or clicking the mouse
+doesn't bring them back. Same rules as the four-finger tap: only in a
+game, and they come back when the game ends or the next one begins. -
+Escape also brings them back, so someone who hid them by accident always
+has a way out. - H does nothing while typing in a text field (like the
+preset name fields), with Ctrl/Cmd/Alt held, or when the key auto-repeats
+from being held down. - In the Lab, merge its existing H ("Hide
+interface") into this so H means the same thing in every world. - Make it
+findable, since we don't do hidden gestures: add a "Hide controls · H"
+item to the in-game menu. With a mouse, that menu item is the way to hide
+the controls; H or Escape brings them back."
+
+- chassis/idle-fade.js hKey (window keydown, capture), installed by
+  useIdleFade beside the four-finger tap while a game's in play: H runs
+  the same toggle (put), so html.ec-ui-off on or off, and no mouse move,
+  click, wheel or other key takes it off. Not while typing (the event's
+  target or the focused element an INPUT, TEXTAREA, SELECT or
+  contenteditable: the preset name fields), with Ctrl, Cmd or Alt held,
+  as a held key repeats (e.repeat), or mid-composition (IME). Shift or
+  Caps Lock is still H. The key is e.key h or H; on a keyboard without
+  Latin letters, the key where H is (e.code KeyH).
+- Escape, while the controls are away, brings them back and does nothing
+  else (stopImmediatePropagation at the window's capture): not Focus
+  turned off, a sheet shut or the Lab's panel closed; a second Escape does
+  those. With the controls up, Escape is left alone. In the browser's full
+  screen the browser takes the first Escape (out of full screen) and the
+  page never sees it: H, or Escape again, brings them back.
+- Findable: ElCabeza3D's dock panel has Hide controls · H after Focus
+  (`hide-controls`, data-dock-role "hide") while `controlsHideable` (what
+  useIdleFade is on with); menu-fan.js readDock reads it as the "hide"
+  action (fan-icons.js `hide`, an eye struck through), in the View card
+  under Focus (CALM_WITH view; an action companion is a row like a
+  toggle's) and in More's Board group; the phone bar's menu has it in View
+  (MobileShell `shell-menu-hide-controls`, ctl.onHideControls). Pressed:
+  the panel or menu shut, then hideControls({ say: true }): the controls
+  away and, for three seconds, `controls-hidden-note`, "Controls hidden.
+  Press H or Esc to bring them back." (on a touch screen, (hover: none)
+  and (pointer: coarse): "Tap with four fingers to bring them back."),
+  gone as soon as they're back.
+- For other pages: idle-fade.js exports hideControls({ say }),
+  showControls(), controlsCanHide(), controlsHidden(), and CONTROLS_EVENT
+  ("el-cabeza:controls" on window, detail { can, off }), told when a game
+  starts or stops being one they can be put away in, and when they go or
+  come back.
+- The Lab's own H (Hide interface: body.lab-ui-hidden, hidden with
+  visibility, its bar left up) is gone: H is every world's H. Its panel's
+  button is Hide controls · H (`lab-toggle-ui`; disabled outside a game,
+  "In a game"), which shuts the panel and puts the controls away; Reset
+  presentation calls showControls().
+- Tests: tests/e2e-idle-fade.mjs "[cromo, keyboard and mouse: the H
+  key]" (1366×768: H before a game does nothing; H away; the mouse
+  moving, a click and the wheel leave them away; H back; Escape back; a
+  held H's repeats nothing; Ctrl+H and Alt+H nothing; H typed in the
+  corner card's preset name is letters in the name; the ring's View card
+  row hides them and says "Press H or Esc"; Escape back and the note gone;
+  the game won brings them back), "[lab, keyboard: its H is every world's
+  H]", and in Nova with a mouse: Focus on, H, Escape: the controls back
+  and Focus still on; a second Escape: Focus off. tests/e2e-lab.mjs (the
+  panel's button), tests/e2e-nova-mobile.mjs (the phone menu's row: away,
+  four fingers said, Escape back).

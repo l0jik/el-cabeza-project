@@ -24,6 +24,8 @@ export const FAN_ICON = {
   bar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 15h17"/>',
   view: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>',
   focus: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>',
+  // (Hide controls: an eye, shut.)
+  hide: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><path d="M4 20L20 4"/>',
   endturn: '<path d="M5 12.5l4.2 4.2L19 7"/>',
   undo: '<path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9a5 5 0 0 1 0 10h-2"/>',
   endgame: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',

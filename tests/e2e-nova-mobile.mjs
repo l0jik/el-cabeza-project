@@ -161,7 +161,7 @@ async function waitFor(fn, ms = 8000) {
   await page.waitForTimeout(400);
   // (No "Rules in this game" in the store or the den: theme.rulesTabsHidden.)
   const rows = ["shell-menu-rules", "shell-menu-movelog", "shell-menu-end", "shell-menu-top", "shell-menu-player",
-    "shell-menu-sound", "shell-menu-points", "shell-menu-switch-theme", "shell-menu-about"];
+    "shell-menu-hide-controls", "shell-menu-sound", "shell-menu-points", "shell-menu-switch-theme", "shell-menu-about"];
   const missing = [];
   for (const r of rows) if (!(await q(page, r).count())) missing.push(r);
   check("the menu has every option", missing.length === 0, missing.join(", "));
@@ -183,6 +183,17 @@ async function waitFor(fn, ms = 8000) {
   await page.waitForTimeout(400);
   check("the menu closes", !(await q(page, "shell-menu").count()));
   check("the points dots are gone with the switch off", !(await q(page, "shell-points").count()));
+
+  // Hide controls · H (chassis/idle-fade.js): the board alone, and the way
+  // back said, on a phone four fingers.
+  await q(page, "shell-menu-button").click();
+  await page.waitForTimeout(300);
+  await q(page, "shell-menu-hide-controls").click();
+  check("Hide controls · H: the menu shut, the bar away", await waitFor(async () => !(await q(page, "shell-menu").count()) && (await page.evaluate(() => document.documentElement.classList.contains("ec-ui-off") && Number(getComputedStyle(document.querySelector('[data-testid="shell-bar"]')).opacity) < 0.05))));
+  const hiddenNote = await q(page, "controls-hidden-note").innerText().catch(() => "");
+  check(`...and the way back said: four fingers ("${hiddenNote}")`, /four fingers/i.test(hiddenNote));
+  await page.keyboard.press("Escape");
+  check("...Escape: back", await waitFor(async () => page.evaluate(() => !document.documentElement.classList.contains("ec-ui-off") && Number(getComputedStyle(document.querySelector('[data-testid="shell-bar"]')).opacity) > 0.9)));
 
   // Rules sheet
   await q(page, "shell-menu-button").click();

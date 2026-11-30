@@ -25,6 +25,8 @@ import { makeLabTheme } from "../themes/lab/factory.js";
 import { sideNamesFor } from "../themes/side-names.js";
 import { realitiesCorner } from "../themes/reality-gate.js";
 import { IN_APP } from "../chassis/in-app.js";
+// (Its H, Hide interface, is every world's H now: chassis/idle-fade.js.)
+import { hideControls, showControls, controlsCanHide, CONTROLS_EVENT } from "../chassis/idle-fade.js";
 import { playLabVoice, setLabMuted, setLabVolume, labAudioState, onLabAudio, startLabAudio } from "../themes/lab/audio.js";
 
 applyBootstrapBoardSize();
@@ -127,9 +129,6 @@ const LAB_CSS = `
   .lab-curtain .lab-cur-name { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; width: max-content; max-width: calc(100vw - 32px); }
   .lab-curtain .lab-cur-name b { display: block; font-size: clamp(28px, 7vw, 76px); line-height: 0.95; text-wrap: balance; overflow-wrap: anywhere; }
   .lab-curtain .lab-cur-name small { display: block; font-size: 12px; letter-spacing: 0.2em; line-height: 1.5; text-transform: uppercase; margin-top: 10px; opacity: 0.7; text-wrap: balance; overflow-wrap: anywhere; }
-  body.lab-ui-hidden .lab-hud, body.lab-ui-hidden [data-testid="dock-panel"], body.lab-ui-hidden [data-testid="how-to-play"], body.lab-ui-hidden button[aria-label$="full screen"],
-  body.lab-ui-hidden [data-testid="points-counter"], body.lab-ui-hidden .ec-title, body.lab-ui-hidden [data-testid="piece-card"] { visibility: hidden !important; }
-  body.lab-ui-hidden .lab-bar .lab-ctl:not(.lab-keep) { display: none; }
   @media (max-width: 600px) {
     .lab-bar .lab-nm, .lab-bar .lab-kicker { display: none; }
     .lab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -150,7 +149,14 @@ function LabApp() {
   const [themeId, setThemeId] = useState(initialId);
   const [mount, setMount] = useState({ key: 0, carry: null });
   const [panelOpen, setPanelOpen] = useState(false);
-  const [uiHidden, setUiHidden] = useState(false);
+  // Whether the controls can be put away now (a game in play: the H key's,
+  // every world's, chassis/idle-fade.js), for the panel's Hide controls.
+  const [canHide, setCanHide] = useState(controlsCanHide);
+  useEffect(() => {
+    const on = (e) => setCanHide(!!(e.detail && e.detail.can));
+    window.addEventListener(CONTROLS_EVENT, on);
+    return () => window.removeEventListener(CONTROLS_EVENT, on);
+  }, []);
   const [curtain, setCurtain] = useState(null); // { id, phase: "in" | "out" }
   const carryRef = useRef(null);
   const switching = useRef(false);
@@ -168,8 +174,6 @@ function LabApp() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", spec.colors.bgPrimary);
   }, [themeId]);
-
-  useEffect(() => { document.body.classList.toggle("lab-ui-hidden", uiHidden); }, [uiHidden]);
 
   // For tests: the current direction and a way to switch without the UI.
   useEffect(() => {
@@ -222,7 +226,7 @@ function LabApp() {
   // Reset the presentation (never the game): the interface back, full
   // screen off, and the view back to the board from above.
   const resetPresentation = useCallback(() => {
-    setUiHidden(false);
+    showControls();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     const snap = carryRef.current ? carryRef.current() : null;
     if (snap && !snap.settling) setMount((m) => ({ key: m.key + 1, carry: { ...snap, cam: null } }));
@@ -242,7 +246,6 @@ function LabApp() {
       else if (e.key === "]") step(1);
       else if (/^[1-9]$/.test(e.key)) { const n = Number(e.key) - 1; if (THEMES[n]) switchTo(THEMES[n].labId); }
       else if (e.key === "l" || e.key === "L") setPanelOpen((o) => !o);
-      else if (e.key === "h" || e.key === "H") setUiHidden((u) => !u);
       else if (e.key === "m" || e.key === "M") { startLabAudio(); setLabMuted(!labAudioState().muted); }
       else if (e.key === "Escape" && panelOpen) { setPanelOpen(false); openBtnRef.current && openBtnRef.current.focus(); }
       else return;
@@ -335,7 +338,9 @@ function LabApp() {
             <button type="button" className="lab-ctl" onClick={random} data-testid="lab-random">Random</button>
             {/* (Not in the Android app, full screen already: chassis/in-app.js.) */}
             {!IN_APP && <button type="button" className="lab-ctl" onClick={toggleFullscreen} data-testid="lab-fullscreen">Full screen</button>}
-            <button type="button" className="lab-ctl" aria-pressed={uiHidden} onClick={() => setUiHidden((u) => !u)} data-testid="lab-toggle-ui">Hide interface</button>
+            {/* (Every world's Hide controls · H: in a game, the controls put
+               away till H, Escape or four fingers bring them back.) */}
+            <button type="button" className="lab-ctl" disabled={!canHide} title={canHide ? "H, Esc or a four-finger tap brings them back" : "In a game"} onClick={() => { setPanelOpen(false); hideControls({ say: true }); }} data-testid="lab-toggle-ui">{t("Hide controls")}{" \u00b7 H"}</button>
           </div>
           <div className="lab-row">
             <button

@@ -101,6 +101,12 @@
   (tests/e2e-idle-fade.mjs asks for it). On a touch screen a four-finger
   tap puts the same IDLE_UI away under html.ec-ui-off, which no touch
   takes off, till the next four-finger tap (2026-11-29; 05-camera-input.md).
+  From a keyboard the H key does the same, and Escape brings them back
+  (2026-11-30): a new key handler leaves H alone (hKey has it at the
+  window's capture, before anything else, and doesn't stop it) and skips
+  text fields as hKey does; a page that hides its own controls goes
+  through hideControls/showControls (idle-fade.js), not a class of its
+  own (the Lab's old lab-ui-hidden was one, and left its bar up).
 - **The last finger of several is no tap** (2026-11-29, ElCabeza3D's
   canvas handlers, `manyFingers`). onUp treats a lift as a tap only when
   the touch never had a second finger on the board; before, a pinch or a

@@ -2533,4 +2533,14 @@ export default {
   "anywhere in your half": "en cualquier lugar de tu mitad",
   "shuffled start": "inicio mezclado",
   "Punto": "Punto",
+  // Hide controls (chassis/idle-fade.js: the H key, the menu's Hide controls, the Lab's panel).
+  "Hide controls": "Ocultar controles",
+  "Hide controls · H": "Ocultar controles · H",
+  "Four fingers, H or Esc bring them back": "Cuatro dedos, H o Esc los traen de vuelta",
+  "The board alone: every control put away. H, Esc or a four-finger tap brings them back.": "El tablero solo: todos los controles guardados. H, Esc o un toque con cuatro dedos los traen de vuelta.",
+  "Controls hidden. Press H or Esc to bring them back.": "Controles ocultos. Apretá H o Esc para traerlos de vuelta.",
+  "Controls hidden. Tap with four fingers to bring them back.": "Controles ocultos. Tocá con cuatro dedos para traerlos de vuelta.",
+  "The board alone: H, Esc or a four-finger tap brings the controls back": "El tablero solo: H, Esc o un toque con cuatro dedos traen los controles de vuelta",
+  "H, Esc or a four-finger tap brings them back": "H, Esc o un toque con cuatro dedos los traen de vuelta",
+  "In a game": "En una partida",
 };

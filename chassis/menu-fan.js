@@ -98,14 +98,14 @@ export const KINDS = [
 ];
 const KIND_OF = {
   you: "game", first: "game", opponent: "game", level: "game", endturn: "game", undomove: "game", undoturn: "game", endgame: "game", plainrules: "game",
-  start: "board", half: "board", pieces: "board", nova: "board", cart: "board", view: "board", focus: "board", movelog: "board",
+  start: "board", half: "board", pieces: "board", nova: "board", cart: "board", view: "board", focus: "board", hide: "board", movelog: "board",
   check: "hints", points: "hints", guide: "hints", whynot: "hints",
   sound: "settings", language: "settings", replay: "settings", saves: "settings", bar: "settings", leave: "settings",
 };
 const NAMES = {
   you: "You", first: "First move", opponent: "Opponent", level: "Level", check: "Check alert", start: "Starting position", half: "My half", cart: "Cart",
   sound: "Sound", language: "Language", replay: "Replay", saves: "Saves", points: "Actions left",
-  guide: "Piece guide", whynot: "Why not", bar: "Control bar", view: "View", focus: "Focus", endturn: "End turn", undomove: "Undo move",
+  guide: "Piece guide", whynot: "Why not", bar: "Control bar", view: "View", focus: "Focus", hide: "Hide controls", endturn: "End turn", undomove: "Undo move",
   undoturn: "Undo turn", endgame: "End game", movelog: "Move log", plainrules: "Plain rules", leave: "Leave game",
 };
 // What each does, in a line.
@@ -128,6 +128,8 @@ const TIPS = {
   bar: "Swap the floating piece for a bar of controls along the bottom.",
   view: "Where the camera looks from.",
   focus: "The room dims and the board stays lit.",
+  // (Chassis's Hide controls, chassis/idle-fade.js: the H key's.)
+  hide: "The board alone: every control put away. H, Esc or a four-finger tap brings them back.",
   endturn: "Finish your turn now, actions left or not.",
   undomove: "Take back your last move.",
   undoturn: "Take back the last turn.",
@@ -313,6 +315,9 @@ export function readDock(host, phase) {
   }
   const focus = one('[data-testid="focus-switch"]');
   if (focus) add("focus", { type: "toggle", value: onOff(lit(focus)), on: lit(focus), icon: "focus", disabled: off(focus), press: () => focus.click() });
+  // (Hide controls · H: the menu shut, then the controls put away.)
+  const hide = one('[data-testid="hide-controls"]');
+  if (hide) add("hide", { type: "action", name: words(hide), icon: "hide", disabled: off(hide), press: () => hide.click() });
   const end = one('[data-testid="end-game"]');
   if (end) add("endgame", { type: "action", name: words(end), icon: "endgame", disabled: off(end), confirm: true, press: () => end.click() });
   for (const [key, id] of [["movelog", "move-log"], ["plainrules", "reset-rules"]]) {
@@ -1417,7 +1422,7 @@ const CALM_SPARE = { setup: ["sound", "language"], play: ["focus", "movelog"], o
 // More's list in its groups, each setting once (one not named: Board).
 const CALM_GROUPS = [
   { key: "game", name: "Game", of: ["opponent", "level", "first", "start", "half", "endturn", "undomove", "undoturn", "plainrules"] },
-  { key: "board", name: "Board", of: ["pieces", "cart", "nova", "view", "focus", "movelog"] },
+  { key: "board", name: "Board", of: ["pieces", "cart", "nova", "view", "focus", "hide", "movelog"] },
   { key: "hints", name: "Help on the board", of: ["check", "points", "guide", "whynot"] },
   { key: "sound", name: "Sound and language", of: ["sound", "language"] },
   { key: "saves", name: "Your games", of: ["replay", "saves"] },
@@ -1428,7 +1433,8 @@ const CALM_GROUPS = [
 // a world's own look of the board (Cromo's surface: in a game, one tap
 // from the fan, as the user asked of it, "if I want to switch it
 // mid-game, I should be able to do that somehow").
-const CALM_WITH = { opponent: ["level"], start: ["half"], view: ["focus", "@world"] };
+// (And Hide controls · H with the view: the board alone, one tap away.)
+const CALM_WITH = { opponent: ["level"], start: ["half"], view: ["focus", "hide", "@world"] };
 
 // The wedges for the moment, most wanted first.
 function calmPick(items, phase) {
@@ -1929,7 +1935,7 @@ export function mountCalm(v, env) {
       if (it.type === "choice") node.append(chips(it));
       for (const x of withOf(it)) {
         if (x.type === "choice") node.append(el("div", { className: "cr-sub" }, x.world ? x.name : x.tip || x.name), chips(x));
-        else if (x.type === "toggle") node.append(el("div", { className: "cr-rows" }, row(x, false)));
+        else if (x.type === "toggle" || x.type === "action") node.append(el("div", { className: "cr-rows" }, row(x, false)));
       }
     }
     const w = Math.min(vw - 24, corner ? 360 : 400);

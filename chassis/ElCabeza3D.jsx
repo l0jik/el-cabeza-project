@@ -46,7 +46,7 @@ import VolumeFader from "./VolumeFader.jsx";
 import NowPlaying from "./NowPlaying.jsx";
 import CornerMenu from "./CornerMenu.jsx";
 import KeepRules from "./KeepRules.jsx";
-import { useIdleFade, IDLE_UI_CSS } from "./idle-fade.js";
+import { useIdleFade, IDLE_UI_CSS, hideControls } from "./idle-fade.js";
 import { gameRules } from "./corner-menu.js";
 import { RealityGate, storyOver, rulesOpen, gateStage, GATE_EVENT, openRealityGate, lookParts } from "../themes/reality-gate.js";
 import { modelViews, FUTURIS_SHOWCASE } from "../themes/piece-showcase.js";
@@ -3881,8 +3881,14 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      board fade out, and a touch brings them back (user: "This allows
      careful scrutiny or study of the current game state without
      distraction"; chassis/idle-fade.js). Not before Begin, in a replay,
-     through the walkthrough, or through Futuris's Singularity. */
-  useIdleFade(isPlaying && !awaitingBegin && !replaying && !tourStep && !noGame && !(setupExtras && setupExtras.singularityPhase && setupExtras.singularityPhase !== "idle"));
+     through the walkthrough, or through Futuris's Singularity. The same
+     game puts them away till asked back: four fingers, or the H key, or
+     the menu's Hide controls (controlsHideable). */
+  const controlsHideable = isPlaying && !awaitingBegin && !replaying && !tourStep && !noGame && !(setupExtras && setupExtras.singularityPhase && setupExtras.singularityPhase !== "idle");
+  useIdleFade(controlsHideable);
+  // (The menu's Hide controls: the panel put away, the controls with it,
+  // and the way back said.)
+  const hideControlsNow = () => { if (dockView === "panel") setDockView("corner"); hideControls({ say: true }); };
   /* The dock panel's corner switches sit in the strip its bottom padding
      keeps for them. When the panel is taller than it may be (a small
      phone) it scrolls, and absolutely placed children stay where the
@@ -14752,6 +14758,24 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                   </span>
                 </button>
               )}
+              {/* Hide controls (user: "Add a keyboard equivalent of the
+                 four-finger tap: the H key ... Make it findable, since we
+                 don't do hidden gestures"): the board alone, everything
+                 over it put away till H, Escape or four fingers bring it
+                 back (chassis/idle-fade.js). The menu ring and the phone
+                 bar's menu read it from here. */}
+              {controlsHideable && (
+                <button
+                  className="ec-btn"
+                  data-testid="hide-controls"
+                  data-dock-role="hide"
+                  title="The board alone: H, Esc or a four-finger tap brings the controls back"
+                  onClick={hideControlsNow}
+                  style={{ ...dockLinkStyle(), textDecoration: "none" }}
+                >
+                  {t("Hide controls")}{" \u00b7 H"}
+                </button>
+              )}
               {/* The check alert, in play against the computer. */}
               {declutter && aiPlayer && checkSwitch("check-alert-switch")}
             </div>
@@ -15620,6 +15644,8 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             roomViewLock: roomLock,
             focusMode,
             onToggleFocus: focusable ? toggleFocus : null,
+            // (Hide controls in the menu's View, in a game being played.)
+            onHideControls: controlsHideable ? hideControlsNow : null,
             // Menu
             playersLine: ["dark", "light"]
               .map((side) => t("{side}: {who}", { side: sideName(side), who: aiPlayer === side ? t("AI ({level})", { level: AI_DIFFICULTY[aiDifficulty].label }) : aiPlayer ? "You" : online ? (side === online.mySide ? "You" : "Online") : "Human" }))

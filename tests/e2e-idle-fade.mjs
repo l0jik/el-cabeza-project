@@ -22,6 +22,11 @@
    And the Lab's bar of directions with the rest: four fingers put it away
    and bring it back, stillness fades it, its panel open holds it up.
 
+   And the H key, on a keyboard (Cromo with a mouse, and the Lab): H puts
+   them away till H again, whatever the mouse does; Escape brings them
+   back; not a held H's repeats, Ctrl+H, Alt+H, or H typed in a name; the
+   menu ring's Hide controls · H; back as the game ends.
+
    (A test's browser has it only when asked, window.__EC_IDLE_MS__.)
 
    node tests/e2e-idle-fade.mjs */
@@ -43,6 +48,8 @@ const look = (page) => page.evaluate((ids) => {
 const allUp = (s) => Object.values(s.op).every((v) => v.o > 0.1) && UI.every((id) => s.op[id]);
 const allDown = (s) => Object.values(s.op).every((v) => v.o < 0.02 && v.pe === "none") && UI.every((id) => s.op[id]);
 const brief = (s) => JSON.stringify({ idle: s.idle, off: s.off, op: Object.fromEntries(Object.entries(s.op).map(([k, v]) => [k, +v.o.toFixed(2)])) });
+const pollFor = async (page, fn, ms = 6000) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) return null; await page.waitForTimeout(150); } };
+const offNow = (page) => page.evaluate(() => document.documentElement.classList.contains("ec-ui-off"));
 
 for (const world of [
   { page: "futuris", view: { width: 898, height: 930 }, touch: true },
@@ -93,6 +100,22 @@ for (const world of [
   await page.waitForTimeout(1200);
   s = await look(page);
   check(`${world.touch ? "a touch on the board" : "the mouse moving"}: back (${brief(s)})`, !s.idle && allUp(s));
+  if (!world.touch) {
+    // Escape with the controls put away brings them back, and that's all
+    // it does: Focus, on, stays on till a second Escape.
+    const lightsDown = () => page.evaluate(() => document.documentElement.classList.contains("ec-lights-down"));
+    await page.keyboard.press("f");
+    check("F: Focus on", !!(await pollFor(page, lightsDown, 3000)));
+    await page.keyboard.press("h");
+    check("...H: the controls away", !!(await pollFor(page, () => offNow(page), 3000)));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    check("...Escape: the controls back, Focus still on", !(await offNow(page)) && (await lightsDown()));
+    await page.keyboard.press("Escape");
+    check("...a second Escape: Focus off", !!(await pollFor(page, async () => !(await lightsDown()), 3000)));
+    await page.mouse.move(board.x + 10, board.y + 10);
+    await page.waitForTimeout(800);
+  }
   if (world.touch) {
     // (Real touches, CDP, timed by their own timestamps: the software
     // renderer takes a while over each.)
@@ -266,6 +289,158 @@ console.log("[lab, touch: the bar of directions]");
   await page.waitForTimeout(5000);
   b = await bar();
   check("...open for 5 s: the bar stays", b && !b.idle && up(b), JSON.stringify(b));
+  check("no page errors", errs.length === 0, errs.join(" / "));
+  await ctx.close();
+}
+
+/* And on a keyboard, the H key (user: "Add a keyboard equivalent of the
+   four-finger tap: the H key"): in Cromo with a mouse, a game against no
+   one in particular (the user's own 1×3 Block for the Flaco): nothing
+   before Begin; H puts the controls away and the mouse moving, clicking
+   and the wheel leave them away; H brings them back, and so does Escape;
+   a held H's repeats, Ctrl+H and Alt+H do nothing, nor H typed in a name
+   (the corner card's Save as preset); the menu's Hide controls · H (the
+   View card of the menu ring) puts them away and says how to bring them
+   back; the game won, they're back. */
+async function keyWorld(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx.addInitScript(() => {
+    window.__EC_TEST_HOOKS__ = true; window.__EC_TEST_NO_TOUR__ = true;
+    try {
+      if (!sessionStorage.getItem("seeded")) {
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("el-cabeza:story", JSON.stringify({ owned: true, storeGone: true, ended: true }));
+        localStorage.setItem("el-cabeza:first-game-tour", "done");
+        localStorage.setItem("el-cabeza:check-alert", "0");
+      }
+    } catch (e) { /* none */ }
+  });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.goto(`${DIST}/${url}`);
+  await pollFor(page, async () => (await page.locator('[data-testid="gate-nova"]').count()) > 0, 30000);
+  return { ctx, page, errs };
+}
+console.log("[cromo, keyboard and mouse: the H key]");
+{
+  const { ctx, page, errs } = await keyWorld("el-cabeza-cromo.html");
+  await page.keyboard.press("h");
+  check("on the way in, before a game: H does nothing", !(await offNow(page)));
+  await page.locator('[data-testid="gate-nova"]').click();
+  await pollFor(page, async () => (await page.locator('[data-testid="gate-sheet"]').count()) > 0);
+  const count = async (k) => Number(await page.locator(`[data-testid="gate-count-${k}-value"]`).innerText());
+  for (const [k, v] of [["flaco", 0], ["block1x3", 1]]) for (let i = 0; i < 4 && (await count(k)) !== v; i++) await page.locator(`[data-testid="gate-count-${k}-${(await count(k)) < v ? "plus" : "minus"}"]`).click();
+  await page.locator('[data-testid="gate-play"]').click();
+  check("a game begun", !!(await pollFor(page, () => page.evaluate(() => window.__EC_TEST_ARMED__ === true), 10000)));
+  await page.waitForTimeout(1500);
+  await page.mouse.move(683, 420);
+  let s = await look(page);
+  check(`in play: the controls up (${brief(s)})`, !s.off && allUp(s));
+  await page.keyboard.press("h");
+  s = await pollFor(page, async () => { const x = await look(page); return x.off && allDown(x) ? x : null; }, 3000) || (await look(page));
+  check(`H: the controls away (${brief(s)})`, s.off && allDown(s));
+  for (const [x, y] of [[300, 300], [900, 500], [683, 700], [120, 120]]) { await page.mouse.move(x, y, { steps: 4 }); await page.waitForTimeout(120); }
+  await page.mouse.click(1300, 740);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(900);
+  s = await look(page);
+  check("...the mouse moving, a click and the wheel: still away", s.off && allDown(s), brief(s));
+  await page.keyboard.press("h");
+  s = await pollFor(page, async () => { const x = await look(page); return !x.off && allUp(x) ? x : null; }, 3000) || (await look(page));
+  check(`H again: back (${brief(s)})`, !s.off && allUp(s));
+  await page.keyboard.press("h");
+  await pollFor(page, () => offNow(page), 2000);
+  await page.keyboard.press("Escape");
+  s = await pollFor(page, async () => { const x = await look(page); return !x.off && allUp(x) ? x : null; }, 3000) || (await look(page));
+  check(`away, then Escape: back (${brief(s)})`, !s.off && allUp(s));
+  // A held H: its repeats do nothing.
+  await page.keyboard.down("h");
+  await page.waitForTimeout(150);
+  await page.keyboard.down("h");
+  await page.keyboard.down("h");
+  await page.keyboard.up("h");
+  await page.waitForTimeout(400);
+  check("H held down: away once, its repeats doing nothing", await offNow(page));
+  await page.keyboard.press("h");
+  await pollFor(page, async () => !(await offNow(page)), 2000);
+  for (const combo of ["Control+h", "Alt+h"]) {
+    await page.keyboard.press(combo);
+    await page.waitForTimeout(300);
+    check(`${combo}: nothing`, !(await offNow(page)));
+  }
+  // Typed in a name: the corner card's Save as preset.
+  const tab = page.locator('[data-testid="corner-menu-tab"]');
+  for (let i = 0; i < 3 && !(await page.locator('[data-testid="corner-menu-card"]').count()); i++) { await tab.click(); await page.waitForTimeout(500); }
+  await page.locator('[data-testid="corner-menu-save-preset"]').click();
+  const field = page.locator('[data-testid="corner-menu-save-name"]');
+  await pollFor(page, async () => (await field.count()) > 0, 3000);
+  await page.keyboard.press("End");
+  await page.keyboard.type(" hh");
+  check("H typed in a preset's name: just letters in the name", !(await offNow(page)) && /hh$/.test(await field.inputValue()), await field.inputValue());
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  check("...Escape puts the field and the card away, the controls as they were", !(await offNow(page)) && (await page.locator('[data-testid="corner-menu-card"]').count()) === 0);
+  // The menu's Hide controls · H: in the View card of the menu ring.
+  const piece = await page.locator('canvas[data-testid="dock-piece-canvas"]').boundingBox();
+  for (let i = 0; i < 4 && !(await page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-ml-label="view"]'))); i++) {
+    await page.mouse.click(piece.x + piece.width / 2, piece.y + piece.height / 2);
+    await pollFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-ml-label="view"]')), 2500);
+  }
+  const at = await page.evaluate(() => { const r = document.querySelector('[data-testid="dock-menu"] [data-ml-label="view"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(at.x, at.y);
+  const row = page.locator('[data-testid="menu-fan-card"] [data-mf-row="hide"]');
+  check("the menu ring's View: Hide controls · H in it", !!(await pollFor(page, async () => (await row.count()) > 0, 3000)) && /Hide controls · H/.test(await row.innerText()), await row.innerText().catch(() => ""));
+  await row.click();
+  s = await pollFor(page, async () => { const x = await look(page); return x.off && allDown(x) ? x : null; }, 3000) || (await look(page));
+  const note = await page.locator('[data-testid="controls-hidden-note"]').innerText().catch(() => "");
+  check(`...tapped: the menu away, the controls away (${brief(s)})`, s.off && allDown(s) && !(await page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"]'))));
+  check(`...and how to bring them back said ("${note}")`, /Press H or Esc to bring them back/.test(note));
+  await page.keyboard.press("Escape");
+  s = await pollFor(page, async () => { const x = await look(page); return !x.off && allUp(x) ? x : null; }, 3000) || (await look(page));
+  check("...Escape: back, the note gone", !s.off && allUp(s) && (await page.locator('[data-testid="controls-hidden-note"]').count()) === 0, brief(s));
+  // The game's end brings them back.
+  await page.keyboard.press("h");
+  await pollFor(page, () => offNow(page), 2000);
+  const dark = (await page.locator('[data-testid="turn-status"]').first().getAttribute("data-side")) === "dark";
+  const id = dark ? "dark-cabeza" : "light-cabeza", dir = dark ? "S" : "N";
+  const P = (pid, type, owner, row, col) => ({ id: pid, type, owner, row, col, w: 1, h: 1, z: 1 });
+  await page.evaluate((l) => window.__EC_TEST_SET_PIECES__(l), [P("dark-cabeza", "cabeza", "dark", dark ? 8 : 4, 4), P("dark-turrito", "turrito", "dark", 0, 0), P("light-cabeza", "cabeza", "light", dark ? 5 : 1, 6), P("light-turrito", "turrito", "light", 9, 9)]);
+  await page.waitForTimeout(800);
+  let won = false;
+  for (let i = 0; i < 6 && !won; i++) { await page.evaluate(([pid, d]) => window.__EC_TEST_MOVE__(pid, d), [id, dir]); won = !!(await pollFor(page, async () => (await page.locator('[data-testid="victory-backdrop"]').getAttribute("data-open")) === "true", 3000)); }
+  check("away, then the game won: the controls back with the result", won && !(await offNow(page)));
+  check("no page errors", errs.length === 0, errs.join(" / "));
+  await ctx.close();
+}
+console.log("[lab, keyboard: its H is every world's H]");
+{
+  const { ctx, page, errs } = await keyWorld("el-cabeza-lab.html?theme=monolith");
+  await page.locator('[data-testid="gate-standard"]').click();
+  check("a game in the Lab's Monolith", !!(await pollFor(page, () => page.evaluate(() => window.__EC_TEST_ARMED__ === true), 10000)));
+  await page.waitForTimeout(1500);
+  const labBar = () => page.evaluate(() => { const e = document.querySelector('[data-testid="lab-bar"]'), h = document.querySelector('[data-testid="lab-hud"]'); return { bar: +Number(getComputedStyle(e).opacity).toFixed(2), hud: h ? +Number(getComputedStyle(h).opacity).toFixed(2) : null, off: document.documentElement.classList.contains("ec-ui-off"), old: document.body.classList.contains("lab-ui-hidden") }; });
+  await page.keyboard.press("h");
+  let b = await pollFor(page, async () => { const x = await labBar(); return x.off && x.bar < 0.02 ? x : null; }, 3000) || (await labBar());
+  check(`H: the Lab's bar and read-out away with the rest, its old Hide interface not used (${JSON.stringify(b)})`, b.off && b.bar < 0.02 && (b.hud == null || b.hud < 0.02) && !b.old);
+  await page.mouse.move(400, 400, { steps: 5 });
+  await page.mouse.click(700, 700);
+  await page.waitForTimeout(500);
+  check("...the mouse: still away", (await labBar()).off);
+  await page.keyboard.press("h");
+  const backUp = (x) => !x.off && x.bar > 0.9 && (x.hud == null || x.hud > 0.9);
+  b = await pollFor(page, async () => { const x = await labBar(); return backUp(x) ? x : null; }, 3000) || (await labBar());
+  check(`H again: the bar and the read-out back (${JSON.stringify(b)})`, backUp(b));
+  await page.locator('[data-testid="lab-open"]').click();
+  const btn = page.locator('[data-testid="lab-toggle-ui"]');
+  check("its panel's button: Hide controls · H", !!(await pollFor(page, async () => (await btn.count()) > 0, 3000)) && /Hide controls · H/.test(await btn.innerText()) && !(await btn.isDisabled()), await btn.innerText().catch(() => ""));
+  await btn.click();
+  b = await pollFor(page, async () => { const x = await labBar(); return x.off && x.bar < 0.02 ? x : null; }, 3000) || (await labBar());
+  check("...pressed: the panel shut, the controls away", b.off && (await page.locator('[data-testid="lab-panel"]').count()) === 0, JSON.stringify(b));
+  await page.keyboard.press("Escape");
+  b = await pollFor(page, async () => { const x = await labBar(); return backUp(x) ? x : null; }, 3000) || (await labBar());
+  check("...Escape: back", backUp(b), JSON.stringify(b));
   check("no page errors", errs.length === 0, errs.join(" / "));
   await ctx.close();
 }
