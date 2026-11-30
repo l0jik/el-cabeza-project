@@ -151,8 +151,11 @@ console.log("a phone, home from the trip: a visit to the set, home again, the ha
   const settling = await poll(() => page.evaluate(() => document.documentElement.classList.contains("ec-settle")), 5000);
   g = await goneFor(page);
   check("...put away, the bulb to settle in by: still gone", !!settling && g.ok, brief(g.s));
-  const bulb = await read(page, ["focus-corner"]);
-  check("...the bulb itself there to tap", up(bulb, "focus-corner") && bulb["focus-corner"].pe !== "none", brief(bulb));
+  // (Read once it's come in: it fades up from the scene's 0.4 s fade, and
+  // read the moment the card went, CI on eccb84f caught it at 0.89.)
+  const bulbUp = (b) => up(b, "focus-corner") && b["focus-corner"].pe !== "none";
+  const bulb = (await poll(async () => { const b = await read(page, ["focus-corner"]); return bulbUp(b) ? b : null; }, 3000, 100)) || (await read(page, ["focus-corner"]));
+  check("...the bulb itself there to tap", bulbUp(bulb), brief(bulb));
   await page.locator('[data-testid="focus-corner"]').click();
   back = await poll(async () => { const s = await read(page, PLAY_UI); return !(await page.evaluate(() => document.documentElement.classList.contains("ec-settle"))) && up(s, "turn-buttons-float") ? s : null; }, 8000);
   check("...the bulb on: the game's yours, and they're back", !!back, brief(await read(page, PLAY_UI)));
