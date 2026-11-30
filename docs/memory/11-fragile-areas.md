@@ -107,6 +107,15 @@
   text fields as hKey does; a page that hides its own controls goes
   through hideControls/showControls (idle-fade.js), not a class of its
   own (the Lab's old lab-ui-hidden was one, and left its bar up).
+- **A test pressing a wedge of the menu ring waits out its first quarter
+  second** (2026-11-30). chassis/menu-fan.js mountCalm lets go of a click
+  on a wedge within 250 ms of the ring being made (`born`), so the press
+  that opened it can't press what comes up under it too. A test that
+  clicks a wedge as soon as the ring is in the page passes or not by a
+  few milliseconds: e2e-idle-fade's View on CI (a4336fb, shard 6) landed
+  inside it and never pressed again. Wait for the ring shown (its stage's
+  opacity 1, e2e-rings' `out`) and a little more, and press again if no
+  card comes (not if it's out: a second press puts it away).
 - **The last finger of several is no tap** (2026-11-29, ElCabeza3D's
   canvas handlers, `manyFingers`). onUp treats a lift as a tap only when
   the touch never had a second finger on the board; before, a pinch or a

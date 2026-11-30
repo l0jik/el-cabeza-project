@@ -382,17 +382,39 @@ console.log("[cromo, keyboard and mouse: the H key]");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   check("...Escape puts the field and the card away, the controls as they were", !(await offNow(page)) && (await page.locator('[data-testid="corner-menu-card"]').count()) === 0);
-  // The menu's Hide controls · H: in the View card of the menu ring.
+  // The menu's Hide controls · H: in the View card of the menu ring. (The
+  // ring out and shown, and past its first quarter second, before View's
+  // pressed: a wedge pressed sooner is let go, chassis/menu-fan.js, so the
+  // press that opened it can't press what comes up under it too. CI on
+  // a4336fb pressed it as soon as the ring was in the page, now and then
+  // inside that quarter second, and never again.)
   const piece = await page.locator('canvas[data-testid="dock-piece-canvas"]').boundingBox();
-  for (let i = 0; i < 4 && !(await page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-ml-label="view"]'))); i++) {
-    await page.mouse.click(piece.x + piece.width / 2, piece.y + piece.height / 2);
-    await pollFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-ml-label="view"]')), 2500);
+  const ringShown = () => page.evaluate(() => { const st = document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-testid="menu-fan"]'); return !!st && getComputedStyle(st).opacity === "1"; });
+  for (let i = 0; i < 4 && !(await ringShown()); i++) {
+    // (A press on the piece with the ring out puts it away: only when it isn't.)
+    if (!(await page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"]')))) await page.mouse.click(piece.x + piece.width / 2, piece.y + piece.height / 2);
+    await pollFor(page, ringShown, 2500);
   }
-  const at = await page.evaluate(() => { const r = document.querySelector('[data-testid="dock-menu"] [data-ml-label="view"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(400);
+  const ringNow = () => page.evaluate(() => {
+    const L = document.querySelector('[data-testid="dock-menu"]'), card = document.querySelector('[data-testid="menu-fan-card"]');
+    return { open: !!L && L.getAttribute("data-open"), wedges: L ? [...L.querySelectorAll("[data-ml-label]")].map((n) => n.getAttribute("data-ml-label")) : [], card: card && card.getAttribute("data-mf-card"), rows: card ? [...card.querySelectorAll("[data-mf-row]")].map((n) => n.getAttribute("data-mf-row")) : [], dockHide: !!document.querySelector('[data-testid="hide-controls"]') };
+  });
   const row = page.locator('[data-testid="menu-fan-card"] [data-mf-row="hide"]');
-  check("the menu ring's View: Hide controls · H in it", !!(await pollFor(page, async () => (await row.count()) > 0, 3000)) && /Hide controls · H/.test(await row.innerText()), await row.innerText().catch(() => ""));
-  await row.click();
+  for (let i = 0; i < 3 && !(await row.count()); i++) {
+    const at = await page.evaluate(() => {
+      const n = document.querySelector('[data-testid="dock-menu"][data-open="true"] [data-ml-label="view"]'), card = document.querySelector('[data-testid="menu-fan-card"]');
+      // (View's card out already: pressed again, it'd go.)
+      if (!n || (card && card.getAttribute("data-mf-card") === "view")) return null;
+      const r = n.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    if (!at) break;
+    await page.mouse.click(at.x, at.y);
+    await pollFor(page, async () => (await row.count()) > 0, 2500);
+  }
+  check("the menu ring's View: Hide controls · H in it", (await row.count()) > 0 && /Hide controls · H/.test(await row.innerText()), JSON.stringify(await ringNow()));
+  await row.click({ timeout: 5000 }).catch(() => {});
   s = await pollFor(page, async () => { const x = await look(page); return x.off && allDown(x) ? x : null; }, 3000) || (await look(page));
   const note = await page.locator('[data-testid="controls-hidden-note"]').innerText().catch(() => "");
   check(`...tapped: the menu away, the controls away (${brief(s)})`, s.off && allDown(s) && !(await page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"][data-open="true"]'))));
