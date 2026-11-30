@@ -113,6 +113,7 @@ const E2E = [
   ["e2e-why-not.mjs"],
   // The rules in every world: ?nova opens a world's Cabeza Nova menu whatever the story; Change rules on the Rules card in play (asked first) and in the menus between games; nothing without the story or the link; a phone; Spanish.
   ["e2e-change-rules.mjs"],
+  ["e2e-presets.mjs"],
   // The piece card keeps off the chosen piece: in its own place till that covers it, then the corner that covers it least, left there while clear (the City on a phone, Luna on a computer).
   ["e2e-piece-card-place.mjs"],
   // Zoomed in, the view goes anywhere over the board (the screen kept over it), zoomed out as before; two fingers pull it to the edge; a pinch zooms toward the fingers (Futuris on a phone).
@@ -150,7 +151,7 @@ const SECS = {
   "e2e-realities-over-sphere": 40, "e2e-device-fit": 134, "e2e-title": 165, "e2e-language": 47, "e2e-menu-lab": 259, "e2e-rings": 104,
   "e2e-menu-tips worlds": 456, "e2e-menu-tips more": 164, "e2e-leave": 111, "e2e-glass-layers": 17, "e2e-see-lens": 44, "e2e-store-records": 4,
   "e2e-cromo": 36, "e2e-you-win": 45, "e2e-arrow-lab": 75, "e2e-hidden-marker": 56, "e2e-floor-seams": 13, "e2e-undo-move": 51, "e2e-singularity-stall": 16,
-  "e2e-why-not": 233, "e2e-change-rules": 233, "e2e-piece-card-place": 51, "e2e-zoom-pan": 109, "e2e-picture-out": 64, "e2e-scene-aside": 74, "e2e-way-in": 58,
+  "e2e-why-not": 233, "e2e-change-rules": 233, "e2e-presets": 160, "e2e-piece-card-place": 51, "e2e-zoom-pan": 109, "e2e-picture-out": 64, "e2e-scene-aside": 74, "e2e-way-in": 58,
 };
 const SECS_ELSE = 90;
 const secsOf = (t) => SECS[label(t)] ?? SECS_ELSE;

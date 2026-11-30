@@ -162,6 +162,19 @@ const HUD_BASE = `
   .lab-hud .lab-rules .lab-rules-change:focus-visible { outline: 2px solid var(--accent-primary, currentColor); outline-offset: 2px; }
   /* (On a touch screen, a finger's room round it, unseen.) */
   @media (pointer: coarse) { .lab-hud .lab-rules .lab-rules-change { position: relative; } .lab-hud .lab-rules .lab-rules-change::after { content: ""; position: absolute; inset: -8px -6px; } }
+  /* Save as preset (hud.js LabSave): the link as Change rules is; the
+     field in the direction's body face and ink, Save in its accent. */
+  .lab-hud .lab-rules .lab-save { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .lab-hud .lab-rules .lab-save-name { box-sizing: border-box; width: 100%; padding: 7px 9px; font: 600 13.5px/1.25 var(--font-body, system-ui); color: inherit; background: transparent;
+    border: var(--border-width, 1px) solid var(--border-color, currentColor); border-radius: var(--radius, 3px); outline: none; user-select: text; -webkit-user-select: text; }
+  .lab-hud .lab-rules .lab-save-name:focus { border-color: var(--accent-primary, currentColor); box-shadow: 0 0 0 1px var(--accent-primary, currentColor); }
+  .lab-hud .lab-rules .lab-save-note { font-size: 11px; line-height: 1.4; color: var(--lab-rules-sub, inherit); }
+  .lab-hud .lab-rules .lab-save-said { font-size: 12.5px; font-weight: 700; }
+  .lab-hud .lab-rules .lab-save-btns { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+  .lab-hud .lab-rules .lab-save-btns button { all: unset; cursor: pointer; font-family: var(--font-body, system-ui); font-size: 12.5px; font-weight: 700; letter-spacing: var(--label-tracking, 0.04em); }
+  .lab-hud .lab-rules .lab-save-btns .lab-save-cancel { padding: 6px 2px; opacity: 0.75; }
+  .lab-hud .lab-rules .lab-save-btns .lab-save-go { padding: 6px 12px; color: var(--accent-primary, currentColor); border: var(--border-width, 1px) solid var(--accent-primary, currentColor); border-radius: var(--radius, 3px); }
+  .lab-hud .lab-rules .lab-save-btns button:focus-visible { outline: 2px solid var(--accent-primary, currentColor); outline-offset: 2px; }
   /* The rules above the moves (user: "the rules should be on top and the
      movement listing beneath"): the moves set off from them as the rules
      are from the numbers, at no weight, so a look that draws each part as

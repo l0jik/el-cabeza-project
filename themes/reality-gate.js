@@ -45,6 +45,7 @@ import {
 import { WORLDS, createRealitiesMenu, goToWorld, REALITIES_VISIT_KEY } from "./realities.js";
 import { shoveOf } from "../chassis/shove-settings.js";
 import { sideNamesFor, sideLabel, sideDotStyle } from "./side-names.js";
+import { readPresets, readRecent, savePreset, removePreset, rulesKey, onPresetsChange, readyToUse, suggestName, describeSetup, whenLabel, withName, NAME_MAX } from "./presets.js";
 
 const h = createElement;
 
@@ -356,6 +357,20 @@ button.rg-pic:focus-visible { outline: 2px solid var(--rg-accent); outline-offse
 .rg-explain { margin: 0; font: 400 13px/1.45 var(--rg-body); color: var(--rg-ink); max-width: 62ch; }
 .rg-pick-note { min-height: 1.35em; font: 600 13px/1.35 var(--rg-body); color: var(--rg-accent); }
 .rg-pick-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+/* Saved presets and Recent (Remembered): a star, the name and its line,
+   Use; a recent one's star opens a name to keep it by. */
+.rg-mem-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rg-star { appearance: none; flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  border: var(--rg-line-w) solid var(--rg-line); border-radius: var(--rg-radius); background: transparent; color: var(--rg-ink); font: 400 20px/1 var(--rg-body); }
+.rg-star[aria-pressed="true"] { color: var(--rg-accent); border-color: var(--rg-accent); }
+.rg-star:disabled { cursor: default; }
+.rg-mem-sub { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px 50px; }
+.rg-mem-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rg-input { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 0 10px; border: var(--rg-line-w) solid var(--rg-line); border-radius: var(--rg-radius);
+  background: transparent; color: var(--rg-ink); font: 600 15px/1.2 var(--rg-body); }
+.rg-input:focus { outline: 2px solid var(--rg-accent); outline-offset: 1px; }
+.rg-small.rg-go { background: var(--rg-accent); color: var(--rg-accent-ink); border-color: var(--rg-accent); }
+.rg-mem-said { margin: 2px 0 6px; font: 600 13px/1.35 var(--rg-body); color: var(--rg-accent); }
 @media (prefers-reduced-motion: reduce) { .rg-layer, .rg-sheet { animation: none; } .rg-big, .rg-switch::after, .rg-cell .mk.bh { transition: none; }
   .rg-cell .mk.bh.live { animation: none; box-shadow: 0 0 0 3px var(--bh), 0 0 10px 2px var(--bh-glow); } }
 `;
@@ -748,6 +763,87 @@ export function isoPictures(key, look, types, { dark = false, height = 176, floo
   }
 }
 
+/* ------------------------------------------------------------ remembered */
+
+// A line with the player's own name for some rules in it, as they wrote
+// it (a component's words aren't looked up again: chassis/i18n-jsx).
+const Their = ({ text }) => text;
+
+/* Saved presets and the last five games' rules, first in the sheet (user,
+   of keeping a game's rules: "Do A, C, and D", D being this; "isn't there
+   already a D? For some of them, at least?": the sheet came up with the
+   last game's choices, and Futuris's sphere had Saved presets; these are
+   now every world's, themes/presets.js). Each with Use: its choices into
+   the sheet below, to play as they are or change (squares rolled at
+   random rolled again). A recent one's star keeps it for good, under a
+   name filled in to keep or change; a saved one's lets it go, asked
+   first. onUse(sel, name). */
+function Remembered({ onUse }) {
+  const [presets, setPresets] = React.useState(() => readPresets());
+  const [recent, setRecent] = React.useState(() => readRecent());
+  React.useEffect(() => onPresetsChange(() => { setPresets(readPresets()); setRecent(readRecent()); }), []);
+  const [naming, setNaming] = React.useState(null); // { i, name }: a recent one being kept
+  const [asking, setAsking] = React.useState(null); // a saved one's id: let it go?
+  const [said, setSaid] = React.useState(null); // what was just done, said
+  const nameRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const input = nameRef.current;
+    if (!naming || !input) return;
+    try {
+      input.focus({ preventScroll: true });
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (coarse) { const n = input.value.length; input.setSelectionRange(n, n); } else input.select();
+    } catch (e) { /* as it is */ }
+  }, [naming && naming.i]);
+  if (!presets.length && !recent.length) return null;
+  const savedKeys = new Map(presets.map((p) => [rulesKey(p.sel), p]));
+  const use = (sel, name) => { setSaid(withName("Set to “{name}”: change anything below, or Play.", name)); onUse(readyToUse(sel), name); };
+  const keep = () => {
+    const r = recent[naming.i];
+    const done = r && savePreset(naming.name, r.sel);
+    if (!done) { setSaid(inWords("Couldn't save — this browser is blocking storage.")); return; }
+    setNaming(null);
+    setSaid(withName(done.replaced ? "Replaced “{name}”." : "Kept as “{name}”", done.entry.name));
+  };
+  const letGo = (p) => { removePreset(p.id); setAsking(null); setSaid(withName("“{name}” is no longer a saved preset.", p.name)); };
+  const row = (key, testid, star, name, note, onUseIt, extra = null) => h(React.Fragment, { key },
+    h("div", { className: "rg-row", "data-testid": testid },
+      h("span", { className: "rg-mem-id" }, star,
+        h("span", { className: "rg-name" }, h(Their, { text: name }), h("span", { className: "rg-note" }, note))),
+      h("button", { type: "button", className: "rg-small", "data-testid": `${testid}-use`, "data-stroke": strokeOf(`${testid}-use`), onClick: onUseIt }, "Use")),
+    extra);
+  const saved = presets.length ? h("section", { className: "rg-sec", "aria-label": "Saved presets", "data-testid": "gate-saved" },
+    h("h3", null, "Saved presets"),
+    presets.map((p, i) => row(p.id, `gate-saved-${i}`,
+      h("button", { type: "button", className: "rg-star", "aria-pressed": "true", "aria-label": withName("Let go of “{name}”", p.name), "data-testid": `gate-saved-${i}-star`, "data-stroke": strokeOf(`star-${i}`), onClick: () => { setNaming(null); setAsking(asking === p.id ? null : p.id); } }, "\u2605"),
+      p.name, describeSetup(p.sel), () => use(p.sel, p.name),
+      asking === p.id ? h("div", { className: "rg-mem-sub", "data-testid": "gate-let-go" },
+        h("span", { className: "rg-note" }, h(Their, { text: withName("Let go of “{name}”? It's no longer a saved preset, in any world.", p.name) })),
+        h("div", { className: "rg-mem-line" },
+          h("button", { type: "button", className: "rg-small", "data-testid": "gate-let-go-keep", "data-stroke": "0", onClick: () => setAsking(null) }, "Keep it"),
+          h("button", { type: "button", className: "rg-small rg-go", "data-testid": "gate-let-go-yes", "data-stroke": "2", onClick: () => letGo(p) }, "Let it go"))) : null))) : null;
+  const recents = recent.length ? h("section", { className: "rg-sec", "aria-label": "Recent", "data-testid": "gate-recent" },
+    h("h3", null, "Recent"),
+    recent.map((r, i) => {
+      const kept = savedKeys.get(rulesKey(r.sel)), name = kept ? kept.name : suggestName(r.sel);
+      const star = kept
+        ? h("button", { type: "button", className: "rg-star", "aria-pressed": "true", disabled: true, "aria-label": withName("Kept as “{name}”", kept.name), "data-testid": `gate-recent-${i}-star`, "data-stroke": strokeOf(`rstar-${i}`) }, "\u2605")
+        : h("button", { type: "button", className: "rg-star", "aria-pressed": "false", "aria-label": "Keep these rules", "data-testid": `gate-recent-${i}-star`, "data-stroke": strokeOf(`rstar-${i}`), onClick: () => { setAsking(null); setNaming(naming && naming.i === i ? null : { i, name: suggestName(r.sel) }); } }, "\u2606");
+      return row(`r${i}-${r.at}`, `gate-recent-${i}`, star, name, `${describeSetup(r.sel)} · ${whenLabel(r.at)}`, () => use(r.sel, name),
+        naming && naming.i === i ? h("div", { className: "rg-mem-sub", "data-testid": "gate-keep" },
+          h("label", { className: "rg-note", htmlFor: "rg-keep-name" }, "Keep it as"),
+          h("div", { className: "rg-mem-line" },
+            h("input", { id: "rg-keep-name", ref: nameRef, className: "rg-input", type: "text", maxLength: NAME_MAX, value: naming.name, autoComplete: "off", spellCheck: false, enterKeyHint: "done", "data-testid": "gate-keep-name",
+              onChange: (e) => setNaming({ i, name: e.target.value }), onKeyDown: (e) => { if (e.key === "Enter") { e.preventDefault(); keep(); } } }),
+            h("button", { type: "button", className: "rg-small", "data-testid": "gate-keep-cancel", "data-stroke": "0", onClick: () => setNaming(null) }, "Cancel"),
+            h("button", { type: "button", className: "rg-small rg-go", "data-testid": "gate-keep-save", "data-stroke": "2", onClick: keep }, "Keep"))) : null);
+    }),
+    h("span", { className: "rg-note" }, "Your last five games' rules. \u2606 keeps one for good, with a name.")) : null;
+  return h(React.Fragment, null,
+    said && h("p", { className: "rg-mem-said", role: "status", "data-testid": "gate-remembered-said" }, h(Their, { text: said })),
+    saved, recents);
+}
+
 /* ------------------------------------------------------------ the sheet */
 
 function NovaSheet({ api, initial, onBack, onPlay, world, pieceLook }) {
@@ -899,7 +995,7 @@ function NovaSheet({ api, initial, onBack, onPlay, world, pieceLook }) {
         h("button", { type: "button", className: "rg-icon", "aria-label": "Back", "data-testid": "gate-sheet-back", onClick: onBack }, ICON_BACK),
         h("h2", null, "Cabeza Nova"),
         h("span", null)),
-      h("div", { className: "rg-body" }, allRules, opponent, pieces, rules, board),
+      h("div", { className: "rg-body" }, h(Remembered, { onUse: (s) => setSel(normalizeSelections(s)) }), allRules, opponent, pieces, rules, board),
       h("div", { className: "rg-foot" },
         // (Why Play is off, by Play: a tap brings the pop-up.)
         !fits && h("button", { type: "button", className: "rg-fit-line", "data-testid": "gate-fit-line", onClick: showFit }, "Too many pieces for this board", " \u203a"),

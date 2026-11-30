@@ -36,6 +36,7 @@ import { createElement } from "../../chassis/i18n-jsx/jsx-runtime.js";
 import { t as inWords } from "../../chassis/i18n.js";
 import { sideNamesFor } from "../side-names.js";
 import { isoPictures, isoPicturesCached } from "../reality-gate.js";
+import { savePreset, presetOf, suggestName, withName, NAME_MAX } from "../presets.js";
 
 const h = createElement;
 
@@ -73,10 +74,71 @@ const BIG_SCREEN = "(min-width: 900px) and (min-aspect-ratio: 1501/1000)";
 // chassis listens; chassis/RulesCards.jsx).
 const openRules = (tab, focus = null) => window.dispatchEvent(new CustomEvent("el-cabeza:open-rules", { detail: { tab, focus } }));
 
+// A line with the player's own name for some rules in it, as they wrote
+// it (a component's words aren't looked up again: chassis/i18n-jsx).
+const Their = ({ text }) => text;
+
+/* Save as preset, under Change rules (user, of a game's rules: "when I'm
+   in the game, there's no way to save this for the future"; of the
+   options, A, here the Lab's Rules line as the corner menu's card is
+   elsewhere; themes/presets.js): a link; tapped, the name filled in to
+   keep or change, Cancel and Save; saved, said so. Rules already kept say
+   so instead. setupNow(): the game's rules as choices (the chassis's). */
+function LabSave({ setupNow, open }) {
+  const [mode, setMode] = React.useState("link"); // "link" | "form" | "done"
+  const [name, setName] = React.useState("");
+  const [saved, setSaved] = React.useState(null); // { name, replaced, before }
+  const [failed, setFailed] = React.useState(false);
+  const inputRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) { setMode("link"); return; }
+    let have = null;
+    try { have = presetOf(setupNow()); } catch (e) { /* none */ }
+    setSaved(have ? { name: have.name, before: true } : null);
+  }, [open]);
+  React.useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (mode !== "form" || !input) return;
+    try {
+      // (Into view in the list as it takes the cursor.)
+      input.focus();
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (coarse) { const n = input.value.length; input.setSelectionRange(n, n); } else input.select();
+    } catch (e) { /* as it is */ }
+  }, [mode]);
+  const stop = (e) => e.stopPropagation();
+  const save = () => {
+    let done = null;
+    try { done = savePreset(name, setupNow()); } catch (e) { done = null; }
+    if (!done) { setFailed(true); return; }
+    setSaved({ name: done.entry.name, replaced: done.replaced });
+    setMode("done");
+  };
+  if (mode === "form") {
+    return h("div", { className: "lab-save", "data-testid": "lab-save-form", onClick: stop },
+      h("span", { className: "lab-label" }, "Save as preset"),
+      h("input", { ref: inputRef, className: "lab-save-name", type: "text", maxLength: NAME_MAX, value: name, "aria-label": "Preset name", autoComplete: "off", spellCheck: false, enterKeyHint: "done", "data-testid": "lab-save-name",
+        onChange: (e) => { setName(e.target.value); setFailed(false); }, onKeyDown: (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") setMode("link"); } }),
+      h("span", { className: "lab-save-note" }, failed ? "Couldn't save — this browser is blocking storage." : "These rules, pieces and board, kept on this device. They'll be in Saved presets when you next set up a game."),
+      h("span", { className: "lab-save-btns" },
+        h("button", { type: "button", className: "lab-save-cancel", "data-testid": "lab-save-cancel", onClick: (e) => { stop(e); setMode("link"); } }, "Cancel"),
+        h("button", { type: "button", className: "lab-save-go", "data-testid": "lab-save-go", onClick: (e) => { stop(e); save(); } }, "Save")));
+  }
+  if (saved && (mode === "done" || saved.before)) {
+    return h("div", { className: "lab-save", role: "status", "data-testid": mode === "done" ? "lab-saved" : "lab-saved-as", onClick: stop },
+      h("span", { className: "lab-save-said" }, mode === "done" ? "\u2713 " : "\u2605 ", h(Their, { text: withName(mode === "done" ? (saved.replaced ? "Replaced “{name}”." : "Saved “{name}”.") : "Saved as “{name}”", saved.name) })),
+      mode === "done" ? h("span", { className: "lab-save-note" }, "It's in Saved presets when you next set up a game.") : null);
+  }
+  return h("button", { type: "button", className: "lab-rules-change lab-save-link", "data-testid": "lab-save-preset",
+    onClick: (e) => { stop(e); let n = ""; try { n = suggestName(setupNow()); } catch (err) { /* theirs to name */ } setName(n); setFailed(false); setMode("form"); } }, "Save as preset", " \u203a");
+}
+
 // change: Change rules (the chassis's, where the rules can be chosen), or null.
+// setupNow: the game's rules as choices, where they may be kept as a
+// preset (Save as preset, under it), or null.
 // spec, look: the direction and its own pieces (buildPieceVisual), for the
 // pieces' pictures.
-function LabRules({ rules, open, change = null, spec = null, look = null }) {
+function LabRules({ rules, open, change = null, setupNow = null, spec = null, look = null }) {
   const ref = React.useRef(null);
   const listRef = React.useRef(null);
   const pcsRef = React.useRef(null);
@@ -204,7 +266,9 @@ function LabRules({ rules, open, change = null, spec = null, look = null }) {
       // toggling between standard game and Cabeza Nova rules?"; "Go with
       // A + B": Change rules at the foot of the Rules card, here the
       // Lab's Rules line.)
-      change ? h("button", { type: "button", className: "lab-rules-change", "data-testid": "lab-rules-change", onClick: (e) => { e.stopPropagation(); change(); } }, "Change rules", " \u203a") : null));
+      change ? h("button", { type: "button", className: "lab-rules-change", "data-testid": "lab-rules-change", onClick: (e) => { e.stopPropagation(); change(); } }, "Change rules", " \u203a") : null,
+      // (Not the standard game: there's Standard Cabeza for that.)
+      setupNow && !rules.standard ? h(LabSave, { setupNow, open }) : null));
 }
 
 export function LabHud({ spec, x, look = null }) {
@@ -390,7 +454,7 @@ export function LabHud({ spec, x, look = null }) {
     // The rules, then the moves beneath them (user: "the rules should be on
     // top and the movement listing beneath. This should be consistent
     // across all similar menu types"; they came after the moves).
-    compact && game.rules ? h(LabRules, { rules: game.rules, open, change: x.changeRules || null, spec, look }) : null,
+    compact && game.rules ? h(LabRules, { rules: game.rules, open, change: x.changeRules || null, setupNow: x.setupNow || null, spec, look }) : null,
     recent.length
       ? h("ol", { className: "lab-log", "aria-label": "Recent moves" }, recent.map((e) => h("li", { key: e.n },
         h("span", { className: "n" }, pad2(e.n)),

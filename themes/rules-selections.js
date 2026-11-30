@@ -206,7 +206,8 @@ export function normalizeSelections(sel) {
 }
 
 // What actually changes the game: settings of a feature that's off don't.
-function effective(sel) {
+// (Presets compare games by it: themes/presets.js.)
+export function effective(sel) {
   const e = cloneSelections(sel);
   if (!e.laws.shoving) e.shove = { ...DEFAULT_SHOVE };
   if (!e.missing) { e.missingCount = 1; e.missingSpots = []; }
@@ -662,6 +663,10 @@ export function beginCustomGame(sel, x, reopen, opts = {}) {
       t.reapplySingularitySetup = () => applySelections(snapshot, x, opts);
       t.reconfigureSingularitySetup = () => reopen && reopen(snapshot);
     }
+    // The choices the game began with, for keeping as a preset (the
+    // chassis's setupNow; themes/presets.js setupOfGame checks them
+    // against the board).
+    t.customSetup = snapshot;
   }
   x.triggerBeginGame && x.triggerBeginGame();
 }

@@ -494,6 +494,10 @@ export const outlineYOffset = 0;
 // rules cards tell the classic game (Anomaly only shuffles the five) until
 // then.
 export const lockExtrasUntilSingularity = true;
+// The sphere's Saved presets are every world's (themes/presets.js): a
+// game's rules may be kept as one from its corner card and its end, as
+// where the two buttons are (the chassis's presetsHere).
+export const savesPresets = true;
 
 /* Modal chrome — see themes/standard.js's modalBackdrop/modalSurface
    for why these are dedicated tokens rather than derived from

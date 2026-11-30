@@ -155,3 +155,82 @@ and the light 1 px ring of `.cm-pc.changed .c`). The other looks' keys
 already match their marks (the den's ●, Futuris's Δ, the store's and
 Noir's *, Lluvia's pink, Plano's revision triangle, Luna's outlined
 square, the City's yellow, Parrish's gold).
+
+## Presets: a game's rules kept for another day (2026-11-30)
+
+User: "let's just say we have a configuration and we end up finding that
+we like it and we want to save it as a preset or whatever. I mean, I know
+there's a way, like when you first set up the board, that you can save
+it, but we need to be able to loop back or reconnect with that same sort
+of concept or part of the menu. ... I set up just a regular Cabeza game,
+perfectly regular standard rules, except I switched up to Flacco for 1x3.
+I like it, but when I'm in the game, there's no way to save this for the
+future. So what options do we have here?" Of five options (A the corner
+card, B the dock, C the end of a game, D the setup remembering, E a
+share link), "mock ups of A, C, & D.", then "Do A, C, and D. But isn't
+there already a D? For some of them, at least?" Yes, in part: every
+world's Cabeza Nova sheet came up with the last setup played
+(KEEP_KEY "el-cabeza:nova-setup"), Futuris's sphere had named Saved
+presets (its CONFIGURATIONS), and a finished game's RETAIN kept its rules
+for the next. New: keeping them from a game, a list of recent games, and
+one list in every world.
+
+- themes/presets.js (React-free; tests/presets.smoke.mjs). Saved presets:
+  `el-cabeza:configurations`, the sphere's own key, so its list and every
+  world's are one; each entry `{ id, name, savedAt, sel, selections }`,
+  `sel` in rules-selections.js's shape and `selections` in the sphere's
+  (fromSphere/toSphere, lossless both ways; an entry the sphere kept
+  before has only `selections`, read through fromSphere). A name already
+  kept (any case) is replaced. Recent: `el-cabeza:recent-setups`, the
+  last five (RECENT_MAX), newest first, the same rules once (rulesKey:
+  what changes the game, squares rolled at random left out). readyToUse
+  rolls a preset's random squares again; hand-placed ones stay.
+- The game being played, as choices (setupOfGame): the choices it began
+  with, three.current.customSetup (set by beginCustomGame and by the
+  sphere's finalizeSingularityBegin, fromSphere), while
+  singularityGameActive and they're still the game on the board (the same
+  engine laws, size, piece counts, numbers of cut-out pairs and hole
+  sets), so a shuffled start or squares to be rolled at random stay so;
+  else read off the board (selectionOfGame: ACTIVE_LAWS, each kind the
+  most either side had at the first turn, the squares just where they
+  are, as placed by hand). The chassis's setupNow (ElCabeza3D.jsx).
+- Names filled in (suggestName): "Standard Cabeza"; "Standard · 1×3 Block
+  for Flaco" (no laws but Punto; one kind swapped for another); two laws
+  named and "+n" more, or "All rules"; three or more piece changes as the
+  count a side; the board's size, missing squares, singularities, a
+  shuffled or half start; 40 characters at most. The line under one
+  (describeSetup) is the corner tab's sum: "1 law · 5 pieces · 10 × 10".
+  A name the player wrote is never looked up in the language tables
+  (withName; a component of its own, data-said in the card's HTML).
+- A, the corner card: Save as preset ›, under Change rules
+  (corner-menu.js saveBlock, CornerMenu.jsx): tapped, a field with the
+  name chosen whole (a mouse) or the cursor at its end (a finger), the
+  look's heading (capitals where its headings are), Cancel and Save, Enter
+  saves, Escape puts the field away (not the card); saved, "✓ Saved
+  “…”." and where to find it; opened again, "★ Saved as “…”". The card's
+  markup is held still while the field is open (frozenRef), so a picture
+  arriving doesn't remake the field under the fingers. The Lab's Rules
+  line has the same (themes/lab/hud.js LabSave, css.js .lab-save).
+- C, the end-of-game card: "This game: …" and ☆ Keep these rules
+  (chassis/KeepRules.jsx, in the placard's COLORS and its outlined
+  buttons): a name to keep or change, Cancel and Save (or Enter); "★ Kept
+  as “…”"; rules already kept say so instead.
+- D, Cabeza Nova's sheet (reality-gate.js Remembered, first in the sheet):
+  Saved presets (★, the name, its line, Use) and Recent (☆ or ★, the name
+  filled in or its kept name, its line and the day, Use), with "Your last
+  five games' rules. ☆ keeps one for good, with a name." Use puts its
+  choices in the sheet (to play as they are or change), said so. A recent
+  one's ☆: "Keep it as" a name, Keep. A saved one's ★: let it go, asked
+  first ("Keep it" / "Let it go"). Updates as the list changes anywhere
+  (onPresetsChange).
+- Where: presetsHere in the chassis: where the rules can be chosen (the
+  two buttons' worlds) and Futuris (theme.savesPresets: its sphere's Saved
+  presets are these); not a replay or a game online. Not on the standard
+  game (Standard Cabeza is there for it). Each game noted in Recent as it
+  begins (false to true of gameArmed; a game carried over isn't noted
+  again). The sphere's CONFIGURATIONS panel reads and writes the same
+  list (futuris-singularity.js: readPresets, savePreset with its own
+  shape, removePreset; the name filled in is suggestName's).
+- tests/e2e-presets.mjs: A and D in Cromo (the user's own game), C in
+  Noir, the Lab, Futuris keeping the sphere's shape, nothing on the
+  classic game, A on a foldable by touch.

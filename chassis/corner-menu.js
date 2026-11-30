@@ -18,6 +18,7 @@ import { ACTIVE_LAWS, BOARD_ROWS, BOARD_COLS } from "../engine/constants.js";
 import { PIECE_OPTIONS } from "../themes/rules-selections.js";
 import { shoveFromLaws, shoveChosen } from "./shove-settings.js";
 import { t } from "./i18n.js";
+import { withName } from "../themes/presets.js";
 
 /* ------------------------------------------------------------ the data */
 
@@ -82,9 +83,41 @@ const sums = {
   short: (r) => (r.standard ? t("Standard · {board}", { board: `${r.board.cols}×${r.board.rows}` }) : `${r.laws.length ? plural(r.laws.length, "law") : t("No laws")} · ${r.board.cols}×${r.board.rows}`),
 };
 
+/* Save as preset (themes/presets.js; user, of a game's rules: "when I'm
+   in the game, there's no way to save this for the future"; of the
+   options, A): under Change rules, a link; tapped, the name filled in for
+   them to keep or change, with Cancel and Save; saved, said so, and where
+   to find it. Rules already kept say so instead of the link. Each look's
+   own type: its headings for the heading, its law names' face for the
+   field and the words, its links for the buttons (CornerMenu.jsx keeps
+   the state). save: { mode: "link" | "form" | "done", name, saved,
+   replaced, failed } (the names already the player's), or null. */
+function saveBlock(save, shout = false) {
+  if (!save) return "";
+  // (A line with the player's own name for it in it: as they wrote it,
+  // left be by the page's lookup, data-said.)
+  const words = (s, said = false) => `<span class="cm-name"${said ? " data-said" : ""}>${esc(s)}</span>`;
+  if (save.mode === "form") {
+    // (Its heading in capitals where the look's are: "LAWS", "BOARD".)
+    const head = shout ? t("Save as preset").toUpperCase() : t("Save as preset");
+    return `<section class="cm-sec cm-save" data-testid="corner-menu-save-form"><h4>${esc(head)}</h4>`
+      + `<input class="cm-name cm-save-name" type="text" maxlength="40" value="${esc(save.name || "")}" aria-label="${esc(t("Preset name"))}" enterkeyhint="done" autocomplete="off" spellcheck="false" data-testid="corner-menu-save-name">`
+      + `<p class="cm-save-note${save.failed ? " bad" : ""}">${words(save.failed ? t("Couldn't save — this browser is blocking storage.") : t("These rules, pieces and board, kept on this device. They'll be in Saved presets when you next set up a game."))}</p>`
+      + `<div class="cm-save-btns"><button type="button" class="go cm-extra cm-save-cancel" data-cm="save-cancel" data-testid="corner-menu-save-cancel">${esc(t("Cancel"))}</button>`
+      + `<button type="button" class="go cm-extra cm-save-go" data-cm="save-go" data-testid="corner-menu-save-go">${esc(t("Save"))}</button></div></section>`;
+  }
+  if (save.mode === "done") {
+    return `<section class="cm-sec cm-save cm-save-done" role="status" data-testid="corner-menu-saved">`
+      + `<p>${words(`\u2713 ${withName(save.replaced ? "Replaced “{name}”." : "Saved “{name}”.", save.saved)}`, true)}</p>`
+      + `<p class="cm-save-note">${words(t("It's in Saved presets when you next set up a game."))}</p></section>`;
+  }
+  if (save.saved) return `<p class="cm-saved-as" data-testid="corner-menu-saved-as">${words(`\u2605 ${withName("Saved as “{name}”", save.saved)}`, true)}</p>`;
+  return `<button type="button" class="go cm-extra cm-save-link" data-cm="save" data-testid="corner-menu-save-preset">${esc(t("Save as preset"))} \u203a</button>`;
+}
+
 // The card's insides, the same everywhere (each look's own labels and marks).
 // pics: each kind's picture ({ type: { url, w, h } }), or null.
-function card(r, L, extra, change, pics = null) {
+function card(r, L, extra, change, pics = null, save = null) {
   const laws = r.laws.length
     ? r.laws.map((l) => `<li class="cm-law"><button type="button" class="cm-name" data-cm="law" data-law="${esc(l.key)}" data-testid="corner-menu-law-${esc(l.key)}">${esc(l.name)}</button>${(l.sets || []).map(([k, v]) => `<span class="cm-set"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></span>`).join("")}</li>`).join("")
     : `<li class="cm-law cm-none"><span class="cm-name">${esc(L.noLaws || "None: the standard rules")}</span></li>`;
@@ -112,7 +145,7 @@ function card(r, L, extra, change, pics = null) {
     ${opp}<section class="cm-sec cm-laws"><h4>${L.laws(r)}</h4><ul>${laws}</ul></section>
     <section class="cm-sec cm-pieces"><h4>${L.pieces(r)}</h4><ul data-testid="corner-menu-pieces" data-pictures="${pics ? "true" : "false"}">${pieces}</ul>${L.piecesExtra ? L.piecesExtra(r) : ""}</section>
     <section class="cm-sec cm-board"><h4>${L.board(r)}</h4><ul>${board}</ul>${L.boardExtra ? L.boardExtra(r) : ""}</section>
-    ${go}${swap}${L.foot(r)}`;
+    ${go}${swap}${saveBlock(save, !/[a-z]/.test(String(L.laws(r)).replace(/<[^>]*>/g, "")))}${L.foot(r)}`;
 }
 const rulesLink = (label) => `<button type="button" class="go" data-cm="rules" data-testid="corner-menu-rules">${label}</button>`;
 
@@ -175,7 +208,27 @@ const BASE = `
   .cm .cm-extra { display: block; margin-top: 10px; text-decoration: underline; }
   /* Change rules on a touch screen: the look's small link (11 px in Luna's)
      with a finger's room round it, unseen, nothing moved. */
-  @media (pointer: coarse) { .cm .cm-change { position: relative; } .cm .cm-change::after { content: ""; position: absolute; inset: -8px -6px; } }
+  @media (pointer: coarse) { .cm .cm-change, .cm .cm-save-link { position: relative; } .cm .cm-change::after, .cm .cm-save-link::after { content: ""; position: absolute; inset: -8px -6px; } }
+  /* Save as preset (saveBlock): the look's heading, its law names' face
+     for the field and the words (smaller and quieter for a note), its
+     links for Cancel and Save, Save boxed. */
+  .cm :where(input.cm-save-name) { font: inherit; }
+  .cm .cm-save { margin-top: 12px; }
+  .cm .cm-save h4 { margin-top: 0; }
+  .cm input.cm-save-name { display: block; width: 100%; margin: 4px 0 0; padding: 8px 10px; color: inherit; background: color-mix(in srgb, currentColor 7%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 50%, transparent); border-radius: 3px; outline: none; text-transform: none; letter-spacing: normal; user-select: text; -webkit-user-select: text; }
+  .cm input.cm-save-name:focus { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+  .cm .cm-save p { margin: 0; }
+  .cm .cm-save .cm-name::before { content: none; }
+  .cm .cm-save-note { margin-top: 8px !important; }
+  .cm .cm-save-note .cm-name, .cm .cm-saved-as .cm-name { font-size: 12.5px; line-height: 1.4; text-transform: none; letter-spacing: normal; opacity: 0.82; }
+  .cm .cm-save-note.bad .cm-name { opacity: 1; font-weight: 700; }
+  .cm .cm-save-done .cm-name { text-transform: none; letter-spacing: normal; }
+  .cm .cm-save-btns { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 12px; }
+  .cm .cm-save-btns .cm-extra { display: inline-block; margin: 0; text-decoration: none; }
+  .cm .cm-save-btns .cm-save-cancel { opacity: 0.75; padding: 8px 2px; }
+  .cm .cm-save-btns .cm-save-go { padding: 8px 14px; border: 1px solid currentColor; border-radius: 3px; }
+  .cm .cm-saved-as { margin: 10px 0 0; }
   /* The den's lights down (focus mode): it dims with the room until it's opened. */
   html.ec-lights-down .cm:not([data-open="true"]):not([data-raised="true"]) { opacity: 0.3; }
   @media (hover: hover) { html.ec-lights-down .cm:not([data-open="true"]):hover { opacity: 0.9; } }
@@ -604,11 +657,12 @@ const PARRISH_TITLE = { "parrish-orinoco": "TÁ MUID BEO", "parrish-watermark": 
 
 /* A look's tab and card (markup), and its CSS. `extra`: a further action
    on the card, { label } (the store's "Purchase and bring home").
-   `change`: Change rules on it (true where the rules can be chosen). */
-export function cornerMenuParts(look, r, extra = null, change = false, pics = null) {
+   `change`: Change rules on it (true where the rules can be chosen).
+   `save`: Save as preset's state (saveBlock), or null. */
+export function cornerMenuParts(look, r, extra = null, change = false, pics = null, save = null) {
   const L0 = LOOKS[look] || LOOKS.den;
   const L = typeof L0.L.head === "function" ? { ...L0.L, head: L0.L.head(PARRISH_TITLE[look] || "") } : L0.L;
-  return { tab: L0.tab(r), card: card(r, L, extra, change, pics), css: BASE + L0.css, fonts: L0.fonts };
+  return { tab: L0.tab(r), card: card(r, L, extra, change, pics, save), css: BASE + L0.css, fonts: L0.fonts };
 }
 /* Whose pieces the pictures show: the side that stands out on the look's
    card (its pieces the light one on a dark card, the dark on a light). */

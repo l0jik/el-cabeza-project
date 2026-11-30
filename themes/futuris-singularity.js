@@ -52,6 +52,8 @@ import { guideToPivots } from "./pivot-guide.js";
 import { FitAlert } from "./fit-alert.js";
 import { shoveNow, allLawsOn, setAllLaws, HOLE_SETS_TEXT, HOLE_ANY_EXIT, BIG_ARMY, BIG_ARMY_NOTE, MAX_OF_A_KIND, HALF_START, startDepthFor, halfDepth, bandOf } from "./rules-selections.js";
 import { packHomeBand } from "../engine/anomaly.js";
+// (The Saved presets are every world's, kept in this shape and the sphere's.)
+import { readPresets, savePreset, removePreset, fromSphere, toSphere, suggestName } from "./presets.js";
 import { SHOVE_SETTINGS, DEFAULT_SHOVE, shoveOf, shoveLaws, shoveSummary } from "../chassis/shove-settings.js";
 import { sideNamesFor, sideLabel, sideDotStyle } from "./side-names.js";
 
@@ -1036,20 +1038,10 @@ function buildSphereTextTexture(markLabelsDirty) {
    A configuration is a named snapshot of the sphere's rule selections
    (LAWS, MATTER, TOPOLOGY, and hand-placed Black Hole / Missing Square
    spots) — NOT the opponent, which is remembered separately by the
-   chassis. Stored in this browser's localStorage; every access is guarded
-   so blocked storage just means "no saved configurations." */
-const CONFIGS_KEY = "el-cabeza:configurations";
-function loadConfigurations() {
-  try {
-    const list = JSON.parse(window.localStorage.getItem(CONFIGS_KEY) || "[]");
-    return Array.isArray(list)
-      ? list.filter((c) => c && typeof c.name === "string" && c.selections && typeof c.selections === "object")
-      : [];
-  } catch (e) { return []; }
-}
-function saveConfigurations(list) {
-  try { window.localStorage.setItem(CONFIGS_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
-}
+   chassis. Every world's Saved presets, kept on this device by
+   themes/presets.js (readPresets, savePreset, removePreset; the sphere's
+   own shape kept with each, as `selections`); blocked storage just means
+   "no saved configurations." */
 // Merge a saved selections object onto today's defaults, key by key, so a
 // configuration saved before a newer option existed still loads cleanly
 // (the new option just takes its default) and unknown keys are dropped.
@@ -1620,7 +1612,7 @@ function updateSphereVisuals(t, dt) {
     drawRootLabels(s.sphere.text.canvas, s.sphere.text.ctx, s.selections, s.rootLabels);
     s.sphere.text.texture.needsUpdate = true;
     const cl = s.sphere.configLabel;
-    drawConfigLabel(cl.ctx, cl.canvas, loadConfigurations().length);
+    drawConfigLabel(cl.ctx, cl.canvas, readPresets().length);
     cl.texture.needsUpdate = true;
     s.labelsDirty = false;
   }
@@ -3140,8 +3132,13 @@ function renderPairedSquarePicker(t, kind) {
 function renderConfigurationsBody(t) {
   const s = t.singularity;
   const h = createElement;
-  const configs = loadConfigurations();
-  const suggested = say("Configuration {n}", { n: configs.length + 1 });
+  // Every world's Saved presets (themes/presets.js: this list, the corner
+  // card's Save as preset, the end-of-game card's Keep these rules and
+  // Cabeza Nova's sheet keep and show the same ones), newest first. One
+  // kept here keeps the sphere's own shape of it as well.
+  const configs = readPresets();
+  const sphereSel = (c) => (c.raw && c.raw.selections && typeof c.raw.selections === "object" ? c.raw.selections : toSphere(c.sel));
+  const suggested = suggestName(fromSphere(s.selections));
   const mono = { fontFamily: "'IBM Plex Mono', monospace" };
   const btn = (extra) => ({
     ...mono, fontSize: 10.5, letterSpacing: "0.06em", textTransform: "uppercase",
@@ -3155,19 +3152,16 @@ function renderConfigurationsBody(t) {
   const save = () => {
     const input = document.getElementById("ec-config-name");
     const name = ((input && input.value) || "").trim().slice(0, 40) || suggested;
-    const entry = { id: `c${Date.now().toString(36)}`, name, savedAt: Date.now(), selections: JSON.parse(JSON.stringify(s.selections)) };
-    const list = loadConfigurations();
-    const idx = list.findIndex((c) => c.name.toLowerCase() === name.toLowerCase());
-    const replaced = idx >= 0;
-    if (replaced) list[idx] = { ...entry, id: list[idx].id || entry.id }; else list.push(entry);
-    if (!saveConfigurations(list)) { notice("Couldn't save — this browser is blocking storage."); return; }
+    const done = savePreset(name, fromSphere(s.selections), { sphere: s.selections });
+    if (!done) { notice("Couldn't save — this browser is blocking storage."); return; }
+    const replaced = done.replaced;
     if (input) input.value = "";
     if (s.audio && s.audio.playSelect) s.audio.playSelect();
     s.labelsDirty = true;
     notice(say(replaced ? "Replaced “{name}”." : "Saved “{name}”.", { name }));
   };
   const load = (c) => {
-    s.selections = normalizeSelections(JSON.parse(JSON.stringify(c.selections)));
+    s.selections = normalizeSelections(JSON.parse(JSON.stringify(sphereSel(c))));
     s.loadedConfigName = c.name;
     s.configNotice = null;
     s.configPendingDelete = null;
@@ -3179,8 +3173,7 @@ function renderConfigurationsBody(t) {
     s.bump();
   };
   const remove = (c) => {
-    const list = loadConfigurations().filter((x) => (x.id || x.name) !== (c.id || c.name));
-    saveConfigurations(list);
+    removePreset(c.id);
     s.configPendingDelete = null;
     s.labelsDirty = true;
     notice(say("Deleted “{name}”.", { name: c.name }));
@@ -3212,7 +3205,7 @@ function renderConfigurationsBody(t) {
     h(
       "div",
       { style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 11, color: "rgba(207,216,220,0.68)", lineHeight: 1.45 } },
-      "Saves the current LAWS, MATTER and TOPOLOGY choices (not the opponent) in this browser. Saving under an existing name replaces it."
+      "Saves the current LAWS, MATTER and TOPOLOGY choices (not the opponent) in this browser. Saving under an existing name replaces it. Your presets are the same in every reality."
     ),
     s.configNotice
       ? h("div", { "data-testid": "config-notice", style: { ...mono, fontSize: 10.5, color: "#8ef3ff", textAlign: "center" } }, s.configNotice)
@@ -3233,7 +3226,7 @@ function renderConfigurationsBody(t) {
                 style: { border: "1px solid rgba(102,217,255,0.22)", borderRadius: 4, background: "rgba(102,217,255,0.05)", padding: "9px 11px" },
               },
               h("div", { style: { fontFamily: "'Chakra Petch', sans-serif", fontWeight: 700, fontSize: 13, letterSpacing: "0.06em", color: "#dffaff" } }, c.name),
-              h("div", { style: { ...mono, fontSize: 10, color: "rgba(207,216,220,0.68)", margin: "4px 0 8px", lineHeight: 1.5 } }, describeSelections(normalizeSelections(c.selections))),
+              h("div", { style: { ...mono, fontSize: 10, color: "rgba(207,216,220,0.68)", margin: "4px 0 8px", lineHeight: 1.5 } }, describeSelections(normalizeSelections(sphereSel(c)))),
               confirming
                 ? h(
                     "div",
@@ -4610,6 +4603,9 @@ export function useSingularityPhase({
       // immediately before this, so the sphere opens over a clean board
       // rather than the just-finished one.
       t.reconfigureSingularitySetup = () => enterSphereDirect(sel);
+      // The choices the game began with, for keeping as a preset (the
+      // chassis's setupNow; themes/presets.js).
+      t.customSetup = fromSphere(sel);
     }
     if (triggerBeginGame) triggerBeginGame();
     exitSingularity();

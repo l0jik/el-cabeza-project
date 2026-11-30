@@ -45,6 +45,7 @@ import MobileShell, { SIDE_MAX_H as SHELL_SIDE_MAX_H } from "./MobileShell.jsx";
 import VolumeFader from "./VolumeFader.jsx";
 import NowPlaying from "./NowPlaying.jsx";
 import CornerMenu from "./CornerMenu.jsx";
+import KeepRules from "./KeepRules.jsx";
 import { useIdleFade, IDLE_UI_CSS } from "./idle-fade.js";
 import { gameRules } from "./corner-menu.js";
 import { RealityGate, storyOver, rulesOpen, gateStage, GATE_EVENT, openRealityGate, lookParts } from "../themes/reality-gate.js";
@@ -52,6 +53,7 @@ import { modelViews, FUTURIS_SHOWCASE } from "../themes/piece-showcase.js";
 import { saveLastWorld } from "../themes/realities.js";
 import { sideNamesOf, sideLabel, SIDE_NAMES as WORLD_SIDE_NAMES, DEFAULT_SIDE_NAMES } from "../themes/side-names.js";
 import { RULE_LAWS, HOLES_LAW } from "../themes/rules-selections.js";
+import { setupOfGame, noteRecent } from "../themes/presets.js";
 import { gameRecord, encodeReplay, checkReplay, readPastedLog, VANILLA_LAWS } from "../engine/replay.js";
 import { quality, createGovernor } from "./device-fit.js";
 import { createShadowWatch } from "./shadow-watch.js";
@@ -3659,7 +3661,34 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   // first turn's snapshot, so a piece taken doesn't change the count), the
   // board. Read fresh each render: the laws and the board's size are the
   // engine's, set as a game begins.
-  const rulesNow = gameRules(turnHistory.length && turnHistory[0].pieces ? turnHistory[0].pieces : pieces, missingSquares, blackHoles);
+  const startPieces = turnHistory.length && turnHistory[0].pieces ? turnHistory[0].pieces : pieces;
+  const rulesNow = gameRules(startPieces, missingSquares, blackHoles);
+  /* The game's rules as choices, to keep as a preset (themes/presets.js;
+     user: "we have a configuration and we end up finding that we like it
+     and we want to save it as a preset"): the choices it began with,
+     while they're the game on the board, else read off the board. Asked
+     for when wanted (the corner card's Save as preset, the end-of-game
+     card's Keep these rules, the Lab's Rules line), not every render. */
+  const setupNowRef = useRef(null);
+  setupNowRef.current = () => {
+    const t = three.current;
+    return setupOfGame({ laws: ACTIVE_LAWS, pieces: startPieces, missing: missingSquares, holes: blackHoles, rows: BOARD_ROWS, cols: BOARD_COLS }, t && t.singularityGameActive ? t.customSetup : null);
+  };
+  const setupNow = useCallback(() => setupNowRef.current(), []);
+  // Where they may be kept: where the rules can be chosen (the two
+  // buttons' worlds) and where the sphere keeps them (Futuris's Saved
+  // presets are these: theme.savesPresets); not a replay, or online.
+  const presetsHere = !replay && !online && (rulesChoice || !!theme.savesPresets);
+  // Each game as it begins, its rules first among the recent ones (Cabeza
+  // Nova's sheet lists the last five): not a game carried over from
+  // before (noted when it began), a replay, or one online.
+  const armedBeforeRef = useRef(gameArmed);
+  useEffect(() => {
+    const was = armedBeforeRef.current;
+    armedBeforeRef.current = gameArmed;
+    if (!gameArmed || was || replay || online) return;
+    try { noteRecent(setupNowRef.current()); } catch (e) { /* not kept */ }
+  }, [gameArmed]);
   // (Who you're playing, on the corner menu: the AI at its level, a second
   // player at the same screen, or someone online; nothing in a replay.)
   rulesNow.opponent = replay ? null : aiPlayer ? t("AI · {level}", { level: t(AI_DIFFICULTY[aiDifficulty].label) }) : online ? t("Online") : t("Human");
@@ -3741,6 +3770,10 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     // corner menu's card: where the rules can be chosen, a game being
     // played asked about first (askChangeRules). null elsewhere.
     changeRules: rulesChoice && !replay && !online ? askChangeRules : null,
+    // The game's rules as choices, for a world's own Rules line to keep
+    // as a preset (the Lab's), as the corner menu's card does. null where
+    // presets aren't kept.
+    setupNow: presetsHere ? setupNow : null,
   }) : null;
   /* The first game, walked through (chassis/FirstGameTour.jsx; user: "We
      need to create a first-time player walkthrough tutorial"): offered by
@@ -16556,6 +16589,10 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               New Game
             </button>
           </div>
+          {/* Keep these rules (chassis/KeepRules.jsx; the user's option C
+              of keeping a game's rules as a preset): where they may be
+              kept, a game that isn't the standard one. */}
+          {presetsHere && !rulesNow.standard && <KeepRules setupNow={setupNow} open={showVictoryPlacard} colors={COLORS} />}
         </div>
       </div>
 
@@ -16709,7 +16746,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
       </div>
 
       {theme.renderExtraOverlays && theme.renderExtraOverlays(setupExtras && { ...setupExtras, firstLook })}
-      {cornerMenu && <CornerMenu key={cornerMenu.look} look={cornerMenu.look} rules={rulesNow} extra={cornerMenu.extra || null} audio={audioRef.current} below={cornerBelow} onChangeRules={rulesChoice && !replay && !online ? askChangeRules : null} pieceLook={cornerPieceLook} />}
+      {cornerMenu && <CornerMenu key={cornerMenu.look} look={cornerMenu.look} rules={rulesNow} extra={cornerMenu.extra || null} audio={audioRef.current} below={cornerBelow} onChangeRules={rulesChoice && !replay && !online ? askChangeRules : null} setupNow={presetsHere ? setupNow : null} pieceLook={cornerPieceLook} />}
       {gate && (
         <RealityGate
           key={gate.n}
