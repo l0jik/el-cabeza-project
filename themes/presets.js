@@ -271,18 +271,21 @@ function piecesPart(s) {
   return changes.join(", ");
 }
 /* A name for a set of choices, said the way a player would (filled in
-   for them to keep or change): "Standard Cabeza"; "Standard · 1×3 Block
-   for Flaco"; "Shoving, Split movement · 12 × 12"; "All rules". */
+   for them to keep or change): "El Cabeza"; "El Cabeza · 1×3 Block for
+   Flaco"; "Shoving, Split movement · 12 × 12"; "All rules". (The game
+   named only as El Cabeza or Cabeza Nova, user: "The game name is "El
+   Cabeza" and the new version is "Cabeza Nova". Refer to them both only
+   by these names.") */
 export function suggestName(sel) {
   const s = normalizeSelections(sel);
-  if (isStandardGame(s)) return inWords("Standard Cabeza");
+  if (isStandardGame(s)) return inWords("El Cabeza");
   const lawsOn = RULE_LAWS.filter((l) => s.laws[l.key] && l.key !== "punto" && !(l.key === "threeActions" && s.laws.splitThree));
   const parts = [];
   if (allLawsOn(s)) parts.push(inWords("All rules"));
   else if (lawsOn.length) {
     const named = lawsOn.slice(0, 2).map((l) => tr(LAW_SHORT[l.key] || l.name)).join(", ");
     parts.push(lawsOn.length > 2 ? `${named} +${lawsOn.length - 2}` : named);
-  } else parts.push(inWords("Standard"));
+  } else parts.push(inWords("El Cabeza"));
   const pcs = piecesPart(s);
   if (pcs) parts.push(pcs);
   if (s.rows !== DEFAULT_BOARD_DIM || s.cols !== DEFAULT_BOARD_DIM) parts.push(boardLabel(s));

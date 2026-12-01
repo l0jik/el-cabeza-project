@@ -18,8 +18,8 @@ const LAB = ["swiss", "monolith", "destijl", "brutalist", "newTypography", "corp
 const SHOTS = [
   ["den", dist("el-cabeza-standard.html"), 6500],
   ["futuris", dist("el-cabeza-futuris.html"), 6500],
-  // (The store with its box opened, the demo table, set into a page of
-  // Big Glutts' flyer: bigGlutts below.)
+  // (The store with its box opened, the demo table, El Cabeza on its sign
+  // at the top and Big Glutts' flyer set into its foot: bigGlutts below.)
   ["store", dist("el-cabeza-tienda.html"), 7000, { click: '[data-testid="tienda-open-box"]', after: 5000, hideUi: true, frame: bigGlutts }],
   ["lluvia", dist("el-cabeza-lluvia.html"), 9000],
   ["cromo", dist("el-cabeza-cromo.html"), 6500],
@@ -42,36 +42,41 @@ const SHOTS = [
 ];
 /* The store's card, branded (user: "add some 'Big Glutts' store branding
    on this Theme Switcher card, to give it more of an instant, relatable
-   feel to the shopping experience"): the store's picture set into a page
-   of its flyer (themes/tienda-overlay.js), the four earth-tone stripes
-   down the side and round the top, the store's name where they turn, its
-   red sticker and its department's band. The fonts beside the store's
-   assets (assets/tienda/fonts, SIL Open Font License), so the picture
-   needs nothing from the network. */
+   feel to the shopping experience"), with El Cabeza on it as on every
+   other card (user, of the card with Big Glutts across its top: "Big
+   Glutts should be replaced with El Cabeza, like all other cards on the
+   other realities page. The circled portion shown here, along with it's
+   subtext / tagline can be fit into the image, as well, but having El
+   Cabeza as the card masthead should be kept consistent in the other
+   realities page."): the store's picture across the whole card, as the
+   others are; at its top El Cabeza on the store's own masthead sign (its
+   cream card and double rule, in Bodoni Moda: themes/tienda.js .ec-title);
+   and Big Glutts, its name and its line, on a corner of its flyer
+   (themes/tienda-overlay.js) set into the picture's foot, the four
+   earth-tone stripes along it and its red sticker on it. The fonts beside
+   the store's assets (assets/tienda/fonts) and the app's
+   (assets/fonts/app), SIL Open Font License, so the picture needs nothing
+   from the network. */
 async function bigGlutts(browser, shot) {
   const b64 = (f) => fs.readFileSync(path.join(ROOT, f)).toString("base64");
-  const stripes = "#6B3A1E 0 14px, transparent 14px 16px, #B4451F 16px 30px, transparent 30px 32px, #E07B22 32px 46px, transparent 46px 48px, #E9B23A 48px 62px";
+  const stripes = "#6B3A1E 0 9px, transparent 9px 11px, #B4451F 11px 20px, transparent 20px 22px, #E07B22 22px 31px, transparent 31px 33px, #E9B23A 33px 42px";
   const html = `<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: 'Caprasimo'; src: url(data:font/woff2;base64,${b64("assets/tienda/fonts/caprasimo-latin.woff2")}) format('woff2'); }
 @font-face { font-family: 'Libre Franklin'; font-weight: 100 900; src: url(data:font/woff2;base64,${b64("assets/tienda/fonts/libre-franklin-latin.woff2")}) format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-weight: 400 900; src: url(data:font/woff2;base64,${b64("assets/fonts/app/bodoni-moda-a8b587e5.woff2")}) format('woff2'); }
 html, body { margin: 0; width: 960px; height: 720px; overflow: hidden; }
-.card { position: relative; width: 960px; height: 720px; background: #F2E6CC url(data:image/webp;base64,${b64("assets/tienda/flyer-paper.webp")}) center / cover; }
-.sv { position: absolute; left: 14px; top: 124px; bottom: 0; width: 62px; background: linear-gradient(90deg, ${stripes}); }
-.sc { position: absolute; left: 14px; top: 14px; width: 110px; height: 110px; }
-.sh { position: absolute; left: 124px; right: 0; top: 14px; height: 62px; background: linear-gradient(180deg, ${stripes}); }
-.logo { position: absolute; left: 100px; top: 96px; }
-.logo b { display: block; font: 400 74px/0.95 'Caprasimo', serif; color: #6B3A1E; letter-spacing: 0.01em; text-shadow: 4px 4px 0 #E9B23A; }
-.logo span { display: block; margin-top: 12px; font: 800 19px/1 'Libre Franklin', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #B4451F; }
-.when { position: absolute; right: 30px; top: 104px; padding: 10px 18px 12px; text-align: center; background: #C8281E; color: #FFF6E4; transform: rotate(3deg); box-shadow: 4px 4px 0 #17110c; }
-.when b { display: block; font: italic 900 30px/1 'Libre Franklin', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
-.when span { display: block; margin-top: 6px; font: 700 18px/1.15 'Libre Franklin', sans-serif; }
-.pic { position: absolute; left: 100px; top: 250px; right: 30px; bottom: 30px; border: 3px solid #17110c; background: #2a1d14 url(data:image/png;base64,${shot.toString("base64")}) 50% 0 / cover no-repeat; }
-.band { position: absolute; left: 100px; top: 250px; transform: translateY(-100%); padding: 6px 14px 7px; background: #17110c; color: #FFF6E4; font: italic 900 24px/1 'Libre Franklin', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
-</style><div class="card"><span class="sv"></span>
-<svg class="sc" viewBox="0 0 55 55"><path d="M3.5 55 A51.5 51.5 0 0 1 55 3.5" fill="none" stroke="#6B3A1E" stroke-width="7"/><path d="M11.5 55 A43.5 43.5 0 0 1 55 11.5" fill="none" stroke="#B4451F" stroke-width="7"/><path d="M19.5 55 A35.5 35.5 0 0 1 55 19.5" fill="none" stroke="#E07B22" stroke-width="7"/><path d="M27.5 55 A27.5 27.5 0 0 1 55 27.5" fill="none" stroke="#E9B23A" stroke-width="7"/></svg>
-<span class="sh"></span><div class="logo"><b>Big Glutts</b><span>Your savings headquarters</span></div>
-<div class="when"><b>Free demo!</b><span>Games &amp; Hobby · Aisle 9</span></div>
-<div class="pic"></div><div class="band">Toys &amp; Games</div></div>`;
+.card { position: relative; width: 960px; height: 720px; overflow: hidden; background: #2a1d14 url(data:image/png;base64,${shot.toString("base64")}) 50% 0 / cover no-repeat; }
+.mast { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); white-space: nowrap; padding: 4px 26px 0; font: 700 66px/1.12 'Bodoni Moda', Georgia, serif; letter-spacing: 0.05em; color: #2E2118; background: #efe5cc; border: 2px solid rgba(46,33,24,0.55); box-shadow: 0 0 0 8px #efe5cc, 0 0 0 10px rgba(46,33,24,0.35), 0 12px 28px rgba(20,12,6,0.4); }
+.flyer { position: absolute; left: -10px; bottom: -14px; width: 452px; padding: 58px 0 30px 40px; box-sizing: border-box; transform: rotate(-2deg); transform-origin: 0 100%; background: #F2E6CC url(data:image/webp;base64,${b64("assets/tienda/flyer-paper.webp")}) center / cover; box-shadow: 0 10px 30px rgba(12,7,3,0.55), 0 0 0 1px rgba(46,33,24,0.25); }
+.flyer::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 42px; background: linear-gradient(180deg, ${stripes}); }
+.logo b { display: block; font: 400 58px/0.95 'Caprasimo', serif; color: #6B3A1E; letter-spacing: 0.01em; text-shadow: 3px 3px 0 #E9B23A; }
+.logo span { display: block; margin-top: 10px; font: 800 16px/1 'Libre Franklin', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #B4451F; }
+.when { position: absolute; right: -22px; top: -30px; padding: 8px 15px 10px; text-align: center; background: #C8281E; color: #FFF6E4; transform: rotate(6deg); box-shadow: 4px 4px 0 #17110c; }
+.when b { display: block; font: italic 900 25px/1 'Libre Franklin', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+.when span { display: block; margin-top: 5px; font: 700 15px/1.15 'Libre Franklin', sans-serif; }
+</style><div class="card"><div class="mast">EL CABEZA</div>
+<div class="flyer"><div class="logo"><b>Big Glutts</b><span>Your savings headquarters</span></div>
+<div class="when"><b>Free demo!</b><span>Games &amp; Hobby · Aisle 9</span></div></div></div>`;
   const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
   await page.setContent(html);
   await page.evaluate(() => document.fonts.ready);

@@ -114,7 +114,7 @@ console.log("A: the Lab by its ?nova link, the story not played");
   await p.locator('[data-testid="change-rules-yes"]').click();
   check("Change rules: the two buttons back, the game put away", !!(await poll(async () => (await n(p, '[data-testid="gate-standard"]')) > 0, 5000)) && (await p.locator('[data-testid="reality-gate"]').getAttribute("data-stage")) === "choose" && !(await armed(p)));
   await p.locator('[data-testid="gate-standard"]').click();
-  check("...Standard Cabeza from them begins the classic game", !!(await poll(() => armed(p), 8000)));
+  check("...El Cabeza from them begins the classic game", !!(await poll(() => armed(p), 8000)));
   await p.waitForTimeout(1000);
   check("...the Rules line says so, and still offers Change rules", (await labRules(p)) && /standard/i.test(await p.locator('[data-testid="lab-hud-rules"] .sum').innerText()) && (await n(p, '[data-testid="lab-rules-change"]')) === 1);
 
@@ -208,7 +208,7 @@ console.log("In Spanish, on a phone: the question, and the card by touch");
   await p.touchscreen.tap(link.x + link.width / 2, link.y + link.height + 5);
   await poll(async () => (await n(p, '[data-testid="change-rules-ask"]')) > 0, 3000);
   const ask = await p.locator('[data-testid="change-rules-ask"]').innerText();
-  check(`...¿Cambiar las reglas?, Seguir jugando`, /¿cambiar las reglas\?/i.test(ask) && /seguir jugando/i.test(ask) && /cabeza estándar o cabeza nova/i.test(ask), ask.replace(/\s+/g, " "));
+  check(`...¿Cambiar las reglas?, Seguir jugando`, /¿cambiar las reglas\?/i.test(ask) && /seguir jugando/i.test(ask) && /el cabeza o cabeza nova/i.test(ask), ask.replace(/\s+/g, " "));
   const box = await p.locator('[data-testid="change-rules-ask"]').boundingBox();
   check("...the card on the screen, clear of its edges", !!box && box.x >= 8 && box.x + box.width <= 382 && box.y >= 8 && box.y + box.height <= 836, JSON.stringify(box));
   await shot(p, "phone-es");

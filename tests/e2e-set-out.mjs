@@ -21,7 +21,7 @@
    - Begin: the game, from the set-out, and its record starts there; New
      Game, then Same as last time; Back to the setup.
    Against the computer playing Walnut: you set out Ash's side.
-   The reality gate's Standard Cabeza (a world's own menu): set out first.
+   The reality gate's El Cabeza (a world's own menu): set out first.
    Every world: set out, bench a piece, Begin, no errors.
    A phone (Nova's bar): Start in its setup, the buttons along the bottom.
 
@@ -279,14 +279,14 @@ if (want("computer")) {
 }
 
 if (want("gate")) {
-  console.log("A world's own menu: the reality gate's Standard Cabeza, in Cromo");
+  console.log("A world's own menu: the reality gate's El Cabeza, in Cromo");
   const { ctx, page, errs } = await open("cromo", { seed: { "el-cabeza:start-position": "hand", "el-cabeza:story": JSON.stringify({ owned: true, storeGone: true, ended: true }), "el-cabeza:singularity-seen": "1", "el-cabeza:commercial-aired": "1", "el-cabeza:special-order-noted": "1" } });
   const gate = await poll(async () => (await page.locator('[data-testid="gate-standard"]').count()) > 0, 25000);
   if (gate) {
     await page.waitForTimeout(800);
     await page.locator('[data-testid="gate-standard"]').click();
     const s = await poll(() => so(page), 8000);
-    check("Standard Cabeza, with Manual chosen: set out first", !!s && (await page.evaluate(() => window.__EC_TEST_ARMED__)) !== true);
+    check("El Cabeza, with Manual chosen: set out first", !!s && (await page.evaluate(() => window.__EC_TEST_ARMED__)) !== true);
     await page.waitForTimeout(1500);
     await page.locator('[data-testid="set-out-begin"]').click();
     check("...then Begin: the game", !!(await poll(() => page.evaluate(() => window.__EC_TEST_ARMED__ === true), 6000)));

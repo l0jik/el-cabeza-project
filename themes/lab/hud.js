@@ -267,7 +267,7 @@ function LabRules({ rules, open, change = null, setupNow = null, spec = null, lo
       // A + B": Change rules at the foot of the Rules card, here the
       // Lab's Rules line.)
       change ? h("button", { type: "button", className: "lab-rules-change", "data-testid": "lab-rules-change", onClick: (e) => { e.stopPropagation(); change(); } }, "Change rules", " \u203a") : null,
-      // (Not the standard game: there's Standard Cabeza for that.)
+      // (Not the standard game: there's El Cabeza for that.)
       setupNow && !rules.standard ? h(LabSave, { setupNow, open }) : null));
 }
 

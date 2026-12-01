@@ -5,7 +5,7 @@
    and D"; themes/presets.js).
 
    A: the corner card's Save as preset, under Change rules: the name filled
-      in ("Standard · 1×3 Block for Flaco"), Save, said so; again, "Saved
+      in ("El Cabeza · 1×3 Block for Flaco"), Save, said so; again, "Saved
       as"; Escape in the field puts the field away, not the card. The
       Lab's Rules line the same.
    C: the end-of-game card's Keep these rules: the rules named, a name to
@@ -121,7 +121,7 @@ console.log("A and D: Cromo, the user's own game (a 1×3 Block for the Flaco)");
   check("...right after it", order);
   await p.locator('[data-testid="corner-menu-save-preset"]').click();
   const field = p.locator('[data-testid="corner-menu-save-name"]');
-  check("tapped: a name filled in, \"Standard · 1×3 Block for Flaco\"", !!(await poll(async () => (await field.count()) > 0, 3000)) && (await field.inputValue()) === "Standard · 1×3 Block for Flaco", await field.inputValue().catch(() => ""));
+  check("tapped: a name filled in, \"El Cabeza · 1×3 Block for Flaco\"", !!(await poll(async () => (await field.count()) > 0, 3000)) && (await field.inputValue()) === "El Cabeza · 1×3 Block for Flaco", await field.inputValue().catch(() => ""));
   check("...ready to type (the field has the cursor)", await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-testid") === "corner-menu-save-name"));
   await shot(p, "A-form");
   await p.keyboard.press("Escape");
@@ -129,28 +129,28 @@ console.log("A and D: Cromo, the user's own game (a 1×3 Block for the Flaco)");
   await p.locator('[data-testid="corner-menu-save-preset"]').click();
   await poll(async () => (await field.count()) > 0, 3000);
   await p.locator('[data-testid="corner-menu-save-go"]').click();
-  check("Save: said so", !!(await poll(async () => /Saved “Standard · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="corner-menu-saved"]')), 3000)), await text(p, '[data-testid="corner-menu-card"]'));
+  check("Save: said so", !!(await poll(async () => /Saved “El Cabeza · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="corner-menu-saved"]')), 3000)), await text(p, '[data-testid="corner-menu-card"]'));
   await shot(p, "A-saved");
   const saved = await stored(p, SAVED);
-  check("kept on this device: its rules, and the sphere's shape of them too", saved.length === 1 && saved[0].name === "Standard · 1×3 Block for Flaco" && saved[0].sel.counts.flaco === 0 && saved[0].sel.counts.block1x3 === 1
+  check("kept on this device: its rules, and the sphere's shape of them too", saved.length === 1 && saved[0].name === "El Cabeza · 1×3 Block for Flaco" && saved[0].sel.counts.flaco === 0 && saved[0].sel.counts.block1x3 === 1
     && saved[0].selections && saved[0].selections.matter.roster.block1x3 === 1, JSON.stringify(saved).slice(0, 300));
   await p.keyboard.press("Escape");
   await poll(async () => (await n(p, '[data-testid="corner-menu-card"]')) === 0, 2000);
   await cornerCard(p);
-  check("the card again: \"Saved as\" it, no link", /Saved as “Standard · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="corner-menu-saved-as"]')) && (await n(p, '[data-testid="corner-menu-save-preset"]')) === 0);
+  check("the card again: \"Saved as\" it, no link", /Saved as “El Cabeza · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="corner-menu-saved-as"]')) && (await n(p, '[data-testid="corner-menu-save-preset"]')) === 0);
   await p.keyboard.press("Escape");
 
   console.log("D: the sheet remembers");
   await changeRules(p);
-  check("Saved presets: it", (await n(p, '[data-testid="gate-saved"]')) === 1 && /Standard · 1×3 Block for Flaco/.test(await text(p, '[data-testid="gate-saved-0"]')));
-  check("Recent: the game played, its star filled (kept)", /Standard · 1×3 Block for Flaco/.test(await text(p, '[data-testid="gate-recent-0"]')) && (await p.locator('[data-testid="gate-recent-0-star"]').getAttribute("aria-pressed")) === "true");
+  check("Saved presets: it", (await n(p, '[data-testid="gate-saved"]')) === 1 && /El Cabeza · 1×3 Block for Flaco/.test(await text(p, '[data-testid="gate-saved-0"]')));
+  check("Recent: the game played, its star filled (kept)", /El Cabeza · 1×3 Block for Flaco/.test(await text(p, '[data-testid="gate-recent-0"]')) && (await p.locator('[data-testid="gate-recent-0-star"]').getAttribute("aria-pressed")) === "true");
   check("...its line: no laws but Punto, 5 pieces, the board, today", /1 law · 5 pieces · 10 × 10 · Today/.test(await text(p, '[data-testid="gate-recent-0"]')), await text(p, '[data-testid="gate-recent-0"]'));
   await shot(p, "D-sheet");
   await p.locator('[data-testid="gate-reset"]').click();
   check("(Reset: the Flaco back)", (await count(p, "flaco")) === 1 && (await count(p, "block1x3")) === 0);
   await p.locator('[data-testid="gate-saved-0-use"]').click();
   check("Use: its choices in the sheet", !!(await poll(async () => (await count(p, "flaco")) === 0 && (await count(p, "block1x3")) === 1, 2000)));
-  check("...and said so", /Set to “Standard · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="gate-remembered-said"]')));
+  check("...and said so", /Set to “El Cabeza · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="gate-remembered-said"]')));
   // A second game: Diagonal slide too, two Opas.
   await p.locator('[data-testid="gate-law-diagonalSlide"]').click();
   await setCount(p, "opa", 2);
@@ -189,12 +189,12 @@ console.log("C: the end-of-game card (Noir, a duel of Cabezas and Turritos)");
   await poll(() => armed(p), 8000);
   await p.waitForTimeout(1200);
   check("the game won: the card", await winNow(p));
-  check("...the rules just played, named", /This game: Standard · 2 pieces/i.test(await text(p, '[data-testid="victory-rules-name"]')), await text(p, '[data-testid="victory-keep"]'));
+  check("...the rules just played, named", /This game: El Cabeza · 2 pieces/i.test(await text(p, '[data-testid="victory-rules-name"]')), await text(p, '[data-testid="victory-keep"]'));
   check("...Keep these rules", (await n(p, '[data-testid="victory-keep-rules"]')) === 1);
   await shot(p, "C-card");
   await p.locator('[data-testid="victory-keep-rules"]').click();
   const name = p.locator('[data-testid="victory-keep-name"]');
-  check("tapped: the name filled in, ready to type", !!(await poll(async () => (await name.count()) > 0, 2000)) && (await name.inputValue()) === "Standard · 2 pieces" && await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-testid") === "victory-keep-name"));
+  check("tapped: the name filled in, ready to type", !!(await poll(async () => (await name.count()) > 0, 2000)) && (await name.inputValue()) === "El Cabeza · 2 pieces" && await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-testid") === "victory-keep-name"));
   await name.fill("Duel");
   await shot(p, "C-naming");
   await p.keyboard.press("Enter");
@@ -250,7 +250,7 @@ console.log("One list everywhere: Futuris (the sphere's own world) keeps them in
   await ctx.close();
 }
 
-console.log("The plain game: nothing to keep (Standard Cabeza is there for it)");
+console.log("The plain game: nothing to keep (El Cabeza is there for it)");
 {
   const { p, ctx, errs } = await open("el-cabeza-luna.html");
   await gateOn(p);

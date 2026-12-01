@@ -4,7 +4,9 @@
    should just be two buttons... Standard Cabeza or Cabeza Nova").
 
    - The gate: two buttons, the same words everywhere, each reality
-     drawing them in its own look (user). Standard Cabeza begins the
+     drawing them in its own look (user). El Cabeza (named so since
+     2026-12-01, user: "The game name is "El Cabeza" and the new version is
+     "Cabeza Nova". Refer to them both only by these names.") begins the
      classic game at once: the five pieces, the standard 10x10 board, no changes.
      Cabeza Nova opens the sheet. "Other realities" under them is the way
      back to the switcher (realities.js).
@@ -1055,7 +1057,7 @@ export function RealityGate({ api, world, stage: initialStage = "choose", sel: i
     ? h("div", { className: "rg-choose", role: "dialog", "aria-label": "How to play" },
       w && h("div", { className: "rg-kicker" }, w.name),
       h("button", { type: "button", className: "rg-big", "data-testid": "gate-standard", onClick: standard },
-        h("span", { className: "rg-big-t" }, "Standard Cabeza"),
+        h("span", { className: "rg-big-t" }, "El Cabeza"),
         h("span", { className: "rg-big-s" }, "The classic game: five pieces each, the standard 10x10 board.")),
       h("button", { type: "button", className: "rg-big rg-nova", "data-testid": "gate-nova", onClick: () => setStage("nova") },
         h("span", { className: "rg-big-t" }, "Cabeza Nova"),

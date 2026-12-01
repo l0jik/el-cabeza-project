@@ -91,7 +91,7 @@ export default function CornerMenu({ look, rules, extra = null, audio = null, be
     return () => { live = false; if (idle) window.cancelIdleCallback(id); else clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picKey, dark, kindsKey, pieceLook, open]);
-  // (Not on the standard game: there's Standard Cabeza for that.)
+  // (Not on the standard game: there's El Cabeza for that.)
   const save = setupNow && !rules.standard ? { mode: saveMode, ...saveInfo } : null;
   const parts = cornerMenuParts(look, rules, extra, !!onChangeRules, pics, save);
   const { tab, css, fonts } = parts;

@@ -1,5 +1,5 @@
 /* The way into a game in every reality, after the story
-   (themes/reality-gate.js): two buttons, Standard Cabeza and Cabeza Nova,
+   (themes/reality-gate.js): two buttons, El Cabeza and Cabeza Nova,
    the same words everywhere and each reality's own look; Standard begins
    the classic game at once; Nova opens one scrolling menu of everything
    (who's playing, pieces, rules, board) with Reset and Play; Other
@@ -38,7 +38,7 @@ console.log("Cromo, after the story");
 {
   const { p, ctx, errs } = await open("el-cabeza-cromo.html");
   check("the two buttons as it comes up", !!(await gateOn(p)));
-  check("...Standard Cabeza and Cabeza Nova, in Cromo", /standard cabeza/i.test(await p.locator('[data-testid="gate-standard"]').innerText()) && /cabeza nova/i.test(await p.locator('[data-testid="gate-nova"]').innerText()) && (await p.locator('[data-testid="reality-gate"]').getAttribute("data-world")) === "cromo");
+  check("...El Cabeza and Cabeza Nova, in Cromo (the game named only so, user)", ((x) => /^el cabeza$/im.test(x) && !/standard/i.test(x.split("\n")[0]))(await p.locator('[data-testid="gate-standard"]').innerText()) && /cabeza nova/i.test(await p.locator('[data-testid="gate-nova"]').innerText()) && (await p.locator('[data-testid="reality-gate"]').getAttribute("data-world")) === "cromo");
   await p.waitForTimeout(800); await shot(p, "cromo");
   await p.locator('[data-testid="gate-standard"]').click();
   check("Standard: the game begins at once", !!(await poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 6000)));
@@ -52,12 +52,12 @@ console.log("Cromo, after the story");
   await ctx.close();
 }
 
-// User: after picking Standard Cabeza in a reality, "there's no way to
+// User: after picking Standard Cabeza (El Cabeza now) in a reality, "there's no way to
 // go back, while still in that theme, to return to Cabeza Nova"; then
 // (2026-11-02, "Go with A + B") Change rules between games in its place,
 // the two buttons back (chassis askChangeRules; e2e-change-rules.mjs has
 // the rest: the link, the Rules card, the question in a game).
-console.log("Cromo: Change rules after a Standard Cabeza game");
+console.log("Cromo: Change rules after an El Cabeza game");
 {
   const { p, ctx, errs } = await open("el-cabeza-cromo.html");
   await gateOn(p);
@@ -66,7 +66,7 @@ console.log("Cromo: Change rules after a Standard Cabeza game");
   await p.waitForTimeout(1200);
   const endIt = async () => { await openDockPanel(p).catch(() => {}); await p.locator('[data-testid="end-game"]').click(); };
   await endIt();
-  check("a Standard Cabeza game over: Change rules among its links", !!(await poll(async () => (await p.locator('[data-testid="change-rules"]').count()) > 0, 6000)) && /change rules/i.test(await p.locator('[data-testid="change-rules"]').innerText()));
+  check("an El Cabeza game over: Change rules among its links", !!(await poll(async () => (await p.locator('[data-testid="change-rules"]').count()) > 0, 6000)) && /change rules/i.test(await p.locator('[data-testid="change-rules"]').innerText()));
   check("...and no plain-rules link", (await p.locator('[data-testid="reset-rules"]').count()) === 0);
   await p.locator('[data-testid="change-rules"]').click();
   check("...it brings the two buttons back, in Cromo, nothing asked (no game being played)", !!(await poll(async () => (await p.locator('[data-testid="gate-standard"]').count()) > 0 && (await p.locator('[data-testid="reality-gate"]').getAttribute("data-world")) === "cromo", 6000)) && (await p.locator('[data-testid="change-rules-ask"]').count()) === 0);
@@ -76,7 +76,7 @@ console.log("Cromo: Change rules after a Standard Cabeza game");
   await p.locator('[data-testid="gate-sheet-back"]').click();
   check("its Back: the two buttons again", !!(await poll(async () => (await p.locator('[data-testid="gate-standard"]').count()) > 0, 4000)));
   await p.locator('[data-testid="gate-standard"]').click();
-  check("...Standard Cabeza from there begins", !!(await poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 6000)));
+  check("...El Cabeza from there begins", !!(await poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 6000)));
   await p.waitForTimeout(1200);
   await endIt();
   await poll(async () => (await p.locator('[data-testid="new-game"]').count()) > 0, 6000);
@@ -90,7 +90,7 @@ console.log("Cromo: Change rules after a Standard Cabeza game");
 }
 
 // ...and on Nova's phone layout (the bar), in its menu.
-console.log("Nova on a phone, the bar: Change rules in the menu after a Standard Cabeza game");
+console.log("Nova on a phone, the bar: Change rules in the menu after an El Cabeza game");
 {
   const { p, ctx, errs } = await open("el-cabeza-nova.html?world=futuris", { viewport: { width: 390, height: 844 } });
   await p.evaluate(() => localStorage.setItem("el-cabeza:nova-layout", "bar"));

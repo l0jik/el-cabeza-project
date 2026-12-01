@@ -1744,7 +1744,6 @@ export default {
   "Placed at random.": "Đặt ngẫu nhiên.",
   "Place them": "Đặt chúng",
   "Reset": "Đặt lại",
-  "Standard Cabeza": "Cabeza tiêu chuẩn",
   "The classic game: five pieces each, the standard 10x10 board.": "Trò chơi cổ điển: mỗi bên năm quân, bàn cờ tiêu chuẩn 10x10.",
   "Every piece, rule and board.": "Mọi quân, luật và bàn cờ.",
   "Set it up, then play.": "Thiết lập xong rồi chơi.",
@@ -2463,10 +2462,10 @@ export default {
   // Change rules (chassis/ElCabeza3D.jsx askChangeRules, the Rules card, the menus).
   "Change rules": "Đổi luật",
   "Change the rules?": "Đổi luật?",
-  "This game ends, and you choose Standard Cabeza or Cabeza Nova for a new one.": "Ván này sẽ kết thúc, rồi bạn chọn Cabeza tiêu chuẩn hoặc Cabeza Nova cho ván mới.",
-  "Standard Cabeza or Cabeza Nova": "Cabeza tiêu chuẩn hoặc Cabeza Nova",
-  "Standard Cabeza or Cabeza Nova for the next game": "Cabeza tiêu chuẩn hoặc Cabeza Nova cho ván sau",
-  "Standard Cabeza or Cabeza Nova for this game": "Cabeza tiêu chuẩn hoặc Cabeza Nova cho ván này",
+  "This game ends, and you choose El Cabeza or Cabeza Nova for a new one.": "Ván này sẽ kết thúc, rồi bạn chọn El Cabeza hoặc Cabeza Nova cho ván mới.",
+  "El Cabeza or Cabeza Nova": "El Cabeza hoặc Cabeza Nova",
+  "El Cabeza or Cabeza Nova for the next game": "El Cabeza hoặc Cabeza Nova cho ván sau",
+  "El Cabeza or Cabeza Nova for this game": "El Cabeza hoặc Cabeza Nova cho ván này",
   // Why not, its own switch apart from the Piece guide; a row's icon saying what it is (the calm menu).
   "Why not": "Vì sao không",
   "Why not: off.": "Vì sao không: tắt.",

@@ -61,7 +61,7 @@ async function open(viewport, touch = false) {
   return { ctx, page, errs };
 }
 const armed = (page) => page.evaluate(() => window.__EC_TEST_ARMED__ === true);
-// A game begun (the gate's Standard Cabeza, or Begin) and a step made.
+// A game begun (the gate's El Cabeza, or Begin) and a step made.
 async function begin(page) {
   await poll(async () => (await page.locator('[data-testid="gate-standard"]').count()) > 0 || (await armed(page)), 20000);
   if (await page.locator('[data-testid="gate-standard"]').count()) await page.locator('[data-testid="gate-standard"]').click();

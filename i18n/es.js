@@ -1731,7 +1731,6 @@ export default {
   "Placed at random.": "Ubicadas al azar.",
   "Place them": "Ubicarlas",
   "Reset": "Restablecer",
-  "Standard Cabeza": "Cabeza estándar",
   "The classic game: five pieces each, the standard 10x10 board.": "El juego clásico: cinco piezas cada uno, el tablero estándar de 10x10.",
   "Every piece, rule and board.": "Todas las piezas, reglas y tableros.",
   "Set it up, then play.": "Armalo y después jugá.",
@@ -2449,10 +2448,10 @@ export default {
   // Change rules (chassis/ElCabeza3D.jsx askChangeRules, the Rules card, the menus).
   "Change rules": "Cambiar las reglas",
   "Change the rules?": "¿Cambiar las reglas?",
-  "This game ends, and you choose Standard Cabeza or Cabeza Nova for a new one.": "Esta partida termina, y elegís Cabeza estándar o Cabeza Nova para una nueva.",
-  "Standard Cabeza or Cabeza Nova": "Cabeza estándar o Cabeza Nova",
-  "Standard Cabeza or Cabeza Nova for the next game": "Cabeza estándar o Cabeza Nova para la próxima partida",
-  "Standard Cabeza or Cabeza Nova for this game": "Cabeza estándar o Cabeza Nova para esta partida",
+  "This game ends, and you choose El Cabeza or Cabeza Nova for a new one.": "Esta partida termina, y elegís El Cabeza o Cabeza Nova para una nueva.",
+  "El Cabeza or Cabeza Nova": "El Cabeza o Cabeza Nova",
+  "El Cabeza or Cabeza Nova for the next game": "El Cabeza o Cabeza Nova para la próxima partida",
+  "El Cabeza or Cabeza Nova for this game": "El Cabeza o Cabeza Nova para esta partida",
   // Why not, its own switch apart from the Piece guide; a row's icon saying what it is (the calm menu).
   "Why not": "Por qué no",
   "Why not: off.": "Por qué no: desactivado.",

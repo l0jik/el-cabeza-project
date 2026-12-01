@@ -1473,7 +1473,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   const awaitingBegin = !gameArmed;
   useEffect(() => { setNextOpen(false); }, [status, awaitingBegin]);
   /* The way into a game in a reality, after the story (theme.realityGate,
-     themes/reality-gate.js): Standard Cabeza or Cabeza Nova, shown as the
+     themes/reality-gate.js): El Cabeza or Cabeza Nova, shown as the
      reality comes up with no game under way, or when asked (a deferred
      one: Lluvia, after its descent; a finished game's "change the
      rules"). Gone once a game begins. */
@@ -1797,7 +1797,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   const [singularityVisited, setSingularityVisited] = useState(singularitySeen);
   useEffect(() => onJourneyChange(setSingularityVisited), []);
   const classicRules = !!theme.lockExtrasUntilSingularity && !singularityVisited;
-  /* A standard game (Standard Cabeza, or simply nothing changed), under
+  /* A standard game (El Cabeza, or simply nothing changed), under
      way or still to begin: no law on, only the classic five on the board,
      no cut squares or black holes. Its rules cards tell the classic game
      alone (user: the Moves card should never show a move that doesn't
@@ -14685,7 +14685,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                 </button>
               )}
               {rulesChoice && (
-                <button className="ec-btn" data-testid="change-rules" data-dock-role="link" title="Standard Cabeza or Cabeza Nova for the next game" onClick={askChangeRules} style={dockLinkStyle()}>
+                <button className="ec-btn" data-testid="change-rules" data-dock-role="link" title="El Cabeza or Cabeza Nova for the next game" onClick={askChangeRules} style={dockLinkStyle()}>
                   Change rules
                 </button>
               )}
@@ -15031,7 +15031,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             })()}
           {awaitingBegin && rulesChoice && !gate && (
             <div data-dock-role="links" style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
-              <button className="ec-btn" data-testid="change-rules-setup" data-dock-role="link" title="Standard Cabeza or Cabeza Nova for this game" onClick={askChangeRules} disabled={firstLook} {...firstLock} style={dockLinkStyle()}>
+              <button className="ec-btn" data-testid="change-rules-setup" data-dock-role="link" title="El Cabeza or Cabeza Nova for this game" onClick={askChangeRules} disabled={firstLook} {...firstLock} style={dockLinkStyle()}>
                 Change rules
               </button>
             </div>
@@ -16645,7 +16645,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               Change the rules?
             </h2>
             <p style={{ margin: "0 0 20px", fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13.5, lineHeight: 1.5, color: COLORS.slate }}>
-              This game ends, and you choose Standard Cabeza or Cabeza Nova for a new one.
+              This game ends, and you choose El Cabeza or Cabeza Nova for a new one.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <button
@@ -16783,7 +16783,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
           pieceLook={{ buildPieceVisual: theme.buildPieceVisual, EDGE_RADIUS: theme.EDGE_RADIUS }}
           onClose={() => setGate(null)}
           api={{
-            // (Its Standard Cabeza and Play: with Manual chosen, the
+            // (Its El Cabeza and Play: with Manual chosen, the
             // set-out first; the sheet's own switch for it sets the same.)
             three, setPieces, setBlackHoles, setMissingSquares, setCurrentVariants, applyBoardResize, triggerBeginGame: beginOrSetOut,
             aiPlayer, selectOpponent, aiDifficulty, setAiDifficulty, AI_DIFFICULTY, busy, aiThinking,

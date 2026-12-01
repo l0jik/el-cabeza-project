@@ -10,9 +10,14 @@ B").
 ## The gate (since 2026-10-01, history 03)
 
 themes/reality-gate.js. Two buttons as a world comes up with no game
-under way, Standard Cabeza (the classic game at once) and Cabeza Nova
+under way, El Cabeza (the classic game at once) and Cabeza Nova
 (one scrolling menu of every piece, rule and board), in each world's own
-look. A theme turns it on with `realityGate: { world, deferred?, when?,
+look. The first was "Standard Cabeza" till 2026-12-01 (user: "The game
+name is "El Cabeza" and the new version is "Cabeza Nova". Refer to them
+both only by these names."): the button, the Change rules titles and the
+phone menu's line, the Change the rules? question, the names presets are
+given (suggestName) all say El Cabeza now. "Standard" where it describes
+rules (Standard rules, not standard, the standard set) is as it was. A theme turns it on with `realityGate: { world, deferred?, when?,
 story? }` (apps/*.jsx; Lluvia's is deferred, opened after its descent).
 Only where the rules are open (below); before that a world plays the
 standard game alone (the user's own answer then: "only after the
@@ -92,12 +97,12 @@ askChangeRules / openRulesChoice; rulesAsk (the question).
   parrish.js PANELS), as the new-game card.
 - Between games: the dock's after-game links (change-rules) and under
   Begin Game (change-rules-setup), the phone bar's menu
-  (shell-menu-change-rules, "Standard Cabeza or Cabeza Nova", only when no
+  (shell-menu-change-rules, "El Cabeza or Cabeza Nova", only when no
   game is being played), and the calm menu (menu-fan.js picks the two
   dock buttons up as before; menu-lab.js too). These replaced the old
   "Cabeza Nova" links (nova-again, nova-again-setup,
   shell-menu-nova-again), and where Change rules shows, "Plain rules"
-  (reset-rules, shell-menu-reset-rules) steps aside: Standard Cabeza from
+  (reset-rules, shell-menu-reset-rules) steps aside: El Cabeza from
   the two buttons is the same thing. Elsewhere (Futuris's own page, the
   story's places before the story's over) Plain rules stays.
 - What it does: resetGame(false) if a game had begun, then the two
@@ -105,7 +110,7 @@ askChangeRules / openRulesChoice; rulesAsk (the question).
   before; Cabeza Nova's menu keeps the last choices (el-cabeza:nova-setup).
 
 Words: i18n/es.js and vi.js ("Change rules", "Change the rules?", its
-line, "Standard Cabeza or Cabeza Nova" and the two link titles).
+line, "El Cabeza or Cabeza Nova" and the two link titles).
 
 ## Tests
 
@@ -194,7 +199,7 @@ one list in every world.
   else read off the board (selectionOfGame: ACTIVE_LAWS, each kind the
   most either side had at the first turn, the squares just where they
   are, as placed by hand). The chassis's setupNow (ElCabeza3D.jsx).
-- Names filled in (suggestName): "Standard Cabeza"; "Standard · 1×3 Block
+- Names filled in (suggestName): "El Cabeza"; "El Cabeza · 1×3 Block
   for Flaco" (no laws but Punto; one kind swapped for another); two laws
   named and "+n" more, or "All rules"; three or more piece changes as the
   count a side; the board's size, missing squares, singularities, a
@@ -226,7 +231,7 @@ one list in every world.
 - Where: presetsHere in the chassis: where the rules can be chosen (the
   two buttons' worlds) and Futuris (theme.savesPresets: its sphere's Saved
   presets are these); not a replay or a game online. Not on the standard
-  game (Standard Cabeza is there for it). Each game noted in Recent as it
+  game (El Cabeza is there for it). Each game noted in Recent as it
   begins (false to true of gameArmed; a game carried over isn't noted
   again). The sphere's CONFIGURATIONS panel reads and writes the same
   list (futuris-singularity.js: readPresets, savePreset with its own

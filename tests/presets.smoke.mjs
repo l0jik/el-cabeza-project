@@ -21,16 +21,16 @@ globalThis.window = { localStorage: { getItem: (k) => (mem.has(k) ? mem.get(k) :
 
 const std = standardSelections();
 check("the standard game is the standard game", isStandardGame(std));
-check("...named Standard Cabeza", suggestName(std) === "Standard Cabeza", suggestName(std));
+check("...named El Cabeza", suggestName(std) === "El Cabeza", suggestName(std));
 check("...and said to be the classic game", describeSetup(std) === "The classic game", describeSetup(std));
 // The user's own: "perfectly regular standard rules, except I switched up to Flacco for 1x3".
 const flaco = standardSelections();
 flaco.counts.flaco = 0; flaco.counts.block1x3 = 1;
-check("a 1×3 Block for the Flaco: \"Standard · 1×3 Block for Flaco\"", suggestName(flaco) === "Standard · 1×3 Block for Flaco", suggestName(flaco));
+check("a 1×3 Block for the Flaco: \"El Cabeza · 1×3 Block for Flaco\"", suggestName(flaco) === "El Cabeza · 1×3 Block for Flaco", suggestName(flaco));
 check("...its line: No laws · 5 pieces · 10 × 10", describeSetup(flaco) === "No laws · 5 pieces · 10 × 10", describeSetup(flaco));
 const flacoPunto = normalizeSelections({ ...flaco, laws: { ...flaco.laws, punto: true } });
-check("...the same with Punto on (Cabeza Nova's default)", suggestName(flacoPunto) === "Standard · 1×3 Block for Flaco", suggestName(flacoPunto));
-check("Cabeza Nova's starting choices: \"Standard · Punto\"", suggestName(defaultSelections()) === "Standard · Punto", suggestName(defaultSelections()));
+check("...the same with Punto on (Cabeza Nova's default)", suggestName(flacoPunto) === "El Cabeza · 1×3 Block for Flaco", suggestName(flacoPunto));
+check("Cabeza Nova's starting choices: \"El Cabeza · Punto\"", suggestName(defaultSelections()) === "El Cabeza · Punto", suggestName(defaultSelections()));
 const all = setAllLaws(defaultSelections(), true);
 all.rows = 12; all.cols = 12;
 check("every rule on a 12 × 12 board: \"All rules · 12 × 12\"", suggestName(all) === "All rules · 12 × 12", suggestName(all));
@@ -38,7 +38,7 @@ const two = toggleLaw(toggleLaw(standardSelections(), "shoving"), "splitMovement
 check("two laws named: \"Orthogonal slide, Shoving +1\" (Shoving on Slides only brings Orthogonal slide)", suggestName(two) === "Orthogonal slide, Shoving +1", suggestName(two));
 const many = standardSelections();
 many.counts.codo = 2; many.counts.opa = 0; many.counts.turrito = 3;
-check("many piece changes: the count instead (5, +2 Codo, +2 Turrito, no Opa: 8)", suggestName(many) === "Standard · 8 pieces", suggestName(many));
+check("many piece changes: the count instead (5, +2 Codo, +2 Turrito, no Opa: 8)", suggestName(many) === "El Cabeza · 8 pieces", suggestName(many));
 const long = setAllLaws(defaultSelections(), false);
 ["diagonalSlide", "cantileverPivot"].forEach((k) => toggleLaw(long, k));
 long.counts.codo = 1; long.rows = 14; long.cols = 15; long.missing = true; long.halfStart = true;
@@ -101,7 +101,7 @@ const plain = selectionOfGame({ laws: {}, pieces, missing: [], holes: [], rows: 
 check("the plain game read off the board is the standard game", isStandardGame(plain), rulesKey(plain).slice(0, 160));
 const swapped = pieces.filter((p) => p.type !== "flaco");
 const read1x3 = selectionOfGame({ laws: { punto: true }, pieces: [...swapped, { id: "b1", type: "block1x3", owner: "light" }, { id: "b2", type: "block1x3", owner: "dark" }], rows: 10, cols: 10 });
-check("a 1×3 Block for the Flaco read off the board", read1x3.counts.flaco === 0 && read1x3.counts.block1x3 === 1 && read1x3.laws.punto && suggestName(read1x3) === "Standard · 1×3 Block for Flaco", suggestName(read1x3));
+check("a 1×3 Block for the Flaco read off the board", read1x3.counts.flaco === 0 && read1x3.counts.block1x3 === 1 && read1x3.laws.punto && suggestName(read1x3) === "El Cabeza · 1×3 Block for Flaco", suggestName(read1x3));
 const taken = selectionOfGame({ laws: {}, pieces: pieces.filter((p) => !(p.type === "opa" && p.owner === "dark")), rows: 10, cols: 10 });
 check("a piece one side lost still counts (the most either side has)", taken.counts.opa === 1);
 const cut = [{ row: 4, col: 3 }, mirrorCell(4, 3, 10, 10), { row: 5, col: 1 }, mirrorCell(5, 1, 10, 10)];

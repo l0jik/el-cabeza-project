@@ -1000,3 +1000,24 @@ first ring (roomLock), is out of sight rather than greyed, still disabled
 with its title saying why. Both are back as the view comes back.
 tests/e2e-den-phone.mjs (from the first ring the glass out of sight; at
 the phone and on the call both gone; hung up, both back).
+
+## The realities' pictures: El Cabeza across every card (2026-12-01)
+
+Each card in Other realities (themes/realities.js WORLDS, and the den's
+television after the story) is a picture of its world's page with the
+page's own EL CABEZA masthead at the top. The store's was a page of Big
+Glutts' flyer with the store's name where the masthead is (user, of it:
+"Big Glutts should be replaced with El Cabeza, like all other cards on
+the other realities page. The circled portion shown here, along with it's
+subtext / tagline can be fit into the image, as well, but having El
+Cabeza as the card masthead should be kept consistent in the other
+realities page."). tools/channel_shots.mjs bigGlutts now lays the store's
+picture across the whole card, puts El Cabeza at its top on the store's
+own masthead sign (Bodoni Moda on the cream card with its double rule,
+themes/tienda.js .ec-title), and sets a corner of the flyer into the
+picture's foot: the four earth-tone stripes, Big Glutts, "Your savings
+headquarters", and the red FREE DEMO! sticker on it. The card's name
+under the picture stays Big Glutts, the world's name.
+Remade with `node tools/channel_shots.mjs store`, then made 512 x 384
+(tools/channel_shots.py; where Pillow won't load, ffmpeg does the same:
+`ffmpeg -i store.png -vf scale=512:384:flags=lanczos -q:v 3 store.jpg`).

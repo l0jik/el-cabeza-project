@@ -41,7 +41,7 @@ const errs = [];
 page.on("pageerror", (e) => errs.push(e.message));
 const T = (fn, a) => page.evaluate(fn, a);
 const city = () => T(() => !!window.__CIUDAD__);
-// After the story a reality comes up behind its gate (Standard Cabeza,
+// After the story a reality comes up behind its gate (El Cabeza,
 // Cabeza Nova, Other realities: themes/reality-gate.js); the realities
 // menu opens from the gate's link, or from Nova's corner once a game's on.
 const toRealities = async (p = page) => {
@@ -62,7 +62,7 @@ await page.waitForTimeout(1500);
 const s1 = await scene();
 check("...its sky and its lamps in the scene", !!s1 && s1.sky && s1.lamps, JSON.stringify(s1));
 check("...its clock", (await page.locator('[data-testid="ciudad-time-chip"]').count()) === 1);
-check("...behind its gate (Standard Cabeza, Cabeza Nova, Other realities)", (await page.locator('[data-testid="reality-gate"]').count()) === 1 && (await gateWorld()) === "ciudad");
+check("...behind its gate (El Cabeza, Cabeza Nova, Other realities)", (await page.locator('[data-testid="reality-gate"]').count()) === 1 && (await gateWorld()) === "ciudad");
 const lots = await T(() => window.__CIUDAD__.lots());
 check("...its lots and cranes laid out", !!lots && lots.lots.length >= 12 && lots.cranes.length === 2, JSON.stringify(lots && lots.cranes));
 // (file:// keeps no resource timings: the pieces checked on disk instead)
@@ -84,7 +84,7 @@ check("...its lots and cranes laid out", !!lots && lots.lots.length >= 12 && lot
   check("...the City's code in none of them, only in what's fetched as it's picked", !upFront.some((f) => read(f).includes("ciudad-lamp-heads")) && city.some((f) => read(f).includes("ciudad-lamp-heads")), JSON.stringify({ later, city }));
 }
 await page.locator('[data-testid="gate-standard"]').click();
-check("a game begins there (Standard Cabeza from its gate)", !!(await poll(() => T(() => window.__EC_TEST_ARMED__ === true), 8000)) && (await page.locator('[data-testid="reality-gate"]').count()) === 0);
+check("a game begins there (El Cabeza from its gate)", !!(await poll(() => T(() => window.__EC_TEST_ARMED__ === true), 8000)) && (await page.locator('[data-testid="reality-gate"]').count()) === 0);
 check("...its corner menu, in its look", !!(await poll(async () => (await page.locator('[data-testid="corner-menu"]').getAttribute("data-look").catch(() => null)) === "ciudad", 6000)));
 check(`no page errors (${errs.length})`, errs.length === 0, errs.slice(0, 3).join(" | "));
 
@@ -118,7 +118,7 @@ check("...whole: its sky, lamps, lots and cranes", !!s3 && s3.sky && s3.lamps &&
 check("...its traffic and people", await T(() => { const l = window.__CIUDAD__.life(); return l.cars > 50 && l.people > 50; }));
 check("...the hour kept (10 PM)", (await page.locator('[data-testid="ciudad-time"]').getAttribute("data-time")) === "night");
 await page.locator('[data-testid="gate-standard"]').click();
-check("...and a game begins there again (Standard Cabeza from its gate)", !!(await poll(() => T(() => window.__EC_TEST_ARMED__ === true), 8000)) && (await page.locator('[data-testid="reality-gate"]').count()) === 0);
+check("...and a game begins there again (El Cabeza from its gate)", !!(await poll(() => T(() => window.__EC_TEST_ARMED__ === true), 8000)) && (await page.locator('[data-testid="reality-gate"]').count()) === 0);
 check("...with its corner menu, in its look", !!(await poll(async () => (await page.locator('[data-testid="corner-menu"]').getAttribute("data-look").catch(() => null)) === "ciudad", 6000)));
 check(`no page errors (${errs.length})`, errs.length === 0, errs.slice(0, 3).join(" | "));
 await ctx.close();
