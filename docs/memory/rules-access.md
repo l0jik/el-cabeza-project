@@ -22,7 +22,9 @@ rules (Standard rules, not standard, the standard set, the corner card's
 as long as it's not referring to the actual title of the game."): a new
 line that names the game says El Cabeza or Cabeza Nova, never "Standard
 Cabeza". The app's own title, El Cabeza Nova (the splash's logo, the
-pages' tab), stays (user: "Leave El Cabeza Nova as it is."). A theme turns it on with `realityGate: { world, deferred?, when?,
+pages' tab), stays (user: "Leave El Cabeza Nova as it is."): it's the two
+together (user: "the app title is a combination of the 2 game titles:
+"El Cabeza" & "Cabeza Nova""). A theme turns it on with `realityGate: { world, deferred?, when?,
 story? }` (apps/*.jsx; Lluvia's is deferred, opened after its descent).
 Only where the rules are open (below); before that a world plays the
 standard game alone (the user's own answer then: "only after the
