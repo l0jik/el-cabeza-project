@@ -2514,6 +2514,7 @@ export default {
   "This game: {name}": "Esta partida: {name}",
   "Recent": "Recientes",
   "Use": "Usar",
+  "Selected": "Elegido",
   "Keep it as": "Guardarla como",
   "Keep it": "Conservarla",
   "Let it go": "Quitarla",

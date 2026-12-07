@@ -373,6 +373,9 @@ button.rg-pic:focus-visible { outline: 2px solid var(--rg-accent); outline-offse
 .rg-input:focus { outline: 2px solid var(--rg-accent); outline-offset: 1px; }
 .rg-small.rg-go { background: var(--rg-accent); color: var(--rg-accent-ink); border-color: var(--rg-accent); }
 .rg-mem-said { margin: 2px 0 6px; font: 600 13px/1.35 var(--rg-body); color: var(--rg-accent); }
+/* The one the sheet's set to: lit, its Use filled ("✓ Selected"). */
+.rg-mem-row { border-radius: var(--rg-radius); }
+.rg-row.rg-now { margin: 0 -8px; padding: 3px 8px; background: color-mix(in srgb, var(--rg-accent) 14%, transparent); box-shadow: inset 0 0 0 var(--rg-line-w) var(--rg-accent); }
 @media (prefers-reduced-motion: reduce) { .rg-layer, .rg-sheet { animation: none; } .rg-big, .rg-switch::after, .rg-cell .mk.bh { transition: none; }
   .rg-cell .mk.bh.live { animation: none; box-shadow: 0 0 0 3px var(--bh), 0 0 10px 2px var(--bh-glow); } }
 `;
@@ -780,13 +783,21 @@ const Their = ({ text }) => text;
    random rolled again). A recent one's star keeps it for good, under a
    name filled in to keep or change; a saved one's lets it go, asked
    first. onUse(sel, name). */
-function Remembered({ onUse }) {
+/* `now`: the sheet's choices as they are. The row they're the rules of
+   is lit, its Use saying it's the one (user, of a preset used, with
+   nothing on its row to say so: "If I select a preset, it should
+   highlight the use button or something to indicate that that is what's
+   currently selected on the screen. There's no feedback that indicates I
+   chose that option, so if I go to play the game, I'm not sure which
+   one, if any, I've selected."). Anything changed below, no row is: they
+   are no longer any of these. The same rules kept and recent: both lit. */
+function Remembered({ onUse, now }) {
   const [presets, setPresets] = React.useState(() => readPresets());
   const [recent, setRecent] = React.useState(() => readRecent());
   React.useEffect(() => onPresetsChange(() => { setPresets(readPresets()); setRecent(readRecent()); }), []);
   const [naming, setNaming] = React.useState(null); // { i, name }: a recent one being kept
   const [asking, setAsking] = React.useState(null); // a saved one's id: let it go?
-  const [said, setSaid] = React.useState(null); // what was just done, said
+  const [said, setSaid] = React.useState(null); // { text, key? }: what was just done, said (with a key, while the sheet's still set so)
   const nameRef = React.useRef(null);
   React.useLayoutEffect(() => {
     const input = nameRef.current;
@@ -799,26 +810,35 @@ function Remembered({ onUse }) {
   }, [naming && naming.i]);
   if (!presets.length && !recent.length) return null;
   const savedKeys = new Map(presets.map((p) => [rulesKey(p.sel), p]));
-  const use = (sel, name) => { setSaid(withName("Set to “{name}”: change anything below, or Play.", name)); onUse(readyToUse(sel), name); };
+  const nowKey = now ? rulesKey(now) : null;
+  const isNow = (sel) => nowKey != null && rulesKey(sel) === nowKey;
+  const use = (sel, name) => {
+    const ready = readyToUse(sel);
+    setSaid({ text: withName("Set to “{name}”: change anything below, or Play.", name), key: rulesKey(ready) });
+    onUse(ready, name);
+  };
   const keep = () => {
     const r = recent[naming.i];
     const done = r && savePreset(naming.name, r.sel);
-    if (!done) { setSaid(inWords("Couldn't save — this browser is blocking storage.")); return; }
+    if (!done) { setSaid({ text: inWords("Couldn't save — this browser is blocking storage.") }); return; }
     setNaming(null);
-    setSaid(withName(done.replaced ? "Replaced “{name}”." : "Kept as “{name}”", done.entry.name));
+    setSaid({ text: withName(done.replaced ? "Replaced “{name}”." : "Kept as “{name}”", done.entry.name) });
   };
-  const letGo = (p) => { removePreset(p.id); setAsking(null); setSaid(withName("“{name}” is no longer a saved preset.", p.name)); };
-  const row = (key, testid, star, name, note, onUseIt, extra = null) => h(React.Fragment, { key },
-    h("div", { className: "rg-row", "data-testid": testid },
+  const letGo = (p) => { removePreset(p.id); setAsking(null); setSaid({ text: withName("“{name}” is no longer a saved preset.", p.name) }); };
+  // (on: the sheet's set to its rules. Its Use stays a Use: pressed
+  // again, the rules afresh, any squares placed at random placed again.)
+  const row = (key, testid, star, name, note, onUseIt, on, extra = null) => h(React.Fragment, { key },
+    h("div", { className: `rg-row rg-mem-row${on ? " rg-now" : ""}`, "data-testid": testid, "data-current": on ? "true" : "false" },
       h("span", { className: "rg-mem-id" }, star,
         h("span", { className: "rg-name" }, h(Their, { text: name }), h("span", { className: "rg-note" }, note))),
-      h("button", { type: "button", className: "rg-small", "data-testid": `${testid}-use`, "data-stroke": strokeOf(`${testid}-use`), onClick: onUseIt }, "Use")),
+      h("button", { type: "button", className: `rg-small${on ? " rg-go" : ""}`, "aria-pressed": on ? "true" : "false", "data-testid": `${testid}-use`, "data-stroke": strokeOf(`${testid}-use`), onClick: onUseIt },
+        on ? [h("span", { key: "c", "aria-hidden": "true" }, "\u2713 "), "Selected"] : "Use")),
     extra);
   const saved = presets.length ? h("section", { className: "rg-sec", "aria-label": "Saved presets", "data-testid": "gate-saved" },
     h("h3", null, "Saved presets"),
     presets.map((p, i) => row(p.id, `gate-saved-${i}`,
       h("button", { type: "button", className: "rg-star", "aria-pressed": "true", "aria-label": withName("Let go of “{name}”", p.name), "data-testid": `gate-saved-${i}-star`, "data-stroke": strokeOf(`star-${i}`), onClick: () => { setNaming(null); setAsking(asking === p.id ? null : p.id); } }, "\u2605"),
-      p.name, describeSetup(p.sel), () => use(p.sel, p.name),
+      p.name, describeSetup(p.sel), () => use(p.sel, p.name), isNow(p.sel),
       asking === p.id ? h("div", { className: "rg-mem-sub", "data-testid": "gate-let-go" },
         h("span", { className: "rg-note" }, h(Their, { text: withName("Let go of “{name}”? It's no longer a saved preset, in any world.", p.name) })),
         h("div", { className: "rg-mem-line" },
@@ -831,7 +851,7 @@ function Remembered({ onUse }) {
       const star = kept
         ? h("button", { type: "button", className: "rg-star", "aria-pressed": "true", disabled: true, "aria-label": withName("Kept as “{name}”", kept.name), "data-testid": `gate-recent-${i}-star`, "data-stroke": strokeOf(`rstar-${i}`) }, "\u2605")
         : h("button", { type: "button", className: "rg-star", "aria-pressed": "false", "aria-label": "Keep these rules", "data-testid": `gate-recent-${i}-star`, "data-stroke": strokeOf(`rstar-${i}`), onClick: () => { setAsking(null); setNaming(naming && naming.i === i ? null : { i, name: suggestName(r.sel) }); } }, "\u2606");
-      return row(`r${i}-${r.at}`, `gate-recent-${i}`, star, name, `${describeSetup(r.sel)} · ${whenLabel(r.at)}`, () => use(r.sel, name),
+      return row(`r${i}-${r.at}`, `gate-recent-${i}`, star, name, `${describeSetup(r.sel)} · ${whenLabel(r.at)}`, () => use(r.sel, name), isNow(r.sel),
         naming && naming.i === i ? h("div", { className: "rg-mem-sub", "data-testid": "gate-keep" },
           h("label", { className: "rg-note", htmlFor: "rg-keep-name" }, "Keep it as"),
           h("div", { className: "rg-mem-line" },
@@ -842,7 +862,8 @@ function Remembered({ onUse }) {
     }),
     h("span", { className: "rg-note" }, "Your last five games' rules. \u2606 keeps one for good, with a name.")) : null;
   return h(React.Fragment, null,
-    said && h("p", { className: "rg-mem-said", role: "status", "data-testid": "gate-remembered-said" }, h(Their, { text: said })),
+    // ("Set to ...": while it is.)
+    said && (!said.key || said.key === nowKey) && h("p", { className: "rg-mem-said", role: "status", "data-testid": "gate-remembered-said" }, h(Their, { text: said.text })),
     saved, recents);
 }
 
@@ -997,7 +1018,7 @@ function NovaSheet({ api, initial, onBack, onPlay, world, pieceLook }) {
         h("button", { type: "button", className: "rg-icon", "aria-label": "Back", "data-testid": "gate-sheet-back", onClick: onBack }, ICON_BACK),
         h("h2", null, "Cabeza Nova"),
         h("span", null)),
-      h("div", { className: "rg-body" }, h(Remembered, { onUse: (s) => setSel(normalizeSelections(s)) }), allRules, opponent, pieces, rules, board),
+      h("div", { className: "rg-body" }, h(Remembered, { onUse: (s) => setSel(normalizeSelections(s)), now: sel }), allRules, opponent, pieces, rules, board),
       h("div", { className: "rg-foot" },
         // (Why Play is off, by Play: a tap brings the pop-up.)
         !fits && h("button", { type: "button", className: "rg-fit-line", "data-testid": "gate-fit-line", onClick: showFit }, "Too many pieces for this board", " \u203a"),

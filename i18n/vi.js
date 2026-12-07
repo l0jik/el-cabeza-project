@@ -2528,6 +2528,7 @@ export default {
   "This game: {name}": "Ván này: {name}",
   "Recent": "Gần đây",
   "Use": "Dùng",
+  "Selected": "Đã chọn",
   "Keep it as": "Lưu với tên",
   "Keep it": "Giữ lại",
   "Let it go": "Bỏ đi",

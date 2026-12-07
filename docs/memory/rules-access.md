@@ -235,6 +235,21 @@ one list in every world.
   one's ☆: "Keep it as" a name, Keep. A saved one's ★: let it go, asked
   first ("Keep it" / "Let it go"). Updates as the list changes anywhere
   (onPresetsChange).
+- Which one is set (2026-12-07; user, of a recent game used with nothing
+  on its row to say so: "If I select a preset, it should highlight the
+  use button or something to indicate that that is what's currently
+  selected on the screen. There's no feedback that indicates I chose
+  that option, so if I go to play the game, I'm not sure which one, if
+  any, I've selected."): Remembered gets the sheet's choices as they are
+  (`now`), and a row whose rules are those (rulesKey: the squares placed
+  at random not counted, so a Use's fresh roll still matches) is lit
+  (.rg-now: the world's accent round it and a tint, data-current) and
+  its Use filled, "✓ Selected" (aria-pressed; es Elegido, vi Đã chọn),
+  still a Use (pressed again, the rules afresh). The sheet opened on the
+  last game's choices lights its row; anything changed below, no row is,
+  and the "Set to ..." line goes too (said carries the key it was said
+  for). The same rules kept and recent: both lit. Futuris's sphere was
+  left: its Load goes to the summary, "CONFIGURATION <name>".
 - Where: presetsHere in the chassis: where the rules can be chosen (the
   two buttons' worlds) and Futuris (theme.savesPresets: its sphere's Saved
   presets are these); not a replay or a game online. Not on the standard

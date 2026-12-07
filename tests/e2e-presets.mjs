@@ -146,13 +146,23 @@ console.log("A and D: Cromo, the user's own game (a 1×3 Block for the Flaco)");
   check("Recent: the game played, its star filled (kept)", /El Cabeza · 1×3 Block for Flaco/.test(await text(p, '[data-testid="gate-recent-0"]')) && (await p.locator('[data-testid="gate-recent-0-star"]').getAttribute("aria-pressed")) === "true");
   check("...its line: no laws but Punto, 5 pieces, the board, today", /1 law · 5 pieces · 10 × 10 · Today/.test(await text(p, '[data-testid="gate-recent-0"]')), await text(p, '[data-testid="gate-recent-0"]'));
   await shot(p, "D-sheet");
+  // Which one the sheet's set to, on its row (user: "If I select a preset,
+  // it should highlight the use button or something to indicate that that
+  // is what's currently selected on the screen.").
+  const lit = (id) => p.evaluate((id) => { const r = document.querySelector(`[data-testid="${id}"]`), u = document.querySelector(`[data-testid="${id}-use"]`); return !!r && r.getAttribute("data-current") === "true" && !!u && u.getAttribute("aria-pressed") === "true" && /Selected/.test(u.textContent); }, id);
+  const none = () => p.evaluate(() => !document.querySelector('[data-current="true"]') && ![...document.querySelectorAll('[data-testid$="-use"]')].some((u) => u.getAttribute("aria-pressed") === "true"));
+  check("the sheet opened set to the game just played: its rows lit, their Use \"✓ Selected\"", (await lit("gate-saved-0")) && (await lit("gate-recent-0")));
   await p.locator('[data-testid="gate-reset"]').click();
   check("(Reset: the Flaco back)", (await count(p, "flaco")) === 1 && (await count(p, "block1x3")) === 0);
+  check("...none of them what's set now: no row lit, every Use a Use", !!(await poll(none, 2000)));
   await p.locator('[data-testid="gate-saved-0-use"]').click();
   check("Use: its choices in the sheet", !!(await poll(async () => (await count(p, "flaco")) === 0 && (await count(p, "block1x3")) === 1, 2000)));
   check("...and said so", /Set to “El Cabeza · 1×3 Block for Flaco”/.test(await text(p, '[data-testid="gate-remembered-said"]')));
+  check("...its row lit and its Use \"✓ Selected\" (the same rules under Recent too)", !!(await poll(async () => (await lit("gate-saved-0")) && (await lit("gate-recent-0")), 2000)));
+  await shot(p, "D-selected");
   // A second game: Diagonal slide too, two Opas.
   await p.locator('[data-testid="gate-law-diagonalSlide"]').click();
+  check("a rule changed below: no row lit, the Set to line gone (they're no longer that preset)", !!(await poll(async () => (await none()) && (await n(p, '[data-testid="gate-remembered-said"]')) === 0, 2000)));
   await setCount(p, "opa", 2);
   await p.locator('[data-testid="gate-play"]').click();
   await poll(() => armed(p), 8000);
