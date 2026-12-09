@@ -8,11 +8,16 @@
    chromo, C-R-O-M-O, needs to reflect the color of pieces. I'm not sure
    why it's blue at this point.").
 
-   - The dock's menu (Calm Rings now) has Surface (Tungsten or Shungite):
-     before a game on a wedge of its own, in play in View's card, one tap
-     from the corner fan; a choice there re-dresses the board where it is
-     (the slab's top, its finish), the menu staying out, and the setup's
-     own switch says what it is ("Surface: ...") and follows.
+   - The board is Tungsten, and only Tungsten (user, since: "just remove
+     Shungite completely. I never use it. This choice shouldn't even be
+     available ... it's not even a choice. It's just that's what the
+     surface is for this reality"): no Surface in the dock's menu before
+     a game or in play, no switch by Begin Game, and a Shungite chosen
+     before on this device let go of (the board Tungsten all the same).
+   - The cube under the board fades from the board's edge down, one piece
+     with it (user, of a black band ringed between them on a 14 x 15
+     board: "It should just fade in. I mean, it's all one piece"): no
+     corner of it coloured NaN, the black that band was.
    - The dark side's Actions dots glow the dark pieces' gunmetal, not the
      old blue.
    - On a narrow phone the title's badge in play keeps clear of the corner
@@ -38,7 +43,7 @@ const poll = async (fn, ms = 15000, step = 200) => {
   }
 };
 
-async function cromo({ width = 390, height = 844, stone = "tungsten" } = {}) {
+async function cromo({ width = 390, height = 844, stone = "shungite" } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await ctx.addInitScript((stone) => {
     window.__EC_TEST_HOOKS__ = true;
@@ -94,38 +99,46 @@ async function choicesOf(page, key) {
   }
   return false;
 }
-async function choose(page, key) {
-  const c = page.locator(`[data-testid="dock-menu"] [data-mf-choice="${key}"]`);
-  const b = await c.boundingBox();
-  if (!b) return false;
-  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-  return true;
-}
 // The board's top as dressed now: Tungsten's polished metal (metalness 1,
-// a thin clearcoat) or Shungite's glassy stone (0.35, a thick one).
+// a thin clearcoat), and what's kept on this device of a stone chosen.
 const slabTop = (page) => page.evaluate(() => {
   const t = window.__EC_TEST_THREE__ && window.__EC_TEST_THREE__();
   const slab = t && t.boardGroup && t.boardGroup.getObjectByName("ec-slab");
   const top = slab && Array.isArray(slab.material) && slab.material.find((m) => m.userData.cromoRole === "top");
   return top ? { metal: +top.metalness.toFixed(2), clear: +top.clearcoat.toFixed(2), stored: localStorage.getItem("el-cabeza:cromo-stone") } : null;
 });
-const isStone = (s, key) => !!s && s.stored === key && (key === "shungite" ? s.metal < 0.5 && s.clear > 0.7 : s.metal > 0.9 && s.clear < 0.3);
-const setupSwitch = (page) => page.evaluate(() => (document.querySelector('[data-testid="cromo-stone"]') || {}).textContent || null);
+const tungsten = (s) => !!s && s.metal > 0.9 && s.clear < 0.3;
+// Anything of the old Surface choice in the dock's menu: a wedge, a card's
+// chips, a row; and the switch that sat by Begin Game.
+const surfaceAnywhere = (page) => page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"] [data-ml-item="surface"], [data-testid="dock-menu"] [data-mf-choice="tungsten"], [data-testid="dock-menu"] [data-mf-choice="shungite"], [data-testid="dock-menu"] [data-mf-row="surface"], [data-testid="cromo-stone"]'));
+// The cube under the board: its colours (the fade) all numbers, its top
+// row the board's own, tucked up into the slab.
+const cube = (page) => page.evaluate(() => {
+  const t = window.__EC_TEST_THREE__ && window.__EC_TEST_THREE__();
+  const m = t && t.scene.getObjectByName("cromo-monolith"), slab = t && t.scene.getObjectByName("ec-slab");
+  if (!m || !slab) return null;
+  const c = m.geometry.attributes.color, q = m.geometry.attributes.position;
+  let nan = 0, topMin = 1;
+  m.geometry.computeBoundingBox();
+  const top = m.geometry.boundingBox.max.y;
+  for (let i = 0; i < c.count; i++) {
+    if (!Number.isFinite(c.getX(i))) nan++;
+    if (Math.abs(q.getY(i) - top) < 1e-3) topMin = Math.min(topMin, c.getX(i));
+  }
+  slab.geometry.computeBoundingBox();
+  return { nan, topMin: +topMin.toFixed(3), cubeTop: +(m.position.y + top).toFixed(3), slabBottom: +(slab.position.y + slab.geometry.boundingBox.min.y).toFixed(3) };
+});
 
 {
   console.log("[before a game, then in play]");
   const { ctx, page, errs } = await cromo();
-  check(`the board in Tungsten to begin with (${JSON.stringify(await slabTop(page))})`, isStone(await slabTop(page), "tungsten"));
+  const s0 = await poll(async () => { const s = await slabTop(page); return tungsten(s) ? s : null; }, 8000, 150) || await slabTop(page);
+  check(`the board in Tungsten, a Shungite chosen before on this device let go of (${JSON.stringify(s0)})`, tungsten(s0) && s0.stored === null);
+  const cb = await cube(page);
+  check(`the cube under the board: one piece with it, fading from its edge, no corner black (NaN) (${JSON.stringify(cb)})`, !!cb && cb.nan === 0 && cb.topMin > 0.99 && cb.cubeTop > cb.slabBottom);
   const r = await openRings(page);
-  check(`the menu out from the piece before a game, Surface on a wedge of its own (${r && r.keys.join(",")})`, !!r && r.phase === "setup" && r.keys.includes("surface"));
-  check("...where the stone's own button was not read twice (no bare 'Tungsten' action)", !!r && !r.keys.includes("pieces"));
-  check("...its choices: Tungsten and Shungite", (await choicesOf(page, "surface")) && (await page.locator('[data-testid="dock-menu"] [data-mf-choice="tungsten"]').count()) === 1 && (await page.locator('[data-testid="dock-menu"] [data-mf-choice="shungite"]').count()) === 1);
-  check("...its wedge says what it is", /Surface/.test((await rings(page)).labels.surface) && /Tungsten/.test((await rings(page)).labels.surface), JSON.stringify((await rings(page)).labels));
-  await choose(page, "shungite");
-  const sh = await poll(async () => { const s = await slabTop(page); return isStone(s, "shungite") ? s : null; }, 5000, 150);
-  check(`Shungite chosen: the board re-dressed where it is (${JSON.stringify(sh || await slabTop(page))})`, !!sh);
-  check("...the menu still out, its wedge saying so", !!(await poll(async () => { const x = await rings(page); return x && /Shungite/.test(x.labels.surface || "") ? x : null; }, 3000, 150)), JSON.stringify((await rings(page) || {}).labels));
-  check(`...and the setup's own switch says what it is, and follows ("${await setupSwitch(page)}")`, /^Surface: Shungite$/.test((await setupSwitch(page)) || ""));
+  check(`the menu out from the piece before a game (${r && r.keys.join(",")})`, !!r && r.phase === "setup");
+  check("...no Surface in it, and no switch by Begin Game", !(await surfaceAnywhere(page)));
   // Begin (the menu's big button), dark to move first, to see its dots.
   await page.evaluate(() => { const s = document.querySelector('[data-testid="turn-status"]'); if (s && s.getAttribute("data-side") !== "dark" && s.getAttribute("role") === "button") s.click(); });
   await page.waitForTimeout(300);
@@ -136,14 +149,11 @@ const setupSwitch = (page) => page.evaluate(() => (document.querySelector('[data
   await page.waitForTimeout(800);
   const ember = await page.evaluate(() => { const c = document.querySelector('[data-testid="points-counter"]'); return c && { to: window.__EC_TEST_TO_MOVE__ && window.__EC_TEST_TO_MOVE__(), glow: c.style.getPropertyValue("--ec-ember").trim().toLowerCase() }; });
   check(`the Actions dots in the side's own colour: dark, the dark pieces' gunmetal (${JSON.stringify(ember)})`, !!ember && ember.to === "dark" && ember.glow === "#b7ad9c");
-  // In play: the corner piece brings the corner fan out; Surface in View's card.
+  // In play: the corner fan's View card, no surface in it.
   const r2 = await openRings(page);
   check(`in play: the corner fan from the corner piece (${r2 && r2.keys.join(",")})`, !!r2 && r2.phase === "play" && r2.keys.includes("view"));
-  check("...View's card holds the surface's choices, one tap from the fan", (await choicesOf(page, "view")) && (await page.locator('[data-testid="dock-menu"] [data-testid="menu-fan-card"] [data-mf-choice="tungsten"]').count()) === 1);
-  await choose(page, "tungsten");
-  const tu = await poll(async () => { const s = await slabTop(page); return isStone(s, "tungsten") ? s : null; }, 5000, 150);
-  check(`Tungsten chosen mid-game: the board re-dressed under the game (${JSON.stringify(tu || await slabTop(page))})`, !!tu);
-  check("...the game going on (still in play, the menu out)", !!(await rings(page)) && (await page.locator('[data-testid="points-counter"]').count()) > 0);
+  check("...View's card: its views, and no surface to choose", (await choicesOf(page, "view")) && !(await surfaceAnywhere(page)));
+  check("...the board Tungsten still", tungsten(await slabTop(page)));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }

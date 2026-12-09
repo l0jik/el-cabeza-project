@@ -280,7 +280,8 @@ export function readDock(host, phase) {
   for (const id of ["change-rules-setup", "change-rules"]) { const b = one(`[data-testid="${id}"]`); if (b) beside.push(b); }
   // (One that changes things where they are, data-dock-stay, keeps the
   // fan out, its word after in the read-out: Futuris's Anomaly, a new
-  // layout a tap; Cromo's stone. User: "when you click anomaly, it
+  // layout a tap (and Cromo's stone, till the user had it gone: "just
+  // remove Shungite completely"). User: "when you click anomaly, it
   // closes the menu... It should just keep the menu open.")
   beside.forEach((b, i) => {
     const id = b.getAttribute("data-testid") || "", stay = b.hasAttribute("data-dock-stay");
@@ -291,11 +292,14 @@ export function readDock(host, phase) {
     });
   });
   /* A world's own settings (theme.dockSettings, through the host),
-     before a game, in play and after alike: Cromo's board surface (user:
-     "I don't know where you select what material you're playing on the
-     playing surface. It's not obvious. So if I want to switch it
-     mid-game, I should be able to do that somehow."). Each as the rest
-     are read: { key, kind, type, name, value, tip, icon, choices }. */
+     before a game, in play and after alike. (No world has one now: it
+     was Cromo's board surface (user: "I don't know where you select what
+     material you're playing on the playing surface. It's not obvious. So
+     if I want to switch it mid-game, I should be able to do that
+     somehow."), till the user had the choice gone: "just remove Shungite
+     completely ... it's not even a choice. It's just that's what the
+     surface is for this reality".) Each as the rest are read: { key,
+     kind, type, name, value, tip, icon, choices }. */
   for (const it of (host.worldSettings ? host.worldSettings(phase) : []) || []) add(it.key, { ...it, world: true });
   const buy = one('[data-testid="story-purchase"], [data-testid="story-go-home-confused"]');
   if (buy) {
@@ -1430,9 +1434,10 @@ const CALM_GROUPS = [
 ];
 // A wedge's card holds what goes with it: the computer's level with who
 // you play, your half with how the pieces start; with the view, Focus and
-// a world's own look of the board (Cromo's surface: in a game, one tap
-// from the fan, as the user asked of it, "if I want to switch it
-// mid-game, I should be able to do that somehow").
+// a world's own look of the board (theme.dockSettings; Cromo's surface was
+// one, in a game one tap from the fan, as the user asked of it, "if I
+// want to switch it mid-game, I should be able to do that somehow", till
+// it was no longer a choice).
 // (And Hide controls · H with the view: the board alone, one tap away.)
 const CALM_WITH = { opponent: ["level"], start: ["half"], view: ["focus", "hide", "@world"] };
 

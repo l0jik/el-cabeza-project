@@ -115,19 +115,23 @@
 - **Cromo theme (built).** themes/cromo.js (+ cromo-fx.js scene effects,
   cromo-audio.js), apps/cromo.jsx, dist/el-cabeza-cromo.html, linked on
   the Pages landing page. The board is the top of a monolith cube of
-  TUNGSTEN or SHUNGITE (setup-row switch `cromo-stone`, remembered in
-  localStorage `el-cabeza:cromo-stone`); the cube (vertex-colour fade to
-  black) is added under the slab by mountAmbientEffects, which also hides
+  TUNGSTEN (it was Tungsten or Shungite, a switch by Begin and then the
+  menu's Surface, till the user, 2026-12-09: "just remove Shungite
+  completely ... it's not even a choice"); the cube (vertex-colour fade to
+  black, one piece with the slab: the NaN band, 11-fragile-areas.md) is
+  added under the slab by mountAmbientEffects, which also hides
   ec-slab-edges and runs the light sweeps (Begin Game, idle every 9-16 s,
   game end) and the landing shimmer (a piece whose square changed and then
   held still 4 frames; >2 at once = new board, no shimmer). Reflections: a
   canvas-painted studio panorama set as each material's envMap (not
   scene.environment) so the setup screen's separate dock-piece renderer
   gets it too. Pieces: mirror chrome (Light) / warm gunmetal (Dark) with
-  a thin dark silhouette shell. Audio: synthesized struck-bar/stone
-  modes per stone, room reverb, near-silent ambience (room tone, beating
-  55 Hz drone, a rare far bowl), Futuris's wind-down contract. Fonts
-  Michroma + Barlow; chrome-gradient .ec-title. Test: e2e-smoke cromo.
+  a thin dark silhouette shell. Audio: the pieces recorded steel since
+  2026-12-09 (09-audio.md); the rest synthesized struck plates, room
+  reverb, near-silent ambience (room tone, beating 55 Hz drone, a rare
+  far bowl), Futuris's wind-down contract. Fonts Michroma + Barlow;
+  chrome-gradient .ec-title. Tests: e2e-smoke cromo, e2e-cromo,
+  e2e-cromo-sound.
 
 - **Lluvia theme (stage 1 built).** themes/lluvia.js (+ lluvia-fx.js,
   lluvia-audio.js, lluvia-bus.js, lluvia-city.js = the design canvas's

@@ -212,3 +212,44 @@ reason.
   over Brutalism's heaviest, a cube's 3 under its lightest (the
   Monolith's weight spans 7 dB, theirs about 2); on a phone's speaker
   the stone stays 10 to 15 dB clearer than the others' sine thuds.
+- **Cromo's pieces are recorded steel** (2026-12-09; user: "Piece sounds
+  need to be redone. I don't know if we need to like search in an outside
+  sound database, but the sounds we currently have just sound too
+  artificial. And as far as the not allowed move sound, that's fine. ...
+  They sound too, I don't know, 8-bit"). The Monolith's way, in metal:
+  five CC0 recordings from freesound.org (assets/cromo/src/, CREDITS.md,
+  and the fifteen fetched and measured and not kept: bells, rattles,
+  thin clinks), cut by tools/cromo_sounds.mjs into two files beside
+  Cromo's page, each with its Opus twin: hits (one a second: five clunks
+  from an iron dumbbell dropped, five ticks from a small hammer on metal,
+  three heavy steel impacts, a big one) and slides (a long, even metal
+  scrape and a rail's grind, each a seamless loop). The clunks are drops
+  that land once: the recording's others bounce, rattle or flam within
+  0.15 s (measured, 5 ms envelopes), two are cut before the bounce that
+  follows a tenth of a second on, three from their strike past the
+  touch before it (attackNear's look-back), one limited (a half-
+  millisecond spike 7 dB over its body had set it 6 dB under the rest).
+  All brought to one loudness over their first 60 ms, not one peak.
+  themes/cromo-sounds.js: the layout and the weight rules (landingRate
+  1.08 / landingSize^0.22: a cube a touch over the recording, an Opa
+  flat 0.68; landingLevel 0.85 to 1; heavyShare: heavy steel under 3
+  cubes and up, all of it from 7; slideRate 1.1 / cbrt(cubes)), and
+  attackIn/endIn shared with the Monolith's. cromo-audio.js plays them:
+  picked up, put back, a tick; a roll silent till it lands; a landing
+  the clunk with a tick in it (high-passed, the steel meeting steel, what
+  a phone's speaker carries) and the heavy steel under a big piece; a
+  slide (cromo.js slidesGlide: the Cabeza's, a slid block's) the scrape
+  held for the glide, the rail's under a heavy piece, crossfaded at equal
+  power, nothing struck; the crush heavy steel and a clunk slowed, three
+  ticks after. The not-allowed knock stays synthesized, as the user
+  said; the win, the menus', the rules', power on and off and the far
+  bowl are still the synthesized plates. Fetched as Cromo opens (the
+  bytes once a page, each context decoding its own copy: decodeAudioData
+  takes the buffer), silent until decoded, and only when served (opened
+  from disk nothing's fetched: no piece sounds there). Levels matched to
+  the cues they replace, rendered offline (an OfflineAudioContext
+  standing in for Cromo's own graph, compressor and all; loudest 125 ms,
+  K-weighted, and through a 300 Hz high-pass for a phone): each within a
+  dB of the old; a slide 5 dB under a cube's landing; the crush, all
+  below 100 Hz before, now heard on a phone. Credited on the About card
+  (cromo.js soundCredits). Test: tests/e2e-cromo-sound.mjs (served).

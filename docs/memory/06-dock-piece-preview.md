@@ -193,7 +193,7 @@ immediately starts... It should just keep the menu open"): the buttons
 beside Begin are read as "open" (the store's See the pieces opens the
 catalog), so Rings closed first; a button that changes things in place
 now says so with data-dock-stay (Futuris's Anomaly, data-testid
-futuris-anomaly; Cromo's stone), read as an action that keeps the fan
+futuris-anomaly; Cromo's stone, gone since), read as an action that keeps the fan
 out, and data-dock-said is its word after ("A new layout. Tap again for
 another."). (2) Who's who in play ("When I open this menu mid-game, I
 want to know who I am. If it says photon... it has to be either dark or
@@ -288,6 +288,15 @@ data-dock-skip, which readDock's beside-Begin read passes over, so the
 setting isn't there twice. The phone bar's menu (MobileShell pageItems)
 has each world choice setting as a row, "Surface: Tungsten", "Change to
 Shungite". Test: tests/e2e-cromo.mjs.
+(Since 2026-12-09 no world has a setting here: the user had Cromo's choice
+gone, "just remove Shungite completely. I never use it. This choice
+shouldn't even be available ... it's not even a choice. It's just that's
+what the surface is for this reality". Cromo's board is Tungsten only;
+its dockSettings, useSetupExtras and renderSetupExtras, the stone's
+watchers and the setup's button are gone. The chassis keeps
+theme.dockSettings, the host's worldSettings and the shell's rows for a
+world that wants one; tests/e2e-cromo.mjs now checks there's no Surface
+anywhere.)
 
 Rethinking Rings (2026-10-30; user: "Come up with some ways that we can
 make the menu more streamlined, more easy to understand, less busy, but
@@ -371,7 +380,7 @@ reach: Begin one tap away, a choice made or not; e2e-cromo caught it
 hidden), its choices as 44 px chips, with what
 goes with it (CALM_WITH: the level with the opponent, My half with the
 start, Focus and a world's own settings with the view: Cromo's Surface
-one tap from the fan in play); a switch flips where it is; Online opens
+one tap from the fan in play, till it went, 2026-12-09); a switch flips where it is; Online opens
 the panel's own page; a held one says "Not available right now." in the
 line's place. More: every setting in one grouped list (Game; Board; Help
 on the board; Sound and language; Your games; Layout; End game last,

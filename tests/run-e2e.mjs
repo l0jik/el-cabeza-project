@@ -95,8 +95,10 @@ const E2E = [
   ["e2e-glass-layers.mjs"],
   ["e2e-see-lens.mjs"],
   ["e2e-store-records.mjs"],
-  // Cromo on a phone: the board's surface from the dock's menu, mid-game too; the dark side's dots; the title clear of the corner tab.
+  // Cromo on a phone: the board Tungsten only (no Surface to choose), the cube under it one piece with it; the dark side's dots; the title clear of the corner tab.
   ["e2e-cromo.mjs"],
+  // Cromo's pieces, recorded steel: fetched and decoded, a landing by its weight, a roll silent, the Cabeza's slide, a crush, the credits.
+  ["e2e-cromo-sound.mjs"],
   // The result said to you: "You win" / "You lose" against the computer (placard, status, move log, the Lab), the winner's name for two people, in Spanish too.
   ["e2e-you-win.mjs"],
   // The slide-arrow lab (?arrowlab): five ways to draw the arrow a drag lights, each shown and put away; the game's own (the Path) without it.
@@ -150,7 +152,7 @@ const SECS = {
   "e2e-nova-city": 100, "e2e-hole-sets": 35, "e2e-first-game-tour": 540, "e2e-first-look": 63, "e2e-store-pan": 80, "e2e-tv-pull": 114,
   "e2e-realities-over-sphere": 40, "e2e-device-fit": 134, "e2e-title": 165, "e2e-language": 47, "e2e-menu-lab": 259, "e2e-rings": 104,
   "e2e-menu-tips worlds": 456, "e2e-menu-tips more": 164, "e2e-leave": 111, "e2e-glass-layers": 17, "e2e-see-lens": 44, "e2e-store-records": 4,
-  "e2e-cromo": 36, "e2e-you-win": 45, "e2e-arrow-lab": 75, "e2e-hidden-marker": 56, "e2e-floor-seams": 13, "e2e-undo-move": 51, "e2e-singularity-stall": 16,
+  "e2e-cromo": 36, "e2e-cromo-sound": 60, "e2e-you-win": 45, "e2e-arrow-lab": 75, "e2e-hidden-marker": 56, "e2e-floor-seams": 13, "e2e-undo-move": 51, "e2e-singularity-stall": 16,
   "e2e-why-not": 233, "e2e-change-rules": 233, "e2e-presets": 160, "e2e-piece-card-place": 51, "e2e-zoom-pan": 109, "e2e-picture-out": 64, "e2e-scene-aside": 74, "e2e-way-in": 58,
 };
 const SECS_ELSE = 90;

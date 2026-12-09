@@ -1,19 +1,35 @@
 /* Cromo's sound: dense metal and stone, kept quiet.
 
-   Everything is synthesized. A piece landing is a struck block: a few
-   inharmonic partials (the modes of a bar), each with its own decay, a
-   short contact click, and a low thump for the heavier pieces. The
-   partials depend on the board's stone: on TUNGSTEN they are a steel
-   clank (many close, uneven partials like a plate's, all short, and a
-   metallic scrape on the contact), on SHUNGITE short and dry, closer to
-   a stone clack. A small, dry room adds a little space.
+   The pieces are recorded steel (user: "Piece sounds need to be redone
+   ... the sounds we currently have just sound too artificial ... They
+   sound too, I don't know, 8-bit"): five CC0 recordings from
+   freesound.org (assets/cromo/src/CREDITS.md), cut by
+   tools/cromo_sounds.mjs into two files beside the page, laid out in
+   cromo-sounds.js. Nothing in a piece's sound is synthesized:
+     - picked up, put back: a small hammer's tap on steel
+     - a roll: nothing as the piece tips over its edge; its landing is its
+       sound
+     - a landing: an iron weight's clunk, lower for the face it comes
+       down on and a little for the whole piece (landingRate), louder for
+       its cubes; the hammer's tick in it, steel meeting steel; and under
+       a big piece, heavy steel struck
+     - a slide (the Cabeza, any slid block): a scrape held for the glide,
+       a light piece's long and even, a heavy one's a rail's grind, lower
+       as it's heavier, nothing struck at its end (cromo.js slidesGlide)
+     - a crush: heavy steel struck and its clunk, slowed, the fragments
+       ticking after
+   Until the recordings are in (fetched as Cromo opens, decoded once
+   there's a context), the pieces are silent rather than stand in with a
+   synthesizer. The move that isn't allowed keeps its synthesized knock
+   (user: "as far as the not allowed move sound, that's fine").
 
-   (User: they sounded "too much like bells or chimes... metallic, but
-   not so much reverb", and a bit quieter. Tungsten used to be a free
-   bar's four sine modes ringing up to 5 s into a 1.6 s room: a bell.
-   Now ~0.1-0.3 s decays, a 0.6 s room at under half the level, sends
-   cut to about a third, and the cues a little quieter: rendered offline,
-   a landing peaks ~4-5 dB lower and is silent (-40 dB) in 0.5 s, not 3.)
+   The rest is synthesized, as before. A struck block: a few inharmonic
+   partials (the modes of a plate, each with its own decay), a contact
+   click and a short scrape, in a small, dry room (user, of the old
+   landings: "too much like bells or chimes... metallic, but not so much
+   reverb", and a bit quieter: ~0.1-0.3 s decays, a 0.6 s room). It's the
+   win, power on and off, the dock's and the rules' cues, the menu's
+   chord, and the far bowl.
 
    The game's ambience is almost nothing: a low room tone, two drone
    partials beating slowly, and now and then a single far-off bowl
@@ -21,17 +37,37 @@
    end of a game, like Futuris's, with the same wind-down contract the
    chassis expects (see beginFadeOut/resetWindDown). */
 
-import { getStone } from "./cromo.js";
+import { fetchSoundBytes, decodeBytes } from "../chassis/sound-files.js";
+import { CROMO_FILES, HIT_COUNT, HITS, SLIDES, attackIn, endIn, landingRate, landingLevel, heavyShare, slideRate } from "./cromo-sounds.js";
 
 export const hasAudio = true;
 
 const MODES = {
   // Steel plate: many close, uneven partials, all damped fast (a clank,
-  // not a ring), and a metallic scrape on the contact.
+  // not a ring), and a metallic scrape on the contact (the win, the
+  // menus', the bowl).
   tungsten: { ratios: [1, 1.47, 2.09, 2.56, 3.39, 4.18, 5.43], decays: [0.2, 0.13, 0.1, 0.075, 0.055, 0.042, 0.032], amps: [1, 0.75, 0.62, 0.48, 0.36, 0.26, 0.18], click: 1, scrape: 0.62 },
-  // Stone: denser, closer partials, heavily damped.
-  shungite: { ratios: [1, 2.31, 3.87, 6.12], decays: [0.22, 0.1, 0.065, 0.04], amps: [1, 0.5, 0.32, 0.18], click: 0.9, scrape: 0 },
+  // A dry clack: denser, closer partials, heavily damped (the knock of a
+  // move that isn't allowed; it was the Shungite board's, user: "as far as
+  // the not allowed move sound, that's fine").
+  clack: { ratios: [1, 2.31, 3.87, 6.12], decays: [0.22, 0.1, 0.065, 0.04], amps: [1, 0.5, 0.32, 0.18], click: 0.9, scrape: 0 },
 };
+
+// The recordings' bytes, fetched once for the page; each context decodes
+// its own copy (decoding hands the bytes over, and a game opened again
+// makes a new context).
+let RECORDED = null;
+const fetchRecorded = () => {
+  if (!RECORDED) RECORDED = Promise.all([CROMO_FILES.hits, CROMO_FILES.slides].map((f) => fetchSoundBytes(f).catch(() => null)));
+  return RECORDED;
+};
+// (Tests that set window.__EC_TEST_CROMO__ = [] see each piece sound asked
+// for, with what it was played at.)
+const note = (part, info) => {
+  if (typeof window !== "undefined" && window.__EC_TEST_HOOKS__ && Array.isArray(window.__EC_TEST_CROMO__)) window.__EC_TEST_CROMO__.push({ part, ...info });
+};
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const jitter = (amt) => 1 + (Math.random() * 2 - 1) * amt;
 
 export function createAudio() {
   let ctx = null, master = null, sfx = null, amb = null, intro = null, wet = null, rev = null, noiseBuf = null;
@@ -41,6 +77,8 @@ export function createAudio() {
   // The player's volume (the dock's fader), after everything else.
   let volume = 1, vol = null;
   let droneLp = null, ambGain = null;
+  const rec = { hits: null, slides: null, attacks: [], ends: [], decoding: null };
+  fetchRecorded();
 
   function ensureGraph() {
     if (ctx) return;
@@ -75,6 +113,23 @@ export function createAudio() {
     } catch (e) {
       ctx = null;
     }
+    decodeRecorded();
+  }
+  function decodeRecorded() {
+    if (!ctx || rec.decoding) return;
+    const c = ctx;
+    rec.decoding = fetchRecorded()
+      .then((list) => Promise.all(list.map((b) => (b ? decodeBytes(c, b.slice(0)).catch(() => null) : null))))
+      .then(([hits, slides]) => {
+        if (ctx !== c) return;
+        rec.hits = hits; rec.slides = slides;
+        if (hits) {
+          const d = hits.getChannelData(0);
+          rec.attacks = Array.from({ length: HIT_COUNT }, (_, i) => attackIn(d, hits.sampleRate, i));
+          rec.ends = Array.from({ length: HIT_COUNT }, (_, i) => endIn(d, hits.sampleRate, i));
+        }
+        note("loaded", { hits: !!hits, slides: !!slides });
+      });
   }
 
   function ensureStarted() {
@@ -97,7 +152,7 @@ export function createAudio() {
 
   /* One struck block. f0 in Hz; level is the peak of the fundamental. */
   function strike(t0, f0, level, opts = {}) {
-    const m = MODES[opts.stone || getStone()] || MODES.tungsten;
+    const m = MODES[opts.stone] || MODES.tungsten;
     const sus = opts.sustain || 1;
     const sum = ctx.createGain(); sum.gain.value = 1;
     m.ratios.forEach((r, i) => {
@@ -131,23 +186,54 @@ export function createAudio() {
     c.connect(bp).connect(cg);
     out(cg, 1, 0.06, opts.bus);
   }
-  // The low body of a heavy piece meeting the monolith.
-  function thump(t0, f, level, dur) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(f * 1.5, t0);
-    o.frequency.exponentialRampToValueAtTime(f, t0 + 0.04);
-    g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(level, t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); out(g, 1, 0.12);
-    o.start(t0); o.stop(t0 + dur + 0.05);
-  }
   function airSlide(t0, dur, from, to, level) {
     const s = noise(t0, dur + 0.05), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     bp.type = "bandpass"; bp.Q.value = 1.1;
     bp.frequency.setValueAtTime(from, t0); bp.frequency.exponentialRampToValueAtTime(to, t0 + dur);
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(level, t0 + dur * 0.35); g.gain.linearRampToValueAtTime(0, t0 + dur);
     s.connect(bp).connect(g); out(g, 1, 0.3);
+  }
+
+  /* A recording played: [at, at + len) of buf at `rate` (or its loop held
+     `len` seconds, swelling in and out), `g` its level, into the dry bus
+     and a little of it (`send`) into the room. */
+  function sample({ buf, at = 0, len = 0.5, rate = 1, g = 0.3, delay = 0, filter, send = 0.08, loop, swell }) {
+    if (!buf || !ctx) return;
+    const t0 = now() + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const dur = loop ? len : len / rate;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t0);
+    if (swell) {
+      env.gain.linearRampToValueAtTime(g, t0 + dur * 0.25);
+      env.gain.setValueAtTime(g, t0 + dur * 0.7);
+    } else {
+      env.gain.linearRampToValueAtTime(g, t0 + 0.002);
+      env.gain.setValueAtTime(g, t0 + Math.max(0.002, dur - 0.03));
+    }
+    env.gain.linearRampToValueAtTime(0, t0 + dur);
+    let last = src;
+    if (filter) {
+      const f = ctx.createBiquadFilter();
+      f.type = filter.type || "lowpass"; f.frequency.value = filter.f;
+      if (filter.q) f.Q.value = filter.q;
+      last.connect(f); last = f;
+    }
+    last.connect(env);
+    out(env, 1, send);
+    if (loop) {
+      src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1];
+      src.start(t0, loop[0] + Math.random() * (loop[1] - loop[0]) * 0.8);
+    } else src.start(t0, at, len);
+    src.stop(t0 + dur + 0.02);
+  }
+  // One of the hits, from its attack to where it has died away.
+  function hit(slot, rate, g, extra = {}) {
+    if (!rec.hits) return;
+    const at = rec.attacks[slot] ?? slot;
+    sample({ buf: rec.hits, at, len: Math.max(0.05, (rec.ends[slot] ?? slot + 0.95) - at), rate, g, ...extra });
   }
 
   /* ---- ambience ---- */
@@ -240,36 +326,67 @@ export function createAudio() {
   }
 
   /* ---- cues ---- */
+  // (Levels measured offline against the synthesized cues these replace,
+  // loudness over an eighth of a second: each within a dB of the old one;
+  // a slide 5 dB under a cube's landing. On a phone's speaker the old
+  // crush, all below 100 Hz, was hardly there; this one is.)
   const massOf = (v) => Math.max(1, Math.min(8, v || 1));
-  function playSelect() { ensureGraph(); if (!ctx) return; strike(now(), 2900, 0.035, { stone: "tungsten", sustain: 0.5, send: 0.08 }); }
-  function playDeselect() { ensureGraph(); if (!ctx) return; strike(now(), 2150, 0.026, { stone: "tungsten", sustain: 0.45, send: 0.08 }); }
+  // Picked up: the small hammer's tap on steel; put back, the same, lower.
+  function playSelect() {
+    ensureGraph(); if (!ctx) return;
+    hit(pick(HITS.tick), 1.04 * jitter(0.04), 0.37, { send: 0.05 });
+    note("select", {});
+  }
+  function playDeselect() {
+    ensureGraph(); if (!ctx) return;
+    hit(pick(HITS.tick), 0.84 * jitter(0.04), 0.21, { send: 0.05 });
+    note("deselect", {});
+  }
+  // Not allowed: two dry knocks, synthesized, as they were (user: "as far
+  // as the not allowed move sound, that's fine").
   function playBlocked() {
     ensureGraph(); if (!ctx) return;
     const t = now();
-    strike(t, 170, 0.05, { stone: "shungite", send: 0.1 });
-    strike(t + 0.09, 150, 0.04, { stone: "shungite", send: 0.1 });
+    strike(t, 170, 0.05, { stone: "clack", send: 0.1 });
+    strike(t + 0.09, 150, 0.04, { stone: "clack", send: 0.1 });
   }
-  function playRollStart(volumeUnits, durationMs) {
+  // A roll: nothing as the piece tips over its edge (a block going over
+  // makes no sound till it lands); its landing is its sound.
+  function playRollStart() { ensureGraph(); }
+  // A landing: the clunk, lower for the face it comes down on and a little
+  // the whole piece, louder for its cubes; the tick of steel on steel in
+  // it; under a big piece, heavy steel struck.
+  function playLanding(volumeUnits, contact) {
     ensureGraph(); if (!ctx) return;
-    const m = massOf(volumeUnits), dur = Math.max(0.15, (durationMs || 400) / 1000);
-    airSlide(now(), dur, 1100 / Math.sqrt(m), 520 / Math.sqrt(m), 0.006 + m * 0.0016);
+    const u = massOf(volumeUnits), rate = landingRate(u, contact) * jitter(0.03);
+    const level = landingLevel(u), heavy = heavyShare(u);
+    hit(pick(HITS.clunk), rate, 0.5 * level, { send: 0.1 });
+    hit(pick(HITS.tick), rate * 1.15, 0.2 * level, { send: 0.03, filter: { type: "highpass", f: 900 } });
+    if (heavy > 0) hit(pick(HITS.heavy), rate * 0.9, 0.15 * heavy * level, { send: 0.12, filter: { type: "lowpass", f: 2800 } });
+    note("land", { units: u, contact, rate, level, heavy });
   }
-  function playLanding(volumeUnits) {
-    ensureGraph(); if (!ctx) return;
-    const m = massOf(volumeUnits), t = now();
-    const f0 = 640 / Math.pow(m, 0.45);
-    strike(t, f0, 0.055 + 0.018 * Math.log2(m));
-    thump(t, 48 + 22 / m, 0.05 * Math.sqrt(m), 0.1 + 0.03 * m);
+  // A slide, held for the glide (ms): the long scrape for a light piece,
+  // the rail's grind for a heavy one, the two together between; lower as
+  // it's heavier.
+  function playSlide(volumeUnits, ms) {
+    ensureGraph(); if (!ctx || !rec.slides) return;
+    const u = massOf(volumeUnits), secs = Math.max(0.25, (ms || 500) / 1000), rate = slideRate(u);
+    const heavy = Math.min(1, Math.max(0, (u - 1.5) / 4)), level = 0.085 + 0.03 * ((u - 1) / 7);
+    // (Crossfaded at equal power: the two aren't one sound, so a straight
+    // mix of them dips halfway.)
+    const glide = Math.cos(heavy * Math.PI / 2), grind = Math.sin(heavy * Math.PI / 2);
+    if (glide > 0.01) sample({ buf: rec.slides, loop: SLIDES.glide.loop, len: secs, rate, g: level * glide, swell: true, send: 0.04 });
+    if (grind > 0.01) sample({ buf: rec.slides, loop: SLIDES.grind.loop, len: secs, rate, g: level * grind * 1.3, swell: true, send: 0.04 });
+    note("slide", { units: u, rate, secs, heavy });
   }
+  // A crush: heavy steel struck and a clunk, both slowed, the fragments
+  // ticking after.
   function playCapture() {
     ensureGraph(); if (!ctx) return;
-    const t = now();
-    strike(t, 98, 0.09, { stone: "tungsten", sustain: 1.8, send: 0.3 });
-    thump(t, 42, 0.16, 0.5);
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(880, t + 0.05); o.frequency.exponentialRampToValueAtTime(330, t + 1.4);
-    g.gain.setValueAtTime(0, t + 0.05); g.gain.linearRampToValueAtTime(0.01, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-    o.connect(g); out(g, 0.6, 0.35); o.start(t + 0.05); o.stop(t + 1.6);
+    hit(HITS.big[0], 0.8, 0.24, { send: 0.25 });
+    hit(pick(HITS.clunk), 0.6, 0.4, { send: 0.12 });
+    [0.08, 0.17, 0.29].forEach((d, i) => hit(pick(HITS.tick), (1.25 - i * 0.12) * jitter(0.05), 0.1 / (1 + i * 0.7), { delay: d + Math.random() * 0.03, send: 0.08 }));
+    note("capture", {});
   }
   function playWin() {
     ensureGraph(); if (!ctx) return;
@@ -330,20 +447,13 @@ export function createAudio() {
     g.gain.setValueAtTime(0, ctx.currentTime);
     (g._oscs || []).forEach((o) => { try { o.stop(); } catch (e) { /* stopped */ } });
   }
-  // The stone switch: each stone struck once, so you hear what you chose.
-  function playStone(key) {
-    ensureGraph(); if (!ctx) return;
-    const t = now();
-    if (key === "shungite") { strike(t, 260, 0.06, { stone: "shungite", send: 0.1 }); thump(t, 70, 0.05, 0.12); }
-    else strike(t, 392, 0.05, { stone: "tungsten", sustain: 1.2, send: 0.2 });
-  }
 
   const noop = () => {};
   return {
     ensureStarted, beginGameFadeIn, setZoom, setMuted, setVolume, setTension, beginFadeOut, resetWindDown,
-    playSelect, playDeselect, playBlocked, playRollStart, playLanding, playCapture, playWin,
+    playSelect, playDeselect, playBlocked, playRollStart, playLanding, playSlide, playCapture, playWin,
     playMenu, fadeOutMenu, stopMenu, playRulesOpen, playRulesClose, playRulesTab,
-    playPowerOn, playPowerOff, playDockOpen, playDockClose, playStone,
+    playPowerOn, playPowerOff, playDockOpen, playDockClose,
     // Futuris-only effects; the chassis calls every audio method unconditionally.
     playFlicker: noop, playArc: noop, playGlitch: noop,
     playSingularityOpen: noop, playSingularityClose: noop, playSingularityBell: noop, playSingularityDismiss: noop,

@@ -434,7 +434,8 @@ function arrowLabWanted() {
    A world whose pieces aren't wood but slide the same way says so with
    theme.slidesGlide (the Lab's Monolith: real stone, its slides a grind
    held for the glide, nothing struck; user: "real massive: thud / boom /
-   scraping sounds"). */
+   scraping sounds"; and Cromo: recorded steel, a scrape held, user:
+   "the sounds we currently have just sound too artificial"). */
 const slidesOnly = (piece) => !!piece && !!PIECE_META[piece.type] && PIECE_META[piece.type].shape === "disc";
 const slides = (piece, dir) => slidesOnly(piece) || (!!dir && isSlideKey(dir));
 /* The way a drag on the chosen piece points, its net way on the screen
@@ -4439,8 +4440,8 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     online: () => !!onlineRef.current,
     markSeen: () => setDockCallSeen(true),
     sideName: (side) => sideName(side),
-    // A world's own settings, for Rings in every phase (theme.dockSettings:
-    // Cromo's board surface).
+    // A world's own settings, for Rings in every phase (theme.dockSettings;
+    // none now: Cromo's board surface was one, till it was Tungsten only).
     worldSettings: (phase) => (theme.dockSettings ? theme.dockSettings({ phase, audio: audioRef.current }) : null),
     // Leave game, where the page has a title screen to go to (Nova's:
     // apps/unified.jsx keeps the game and goes there). Null elsewhere.
@@ -15683,8 +15684,9 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             onToggleCheckAlert: toggleCheckAlert,
             pageItems: [
               ...((mobileShell && mobileShell.menuItems) || []),
-              // (A world's own settings, as Rings has them (theme.dockSettings:
-              // Cromo's surface), each a row; a tap, the next choice.)
+              // (A world's own settings, as Rings has them (theme.dockSettings;
+              // none now, Cromo's surface was one), each a row; a tap, the
+              // next choice.)
               ...((theme.dockSettings && theme.dockSettings({ audio: audioRef.current })) || []).filter((it) => it.type === "choice" && it.choices.length > 1).map((it) => {
                 const next = it.choices[(Math.max(0, it.choices.findIndex((c) => c.on)) + 1) % it.choices.length];
                 return { key: `world-${it.key}`, testid: `shell-menu-${it.key}`, label: `${it.name}: ${it.value}`, detail: t("Change to {what}", { what: next.label }), onClick: next.pick };

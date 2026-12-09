@@ -17,7 +17,11 @@
 
 import * as THREE from "three";
 import { SLAB_X, SLAB_Z, SLAB_THICKNESS } from "../engine/constants.js";
-import { sideMaterial, applyStoneToScene, onStoneChange, getStone } from "./cromo.js";
+import { sideMaterial } from "./cromo.js";
+
+// How far the cube under the board goes up into the slab, and how far
+// its sides stand inside the slab's (build, below).
+const TUCK = 0.06, INSET = 0.003;
 
 const SWEEP_VERT = `
   varying vec2 vUv;
@@ -86,7 +90,6 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
   let sweep = null; // { start, dur, peak, dir }
   let wasWinding = false;
 
-  onStoneChange(() => applyStoneToScene(three.current, mono));
 
   function clear() {
     [mono, topSweep, ...sideSweeps].forEach((m) => {
@@ -102,17 +105,27 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
   function build() {
     clear();
     const H = Math.max(SLAB_X, SLAB_Z);
-    const geo = new THREE.BoxGeometry(SLAB_X, H, SLAB_Z, 1, 18, 1);
+    // (Its top tucked up into the slab, its sides a hair inside the
+    // slab's: one piece, no seam where they meet for the faces to fight
+    // over or a crack to show through, a dotted line along the edge.)
+    const geo = new THREE.BoxGeometry(SLAB_X - INSET * 2, H, SLAB_Z - INSET * 2, 1, 18, 1);
     const pos = geo.attributes.position, cols = [];
     for (let i = 0; i < pos.count; i++) {
-      const depth = (H / 2 - pos.getY(i)) / H; // 0 at the top, 1 at the bottom
+      // 0 at the top, 1 at the bottom. (Held to 0..1: the positions are
+      // stored as 32-bit floats, so on a board like 14 x 15 a top corner
+      // came out a hair above H / 2, its depth a hair below 0, and a
+      // negative number to the power 1.25 is NaN: the cube's top face and
+      // the first of its 18 bands drawn black under the board, the black
+      // band the user ringed: "Why is this black band, circled in yellow,
+      // here? It should just fade in. I mean, it's all one piece".)
+      const depth = Math.min(1, Math.max(0, (H / 2 - pos.getY(i)) / H));
       const k = 1 - 0.9 * Math.pow(depth, 1.25);
       cols.push(k, k, k);
     }
     geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
     mono = new THREE.Mesh(geo, sideMaterial(true));
     mono.name = "cromo-monolith";
-    mono.position.y = -SLAB_THICKNESS - H / 2;
+    mono.position.y = -SLAB_THICKNESS - H / 2 + TUCK;
     mono.receiveShadow = true;
     group.add(mono);
 
@@ -157,7 +170,7 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
     m.position.set(x, 0.003, z);
     m.renderOrder = 3;
     group.add(m);
-    ripples.push({ m, born: performance.now(), life: 1100 + size * 250, peak: getStone() === "shungite" ? 0.24 : 0.2 });
+    ripples.push({ m, born: performance.now(), life: 1100 + size * 250, peak: 0.2 });
   }
 
   // Pieces coming to rest somewhere new: a piece whose square changed
@@ -219,7 +232,7 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
       if (winding && !wasWinding) startSweep(now, 0.2, 4200); // the game's end: one slow, bright pass
       wasWinding = winding;
       if (!sweep && !winding && now > nextSweep) {
-        startSweep(now, getStone() === "shungite" ? 0.075 : 0.06, 2600 + Math.random() * 900);
+        startSweep(now, 0.06, 2600 + Math.random() * 900);
         nextSweep = now + 9000 + Math.random() * 7000;
       }
       if (sweep) {
@@ -255,7 +268,6 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
       }
     },
     dispose() {
-      onStoneChange(null);
       ripples.forEach((r) => { group.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); });
       ripples.length = 0;
       clear();

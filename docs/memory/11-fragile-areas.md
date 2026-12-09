@@ -122,6 +122,19 @@
   four-finger tap chose the piece under the last finger up. A new
   several-finger gesture on the board gets this for free; one that should
   end in a tap would have to say so there.
+- **Clamp before Math.pow on anything read back from geometry**
+  (2026-12-09, cromo-fx.js, the cube under Cromo's board; user: "Why is
+  this black band ... It should just fade in. I mean, it's all one
+  piece"). The cube's fade was 1 - 0.9 * depth^1.25 with depth worked out
+  from the BoxGeometry's own positions, float32: its top row came out a
+  hair under 0, Math.pow of a negative to a fractional power is NaN, and
+  a NaN vertex colour draws black: a band round the cube's top, from
+  every angle. Depth is clamped to 0..1 now (the cube also 6 mm narrower
+  than the slab and tucked 0.06 up into it, so no edge of it shows past
+  the slab's). Any value from a geometry's positions (or a matrix, or a
+  shader's derivative) fed to pow, sqrt or log goes through a clamp
+  first. Test: e2e-cromo (no NaN in the cube's colours, its top row the
+  board's own).
 - **The way into the Singularity is two sounds: the code and its
   recordings** (2026-11-09, 03c-singularity-transition.md). On a light
   machine (a phone, a Chromebook, two cores or fewer, 4 GB or less) the

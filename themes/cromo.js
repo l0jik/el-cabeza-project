@@ -1,9 +1,10 @@
 /* Cromo theme: polished steel on a monolith.
 
-   The board is the top face of one massive cube, in either of two
-   stones the player picks before a game: TUNGSTEN (heavy, grey, brushed
-   and polished) or SHUNGITE (black, glassy, with a faint silvery
-   lustre). The cube runs far below the playing surface and fades into
+   The board is the top face of one massive cube of TUNGSTEN (heavy,
+   grey, brushed and polished). It was once a choice, Tungsten or a
+   black glassy Shungite; Tungsten alone now (user: "just remove Shungite
+   completely ... it's not even a choice. It's just that's what the
+   surface is for this reality"). The cube runs far below the playing surface and fades into
    the dark, so the board reads as the top of something enormous rather
    than a plate on a table. Pieces are machined steel: mirror chrome for
    Light, warm gunmetal for Dark.
@@ -22,11 +23,6 @@
    second renderer with its own scene, and a panorama texture (unlike a
    prefiltered render target) works in both. */
 
-import React from "react";
-// (React's, each element's words in the player's language: chassis/i18n.js.)
-import { createElement } from "../chassis/i18n-jsx/jsx-runtime.js";
-// (Words in the player's language: chassis/i18n.js.)
-import { t as inWords, tr } from "../chassis/i18n.js";
 import * as THREE from "three";
 import {
   BOARD_ROWS, BOARD_COLS, SLAB_X, SLAB_Z, SLAB_MAX, SLAB_THICKNESS, MARGIN, SQUARE_SIZE, OFF_X, OFF_Z,
@@ -93,40 +89,22 @@ export const lights = {
   back: { color: 0xffffff, intensity: 0.42 },
 };
 
-/* ------------------------------------------------------------ stones */
+/* ------------------------------------------------------------ the stone */
 
-const STONE_KEY = "el-cabeza:cromo-stone";
-export const STONES = {
-  tungsten: {
-    label: "Tungsten",
-    // Top face: brushed, polished grey metal.
-    base: [128, 131, 136], streak: 0.07, fleck: 0,
-    groove: "rgba(12,12,14,0.92)", grooveLight: "rgba(236,240,246,0.55)", goalTint: "rgba(255,255,255,0.05)",
-    topMetal: 1, topRough: [0.26, 0.4], topClear: 0.15,
-    side: 0x8b8e94, sideMetal: 1, sideRough: 0.3, sideClear: 0,
-    env: 1.35,
-    gridColor: 0x141518, gridOpacity: 0.42, borderColor: 0xe6e9ee, borderOpacity: 0.5,
-  },
-  shungite: {
-    label: "Shungite",
-    // Top face: black glassy stone, mottled, with silvery flecks.
-    base: [28, 29, 32], streak: 0, fleck: 0.5,
-    groove: "rgba(0,0,0,0.9)", grooveLight: "rgba(205,210,220,0.42)", goalTint: "rgba(210,215,225,0.045)",
-    topMetal: 0.35, topRough: [0.14, 0.34], topClear: 0.85,
-    side: 0x19191c, sideMetal: 0.4, sideRough: 0.2, sideClear: 0.8,
-    env: 1.2,
-    gridColor: 0xc9cdd5, gridOpacity: 0.2, borderColor: 0xd5d9e0, borderOpacity: 0.42,
-  },
+// Tungsten: the board's top brushed and polished grey metal, the cube's
+// sides the same metal.
+const STONE = {
+  label: "Tungsten",
+  base: [128, 131, 136], streak: 0.07,
+  groove: "rgba(12,12,14,0.92)", grooveLight: "rgba(236,240,246,0.55)", goalTint: "rgba(255,255,255,0.05)",
+  topMetal: 1, topRough: [0.26, 0.4], topClear: 0.15,
+  side: 0x8b8e94, sideMetal: 1, sideRough: 0.3, sideClear: 0,
+  env: 1.35,
+  gridColor: 0x141518, gridOpacity: 0.42, borderColor: 0xe6e9ee, borderOpacity: 0.5,
 };
-function loadStone() {
-  try {
-    const v = window.localStorage.getItem(STONE_KEY);
-    if (v && STONES[v]) return v;
-  } catch (e) { /* storage blocked */ }
-  return "tungsten";
-}
-let stoneKey = typeof window !== "undefined" ? loadStone() : "tungsten";
-const stone = () => STONES[stoneKey];
+const stone = () => STONE;
+// (The surface a player once chose, kept on this device: let go of.)
+try { if (typeof window !== "undefined") window.localStorage.removeItem("el-cabeza:cromo-stone"); } catch (e) { /* storage blocked */ }
 
 /* ------------------------------------------------------------ studio env */
 
@@ -202,7 +180,7 @@ export function makeBoardTexture() {
   const col = document.createElement("canvas"); col.width = W; col.height = H;
   const rough = document.createElement("canvas"); rough.width = W; rough.height = H;
   const g = col.getContext("2d"), r = rough.getContext("2d");
-  const n = noise2(stoneKey === "tungsten" ? 12 : 29);
+  const n = noise2(12);
 
   // Base colour and roughness, pixel by pixel on a reduced grid, then
   // scaled up: the stone's large-scale variation.
@@ -210,18 +188,10 @@ export function makeBoardTexture() {
   const [br, bg, bb] = st.base;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S, i = (y * S + x) * 4;
-    let k, rv;
-    if (stoneKey === "tungsten") {
-      // Brushed along the columns: long, thin streaks.
-      const s = n(u * 3, v * 180) * 0.6 + n(u * 14, v * 420) * 0.4;
-      k = 0.9 + (s - 0.5) * st.streak * 3;
-      rv = st.topRough[0] + (st.topRough[1] - st.topRough[0]) * s;
-    } else {
-      // Conchoidal mottling: soft, broad, low-contrast.
-      const s = n(u * 5, v * 5) * 0.55 + n(u * 17, v * 17) * 0.3 + n(u * 60, v * 60) * 0.15;
-      k = 0.82 + s * 0.4;
-      rv = st.topRough[0] + (st.topRough[1] - st.topRough[0]) * (1 - s);
-    }
+    // Brushed along the columns: long, thin streaks.
+    const s = n(u * 3, v * 180) * 0.6 + n(u * 14, v * 420) * 0.4;
+    const k = 0.9 + (s - 0.5) * st.streak * 3;
+    const rv = st.topRough[0] + (st.topRough[1] - st.topRough[0]) * s;
     img.data[i] = br * k; img.data[i + 1] = bg * k; img.data[i + 2] = bb * k; img.data[i + 3] = 255;
     const rr = Math.max(0, Math.min(255, rv * 255));
     rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rr; rimg.data[i + 3] = 255;
@@ -232,24 +202,14 @@ export function makeBoardTexture() {
   tmp.getContext("2d").putImageData(rimg, 0, 0);
   r.drawImage(tmp, 0, 0, W, H);
 
-  // Fine brushing on tungsten: hairline streaks at full resolution.
-  if (st.streak) {
+  // Fine brushing: hairline streaks at full resolution.
+  {
     let s = 7;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     for (let i = 0; i < 2600; i++) {
       const x = rnd() * W, len = 60 + rnd() * 700, y0 = rnd() * H;
       g.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.02 + rnd() * 0.05})` : `rgba(0,0,0,${0.02 + rnd() * 0.06})`;
       g.fillRect(x, y0, 1, len);
-    }
-  }
-  // Silvery flecks in shungite.
-  if (st.fleck) {
-    let s = 3;
-    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < 1400; i++) {
-      g.fillStyle = `rgba(215,220,230,${0.08 + rnd() * 0.3 * st.fleck})`;
-      const x = rnd() * W, y = rnd() * H, d = rnd() < 0.85 ? 1 : 2;
-      g.fillRect(x, y, d, d);
     }
   }
 
@@ -393,140 +353,6 @@ export function buildMoveIndicator({ cx, cz, hx, hz, isCrush }) {
   };
 }
 
-/* ------------------------------------------------------------ stone switch */
-
-/* Re-dresses the live board in the chosen stone: the slab's faces, the
-   monolith below it, the grid lines, and a freshly painted top. */
-function applyStoneToScene(t, monolith) {
-  if (!t || !t.boardGroup) return;
-  const st = stone();
-  const slab = t.boardGroup.getObjectByName("ec-slab");
-  if (slab && Array.isArray(slab.material)) {
-    const tex = makeBoardTexture();
-    if (t.renderer) tex.anisotropy = t.renderer.capabilities.getMaxAnisotropy();
-    slab.material.forEach((m) => {
-      if (m.userData.cromoRole === "top") {
-        if (m.map) m.map.dispose();
-        if (m.roughnessMap) m.roughnessMap.dispose();
-        m.map = tex; m.roughnessMap = tex.userData.roughnessMap;
-        m.metalness = st.topMetal; m.clearcoat = st.topClear; m.envMapIntensity = st.env;
-        m.needsUpdate = true;
-      } else if (m.userData.cromoRole === "side") {
-        m.color.setHex(st.side); m.metalness = st.sideMetal; m.roughness = st.sideRough; m.clearcoat = st.sideClear; m.envMapIntensity = st.env;
-      }
-    });
-  }
-  if (monolith && monolith.material) {
-    const m = monolith.material;
-    m.color.setHex(st.side); m.metalness = st.sideMetal; m.roughness = st.sideRough; m.clearcoat = st.sideClear; m.envMapIntensity = st.env;
-  }
-  t.boardGroup.traverse((o) => {
-    const m = o.material;
-    if (!m || !m.userData) return;
-    if (m.userData.cromoRole === "grid") { m.color.setHex(st.gridColor); m.opacity = st.gridOpacity; }
-    if (m.userData.cromoRole === "border") { m.color.setHex(st.borderColor); m.opacity = st.borderOpacity; }
-  });
-}
-
-// The live scene's switcher, installed by mountAmbientEffects.
-let stoneListener = null;
-// (And whatever shows the stone, kept in step however it's changed: the
-// setup's switch, the dock's menu.)
-const stoneWatchers = new Set();
-
-export function setStone(key) {
-  if (!STONES[key] || key === stoneKey) return;
-  stoneKey = key;
-  try { window.localStorage.setItem(STONE_KEY, key); } catch (e) { /* storage blocked */ }
-  if (stoneListener) stoneListener();
-  stoneWatchers.forEach((fn) => fn(key));
-}
-export function getStone() {
-  return stoneKey;
-}
-
-export function useSetupExtras({ audio }) {
-  const [key, setKey] = React.useState(stoneKey);
-  // (Changed from the dock's menu, mid-game too: this follows.)
-  React.useEffect(() => {
-    stoneWatchers.add(setKey);
-    setKey(stoneKey);
-    return () => { stoneWatchers.delete(setKey); };
-  }, []);
-  return {
-    stone: key,
-    toggleStone() {
-      const next = key === "tungsten" ? "shungite" : "tungsten";
-      setStone(next);
-      setKey(next);
-      audio && audio.playStone && audio.playStone(next);
-    },
-  };
-}
-
-/* Begin Game shares its row with the stone switch: a small swatch of the
-   chosen stone and what it is, "Surface: Tungsten" (the stone's name alone
-   said nothing of what it was for, user: "I don't know where you select
-   what material you're playing on the playing surface"). Rings has the
-   surface as a setting of its own (dockSettings below), so it reads past
-   this one (data-dock-skip). */
-export function renderSetupExtras({ beginGameButton, stone: key, toggleStone }) {
-  const h = createElement;
-  const st = STONES[key] || STONES.tungsten;
-  const swatch = key === "shungite"
-    ? "radial-gradient(circle at 35% 30%, #5a5c62, #111113 62%)"
-    : "linear-gradient(160deg, #eef0f3 0%, #9a9da3 45%, #5f6268 55%, #c9ccd1 100%)";
-  return h(
-    "div",
-    { style: { display: "flex", gap: 8, flexShrink: 0, flexWrap: "nowrap", width: "100%" } },
-    h(
-      "button",
-      {
-        key: "stone",
-        type: "button",
-        className: "ec-btn ec-btn-invert",
-        "data-testid": "cromo-stone",
-        "data-dock-skip": "",
-        "aria-label": inWords("Board stone: {stone}. Switch stone", { stone: st.label }),
-        title: "Switch the monolith between tungsten and shungite",
-        onClick: toggleStone,
-        style: {
-          flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-          fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase",
-          color: COLORS.charcoal, background: "transparent", border: `1.5px solid ${COLORS.charcoal}`, padding: "9px 12px", cursor: "pointer",
-        },
-      },
-      h("span", { "aria-hidden": "true", style: { width: 12, height: 12, borderRadius: 2, background: swatch, boxShadow: "0 0 0 1px rgba(255,255,255,0.25)" } }),
-      inWords("Surface: {stone}", { stone: inWords(st.label) })
-    ),
-    beginGameButton
-  );
-}
-
-/* The board's surface, a setting of the dock's menu (Rings: the chassis
-   hands these to chassis/menu-fan.js readDock, and to the bar's menu) before
-   a game, in play and after (user: "I want to be able to change the board
-   in this on Chromo, because I don't know where you select what material
-   you're playing on the playing surface. It's not obvious. So if I want to
-   switch it mid-game, I should be able to do that somehow."): under
-   Board, Surface, Tungsten or Shungite. Chosen, the board changes under
-   the menu (which stays open) and the stone is struck once. */
-export function dockSettings({ audio } = {}) {
-  return [{
-    key: "surface", kind: "board", type: "choice", icon: "surface",
-    name: inWords("Surface"), value: inWords(STONES[stoneKey].label),
-    tip: inWords("What the board is made of. Change it any time, even mid-game."),
-    choices: Object.keys(STONES).map((k) => ({
-      key: k, label: inWords(STONES[k].label), on: k === stoneKey,
-      pick: () => {
-        if (k === stoneKey) return;
-        setStone(k);
-        if (audio && audio.playStone) audio.playStone(k);
-      },
-    })),
-  }];
-}
-
 export function renderGlobalDefs() {
   return null;
 }
@@ -571,12 +397,16 @@ export { mountAmbientEffects } from "./cromo-fx.js";
 // the same names as the Other realities menu (themes/realities.js WORLDS).
 export const realityName = "Cromo";
 export { createAudio, hasAudio } from "./cromo-audio.js";
+/* The pieces' sounds are recorded metal (cromo-audio.js; user: "the
+   sounds we currently have just sound too artificial ... They sound too,
+   I don't know, 8-bit"): a slide, the Cabeza's or any slid block's, is
+   a scrape held for the glide with nothing struck at its end (the
+   chassis's slidesGlide, as the Lab's Monolith), and the recordings are
+   credited on the About card. */
+export const slidesGlide = true;
+export const soundCredits = "The pieces’ sounds are recordings of real metal, from freesound.org, all CC0, cut and levelled for the game: an iron dumbbell dropped by j1987; a small hammer tapping metal by kyles; heavy metal struck by Nox_Sound; a long metal scrape by deerlord; and a metal rail scraped by Pól.";
 
-// For cromo-fx.js: re-dress the scene whenever the stone changes.
-export function onStoneChange(fn) {
-  stoneListener = fn;
-}
-export { applyStoneToScene, studioEnv, sideMaterial, stone as currentStone };
+export { studioEnv, sideMaterial, stone as currentStone };
 
 /* What the two sides are called here (user; themes/side-names.js). */
 import { sideNamesFor } from "./side-names.js";

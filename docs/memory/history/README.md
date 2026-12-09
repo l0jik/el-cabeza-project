@@ -696,3 +696,263 @@ note (a top-level `- ` entry or a `### ` heading) in it, to grep or skim.
 - The city-block version reminder closed (user: "Mark this as completed: The city-block version"): docs/memory/future-wishlist.md marks it
 - The order button that did nothing (user, in the story's special order after the TV spot, 15 pieces on 10 × 10, a phone screenshot: "the
 - A finger turns and tilts Futuris's way before a game too (user: "In a brand new story, when you first show up at the store, the XY spin
+
+## [20.md](20.md) (258 lines, 257 entries)
+
+- CI shard 6 on da27afd, e2e-original: in Nova's den the masthead hold never began, so CONNECT never came (passes locally). The hold is an
+- A new player's sides in the store (user, first: "In a brand new game, when you first try it out, it needs to start on the first screen so
+- The first game, walked through (user: "They click begin a game, and then a little pop-up will say, "Welcome to your first game of El
+- The order form's shove callout gone, and "pieces" said (user, a phone screenshot of the store's form, Slides only and Only opponents
+- The walkthrough lights up what it explains (user: "Highlight the pieces as they're explained. Arrows to indicate stuff will be helpful.
+- The store's last minutes (user, with a screenshot of the store and its cart: "After the 10-minute closing announcement is made, after 5
+- Other realities asks for a second tap (user: "Hitting the theme switcher button accidentally makes me realize it needs a double tap or
+- The switcher stuck over Futuris's sphere (user: "I completed the story, went to the theme switcher, chose Futurus, played for a little
+- Splash videos for the app and the front page (user, with their collage of twenty posters and a photo of their board straight down: "Using
+- Two ways to win, and the crush up close, in the store's walkthrough (user: "During the In-store demonstration / tutorial, when says "or
+- Smoother animations on weak machines (user: "We need to see how we can make the animations run more smoothly for low capability machines,
+- The walk down the hall, its sound redone (user: "We have to redo the sound for the walking to the hallway animation. I don't like it.";
+- CI on cc1ad27 (set 2 in): e2e-device-fit read 33 frames a second where held to 30: the pacing (chassis/device-fit.js skip) counted each
+- Every tagline, gathered (user: "do a deep dive into the entire conversation and find all of the taglines that could be associated with the
+- The hall walk's end shout stays (user: "Yes, keep shout."): asked after set 2 went in, as the only voice left under the dread. Nothing
+- The splash videos again, no taglines (user: "Recreate all the splash videos, but remove the taglines from all of them. The only text that
+- NOVA, more prominent: six versions (user: "I need several versions that show Nova to be more prominent."). tools/splash/lib/lockup.js
+- The original NOVA, much larger (user, of the six treatments: "No, just stop. Go back to the original Nova. I just need to be... It can
+- Five more splash videos, from the user's logos (user, with their sheet of ten EL CABEZA NOVA logos: "Give me 5 more splash videos using
+- The title screen (user: "I want to make 5 Horizon · Build (from From your logos) to be the splash screen that appears when the app is
+- A new player's first look at the store's menu (user, with a phone screenshot of the dock's panel, See the pieces and Try a Game circled in
+- The title screen answers its buttons only (user: "Tapping anywhere on the splash screen, I don't want that. I want it to, you have to hit
+- The title screen goes full screen first (user: "Need the splash screen to automatically go full screen. That should be the first thing it
+- Nova as an app on a home screen, full screen from its first frame (the user, again: "Need the splash screen to automatically go full
+- The title's buttons at 6.2 s (user: "Make it 6.2 seconds before the button appears"; it was the video's end, about 9.2 s, since a tap no
+- The catalog keeps its purchase for after the first game (user, with screenshots of the catalog's Purchase and bring home crossed out and
+- Four fixes to the story's scenes (user, one message). (1) The receipt prints to its end (user: "taps shouldn't be allowed during the time
+- The store's slow pan, the set's pull, and the clerk's captions on a big screen (user, two messages). (1) The pan (user: "When tienda opens
+- The store's cart and standee changed places (user: "In Tienda / store theme, swap the locations of the silver shopping cart and the El
+- CI run 39461728058 (1ad836f), two shards red, both slow-runner timing, both reproduced locally with CDP CPU throttling
+- The store's Try it! card glow, without the line (user: "The card glow on the table has, I don't know if it's an X, Y, or a Z fighting
+- e2e-singularity's sphere navigation made closed-loop (CI shard 1 on 2ffe0f9, and locally, a category never reached: it tapped the middle
+- How to finish a round (user: "Aren't you supposed to give me the updated links and then like do all the rest of the testing in the
+- Three asks in one round. (1) The order stamp seen over dark areas, and half a second longer (user: "it is frequently over dark areas where
+- The title's Begin 2 s after the splash opens (user: "The user should only have to wait 3 seconds once the begin button appears, two
+- e2e-singularity's setup step after CONFIGURATIONS (CI on b709aca, shard 1: "(setup) a rule was changed after saving", reached null). Found
+- The store's PA cards swipe away after 3 s (user, with the yellow "Attention shoppers ... closing in ten minutes" card circled: "You should
+- Tour card 3, how far the Cabeza goes (user: "It steps one square at a time ... will cause a novice to assume it only moves one space per
+- The walkthrough says "your opponent", not Walnut (user, card 4's "Walnut wins the same two ways" circled: "This should say your opponent
+- The walkthrough watches the opponent's first move (user: "when the opponent makes its first move, it happens too abruptly. The camera
+- Begin the last thing on the splash, and a slower morph with the board's ghost (user: "No, comma, this is not correct. I don't want begin
+- Asked to buy it and leave three moves after the walkthrough (user: "The user will be encouraged to purchase the game and leave the store 3
+- Walnut stays named on the walkthrough's welcome card: asked whether "Your opponent, the computer, plays Walnut" (and the "Walnut · the
+- Just a minute brings Big Glutts' notice back (asked whether it should, the user: "Yes, have.Just a minute bring it back after a few
+- The walkthrough's board card mentions moving the board (user, with card 7 of 8: "This tutorial page might be a good place to also mention
+- The Room view button's house reads as "go home" (user, a screenshot of the store's corner with it circled: "The house doesn't really make
+- A Back on the walkthrough (user: "small back button on the tutorial if somebody goes forward and then they want to revisit a step earlier.
+- The Room view's house is now the zoom-out glass (user, of the six options: "Go with option 4, Zoom out"). chassis/ElCabeza3D.jsx
+- The walkthrough's turn card in the user's words (user, card 6 of 8 with its first two sentences circled: "Each turn, select a piece to
+- Oxford commas in the walkthrough (user, card 7 with a blue comma after "down" circled in red: "The red circle with the blue comma
+- Begin plays the splash backwards (user: "When clicking begin on the splash screen, it should play the animation in reverse. Like maybe
+- Two lying Arcos interlocked z-fight (user, a video of the City at 10 PM: "We've got some Z fighting happening when two Arcos are laying
+- The store's lights going down get the player's thought (user: "When the lights get turned down while you're at the store, when you're
+- The TV pull-in "happens way too abruptly" (user: "Getting pulled into the TV against your will, it happens way too abruptly. Way too
+- The lights' thought in the store now reads "Huh, the lights are going down. Guess it's closing time." (of the six wordings offered, the
+- Shoving's defaults are now Slides only and Only opponents, in every menu (user, with a phone screenshot of the Cabeza Nova menu, both
+- Restart the story no longer leaves the store's Standard Cabeza / Cabeza Nova card over the box (user, with a phone screenshot: "Selecting
+- The TV pull has a build-up now (user, of the pull: "it happens way too abruptly"; of the options: "Combine 1 & 2 for TV pull."): when it's
+- Store PA: real recordings to choose from, none in the game yet (user: "See if you can find any other audio online for store
+- The store's exit has a Big Glutts mural now, in place of the THANK YOU — PLEASE COME AGAIN sign (user: "Instead of 'Thank you - Please
+- Interlocked Arcos are pressed together now, no flicker (user, of the options for two Arcos lying side by side z-fighting: "go with this.:
+- No price tag at the store's top left any more (user, a phone screenshot of the walkthrough's card with the tag circled: "Maybe this price
+- Arcos: the press stays (user, after seeing the options sheet again: "Commit: Arcos: keep "press them together""). No change to the build
+- One finger panned everything after coming home from the trip (user's video: "The single finger is panning everything, but I'm trying to
+- The check alert stops for the phone (user, of the CHECK / SHOW AGAIN chip still up through the trip and after it: "If this happens during
+- The receipt and the sales slip thank you as the mural does (user, after a sheet of each: "change both"): the register tape ends THANK YOU
+- The zoom-out glass can't be pressed through the den's phone call (user: "Hitting the zoom out button when on the phone causes you to keep
+- The walkthrough's card 3 ("1. Get your Cabeza across.") shows the Cabeza big first (user: "start it with an enlarged image of it and then
+- Begin's playback back to the board slower (user: "When begin is pressed at the splash screen, the reverse sequence needs to go a little
+- The store's up-down tilt reversed after the Room view (user's phone video of the store's first game: "Am I wrong here, but in the
+- Big Glutts' closing notice half a minute sooner (user: "Have the last we are closing pop-up, the big one, show up about 30 seconds
+- The board turns one way wherever a drag begins, in every world (user, back in the den from the manager: "If I start rotating at the top of
+- The walkthrough's labels never cover what they name (user, a phone screenshot of card 4: "Opponent's cabeza flag is obscuring the actual
+- The walkthrough ends with the menu (user, with screenshots of the corner piece and the menu's foot icons circled: "An addendum to the
+- The control bar no longer ends the walkthrough (user: "Selecting the non-classic doc when in the new menu tutorial, it got rid of the
+- Hold to end always on (user, a screenshot of the menu card with HOLD TO END lit: "Hold to End should be a default, always-on mechanic. The
+- The turn, again (user, a phone video in the den swiping left and right along the bottom of the screen, then high up in a low view: "Are
+- Three asks. (1) The phone call's reply (user: "Change this to: You: 'Oh?...…but, I already have them...'"): den-call.js SCRIPT; your lines
+- The turn: where you touch, the side under the finger following it all the way (user, of the ?turntest chip's three ways: "'C. Where you
+- The turn confirmed (user, on the phone: "The spin feels right now, no reversal crossing the middle"): where you touch with the handover
+- CI on 22b90f4, shard 1: e2e-store-nudge's notice timing read 0.81 of a minute (bound 0.8). The app was right (the last minutes keep the
+- The title splash smoother (user: "The splash screen animation is, it kind of gets hung up. I think I especially notice it when it's after
+- The title's playback back to the board, over a phone's line: fetched as soon as the splash is all in (not only at the menu), and shown
+- The title's splash over a slow line: started only once it can play through (the poster up meanwhile; bounded waits), the stall guard
+- The menu tour's last card ends "That's the tour. Your move: tap any of your pieces to see what it does. Good luck!" (user, circling "turn"
+- The user, of the splash after the fixes: "The splash feels smooth now after pressing Begin." (docs/memory/nova-story.md).
+- No INFO from a tap on the title in the story (user, of Futuris's summons: "remove the info button from here. Summoning, I guess that's the
+- The SINGULARITY invite's halo square, so its rings fade out all round instead of being cut off flat above and below the word (user: "edges
+- The sphere's first-visit drone starts the moment the menu starts to scramble, heard at once, 15% quieter (user: "the audio on this site is
+- The pull into the TV, its last part smoother (user: "The last part of the pull into the TV still happens too abruptly ... Maybe the voice,
+- The user, of the pull into the TV after the fix: "The pull feels much smoother now." (docs/memory/nova-story.md).
+- The store's sound on walking in, one even rise, and its music 20% lower (user: "When you enter the Tienda / store, the sound starts low,
+- The title's hold into Futuris begins on a press only, never a mouse resting there (and is timed by the press and the release themselves
+- The Singularity's light reverbs on a Chromebook and on a computer with 4 GB or less or two cores or fewer, not only a phone (first pushed
+- The wide splash (user: "the splash screen for the game, when opened on large screens still uses the mobile splash screen. I thought a
+- The title's sounds (user: "When BEGIN is clicked, perhaps a tiny acknowledgement, and when the pieces are placed on the board, each
+- The flyer's "Let's play!" and ways to make it seen (user: "Add an exclamation point after let's play, and then also there needs to be a
+- Full screen always comes back in the store and the tour (user: "These pages during the tutorial or in Tienda should always
+- The sphere centred on arrival after the black hole (user: "when you first arrive on that, it should be centered on the screen ... if it's
+- The flyer's "Let's play!" circled in red pen, again and again (user: "Let's go with A, circled in red pen, but make the circle a bit
+- The TV pull's streaks meet on the set's glass (user: "The white lines that radiate outward as you're getting pulled into the TV ... what
+- The tour's arrow to the back row slides along it (user: "Have the arrow of the arrowhead of this long green arrow kind of slide across the
+- On the phone call, the camera stays with the phone (user: "During the phone call, I'm not sure where I touched, but I was able to get back
+- The creators' names reversed in ABOUT, every world (user: "On a chassis level, reverse the names in this text. Ask me if you don't
+- Shoving can push the whole line behind (user, of the Shove law card: "add a chassis level rule toggle, or that allows anything behind a
+- Cabeza Nova as a game system, not one rule set (user: "As you can see, with all of the toggles, this is more of a game system than a
+- CI shard 1 on dd5f43d: e2e-singularity's second-cycle triple tap hit empty space above the sphere (a fixed spot 15% down the screen; the
+- Modularity, and the sphere's triple tap (user: "I want to talk about how it's about its modularity. And I don't know, that it's different
+- The strategy isn't watered down (user: "mention about how, you know, you're picking these things, it's the game you want to play, but yet
+- Sharing the fresh link (user: "If I share the fresh link with someone, will they be able to view it all?"): anyone with the link can open
+- "Rules", not "laws", and simple to play (user: "In all the stuff we're currently talking about, change all the references from laws to
+- CI shard 3 on 22a65bb (a memory-only commit): e2e-points [standard] "rolling back to where it was refunds it" read 1. The roll back was
+- An Argentine Spanish translation, what it would cost (user: "How much would it cost to create an Argentine Spanish translation of the
+- How much bigger a Spanish translation makes the game (user: "No, I meant like game wise in the game, how much like megabytes would it
+- Spanish and Vietnamese, text only (user: "Go ahead with the Argentine Spanish translation, sticking with the original plan to not include
+- The audio's size, file by file (user: "Give me an assessment breakdown of the audio file sizes by each file. Show me all of the files that
+- The language picks drawn on the real screens before building (user: "I'd like to see them first,  draw  picks on the real title screen and
+- Which test browser can't play AAC (user: "What do you mean by this " browser the tests run in can't play AAC""). Checked, 8 s of the Go
+- A clearer explanation of the language choices, and Opus (user: "Give me a link that gives a more clear explanation as to what my language
+- Glitchy music in the Parrish looks (user: "when I open up 'Tá muid beo' or 'Go deo no ndeor'  in a browser, the music is very glitchy.
+- Opus, and languages 2 and 4 (user: "Let's go with Opus, a safer quality. For the language picker, go with 2 and 4."). Opus: every
+- Spanish (Argentina) and Vietnamese, chosen by 2 and 4 (user: "Go ahead with the Argentine Spanish translation, sticking with the original
+- Too many pieces: a pop-up (user, a Vietnamese phone screenshot of the gate's Cabeza Nova sheet, Play greyed: "If too many pieces are
+- The dock's foot on the panel's edge (user, a phone screenshot of the store's dock panel in play, "WALNUT: AI · EASY / ASH: YOU" circled at
+- Anywhere in your half (user, of the pop-up: "Should there also be an option to allow pieces on any side, anywhere on your side of the
+- Two test-only fixes on the way to green (CI 668ecf8 green, all 8 shards, with 180776b's dock foot and 2faef37's half starts).
+- A shuffled start in the store (user, asked whether to take Anywhere in your half out of the store, since an order there never shuffled:
+- CI shard 1 on 57e5c25, e2e-tv-pull: "the records and the newspaper gone in too, before the rush" found the floor's sleeve still flying at
+- Tour card 2 without the arrow (user, a phone screenshot of "IN-STORE DEMONSTRATION · 2 OF 8", the green arrow from YOUR CABEZA ACROSS up
+- The Parrish fix, explained, and streaming (user: "What is this referring to?: "Go ahead with the Parrish audio fix"" and "Would streaming
+- The Room view icon was settled long ago (user, of the backlog's item 3: "3. I thought we went with the magnifying glass with the minus
+- The flyer shakes at any tap till "Let's play!" is circled (user: "When you first start the game, first game, and you tap on the table tent
+- CI shard 3 on b7de9a1, e2e-now-playing: "forward twice at once: round to the same song, from its start" read the strip first at 0:04 (it
+- Only the circled "Let's play!" puts the store's flyer away (user: "After it's circled, a tap on the flyer shouldn't do anything. It should
+- The order form's X, drawn and centered (user, a phone screenshot of the form's rules: "Is it me, or are the X's in those checkboxes not
+- The den's receiver the right way up (user: "When the phone is picked up in the den, make sure that the cord is always on the bottom when
+- New Game with the hall on its way goes straight on (user: "I'm currently in the den, waiting to be dragged into the hallway. While
+- The dock menu on a phone (user, a recording in the story's store, the menu dragged up and down: "Menu needs to be expanded or is there a
+- Ten more ways for the phone's dock menu (user: "I need 10 more options."): D tabs, E fold-out, F bottom sheet, G gear, H one line, I
+- Ten variations of M, around the piece (user: "Give me 10 more variations of M around the piece. I want to explore that."): M1 icons with
+- The menu lab (user: "create a testing lab for this, because we really need to actually see real life functional versions of these to see
+- Five turning fans (user: "I want 4 Fan, but I want to be able to spin / rotate the menu to access all settings, ultimately, fully
+- A back-to-start button for Orinoco's song (user, a screenshot of the sound menu's now-playing strip with its pause button ringed: "Need a
+- Rings, the dock's menu everywhere (user, of the menu lab's five turning fans: "I like rings."; asked what next, the answer picked:
+- Rings and the fan, and the mouse wheel (user: "I'm still going to have a fan, right? I'm still with the fans. I want to combine rings and
+- Three fixes from a game in Futuris on a phone (user screenshots). Anomaly from Rings closed the menu (user: "On the new menu, when you
+- Hold to end and handedness (user: "And I guess it should be taken into consideration whether somebody is left-handed or right-handed, so
+- The actions bar names the side's colour (user: "add (dark) to the Photon · Actions bar too"): "Photon (dark) · Actions" on a computer; on
+- Home from the closed store, facing the fireplace (user: "If it's not already set this way, it needs to be made sure that you need to
+- Rings' line over the lit kind (user: "I like what you're doing here, but this line is not exact. It needs to only span the specific wedges
+- Rings' inner names arced (user: "Perhaps the text in the inner brown wheels, or whatever color it is, the darker ones, can be arced or
+- The commercial's still up as the set comes on (user: "The still of the commercial needs to show up on the TV screen 2 seconds earlier, and
+- The ending's "...everything!" gesture (user: "When it says everything, their arms should go up, like, kind of like in front of them, but
+- Cromo on a phone, three things (user: "the overlap on these items circled in red. And number two, I want to be able to change the board in
+- "You win", not the side's name (user, with a screenshot of Cromo's "CHROME WINS": "Since I won and I was Chrome, it should say you win,
+- The title's badge back up top, smaller beside the corner tab (user, with a screenshot of Cromo's badge stepped down under the PARAMETERS
+- Parrish on weak laptops (user: "Both Parrish boards graphically run very slowly on low resource / power laptops. Can they be optimized on
+- The store's Actions lights in the first game's tag colours, and a lab for the slide arrow (user: "Action counter in fresh game / tutorial
+- The slide arrow picked and the hidden marker fixed (user, of the review page: "go with arrow 4, path"; and, of a press on your picked
+- The Actions dots in every world in its pieces' colours (user, with a screenshot of Futuris's orange dots for Plasma's white pieces:
+- Ultimate Fusion's Actions label readable (user: "Yes, fix the Ultimate Fusion label", of the faint "Charcoal · Actions" over the light
+- The den's look round leaves the 3D piece alone (user, a phone screenshot of Rings open over the coffee table: "Clicking the 3D floating
+- The special-orders note after the den's commercial says rules (user: "right after you finish watching the commercial in the den, and
+- No full-screen switch while on the den's phone (user: "When on the phone in your den, you should not be able to click the unmaximize
+- The menu, streamlined (user: "Come up with some ways that we can make the menu more streamlined, more easy to understand, less busy, but
+- Calm Rings, the dock's menu (user, of the six options for the menu: "A, with B in play. Make all appropriate recommended changes that the
+- CI on 2b44f23 (Calm Rings): shard 7, e2e-rings found the corner fan's More saying "All settings" 2° past its wedge in CI's face (not
+- The app you can install, explained (user: "When did you create the app install version? Question mark. I didn't ask you to do that, but I
+- How the apps and the site live together (user: "So if we do this and build the Android version and then build the Apple version, will we
+- The title badge and the floor's light lines (user: "In the story mode, for a new player, the miniature masthead that floats off to the top
+- Neo-Brutalism's move log off its border (user: "the numbers in Neo-Brutalist are sitting on the border; there should be buffer b/t the
+- Seven at once (user: "Also, what do we have for undo move? We have undo turn, but what do we have for an easy access to an undo move? Do
+- The captions in Fraunces, soft (user: "go with option C, Fraunces soft, for the captions"). Option C as the page showed it: the line 600
+- Why a Cruce wouldn't slide, and options for a refused-move pop-up (user, a recording in the Lab's Neo-Brutalism: "Why can't the yellow
+- The refused-move pop-up mocked up (user: "mock them up for me to see"). On the user's position in the Lab's Neo-Brutalism (the pieces
+- The refused-move note built, A1 (user: "Fine, comma, go with your recommendation. If we need to change it later, we will."): under the
+- CI shard 1 on 478671f, e2e-tv-pull: "the picture drawn out toward the set" read no stretch at 2176 ms (transform "", the glass's box 0 x
+- No way to Cabeza Nova's rules in the Lab (user: "You suggested that I try it in the lab, comma. However, there is no way to access rules
+- The rules in every world, A + B (user: "Go with A + B."). A: ?nova on a world's link opens its Cabeza Nova menu as it comes up, whatever
+- The guide's cards off the chosen piece, Why not its own setting, the icons saying what they do (user, a City phone screenshot, the 1×3
+- Why not's note stays up till a click outside it (user: "leave why not pop-up cards open until they are until you click outside of it."):
+- End turn, the pan and the pinch, as picked (user: "Do this: B. (Recommended) Hide it once you've ended a turn by holding. New players
+- The picture went out on a Moto G Stylus 5G (2022) (user, a photo: a white screen, a small sad face in a box at its top left, the badge,
+- The Moto's white screen came right at Open the box (user: "And it opened in Chrome, by the way. I should be clear, this is what showed up
+- Story scenes put the game's own things away (user, a phone screenshot of the den's board with Undo move under it: "undo move button is not
+- The backlog, asked for (user: "what's on the backlog?"): given as the Backlog above stands. Brought up to date on the way: the title
+- The fall into the Singularity from recordings on a light machine (user, of the backlog's Chromebook question: "The sound when traveling
+- The codebase reviewed whole (user: "Act as a Senior Game Developer, Software Architect, and Technical Lead. I want you to perform a
+- The Lab's Bauhaus replaced by the Monolith (user, with a picture of great dark stones standing and leaning on a cracked plain at dusk, a
+- The Monolith's whole land turns with the board, the board set into it, every piece's shape in it as natural rock (user: "So the new rock
+- CI run 315 (771b0cf), shard 2: e2e-singularity waited 30 s for `bh-cell-17-10`, a square off the board. The push didn't cause it (Futuris
+- A push back the way the piece came (user, a phone clip of the Monolith, Record_2026-11-10-10-47-31: a sandstone Hombro rolled down round
+- The Monolith's board a part of the ground, its pieces rough cut, the Cabezas bare (user: "Make the board a seamless part of the ground.
+- The Lab's bar over the check alert's chip on a phone (user, a phone screenshot of the Monolith, the Lab's 02 bar over the "CHECK SHOW
+- The Monolith's grooves cut in many ways, not a sawtooth (user: "The grid cuts or chiseling that make up the board game squares needs to
+- CI run 319 (cd5c10f, the grooves; a Monolith-only change), shard 4: e2e-points [standard] "a roll spends one" read 2, the Turrito still
+- A slide back the way the piece came (user: "I created another situation where a piece is, I want to slide it, but it's just taking the
+- The Monolith's ground weathered (user: "The ground should look, I don't know, more messed up. I mean, more cracks, I guess, hairline
+- A drag back at a push the rules refuse: the move taken back, then the note (user, of the two ways offered: "It should undo your move and
+- The Lab's switch card wraps on a phone (user, a phone screenshot of the Monolith's card, the description in one spaced-out line running
+- Why not on by default (user: "'Why Not? ' Should always be turned on by default. The user will need to disengage if they do not want
+- The Lab's read-out: the rules above the moves, larger on a big screen (user, a screenshot of the Monolith's read-out brought up, its moves
+- The About text shown (user: "show me the about text in the INFO button"): sent as a file, word for word from the INFO overlay's About tab
+- CI run 324 (61f4c13, Why not on by default), shard 2: e2e-store-nudge "3 s up, swiped left: gone" read the in-stock card gone by its own
+- The corner piece larger on a computer (user: "The minimized 3D piece badge in the bottom right corner, that needs to be enlarged just a
+- The Monolith's sounds: no grind on a roll, heavier landings (user: "The sounds for the monolith level are not right. It should only be a
+- Five Monolith move markers to choose from (user: "And also the potential move placement markers when you select a piece, I don't like
+- CI for 7a3aa23 (the corner piece, the Monolith's sounds and markers): GitHub never started the push's two runs (queued 2 h 40 min with no
+- The Monolith's move marker chosen (user, of the five: "Let's do dressed margin with a subdued firelight."). themes/lab/monolith-markers.js
+- The ring in the board's middle at every move (user, a phone screenshot of the Monolith, a pale ring circled by the Opa: "Whenever any
+- The Monolith's move markers a quarter dimmer (user: "Dim the move markers on monolith by 25%."). themes/lab/monolith-markers.js
+- The line in a world's own voice after a game, gone (user, a phone screenshot of the Monolith after a win, "Set in stone." circled in its
+- The Monolith's black hole flashing pale (user, a phone recording of a Singularity game in the Monolith: "possible Z fighting or something
+- The Monolith's ring round a chosen stone changing size (user, a phone recording of a Monolith game, a chosen stone three squares long by
+- Pieces pressed together held still while other pieces move (user, a screen recording of the Lab's De Stijl, red against blue, the red
+- Tooltips on the menu's wedges, in every world (user, a screenshot of the Monolith's ring after a game, More, View, Opponent, Carvings,
+- Leave game, the game kept, and the Back gesture (user: "Need a way to close the app, right?" then "What are some good options?"; of the
+- CI, the store's PA test (tests/e2e-store-nudge.mjs, "the third move, answered" failing, the log at 6 and the player still to move; seen
+- Futuris: a black hole's orb with glass pieces painted over it (user, a phone screenshot of Futuris on 13x14, the orb and its ring on the
+- The City's see-through lens cutting the city wherever the camera aimed (user, a phone screenshot of the City, Chalk to move, the board low
+- Begin's playback to the board skipped on a laptop (user, after the Start Fresh link: "Laptop, the start fresh link does not do the reverse
+- The store on a laptop, six things (user: "It's also not slow panning left and right on the laptop when it first opens into the store.
+- The pan and Begin's playback with reduced motion; "El Cabeza is not an ancient game"; the version 2.0.0 (user, of the reduced-motion
+- The tour's menu card rings each wedge as itself (user: "On the in-store demonstration, your menu 2 of 3, when it cycles through who's
+- The den's TV pull is seen from the coffee table (user: "During a Fresh play, when in the den and the TV pulls, the camera must be situated
+- The hall's second "keep playing" in two lines (user, of a picture of it: "Let should be forced onto the next line, so it's not split from
+- The tour's wedge outlines glow (user: "Make the wedge outlines glow to make them a bit more prominent when they are featured in the
+- Other realities: no line under its title (the user circled "Every version of the game. Pick one." on a picture of the menu: "Remove what
+- Luna's rover drives all over (user, of a picture with the parked rover circled: "I want to see this rover slowly driving around, and I
+- The game as an Android app on the user's phone (user: "create the app version to have on this phone."). Capacitor 8.6.2:
+- The Android app plays everything with no connection (user: "Can you help me install the APK on this device?" then "I want the APK to be
+- Move costs taken out entirely, its switch and then its badges (user, with All settings' "Move costs" circled: "remove this from the more
+- The app's update note (user, asked "Will a new APK need to be created and then sideloaded onto my device to see these changes in the
+- The Lab's read-out, put down in play, about half the size (user, a phone screenshot of Neo-Brutalism in play, the lab's bar and the
+- A tap away from a selected piece puts its moves away (user, in Neo-Brutalism: "If a piece is selected and you see it's like movement,
+- The Lab's read-out brought up, its text larger (user, De Stijl's brought up on the near-square phone, the rules a small card in a wide
+- The Lab's pieces, a picture for every one (user, De Stijl's list brought up on the phone, the counts at the far ends of two wide columns:
+- The Lab's piece pictures kept to one line a kind (user, of the pictures wrapping onto a second line: "Pictures shouldn't wrap. Like if you
+- CI's browser tests in ten even parts (found on b522f06: part 3 of 8 stopped at its 60 minutes with all its tests passing, the store, the
+- The menu ring's words never broken, at the phone's own text size (user, a screenshot of the Lab's Brutalism on their foldable, the ring
+- The store's demonstration: your first move's card names your pieces by their yellow outline, not a glow (user: "make a note on the
+- The store's demonstration in pictures, no reading (user: "Create a version of the instructions that has no reading, just shows
+- The store's button "Try a Demo Game" (user: "Okay, so when it first opens and there's the wooden button, the pill-shaped button says try a
+- The closing announcement names the game (user: "When it says attention shoppers, the store will be closing. It says take it to the
+- The walkthrough's words bigger (user: "On the tutorial, the words need to be bigger on the screen."). chassis/FirstGameTour.jsx TYPE (the
+- A first choice of instructions, asked for (user: "Although this needs to be an alternate version of the instructions, maybe give an
+- The store's wall signs in view again (user: "In Tienda / store, the maximum vertical zoom / ceiling seems to be lower than before....
+- How would you like to learn? (user: "For how would you like to learn, let's go with full step-by-step instructions / at a glance pictures
+- Words at the phone's size (the app takes the phone's own font size, about half again as big on the user's phone; the website in Chrome
+- The corner menu (user: "The bottom of the menu circled in red is cut off. Also, I'm not sure if this menu says what the current AI level
+- No turning in a narrow arch (user: "This blue piece should not be allowed to rotate when inside this arch. That should be a global rule.
+- The phone set down, not a beep (user: "When the Phone is hung up in the den after talking to big gluts. It makes a beep like a modern
+- The bubbles a size smaller (user: "This text here is oh for the love of should be dropped down one size, and all other similar thought
+- The board alone after four seconds' stillness (user: "During gameplay, if the board is not touched for 4 seconds, all hover-over menus,
+- Steve B. coaches the pictures (user: "The new picture instructions are good, but there should be a really brief encapsulation as to what
+- Steve shuts the music off (user: "During the tutorial, is there a way to mute the audio? I've had some testers say that the music that's
+- Steve's words, as meant (user: "I mean, I wanted to say, I can turn that off. My managers at lunch, not just managers at lunch."; "Make

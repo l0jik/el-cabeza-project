@@ -111,7 +111,10 @@ const targets = [
   // page like Tienda's reels: fetched when played. Nova's den reads the same.
   { name: "standard", entry: "apps/standard.jsx", title: "El Cabeza", files: DEN_RECORDS },
   { name: "futuris", entry: "apps/futuris.jsx", title: "Futuris Cabeza", files: SPHERE_FILES },
-  { name: "cromo", entry: "apps/cromo.jsx", title: "Cromo Cabeza" },
+  // Cromo's pieces, recorded steel (themes/cromo-sounds.js;
+  // tools/cromo_sounds.mjs), fetched as it opens.
+  { name: "cromo", entry: "apps/cromo.jsx", title: "Cromo Cabeza",
+    files: Object.fromEntries(["hits", "slides"].map((k) => [`el-cabeza-cromo-${k}.mp3`, `assets/cromo/cromo-${k}.mp3`])) },
   // Plano: the game drawn as a blueprint, its city alive round the board.
   { name: "plano", entry: "apps/plano.jsx", title: "Plano Cabeza", head: '<meta name="theme-color" content="#1D4C8A">' },
   // Luna: the game as a moon base, the board part of the lunar surface.
