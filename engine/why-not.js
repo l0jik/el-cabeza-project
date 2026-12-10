@@ -16,7 +16,7 @@
    name (it and the rules drifted apart) comes back as "blocked", whose
    words are still true. */
 import {
-  legalMovesFor, inBounds, rollBlock, evaluateBlockLanding,
+  legalMovesFor, inBounds, placedOnBoard, stopPastEdge, rollBlock, evaluateBlockLanding,
   overlapsMissingSquare, blackHoleVerdict, blackHoleAt,
 } from "./rules.js";
 import {
@@ -179,7 +179,9 @@ function rollTrouble(pieces, piece, dir) {
    board, on a missing square, half over a singularity, or into one whose
    way out is shut. undefined when the landing itself is fine. */
 function whereTrouble(pieces, candidate, kind, dir, entered) {
-  if (!inBounds(candidate)) return { code: "edge", kind, dir, ...mark(entered.filter(offBoard), pieces) };
+  // (With Stop past the edge, only a cube standing on the board must stay
+  // on it: those are the squares marked.)
+  if (!placedOnBoard(candidate)) return { code: "edge", kind, dir, ...(stopPastEdge() ? { hangs: true } : {}), ...mark(stopPastEdge() && candidate.vox ? groundCellsOf(candidate).filter(offBoard) : entered.filter(offBoard), pieces) };
   if (overlapsMissingSquare(candidate)) return { code: "missing", kind, dir, ...mark(groundCellsOf(candidate).filter(onMissing), pieces) };
   const bh = blackHoleVerdict(candidate);
   if (bh.blocked) return { code: "holeTooBig", kind, dir, ...mark(groundCellsOf(candidate).filter(onHole), pieces) };
@@ -241,7 +243,7 @@ function pushTrouble(pieces, mover, landing, hits, [dr, dc], { kind, dir, allowS
    { behind, cells }; false when it drops into a singularity and comes
    out; null when the square itself is fine. */
 function roomTrouble(pos, q, [dr, dc]) {
-  if (!inBounds(pos)) return { behind: "edge", cells: boxCells(pos).filter(offBoard) };
+  if (!placedOnBoard(pos)) return { behind: "edge", cells: (stopPastEdge() && pos.vox ? groundCellsOf(pos) : boxCells(pos)).filter(offBoard) };
   if (overlapsMissingSquare(pos)) return { behind: "missing", cells: groundCellsOf(pos).filter(onMissing) };
   const bh = blackHoleVerdict(pos);
   const holeCells = () => groundCellsOf(pos).filter(onHole);

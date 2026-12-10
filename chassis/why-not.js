@@ -91,8 +91,11 @@ function reasonWords(reason, { mover, sideName, past }) {
                   : t("It has no room to get out of the way.");
       return { title, body };
     }
-    case "edge":
-      return { title: t("The edge of the board"), body: r.kind === "roll" ? t("Your {piece} can't roll off the board.", { piece: me }) : t("Your {piece} can't slide off the board.", { piece: me }) };
+    case "edge": {
+      const off = r.kind === "roll" ? t("Your {piece} can't roll off the board.", { piece: me }) : t("Your {piece} can't slide off the board.", { piece: me });
+      // (Stop past the edge: what may hang out there, and what may not.)
+      return { title: t("The edge of the board"), body: r.hangs ? `${off} ${t("Only a part held up in the air may go past the edge.")}` : off };
+    }
     case "missing":
       return { title: t("No square there"), body: t("That square is missing from this board.") };
     case "holeTooBig":

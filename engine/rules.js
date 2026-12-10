@@ -117,6 +117,25 @@ export function inBounds(piece) {
   );
 }
 
+/* Whether a piece may stand where it is: wholly on the board, as always;
+   or, with Stop past the edge (ACTIVE_LAWS.pivotStopPastEdge, under
+   Cantilever pivot; the user's checklist picks, 2026-12-10: "Any raised
+   part", "Any slide", rolls "May land partly out", pushes "Same as a
+   slide"), with any part held up in the air out past the board's edge,
+   as long as every cube standing on the board is on a square of it. Only
+   where it ends up counts, not how it got there: every move (a swing, a
+   slide, a roll, a push) asks this one question. A box stands on every
+   square it covers, so only an odd shape can hang out; a cube out past
+   the edge has nothing under it but air (a cube standing there would be
+   off the board), so it never crushes, and nothing can land on it
+   (only another piece's part out there can be in its way). */
+export const stopPastEdge = () => !!(ACTIVE_LAWS.cantileverPivot && ACTIVE_LAWS.pivotStopPastEdge);
+export function placedOnBoard(piece) {
+  if (inBounds(piece)) return true;
+  if (!piece.vox || !stopPastEdge()) return false;
+  return groundCellsOf(piece).every(([r, c]) => r >= 0 && c >= 0 && r < BOARD_ROWS && c < BOARD_COLS);
+}
+
 /* Black Hole Squares LAW (SINGULARITY_DESIGN.md): BLACK_HOLES is either
    [] (law off), the two paired squares of one set, or the four of two
    sets (two mirrored pairs), as pickBlackHoleSets below placed them.
@@ -244,7 +263,7 @@ function pieceOccupancyVerdict(pieces, candidate) {
    verdict says how many ways out there are (`ways`), legal or not, so a
    caller knows to ask for the others. */
 export function evaluateBlockLanding(pieces, candidate, travelDir, exit = 0) {
-  if (!inBounds(candidate)) return { legal: false, crushes: null };
+  if (!placedOnBoard(candidate)) return { legal: false, crushes: null };
   if (overlapsMissingSquare(candidate)) return { legal: false, crushes: null };
   const bh = blackHoleVerdict(candidate);
   if (bh.blocked) return { legal: false, crushes: null };
@@ -440,7 +459,7 @@ function tryShove(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
     let end = null;
     for (let k = 1; k <= reach && !end; k++) {
       const pos = { ...q, row: q.row + dr * k, col: q.col + dc * k };
-      if (!inBounds(pos) || overlapsMissingSquare(pos)) return null;
+      if (!placedOnBoard(pos) || overlapsMissingSquare(pos)) return null;
       const bh = blackHoleVerdict(pos);
       if (bh.blocked) return null;
       if (bh.teleportTo) {
@@ -505,7 +524,7 @@ function shoveLine(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
       const path = [];
       for (let k = 1; k <= reach && !end; k++) {
         const pos = { ...q, row: q.row + dr * k, col: q.col + dc * k };
-        if (!inBounds(pos) || overlapsMissingSquare(pos)) return null;
+        if (!placedOnBoard(pos) || overlapsMissingSquare(pos)) return null;
         const bh = blackHoleVerdict(pos);
         if (bh.blocked) return null;
         if (bh.teleportTo) {
@@ -551,7 +570,7 @@ export function applyShoves(pieces, shoves) {
    lone enemy Cabeza isn't here: a roll onto one is a crush
    (evaluateBlockLanding), as always. */
 function rollShove(pieces, piece, candidate, dir, sweep) {
-  if (!inBounds(candidate) || overlapsMissingSquare(candidate)) return null;
+  if (!placedOnBoard(candidate) || overlapsMissingSquare(candidate)) return null;
   const bh = blackHoleVerdict(candidate);
   if (bh.blocked || bh.teleportTo) return null;
   const hits = pieces.filter((p) => p.id !== piece.id && piecesClash(candidate, p));
@@ -613,7 +632,7 @@ function rollMove(pieces, piece, dir, candidate, verdict, sweep) {
    see holeExits), null unless the candidate drops into a hole. */
 function translatedCandidate(pieces, piece, dr, dc, allowShove = false, exit = 0) {
   const candidate = { ...piece, row: piece.row + dr, col: piece.col + dc };
-  if (!inBounds(candidate)) return null;
+  if (!placedOnBoard(candidate)) return null;
   if (overlapsMissingSquare(candidate)) return null;
   const bh = blackHoleVerdict(candidate);
   if (bh.blocked) return null;
@@ -727,13 +746,20 @@ export function legalSlideSteps(pieces, piece) {
    arm out past the board's edge may go on round instead, a half turn the
    long way (PIVOT_HALF_KEYS, 2 points), out past the edge and back over
    the board, as long as it stops there clear of every piece and nothing
-   on the board is in the way of either quarter of its swing. */
+   on the board is in the way of either quarter of its swing.
+   With Stop past the edge (the setting's third choice, stopPastEdge
+   above), a quarter turn may simply stop with the arm out there: the
+   cube it stands on doesn't move, so placedOnBoard always holds, and
+   the half turn the long way round is two of these (no move of its own:
+   setActiveLaws clears pivotPastEdge). Out past the edge the arm can
+   still meet another piece's part out there, on the way or where it
+   stops. */
 export function legalPivots(pieces, piece) {
   const out = {};
   if (!ACTIVE_LAWS.cantileverPivot || !pivotCellOf(piece) || caughtInNarrowArch(pieces, piece)) return out;
   for (const turn of ["cw", "ccw"]) {
     const candidate = pivotPiece(piece, turn);
-    if (!inBounds(candidate)) {
+    if (!placedOnBoard(candidate)) {
       if (ACTIVE_LAWS.pivotPastEdge) {
         const half = pivotPastEdge(pieces, piece, turn, candidate);
         if (half) out[PIVOT_HALF_KEYS[turn]] = half;

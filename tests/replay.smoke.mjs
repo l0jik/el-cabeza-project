@@ -223,6 +223,26 @@ check(`${games} random games (${wins} won) through encode, decode and the rules 
   const quarter = parseLogText("\n1. Photon: C: pivot-ccw | Plasma: C: S", NAMES);
   check("...one with only quarter turns, off", !!quarter && !!quarter.laws && quarter.laws.pivotPastEdge === false && quarter.laws.cantileverPivot === true);
 }
+{
+  // Stop past the edge (the setting's third choice): in the code with the
+  // laws, and a game that hangs an arm out past the edge replays from it.
+  // Dark's Codo on the top row turns its arm out past the edge, slides
+  // along the edge still hanging out, and turns back over the board.
+  const laws = { ...VANILLA_LAWS, cantileverPivot: true, slide: true, pivotStopPastEdge: true };
+  const start = [
+    { id: "dark-codo", type: "codo", owner: "dark", row: 0, col: 4, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" },
+    { id: "dark-cabeza", type: "cabeza", owner: "dark", row: 0, col: 0, w: 1, h: 1, z: 1 },
+    { id: "light-cabeza", type: "cabeza", owner: "light", row: 9, col: 9, w: 1, h: 1, z: 1 },
+  ];
+  const rec = { rows: 10, cols: 10, laws, holes: [], missing: [], start, opener: "dark", winner: null,
+    turns: [[{ pieceId: "dark-codo", dir: "pivot-ccw" }], [{ pieceId: "light-cabeza", dir: "W" }], [{ pieceId: "dark-codo", dir: "slide-E" }], [{ pieceId: "light-cabeza", dir: "W" }], [{ pieceId: "dark-codo", dir: "pivot-cw" }]] };
+  const back = decodeReplay(`Replay code: ${encodeReplay(rec)}`);
+  check("Stop past the edge survives the code", !!back && back.laws && back.laws.pivotStopPastEdge === true && back.laws.cantileverPivot === true && back.laws.pivotPastEdge === false);
+  const ran = back && checkReplay(back);
+  check("...and its game, hanging out past the edge, replays", !!ran && !ran.error, JSON.stringify(ran && ran.error));
+  const plain = decodeReplay(`Replay code: ${encodeReplay({ ...rec, laws: { ...laws, pivotStopPastEdge: false } })}`);
+  check("...off (the default) stays off, and then the same moves don't fit", !!plain && plain.laws.pivotStopPastEdge === false && VANILLA_LAWS.pivotStopPastEdge === false && !!checkReplay(plain).error);
+}
 check("...each ends on the board it was played to, with the same winner", finals);
 check("...and their readable lines alone read back to the same moves (no shoving)", legacyOk);
 

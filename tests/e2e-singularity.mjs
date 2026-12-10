@@ -1123,14 +1123,19 @@ if (state.activeCategory === "laws") {
     await closeOverlay();
     await navigateToCategory("laws");
   }
-  // Cantilever Pivot's own switch, Swing past the edge, under it while it's
-  // on (user: "make it a toggleable rules option. Off by default.").
+  // Cantilever Pivot's own setting, the board's edge, under it while it's
+  // on: one setting, three choices (user's checklist: "One setting, 3
+  // choices"), Over the board the default.
   if (!(await sphereState()).selections.laws.cantileverPivot) { await page.locator('[data-testid="law-cantileverPivot"]').click(); await page.waitForTimeout(150); }
-  check("Swing Past the Edge under Cantilever Pivot, off by default", (await page.locator('[data-testid="law-pivot-edge"]').count()) === 1 && !(await sphereState()).selections.pivotPastEdge);
-  await page.locator('[data-testid="law-pivot-edge"]').click();
+  const edgeNow = async () => { const sel = (await sphereState()).selections; return sel.pivotStopPastEdge ? "stop" : sel.pivotPastEdge ? "swing" : "over"; };
+  check("the board's edge under Cantilever Pivot, three choices, Over the board the default", (await page.locator('[data-testid="law-pivot-edge"]').count()) === 1 && (await page.locator('[data-testid^="law-pivot-edge-"][aria-pressed]').count()) === 3 && (await edgeNow()) === "over");
+  await page.locator('[data-testid="law-pivot-edge-swing"]').click();
   await page.waitForTimeout(150);
-  check("...on at a tap", (await sphereState()).selections.pivotPastEdge === true);
-  await page.locator('[data-testid="law-pivot-edge"]').click();
+  check("...Swing past the edge at a tap", (await edgeNow()) === "swing");
+  await page.locator('[data-testid="law-pivot-edge-stop"]').click();
+  await page.waitForTimeout(150);
+  check("...Stop past the edge at a tap, its words said", (await edgeNow()) === "stop" && /held up in the air/.test(await page.locator('[data-testid="law-pivot-edge-now"]').textContent()));
+  await page.locator('[data-testid="law-pivot-edge-over"]').click();
   await page.waitForTimeout(120);
   if (!pivotWasOn) { await page.locator('[data-testid="law-cantileverPivot"]').click(); await page.waitForTimeout(120); }
   check("...gone with the law", (await page.locator('[data-testid="law-pivot-edge"]').count()) === 0 || pivotWasOn);

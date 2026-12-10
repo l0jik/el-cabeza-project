@@ -412,7 +412,65 @@ toSphere, selectionOfGame, ENGINE_LAWS). Tests: `[pivot past the edge]`
 in engine.smoke, replay.smoke, rules-selections.smoke, presets.smoke,
 e2e-pivot (6: the arrows, the tap, 2 points, the log, Undo, off), and the
 switch in each menu: e2e-pivot-guide (store, gate with Play, Lluvia),
-e2e-singularity (sphere).
+e2e-singularity (sphere). (Since Stop past the edge, below, it's the
+second of the setting's three choices: the menus' Switch rows became
+three-choice controls, PIVOT_PAST_EDGE became PIVOT_EDGE, and its
+summary reads "{law} (swings past the edge)".)
+
+**Stop past the edge** (2026-12-10; user, while Swing past the edge was
+being built: "Another configurable toggleable option would be to allow it
+to end the turn outside of the board", then of the worry that a piece
+hanging out could slide along the edge "like an upright flocko": "It can
+slide even with a portion off the board. It can tip back onto the board.
+But I think, so sliding should be allowed. Yeah, let's just try that."
+Asked to "Explain all the options in more detail and then give me a
+step-by-step checklist", the five picks: "One setting, 3 choices", "Any
+raised part", "Any slide", rolls "May land partly out", pushes "Same as a
+slide"). Cantilever pivot's own setting is now one setting, "The board's
+edge", with three choices (PIVOT_EDGE, rules-selections.js): Over the
+board (the default), Swing past the edge, Stop past the edge.
+A selection keeps it as two booleans, `sel.pivotPastEdge` (Swing) and
+`sel.pivotStopPastEdge` (Stop), never both (normalizeSelections;
+pivotEdgeOf / setPivotEdge / pivotEdgeChoice), and the engine gets
+`ACTIVE_LAWS.pivotStopPastEdge` (setActiveLaws clears pivotPastEdge when
+it's set: the half turn the long way is two quarter turns then, either of
+which may stop out there, so there's no half-turn move). The rule is
+about where a piece stands, not how it got there: `placedOnBoard(piece)`
+(rules.js; `stopPastEdge()` is the law on, with Cantilever pivot) is
+inBounds, or, with Stop, every ground cube (groundCellsOf) on a square of
+the board. Every move asks it in place of inBounds: rolls
+(evaluateBlockLanding, rollShove), slides and steps (translatedCandidate),
+pushed pieces (tryShove, shoveLine) and quarter turns (legalPivots; the
+planted cube doesn't move, so a quarter turn is always placed). A box
+stands on every square it covers, so only an odd shape hangs out; a
+Cabeza (1x1) never does; a cube out there has only air under it, so it
+crushes nothing and nothing lands on it, but two pieces' parts out there
+clash like any cubes (piecesClash, the sweeps). Black-hole ejections stay
+inBounds (only 1x1 pieces go through). why-not.js: "edge" marks the
+ground cubes that would leave the board and carries `hangs`, and the
+bubble adds "Only a part held up in the air may go past the edge."
+The AI needs nothing: its grids mark only ground cubes. Replays: in the
+code's law list (VANILLA_LAWS); a pasted log can't show it (its quarter
+turns read like any, and the standard start has no piece that could hang
+out). Said in the rules: PIVOT_EDGE's three choices with the chosen one's
+words under them in every menu (gate `gate-pivot-edge-{over,swing,stop}`
+and `gate-pivot-edge-note`; store `tienda-pivot-edge-*` and
+`tienda-pivot-edge-now`; Lluvia `lluvia-pivot-edge-*` and
+`lluvia-pivot-edge-now`; sphere `law-pivot-edge-*` and
+`law-pivot-edge-now`), PIVOT_STOP_TEXT on the Pivot card and in the
+game's rules list (pivotText), the Piece guide's line ("its arm may stop
+out past the board's edge"), the corner card ("The board's edge" with the
+choice's name), "{law} (stops past the edge)" in summaries; es and vi.
+Presets carry it (fromSphere, toSphere, selectionOfGame, ENGINE_LAWS).
+Drawn: every world draws a part past the edge as it is (checked in all
+twelve, landscape and phone); in Noir it can cover the board's letters,
+and a 2-long arm past a side edge on a phone, or past the far edge in a
+wide window, can reach the screen's edge (the camera isn't moved for it;
+zooming out shows it). Tests: `[stop past the edge]` in engine.smoke,
+replay.smoke (a game that hangs out replays from its code),
+rules-selections.smoke, presets.smoke, e2e-pivot (7: the arrows, the tap,
+1 point, Undo, the turn ending out there, a slide along the edge),
+e2e-pivot-guide, e2e-singularity.
 
 **Hard's thinking time: 4300 -> 3500ms** (user request, to shorten the
 stretch where the AI and the 3D scene compete for the CPU). Sim vs

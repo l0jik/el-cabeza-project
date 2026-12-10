@@ -11943,7 +11943,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       // session settings — cleared here for a plain game (both the engine
       // module state read by rules.js/the AI worker and the chassis's own
       // React copies).
-      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false, pivotPastEdge: false });
+      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false, pivotPastEdge: false, pivotStopPastEdge: false });
       setActiveBlackHoles([]);
       setBlackHoles([]);
       setActiveMissingSquares([]);
@@ -12321,8 +12321,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   // snapshot (the New Game card's line, Plain rules).
   function replayVariants(rec) {
     const groups = [];
-    // (Cantilever pivot with Swing past the edge says so.)
-    const laws = RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => (l.key === "cantileverPivot" && rec.laws.pivotPastEdge ? t("{law} (past the edge)", { law: l.name }) : l.name));
+    // (Cantilever pivot with the board's edge set to swing or stop past it
+    // says so.)
+    const laws = RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => (l.key === "cantileverPivot" && rec.laws.pivotStopPastEdge ? t("{law} (stops past the edge)", { law: l.name }) : l.key === "cantileverPivot" && rec.laws.pivotPastEdge ? t("{law} (swings past the edge)", { law: l.name }) : l.name));
     if (laws.length) groups.push({ key: "laws", label: "LAWS", items: laws, keys: RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => l.key) });
     const topo = [];
     if (rec.rows !== bootBoardRef.current.rows || rec.cols !== bootBoardRef.current.cols) topo.push(t("{cols} × {rows} board", { cols: rec.cols, rows: rec.rows }));

@@ -50,7 +50,7 @@ const lostHandSkinUrl = "el-cabeza-lost-hand-skin.webp";
 import { createUnease, createDrone } from "./futuris-unease.js";
 import { guideToPivots } from "./pivot-guide.js";
 import { FitAlert } from "./fit-alert.js";
-import { shoveNow, allLawsOn, setAllLaws, HOLE_SETS_TEXT, HOLE_ANY_EXIT, PIVOT_PAST_EDGE, BIG_ARMY, BIG_ARMY_NOTE, MAX_OF_A_KIND, HALF_START, startDepthFor, halfDepth, bandOf } from "./rules-selections.js";
+import { shoveNow, allLawsOn, setAllLaws, HOLE_SETS_TEXT, HOLE_ANY_EXIT, PIVOT_EDGE, pivotEdgeOf, setPivotEdge, pivotEdgeChoice, BIG_ARMY, BIG_ARMY_NOTE, MAX_OF_A_KIND, HALF_START, startDepthFor, halfDepth, bandOf } from "./rules-selections.js";
 import { packHomeBand } from "../engine/anomaly.js";
 // (The Saved presets are every world's, kept in this shape and the sphere's.)
 import { readPresets, savePreset, removePreset, fromSphere, toSphere, suggestName } from "./presets.js";
@@ -581,7 +581,7 @@ const LAWS_ITEMS = [
   // TOPOLOGY with the board, under Missing Squares, not in LAWS, and All
   // Laws leaves it alone, user: `board`.)
   { key: "blackHoleSquares", label: "Singularity Squares", board: true, blurb: "Two linked squares. A one-square piece that enters one comes out beside the other, on the same side it went in. Ends the turn." },
-  { key: "cantileverPivot", label: "Cantilever Pivot", blurb: "A piece balanced on one cube (only a Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro can be) turns a quarter turn around it. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. Costs 1 action. Choose whether it may swing out past the board's edge." },
+  { key: "cantileverPivot", label: "Cantilever Pivot", blurb: "A piece balanced on one cube (only a Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro can be) turns a quarter turn around it. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. Costs 1 action. Choose whether a piece may swing, or stop, out past the board's edge." },
   { key: "threeActions", label: "3 Actions Per Turn", blurb: "3 actions per turn instead of 2." },
   // (On by default: a game begun here is never the standard game.)
   { key: "punto", label: "Punto (Komi)", def: true, blurb: "The side that opens has one action fewer on the game's first turn, to blunt the first strike: one action with 2 a turn, two with 3. On by default unless you turn it off; the standard game has no handicap." },
@@ -597,18 +597,21 @@ const LAWS_ITEMS = [
 const shovesOnRolls = (selections) => shoveOf(selections.shove).onRolls;
 // "Shoving (slides only)" etc. for the summary / variants.
 function lawLabel(item, selections) {
-  if (item.key === "cantileverPivot" && pivotPastEdgeOf(selections)) return say("{law} (past the edge)", { law: item.label });
+  if (item.key === "cantileverPivot" && pivotStopPastEdgeOf(selections)) return say("{law} (stops past the edge)", { law: item.label });
+  if (item.key === "cantileverPivot" && pivotPastEdgeOf(selections)) return say("{law} (swings past the edge)", { law: item.label });
   return item.key === "shoving" ? say("Shoving ({how})", { how: shoveSummary(selections.shove, tr) }) : item.label;
 }
-// Cantilever Pivot's own switch, Swing past the edge (user: "make it a
-// toggleable rules option. Off by default."): selections.pivotPastEdge,
-// under its checkbox while it's on.
-const pivotPastEdgeOf = (selections) => !!(selections.laws.cantileverPivot && selections.pivotPastEdge);
+// Cantilever Pivot's own setting, the board's edge (user's checklist: "One
+// setting, 3 choices"; themes/rules-selections.js PIVOT_EDGE): Over the
+// board, Swing past the edge (selections.pivotPastEdge) or Stop past the
+// edge (selections.pivotStopPastEdge), under its checkbox while it's on.
+const pivotPastEdgeOf = (selections) => !!(selections.laws.cantileverPivot && selections.pivotPastEdge && !selections.pivotStopPastEdge);
+const pivotStopPastEdgeOf = (selections) => !!(selections.laws.cantileverPivot && selections.pivotStopPastEdge);
 // What setActiveLaws gets: the law checkboxes plus Shoving's settings and,
 // with two sets of black holes, where they let out.
 function lawsForEngine(selections) {
   const l = selections.laws, three = !!(l.splitThree && l.threeActions);
-  return { ...l, splitThree: three, splitMovement: !!l.splitMovement || three, ...shoveLaws(selections.shove), holeAnyExit: holeAnyExitOf(selections), pivotPastEdge: pivotPastEdgeOf(selections) };
+  return { ...l, splitThree: three, splitMovement: !!l.splitMovement || three, ...shoveLaws(selections.shove), holeAnyExit: holeAnyExitOf(selections), pivotPastEdge: pivotPastEdgeOf(selections), pivotStopPastEdge: pivotStopPastEdgeOf(selections) };
 }
 // Two sets of black holes, a piece coming out of any of the other three
 // (the box under Sets), not only the two on the far half.
@@ -795,8 +798,10 @@ function createDefaultSelections() {
     missingSquare: { spots: [], count: 1 },
     // The Shoving law's settings (only matter while it's on).
     shove: { ...DEFAULT_SHOVE },
-    // Cantilever Pivot's Swing past the edge (only matters while it's on).
+    // Cantilever Pivot's board's edge setting (only matters while it's
+    // on): Swing past the edge, or Stop past the edge, never both.
     pivotPastEdge: false,
+    pivotStopPastEdge: false,
   };
 }
 
@@ -1101,7 +1106,8 @@ function normalizeSelections(saved) {
     // when the pieces choice was for rolls only keeps its answer). An
     // older save's push distance is dropped (the rule fixes it).
     shove: shoveOf(src.shove),
-    pivotPastEdge: !!src.pivotPastEdge,
+    pivotPastEdge: !!src.pivotPastEdge && !src.pivotStopPastEdge,
+    pivotStopPastEdge: !!src.pivotStopPastEdge,
   };
 }
 // Missing Squares' saved shape: { spots, count }. A configuration saved
@@ -2505,6 +2511,62 @@ function renderShoveSettingsRow(t) {
     )
   );
 }
+// Cantilever Pivot's own setting, the board's edge: its three choices, as
+// Shoving's settings are laid out, the chosen one's words under them.
+function renderPivotEdgeRow(t) {
+  const s = t.singularity;
+  const h = createElement;
+  const sel = s.selections;
+  const mono = { fontFamily: "'IBM Plex Mono', monospace" };
+  const now = pivotEdgeOf(sel);
+  return h(
+    "div",
+    {
+      key: "pivot-edge",
+      "data-testid": "law-pivot-edge",
+      style: { margin: "0 0 6px 36px", padding: "9px 11px", border: "1px solid rgba(102,217,255,0.22)", borderRadius: 4, background: "rgba(102,217,255,0.05)", display: "flex", flexDirection: "column", gap: 8 },
+    },
+    h(
+      "div",
+      { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
+      h("div", { style: { ...mono, fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(207,216,220,0.68)", minWidth: 96 } }, PIVOT_EDGE.name),
+      h(
+        "div",
+        { role: "group", "aria-label": PIVOT_EDGE.name, style: { display: "flex", flexWrap: "wrap", border: "1px solid rgba(102,217,255,0.35)", borderRadius: 4, overflow: "hidden" } },
+        ...PIVOT_EDGE.choices.map((c, i) => {
+          const on = now === c.key;
+          return h(
+            "button",
+            {
+              key: c.key,
+              type: "button",
+              "data-testid": `law-pivot-edge-${c.key}`,
+              "aria-pressed": on ? "true" : "false",
+              onClick: () => {
+                setPivotEdge(sel, c.key);
+                if (s.audio && s.audio.playSelect) s.audio.playSelect();
+                s.labelsDirty = true; s.bump();
+              },
+              style: {
+                ...mono, fontSize: 10, letterSpacing: "0.05em", textTransform: "uppercase",
+                padding: "6px 10px", cursor: "pointer", border: "none",
+                borderLeft: i ? "1px solid rgba(102,217,255,0.25)" : "none",
+                background: on ? "rgba(102,217,255,0.22)" : "transparent",
+                color: on ? "#dffaff" : "rgba(207,216,220,0.7)",
+              },
+            },
+            c.name
+          );
+        })
+      )
+    ),
+    h(
+      "div",
+      { "data-testid": "law-pivot-edge-now", style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 11.5, color: "#dffaff", lineHeight: 1.45 } },
+      pivotEdgeChoice(sel).text
+    )
+  );
+}
 // The pivot pieces shown: the warning, then MATTER with the three lit.
 function showPivotPieces(s) {
   if (s.pivotGuideCancel) s.pivotGuideCancel();
@@ -3322,12 +3384,7 @@ function renderCategoryOverlay(t) {
         if (warning && item.key === "cantileverPivot") warning.onTap = () => showPivotPieces(s);
         const settings = item.key === "shoving" && sel.laws.shoving ? [renderShoveSettingsRow(t)]
           : item.key === "cantileverPivot" && sel.laws.cantileverPivot
-            ? [h("div", { key: "pivot-edge", style: { margin: "0 0 6px 36px" } }, renderCheckboxRow(
-              { key: "pivotPastEdge", label: "Swing Past the Edge", blurb: h(React.Fragment, null, PIVOT_PAST_EDGE.off, h("br"), PIVOT_PAST_EDGE.on) },
-              !!sel.pivotPastEdge,
-              () => { sel.pivotPastEdge = !sel.pivotPastEdge; if (s.audio && s.audio.playSelect) s.audio.playSelect(); s.labelsDirty = true; s.bump(); },
-              "law-pivot-edge"
-            ))]
+            ? [renderPivotEdgeRow(t)]
             : [];
         return [row, ...settings, ...(warning ? [renderLawWarning(warning)] : [])];
       })

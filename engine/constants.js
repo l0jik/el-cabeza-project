@@ -344,6 +344,20 @@ export let ACTIVE_LAWS = {
   // the edge and back, as long as it stops over the board (legalPivots;
   // PIVOT_HALF_KEYS).
   pivotPastEdge: false,
+  // The setting's third choice, Stop past the edge (user, 2026-12-10:
+  // "Another configurable toggleable option would be to allow it to end
+  // the turn outside of the board", then "It can slide even with a
+  // portion off the board. It can tip back onto the board. But I think,
+  // so sliding should be allowed. Yeah, let's just try that."; the
+  // checklist's picks: one setting with three choices, any part held up
+  // in the air, any slide, rolls may land partly out, pushes as slides):
+  // a piece may stand with any part held up in the air out past the
+  // board's edge, as long as every cube standing on the board is on a
+  // square of it, however it got there (placedOnBoard, rules.js). Only
+  // with Cantilever pivot on. Set, it stands in for pivotPastEdge (the
+  // half turn the long way round is two quarter turns now, either of
+  // which may stop out there), so setActiveLaws clears that.
+  pivotStopPastEdge: false,
   threeActions: false,
   // Shoving LAW: a piece rolling or sliding into lighter pieces (fewer
   // cubes, all together) pushes them instead of being blocked; a slide
@@ -390,6 +404,9 @@ export let ACTIVE_LAWS = {
 export function setActiveLaws(partial) {
   ACTIVE_LAWS = { ...ACTIVE_LAWS, ...partial };
   if (ACTIVE_LAWS.splitThree) ACTIVE_LAWS.splitMovement = true;
+  // (One setting, three choices: Stop past the edge is the third, and
+  // takes Swing past the edge's place.)
+  if (ACTIVE_LAWS.pivotStopPastEdge) ACTIVE_LAWS.pivotPastEdge = false;
   return ACTIVE_LAWS;
 }
 

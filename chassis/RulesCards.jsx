@@ -48,8 +48,11 @@ export const LAW_TEXT = {
 // The sentence Swing past the edge adds (ACTIVE_LAWS.pivotPastEdge, off
 // unless set; user: "make it a toggleable rules option. Off by default").
 export const PIVOT_EDGE_TEXT = "With Swing past the edge, where a quarter turn would leave its arm out past the board's edge, it can go on round instead: a half turn the long way, out past the edge and back over the board, for 2 actions.";
+// ...and Stop past the edge, the setting's third choice (ACTIVE_LAWS.
+// pivotStopPastEdge; user's checklist, 2026-12-10).
+export const PIVOT_STOP_TEXT = "With Stop past the edge, any part of a piece held up in the air may stay out past the board's edge, as long as every cube standing on the board is on a square of it. A piece can turn, slide, roll or be pushed out there, and back.";
 // Cantilever pivot as this game has it.
-export const pivotText = (laws = {}) => (laws.pivotPastEdge ? `${LAW_TEXT.cantileverPivot.text} ${PIVOT_EDGE_TEXT}` : LAW_TEXT.cantileverPivot.text);
+export const pivotText = (laws = {}) => (laws.pivotStopPastEdge ? `${LAW_TEXT.cantileverPivot.text} ${PIVOT_STOP_TEXT}` : laws.pivotPastEdge ? `${LAW_TEXT.cantileverPivot.text} ${PIVOT_EDGE_TEXT}` : LAW_TEXT.cantileverPivot.text);
 
 // Black holes as this game has them: one set, or two letting out on the
 // other half (ACTIVE_LAWS.holeAnyExit off) or anywhere (on). `holes`: how
@@ -478,7 +481,7 @@ function tiles(C) {
       ),
     },
     {
-      key: "cantileverPivot", law: "cantileverPivot", title: "Pivot", cost: <Dots n={1} C={C} />, text: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro balanced on one cube turns a quarter turn around it. Its arm is held up, so it swings right over a Cabeza. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. " + PIVOT_EDGE_TEXT,
+      key: "cantileverPivot", law: "cantileverPivot", title: "Pivot", cost: <Dots n={1} C={C} />, text: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro balanced on one cube turns a quarter turn around it. Its arm is held up, so it swings right over a Cabeza. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. " + PIVOT_EDGE_TEXT + " " + PIVOT_STOP_TEXT,
       svg: (
         <>
           {panels}
@@ -833,8 +836,12 @@ function lawExtras(piece, laws = {}) {
       ? { both: "It can also slide one square, diagonals too, still 2 actions.", straight: "It can also slide one square, still 2 actions.", diagonal: "It can also slide one square corner to corner, still 2 actions." }[way]
       : { both: "Or slide one square, diagonals too, without tipping, 2 actions.", straight: "Or slide one square without tipping, 2 actions.", diagonal: "Or slide one square corner to corner without tipping, 2 actions." }[way]);
   }
-  // (With Swing past the edge, its half turn the long way round too.)
-  if (laws.cantileverPivot && PIVOTERS.includes(piece.type)) extra.push(laws.pivotPastEdge ? "Or pivot a quarter turn on one cube, 1 action; at the board's edge, a half turn the long way round, out past it, 2 actions." : "Or pivot a quarter turn on one cube, 1 action.");
+  // (With Swing past the edge, its half turn the long way round too; with
+  // Stop past the edge, its arm may stop out there.)
+  if (laws.cantileverPivot && PIVOTERS.includes(piece.type)) {
+    extra.push(laws.pivotStopPastEdge ? "Or pivot a quarter turn on one cube, 1 action; its arm may stop out past the board's edge."
+      : laws.pivotPastEdge ? "Or pivot a quarter turn on one cube, 1 action; at the board's edge, a half turn the long way round, out past it, 2 actions." : "Or pivot a quarter turn on one cube, 1 action.");
+  }
   if (laws.shoving && piece.type !== "cabeza") {
     // (Set to the opponent's pieces only: "the opponent's lighter pieces".)
     const theirs = laws.shoveOwn === false;

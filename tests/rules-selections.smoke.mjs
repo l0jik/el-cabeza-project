@@ -278,9 +278,21 @@ import("../themes/rules-selections.js").then(async (m) => {
     pv.pivotPastEdge = true;
     check("...on but Cantilever pivot off: goes nowhere, and doesn't make a different game", m.lawsForEngine(pv).pivotPastEdge === false && m.effective(pv).pivotPastEdge === false);
     m.toggleLaw(pv, "cantileverPivot");
-    check("...on with the law: to the engine, and in the summary", m.lawsForEngine(pv).pivotPastEdge === true && /Cantilever pivot \(past the edge\)/.test(JSON.stringify(m.variantsOf(pv))));
+    check("...on with the law: to the engine, and in the summary", m.lawsForEngine(pv).pivotPastEdge === true && m.lawsForEngine(pv).pivotStopPastEdge === false && /Cantilever pivot \(swings past the edge\)/.test(JSON.stringify(m.variantsOf(pv))));
     check("...kept through a save; an older save has it off", m.normalizeSelections(JSON.parse(JSON.stringify(pv))).pivotPastEdge === true && m.normalizeSelections({ laws: {} }).pivotPastEdge === false);
-    check("...its words: Off and On", /stays over the board/.test(m.PIVOT_PAST_EDGE.off) && /half turn the long way/.test(m.PIVOT_PAST_EDGE.on));
+    // ...one setting, three choices (user's checklist): Over the board,
+    // Swing past the edge, Stop past the edge.
+    check("the board's edge: three choices, the second the one set", m.PIVOT_EDGE.choices.map((c) => c.key).join() === "over,swing,stop" && m.pivotEdgeOf(pv) === "swing" && /half turn the long way/.test(m.pivotEdgeChoice(pv).text));
+    m.setPivotEdge(pv, "stop");
+    check("...Stop past the edge: to the engine instead of Swing, and in the summary", m.pivotEdgeOf(pv) === "stop" && m.lawsForEngine(pv).pivotStopPastEdge === true && m.lawsForEngine(pv).pivotPastEdge === false && /Cantilever pivot \(stops past the edge\)/.test(JSON.stringify(m.variantsOf(pv))));
+    check("...its words: any part held up in the air, every cube standing on the board on a square", /held up in the air/.test(m.pivotEdgeChoice(pv).text) && /every cube standing on the board/.test(m.pivotEdgeChoice(pv).text));
+    check("...kept through a save, and never both", m.pivotEdgeOf(m.normalizeSelections(JSON.parse(JSON.stringify(pv)))) === "stop" && m.normalizeSelections({ laws: {}, pivotPastEdge: true, pivotStopPastEdge: true }).pivotPastEdge === false);
+    check("...a different game from Swing", JSON.stringify(m.effective(pv)) !== JSON.stringify(m.effective(m.setPivotEdge(m.cloneSelections(pv), "swing"))));
+    m.toggleLaw(pv, "cantileverPivot");
+    check("...with Cantilever pivot off it goes nowhere", m.lawsForEngine(pv).pivotStopPastEdge === false && m.effective(pv).pivotStopPastEdge === false);
+    m.toggleLaw(pv, "cantileverPivot");
+    m.setPivotEdge(pv, "over");
+    check("...and Over the board is neither", m.pivotEdgeOf(pv) === "over" && !pv.pivotPastEdge && !pv.pivotStopPastEdge && /stays over the board/.test(m.pivotEdgeChoice(pv).text));
     m.setHoleSets(h, 2);
     h.holeSpots = [{ row: 3, col: 2, random: false }, { row: 2, col: 6, random: false }];
     const x2 = { applyBoardResize: (r, c) => setBoardDimensions(r, c) };

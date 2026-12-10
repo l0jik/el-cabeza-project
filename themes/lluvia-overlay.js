@@ -27,7 +27,7 @@ import React from "react";
 import { createElement } from "../chassis/i18n-jsx/jsx-runtime.js";
 // (Words in the player's language: chassis/i18n.js.)
 import { t as inWords, tr } from "../chassis/i18n.js";
-import { PIECE_OPTIONS, RULE_LAWS, HOLES_LAW, SIZES, BIG_ARMY, BIG_ARMY_NOTE, piecesFit, minColsFor, startDepth, defaultSelections, cloneSelections, totalPieces, beginCustomGame, lawWarnings, toggleLaw, allLawsOn, setAllLaws, setShove, shoveNow, holeSetsOf, setHoleSets, holeSetsText, HOLE_ANY_EXIT, PIVOT_PAST_EDGE, HALF_START } from "./rules-selections.js";
+import { PIECE_OPTIONS, RULE_LAWS, HOLES_LAW, SIZES, BIG_ARMY, BIG_ARMY_NOTE, piecesFit, minColsFor, startDepth, defaultSelections, cloneSelections, totalPieces, beginCustomGame, lawWarnings, toggleLaw, allLawsOn, setAllLaws, setShove, shoveNow, holeSetsOf, setHoleSets, holeSetsText, HOLE_ANY_EXIT, PIVOT_EDGE, pivotEdgeOf, setPivotEdge, pivotEdgeChoice, HALF_START } from "./rules-selections.js";
 import { SHOVE_SETTINGS, shoveOf } from "../chassis/shove-settings.js";
 import { LLUVIA } from "./lluvia-city.js";
 import { bus } from "./lluvia-bus.js";
@@ -149,17 +149,20 @@ function Panel({ panel, sel, change, onClose, sound, pieceLook, onGoTo, start = 
           ]),
           h("span", { "data-testid": "lluvia-shove-now", style: { flexBasis: "100%", fontSize: 16, color: "#a8783a" } }, shoveNow(sel)))
         : null;
-      // Cantilever pivot's own switch, Swing past the edge (user: "make it a
-      // toggleable rules option. Off by default."), under it while it's on.
-      const edge = !!sel.pivotPastEdge;
+      // Cantilever pivot's own setting, the board's edge (user's checklist:
+      // "One setting, 3 choices"), laid out as Shoving's: its three
+      // choices, the chosen one's words under them.
+      const edge = pivotEdgeOf(sel);
+      const edgeBtn = (c) => h("button", {
+        key: c.key, type: "button", "data-testid": `lluvia-pivot-edge-${c.key}`, "aria-pressed": edge === c.key ? "true" : "false",
+        onClick: () => { sound("key"); change((s) => setPivotEdge(s, c.key)); },
+        style: { height: 38, padding: "0 10px", border: "1px solid", borderRadius: 3, font: "400 20px 'VT323', monospace", cursor: "pointer", ...(edge === c.key ? { background: AMBER, color: "#140a04", borderColor: AMBER } : { background: "transparent", color: "#ffcf8a", borderColor: "rgba(255,179,71,0.5)" }) },
+      }, c.name.toUpperCase());
       const edgeRow = k === "cantileverPivot" && on
-        ? h("button", {
-          key: "pivot-edge", type: "button", "data-testid": "lluvia-pivot-edge", "aria-pressed": edge ? "true" : "false",
-          onClick: () => { sound("key"); change((s) => { s.pivotPastEdge = !s.pivotPastEdge; }); },
-          style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 10, width: "100%", minHeight: 52, padding: "6px 0 6px 14px", background: "transparent", border: "none", borderBottom: "1px solid rgba(255,179,71,0.12)", textAlign: "left", cursor: "pointer", ...TERM },
-        },
-        h("span", { style: { display: "flex", flexDirection: "column" } }, h("span", { style: { fontSize: 20, color: "#ffe2b0" } }, PIVOT_PAST_EDGE.name), h("span", { style: { fontSize: 16, color: "#a8783a" } }, PIVOT_PAST_EDGE.off, h("br"), PIVOT_PAST_EDGE.on)),
-        h("span", { style: { fontSize: 20, whiteSpace: "nowrap", color: edge ? "#fff27a" : "#7a6040", textShadow: edge ? "0 0 8px rgba(255,242,122,0.7)" : "none" } }, edge ? "[ ON ]" : "[OFF ]"))
+        ? h("div", { key: "pivot-edge", "data-testid": "lluvia-pivot-edge", style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0 10px 14px", borderBottom: "1px solid rgba(255,179,71,0.12)" } },
+          h("span", { style: { fontSize: 17, color: "#a8783a", marginRight: 4 } }, PIVOT_EDGE.name.toUpperCase()),
+          ...PIVOT_EDGE.choices.map(edgeBtn),
+          h("span", { "data-testid": "lluvia-pivot-edge-now", style: { flexBasis: "100%", fontSize: 16, color: "#a8783a" } }, pivotEdgeChoice(sel).text))
         : null;
       const row = h("button", {
         key: k, type: "button", "data-testid": `lluvia-law-${k}`, "aria-pressed": on ? "true" : "false",

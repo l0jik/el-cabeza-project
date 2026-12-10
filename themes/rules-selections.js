@@ -78,7 +78,7 @@ export const LAW_OPTIONS = [
   // and All rules leaves it alone, as it does Missing squares: `board`.)
   { key: "blackHoleSquares", name: "Singularity squares", board: true, note: "Two linked squares: a one-square piece that goes in one comes out beside the other. Ends the turn. One set or two." },
   { key: "shoving", name: "Shoving", note: "Moving into pieces with fewer cubes, all together, pushes them along: a slide one square, a roll just past where it lands. Never diagonally, even with Diagonal slide. 1 action more. Choose whether rolls shove too, or only slides, whether a shove may push your own pieces, and whether pieces behind block it or are pushed along too." },
-  { key: "cantileverPivot", name: "Cantilever pivot", note: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro standing on one cube turns a quarter turn round it. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. 1 action. Choose whether it may swing out past the board's edge." },
+  { key: "cantileverPivot", name: "Cantilever pivot", note: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro standing on one cube turns a quarter turn round it. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. 1 action. Choose whether a piece may swing, or stop, out past the board's edge." },
   // (3 actions per turn directly above Split movement: user.)
   { key: "threeActions", name: "3 actions per turn", note: "3 actions a turn instead of 2." },
   { key: "splitMovement", name: "Split movement, 2 pieces", note: "Spend a turn's actions on up to two pieces." },
@@ -133,7 +133,10 @@ export const clampDim = (v) => Math.max(MIN_BOARD_DIM, Math.min(MAX_BOARD_DIM, M
                                           not only the far half's two
      pivotPastEdge: bool,                 Cantilever pivot may swing its
                                           arm out past the board's edge
-                                          (PIVOT_PAST_EDGE)
+                                          (PIVOT_EDGE's second choice)
+     pivotStopPastEdge: bool,             ...or any part held up in the
+                                          air may stay out there (its
+                                          third; never both)
      random: bool,                        a shuffled start
      halfStart: bool }                    the pieces set out anywhere in a
                                           side's half (shuffled), not only
@@ -150,7 +153,7 @@ export function defaultSelections() {
     counts, laws, shove: { ...DEFAULT_SHOVE },
     rows: DEFAULT_BOARD_DIM, cols: DEFAULT_BOARD_DIM,
     missing: false, missingCount: 1, missingSpots: [], holeSets: 1, holeSpots: [], holeAnyExit: false,
-    pivotPastEdge: false,
+    pivotPastEdge: false, pivotStopPastEdge: false,
     random: false, halfStart: false,
   };
 }
@@ -204,7 +207,8 @@ export function normalizeSelections(sel) {
   out.holeSpots = (Array.isArray(sel.holeSpots) ? sel.holeSpots : [sel.holeSpot]).map(spotOf).filter(Boolean).slice(0, out.holeSets);
   delete out.holeSpot;
   out.holeAnyExit = !!sel.holeAnyExit;
-  out.pivotPastEdge = !!sel.pivotPastEdge;
+  out.pivotStopPastEdge = !!sel.pivotStopPastEdge;
+  out.pivotPastEdge = !!sel.pivotPastEdge && !out.pivotStopPastEdge;
   out.random = !!out.random;
   out.halfStart = !!out.halfStart;
   return out;
@@ -218,7 +222,7 @@ export function effective(sel) {
   if (!e.missing) { e.missingCount = 1; e.missingSpots = []; }
   if (!e.laws.blackHoleSquares) { e.holeSets = 1; e.holeSpots = []; }
   if (e.holeSets !== 2) e.holeAnyExit = false;
-  if (!e.laws.cantileverPivot) e.pivotPastEdge = false;
+  if (!e.laws.cantileverPivot) { e.pivotPastEdge = false; e.pivotStopPastEdge = false; }
   e.missingSpots = (e.missingSpots || []).map((p) => ({ row: p.row, col: p.col }));
   e.holeSpots = (e.holeSpots || []).map((p) => ({ row: p.row, col: p.col }));
   return e;
@@ -276,21 +280,47 @@ export const HOLE_ANY_EXIT = {
   off: "Off: can only exit from singularities on the other half of the board.",
   on: "On: can exit from any other singularity on the board.",
 };
-/* Swing past the edge, Cantilever pivot's own switch (user: "As a global
-   rule, Cantilever pieces should be able to swing outside the boundaries
-   of the [board] ..."; asked whether the arm may stop out there or only
-   pass out there on the way: "b", on the way only, "but make it a
-   toggleable rules option. Off by default."): on, a balanced piece whose
-   quarter turn one way would leave its arm out past the board's edge may
-   turn a half turn that way instead, out past the edge and back over the
-   board, for 2 actions (engine/rules.js legalPivots). Off and On on two
-   lines, as Exit from any other singularity's. */
-export const PIVOT_PAST_EDGE = {
-  name: "Swing past the edge",
-  off: "Off: a piece turns only where its arm stays over the board.",
-  on: "On: where a quarter turn would leave its arm out past the edge, it can go on round, a half turn the long way (2 actions), as long as it stops over the board.",
+/* Cantilever pivot's own setting, the board's edge: one setting, three
+   choices (user's checklist, 2026-12-10: "One setting, 3 choices").
+   - Over the board (the default): the arm always stays over the board.
+   - Swing past the edge (user: "As a global rule, Cantilever pieces
+     should be able to swing outside the boundaries of the [board] ...";
+     asked whether the arm may stop out there or only pass out there on
+     the way: "b", on the way only, "but make it a toggleable rules
+     option. Off by default."): a balanced piece whose quarter turn one
+     way would leave its arm out past the board's edge may turn a half turn
+     that way instead, out past the edge and back over the board, for 2
+     actions (engine/rules.js legalPivots).
+   - Stop past the edge (user: "Another configurable toggleable option
+     would be to allow it to end the turn outside of the board", and "It
+     can slide even with a portion off the board. It can tip back onto the
+     board."; the checklist's picks: "Any raised part", "Any slide", rolls
+     "May land partly out", pushes "Same as a slide"): any part of a piece
+     held up in the air may stay out past the edge, as long as every cube
+     standing on the board is on a square of it (engine/rules.js
+     placedOnBoard). Swing past the edge's half turn is two quarter turns
+     then, either of which may stop out there.
+   A selection keeps it as pivotPastEdge (Swing) and pivotStopPastEdge
+   (Stop), never both: the engine's two laws, as replay codes carry
+   them. */
+export const PIVOT_EDGE = {
+  name: "The board's edge",
+  choices: [
+    { key: "over", name: "Over the board", text: "A piece turns only where its arm stays over the board." },
+    { key: "swing", name: "Swing past the edge", text: "Where a quarter turn would leave its arm out past the edge, it can go on round, a half turn the long way (2 actions), as long as it stops over the board." },
+    { key: "stop", name: "Stop past the edge", text: "Any part of a piece held up in the air may stay out past the edge, as long as every cube standing on the board is on a square of it. A piece can turn, slide, roll or be pushed out there, and back." },
+  ],
 };
-export const pivotPastEdgeOn = (sel) => !!(sel.laws.cantileverPivot && sel.pivotPastEdge);
+// Which choice a selection has, "over", "swing" or "stop"; and making one.
+export const pivotEdgeOf = (sel) => (sel.pivotStopPastEdge ? "stop" : sel.pivotPastEdge ? "swing" : "over");
+export function setPivotEdge(sel, key) {
+  sel.pivotPastEdge = key === "swing";
+  sel.pivotStopPastEdge = key === "stop";
+  return sel;
+}
+export const pivotEdgeChoice = (sel) => PIVOT_EDGE.choices.find((c) => c.key === pivotEdgeOf(sel));
+export const pivotPastEdgeOn = (sel) => !!(sel.laws.cantileverPivot && sel.pivotPastEdge && !sel.pivotStopPastEdge);
+export const pivotStopPastEdgeOn = (sel) => !!(sel.laws.cantileverPivot && sel.pivotStopPastEdge);
 
 // Black holes never sit in either side's back two rows; missing squares
 // may, but never wall the board off.
@@ -528,7 +558,7 @@ export const shoveNow = (sel) => shoveNowFor(sel.shove, sel.laws);
 export function lawsForEngine(sel) {
   const l = sel.laws;
   const three = !!(l.splitThree && l.threeActions);
-  return { ...l, diagonalSlide: !!l.diagonalSlide, splitThree: three, splitMovement: !!l.splitMovement || three, ...shoveLaws(sel.shove), holeAnyExit: holeAnyExitOn(sel), pivotPastEdge: pivotPastEdgeOn(sel) };
+  return { ...l, diagonalSlide: !!l.diagonalSlide, splitThree: three, splitMovement: !!l.splitMovement || three, ...shoveLaws(sel.shove), holeAnyExit: holeAnyExitOn(sel), pivotPastEdge: pivotPastEdgeOn(sel), pivotStopPastEdge: pivotStopPastEdgeOn(sel) };
 }
 // Pieces that can ever stand balanced on one cube (so can pivot).
 export const PIVOT_CAPABLE = ["codo", "hombro", "cruce", "bota", "rayo", "zeta", "zurdo", "diestro"];
@@ -570,7 +600,9 @@ export function variantsOf(sel, labels = {}) {
   const L = { laws: "LAWS", matter: "MATTER", topologies: "TOPOLOGY", ...labels };
   const groups = [];
   const lawsOn = RULE_LAWS.filter((l) => sel.laws[l.key]);
-  const lawName = (l) => (l.key === "shoving" ? shovingName(sel) : l.key === "cantileverPivot" && pivotPastEdgeOn(sel) ? inWords("{law} (past the edge)", { law: l.name }) : l.name);
+  const lawName = (l) => (l.key === "shoving" ? shovingName(sel)
+    : l.key === "cantileverPivot" && pivotStopPastEdgeOn(sel) ? inWords("{law} (stops past the edge)", { law: l.name })
+      : l.key === "cantileverPivot" && pivotPastEdgeOn(sel) ? inWords("{law} (swings past the edge)", { law: l.name }) : l.name);
   if (lawsOn.length) groups.push({ key: "laws", label: L.laws, items: lawsOn.map(lawName), keys: lawsOn.map((l) => l.key) });
   const matter = PIECE_OPTIONS.filter((p) => sel.counts[p.key] !== p.def).map((p) => `${sel.counts[p.key]}× ${pieceName(p)}`);
   // (Anywhere in your half is a shuffle too: said once.)

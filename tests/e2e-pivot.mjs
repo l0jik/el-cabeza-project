@@ -25,7 +25,13 @@
       round, out over the edge), tapped it swings out past the edge and
       stops with its arm west, for 2 points (the turn), logged as
       pivot-ccw2, and Undo move takes it back; with the option off there's
-      no way round to the north at all. */
+      no way round to the north at all.
+   7. Stop past the edge, the setting's third choice (user's checklist,
+      2026-12-10): the same Codo's way round to the north is a plain
+      quarter turn (no half turn of its own), and tapped its arm stops out
+      past the edge, for 1 point; Undo move takes it back. Played out, the
+      turn ends with it out there (logged as pivot-ccw), and a next turn
+      slides it along the edge, still hanging out. */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 
@@ -249,6 +255,63 @@ const same = (a, b) => a && a.row === b.row && a.col === b.col && a.w === b.w &&
     check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
     await page.close();
   }
+}
+
+// ---- 7. Stop past the edge ----
+{
+  const EDGE = { id: "dark-codo", type: "codo", owner: "dark", row: 0, col: 4, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" };
+  const HUNG = { row: -1, col: 4, w: 1, h: 2, vox: "0,0,1;0,1,0;0,1,1" };
+  const { page, errs } = await openPage({ cantileverPivot: true, pivotStopPastEdge: true, slide: true });
+  await page.evaluate((ps) => window.__EC_TEST_SET_PIECES__(ps), [
+    { id: "dark-cabeza", type: "cabeza", owner: "dark", row: 1, col: 0, w: 1, h: 1, z: 1 },
+    EDGE,
+    { id: "light-cabeza", type: "cabeza", owner: "light", row: 9, col: 5, w: 1, h: 1, z: 1 },
+  ]);
+  await page.waitForTimeout(300);
+  await openDockPanel(page);
+  await page.locator("button", { hasText: /Begin Game|Try a Demo Game/ }).click();
+  await page.waitForTimeout(1200);
+  let a = {};
+  for (let attempt = 0; attempt < 4 && !Object.values(a).some(Boolean); attempt++) {
+    const at = await page.evaluate(() => window.__EC_TEST_CUBE_POS__(0, 4, 0));
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(900);
+    a = await page.evaluate((ks) => Object.fromEntries(ks.map((k) => [k, window.__EC_TEST_PIVOT_ARROW_POS__(k)])), ["pivot-cw", "pivot-ccw", "pivot-ccw2"]);
+  }
+  check("Stop past the edge: both ways round are quarter turns, the north one out past the edge (an arrow each, no half turn)", !!a["pivot-cw"] && !!a["pivot-ccw"] && !a["pivot-ccw2"], JSON.stringify(a));
+  if (a["pivot-ccw"]) await page.mouse.click(a["pivot-ccw"].x, a["pivot-ccw"].y);
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: "/tmp/e2e-pivot-stop.png" });
+  check("tapped, its arm stops out past the edge, the cube it stands on where it was", same(await codoOf(page), HUNG), JSON.stringify(await codoOf(page)));
+  check("...for 1 point (still Photon's turn, 1 left)", !/plasma to move/i.test(await statusText(page)), await statusText(page));
+  const undo = page.locator('[data-testid="undo-move-float"]');
+  await undo.click();
+  await page.waitForTimeout(2000);
+  check("Undo move turns it back over the board", same(await codoOf(page), EDGE), JSON.stringify(await codoOf(page)));
+  // Played out: out past the edge and the turn ended there; Light's turn;
+  // then along the edge, still hanging out.
+  const endTurn = async () => {
+    const stop = page.locator('[data-testid="stop-here-float"]');
+    if (!(await stop.count())) return;
+    await stop.click();
+    await page.waitForTimeout(500);
+    const ask = page.locator('[data-testid="end-turn-ask-end"]');
+    if (await ask.count()) await ask.click();
+    await page.waitForTimeout(1500);
+  };
+  await page.evaluate(() => window.__EC_TEST_MOVE__("dark-codo", "pivot-ccw"));
+  await page.waitForTimeout(1500);
+  await endTurn();
+  const log = await page.evaluate(() => window.__EC_TEST_LOG__ || []);
+  check("the turn ended out there: logged as a quarter turn", log.length === 1 && /pivot-ccw\b/.test(log[0].notation) && !/pivot-ccw2/.test(log[0].notation) && same(await codoOf(page), HUNG), JSON.stringify(log));
+  await page.evaluate(() => window.__EC_TEST_MOVE__("light-cabeza", "N"));
+  await page.waitForTimeout(1500);
+  await endTurn();
+  await page.evaluate(() => window.__EC_TEST_MOVE__("dark-codo", "slide-E"));
+  await page.waitForTimeout(1800);
+  check("a next turn slides it along the edge, still hanging out", same(await codoOf(page), { ...HUNG, col: 5 }), JSON.stringify({ codo: await codoOf(page), status: await statusText(page), log: await page.evaluate(() => (window.__EC_TEST_LOG__ || []).map((e) => e.notation)) }));
+  check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
+  await page.close();
 }
 
 await browser.close();

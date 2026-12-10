@@ -135,6 +135,11 @@ check("before that, the day", whenLabel(new Date(2026, 10, 27, 12, 0).getTime(),
   check("Swing past the edge: to the sphere's shape and back", fromSphere(toSphere(on)).pivotPastEdge === true);
   check("...read off a game's laws", selectionOfGame({ laws: { cantileverPivot: true, pivotPastEdge: true }, pieces, rows: 10, cols: 10 }).pivotPastEdge === true);
   check("...a different game from the same without it", !sameRules(on, { ...on, pivotPastEdge: false }));
+  // ...and the setting's third choice, Stop past the edge, the same way.
+  const stop = normalizeSelections({ ...on, pivotPastEdge: false, pivotStopPastEdge: true });
+  check("Stop past the edge: to the sphere's shape and back", fromSphere(toSphere(stop)).pivotStopPastEdge === true && fromSphere(toSphere(stop)).pivotPastEdge === false);
+  check("...read off a game's laws", selectionOfGame({ laws: { cantileverPivot: true, pivotStopPastEdge: true }, pieces, rows: 10, cols: 10 }).pivotStopPastEdge === true);
+  check("...a different game from Swing past the edge", !sameRules(on, stop));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");

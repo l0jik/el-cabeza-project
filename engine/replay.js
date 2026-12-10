@@ -59,6 +59,10 @@ export const VANILLA_LAWS = {
   // (And Swing past the edge: a code from before it has none, and a
   // balanced piece's arm stays over the board, as it did.)
   pivotPastEdge: false,
+  // (And the setting's third choice, Stop past the edge, the same way. A
+  // pasted log can't show it: its quarter turns read like any others, and
+  // the standard start it replays from has no piece that could hang out.)
+  pivotStopPastEdge: false,
 };
 const LAW_KEYS = Object.keys(VANILLA_LAWS).filter((k) => k !== "shoveOnRolls" && k !== "shoveOwn");
 

@@ -3,6 +3,10 @@ import { findBestAiTurn, AI_DIFFICULTY, evaluatePosition, generateTurns } from "
 import { setBlackHoles, setMissingSquares, turnBudget, MAX_PIECES_PER_TURN, moveCost, maxStepsFor, setFirstTurnShort, FIRST_TURN_SHORT, FIRST_TURN_CUT, setOpeningTurn, OPENING_TURN } from "../engine/constants.js";
 import { pieceCenter, makeRoundedBox, pivotFor } from "../engine/geometry.js";
 import { BOARD_ROWS, BOARD_COLS, setActiveLaws, isSlideKey } from "../engine/constants.js";
+import { ACTIVE_LAWS } from "../engine/constants.js";
+import { placedOnBoard } from "../engine/rules.js";
+import { groundCellsOf } from "../engine/shapes.js";
+import { whyNotSlide } from "../engine/why-not.js";
 
 const pieces = createInitialPieces();
 console.log("pieces:", pieces.length, "board:", BOARD_ROWS + "x" + BOARD_COLS);
@@ -628,6 +632,94 @@ setActiveLaws({ splitMovement: false, threeActions: false });
   ok("a Cruce on its stem (the same turned half round) has no half turn", keys([cruce], cruce) === "", keys([cruce], cruce));
   setActiveLaws(LAWS_OFF);
   console.log("[pivot past the edge] off by default; on, the half turn the long way at the edge; 2 points; back the same way; blocked where it stops; never ends off the board; no empty half turn");
+}
+
+// ---------- Stop past the edge: Cantilever pivot's third choice ----------
+// (User's checklist, 2026-12-10: one setting with three choices; "Any
+// raised part"; "Any slide"; rolls "May land partly out"; pushes "Same
+// as a slide". Only where a piece ends up counts: every cube standing on
+// the board must be on a square of it.)
+{
+  const LAWS_OFF = { splitMovement: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, pivotPastEdge: false, pivotStopPastEdge: false };
+  const STOP = { ...LAWS_OFF, cantileverPivot: true, pivotStopPastEdge: true };
+  const ok = (label, cond, detail) => { if (!cond) throw new Error(`[stop past the edge] ${label}${detail ? " — " + detail : ""}`); };
+  const ks = (ps, p, left) => Object.keys(legalMovesFor(ps, p, left)).sort().join(",");
+  const edge = { id: "co", type: "codo", owner: "dark", row: 0, col: 4, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" }; // on the top row, its arm east
+
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true });
+  ok("Over the board (the default): no quarter turn out past the edge", ks([edge], edge) === "E,S,W,pivot-cw", ks([edge], edge));
+  setActiveLaws({ ...STOP, pivotPastEdge: true });
+  ok("Stop past the edge takes Swing past the edge's place", ACTIVE_LAWS.pivotPastEdge === false);
+  ok("...the quarter turn out past the edge, and no half turn of its own", ks([edge], edge) === "E,S,W,pivot-ccw,pivot-cw", ks([edge], edge));
+  const out = legalMovesFor([edge], edge)["pivot-ccw"];
+  ok("...its arm stops out past the edge, the cube it stands on where it was", out.candidate.row === -1 && out.candidate.col === 4 && out.candidate.h === 2 && JSON.stringify(groundCellsOf(out.candidate)) === "[[0,4]]", JSON.stringify(out.candidate));
+  ok("...for 1 point, crushing nothing", moveCost(out) === 1 && !out.crushes);
+  const hang = out.candidate;
+  ok("...and turns back to exactly where it was", sameState(legalMovesFor([hang], hang)["pivot-cw"].candidate, edge));
+
+  setActiveLaws({ ...STOP, slide: true, diagonalSlide: true });
+  ok("hanging out: slides along the edge and back in, diagonally too, never further out; tips back onto the board; turns", ks([hang], hang) === "S,pivot-ccw,pivot-cw,slide-E,slide-S,slide-SE,slide-SW,slide-W", ks([hang], hang));
+  ok("...sliding along the edge, still hanging out", legalMovesFor([hang], hang)["slide-E"].candidate.row === -1);
+  ok("...the roll back lands wholly on the board", (() => { const c = legalMovesFor([hang], hang).S.candidate; return c.row >= 0 && c.row + c.h <= BOARD_ROWS; })());
+  const why = whyNotSlide([hang], hang, "N");
+  ok("...further out, why not: the edge, marking where its cube would go", !!why && why.code === "edge" && why.hangs === true && JSON.stringify(why.cells) === "[[-1,4]]", JSON.stringify(why));
+  const inside = { ...hang, row: 0 }; // its arm over row 0, its cube on row 1
+  ok("a slide can carry the arm out past the edge", !!legalMovesFor([inside], inside)["slide-N"]);
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true, slide: true });
+  ok("...not over the board (the default)", !legalMovesFor([inside], inside)["slide-N"]);
+  setActiveLaws({ ...LAWS_OFF, pivotStopPastEdge: true, slide: true });
+  ok("...nor with Cantilever pivot off", !legalMovesFor([inside], inside)["slide-N"] && !placedOnBoard(hang));
+
+  // Rolls may land partly out: a Codo standing beside the edge square
+  // rolls onto it, on one cube, its arm out past the edge.
+  const standing = { id: "co", type: "codo", owner: "dark", row: 4, col: 7, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,0" };
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true });
+  ok("a roll ending partly out: not over the board", !legalMovesFor([standing], standing).E);
+  setActiveLaws(STOP);
+  const rolled = legalMovesFor([standing], standing).E;
+  ok("...with Stop past the edge it lands on the edge square, its arm out past it", !!rolled && rolled.candidate.col === BOARD_COLS - 1 && JSON.stringify(groundCellsOf(rolled.candidate)) === `[[4,${BOARD_COLS - 1}]]`, JSON.stringify(rolled && rolled.candidate));
+  // "Any raised part": a Rayo on two cubes, its upper pair reaching out.
+  const rayo = { id: "ra", type: "rayo", owner: "dark", row: 4, col: 7, w: 3, h: 1, z: 2, vox: "0,0,0;1,0,0;1,0,1;2,0,1" };
+  setActiveLaws({ ...STOP, slide: true });
+  ok("a piece on two cubes may hang a raised end out past the edge", !!legalMovesFor([rayo], rayo)["slide-E"]);
+  const flaco = { id: "fl", type: "flaco", owner: "dark", row: 4, col: BOARD_COLS - 2, w: 1, h: 1, z: 2 };
+  ok("a box never hangs out (it stands on every square it covers)", !legalMovesFor([flaco], flaco).E);
+  const cab = { id: "dk", type: "cabeza", owner: "dark", row: 0, col: 0, w: 1, h: 1, z: 1 };
+  ok("a Cabeza never steps off", !legalMovesFor([cab], cab).N && !legalMovesFor([cab], cab).W);
+
+  // Pushes as slides: onto the edge square, its arm going out; and along
+  // the edge, hanging out.
+  const codo = { id: "lc", type: "codo", owner: "light", row: 4, col: BOARD_COLS - 2, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" };
+  const opa = { id: "op", type: "opa", owner: "dark", row: 4, col: BOARD_COLS - 4, w: 2, h: 2, z: 2 };
+  const SHOVE = { shoving: true, shoveOnRolls: true, shoveOwn: true, shoveChain: false };
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true, slide: true, ...SHOVE });
+  ok("a push that would leave an arm out: not over the board", !legalMovesFor([opa, codo], opa)["slide-E"]);
+  setActiveLaws({ ...STOP, slide: true, ...SHOVE });
+  const pushOut = legalMovesFor([opa, codo], opa)["slide-E"];
+  ok("...with Stop past the edge, onto the edge square, its arm out", !!pushOut && JSON.stringify(pushOut.shoves) === JSON.stringify([{ id: "lc", row: 4, col: BOARD_COLS - 1, teleports: false }]), JSON.stringify(pushOut && pushOut.shoves));
+  const hung = { ...codo, col: BOARD_COLS - 1 };
+  const above = { ...opa, row: 2, col: BOARD_COLS - 2 };
+  const along = legalMovesFor([above, hung], above)["slide-S"];
+  ok("...and along the edge, still hanging out", !!along && along.shoves && along.shoves[0].row === 5 && along.shoves[0].col === BOARD_COLS - 1, JSON.stringify(along && along.shoves));
+
+  // Out past the edge, one piece's part can be in another's way: a Zurdo
+  // balanced on the edge square, its arm bent round past the edge, and a
+  // Codo whose arm would slide into it.
+  const zurdo = { id: "zu", type: "zurdo", owner: "dark", row: 4, col: BOARD_COLS - 1, w: 2, h: 2, z: 2, vox: "0,0,0;0,0,1;1,0,1;1,1,1" };
+  const lower = { id: "c2", type: "codo", owner: "light", row: 6, col: BOARD_COLS - 1, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" };
+  setActiveLaws({ ...STOP, slide: true });
+  ok("a part out past the edge blocks another piece's part out there", !!legalMovesFor([lower], lower)["slide-N"] && !legalMovesFor([zurdo, lower], lower)["slide-N"]);
+
+  // The computer player plays it too.
+  setActiveLaws(STOP);
+  const board = [edge, { id: "dk", type: "cabeza", owner: "dark", row: 0, col: 0, w: 1, h: 1, z: 1 }, { id: "lk", type: "cabeza", owner: "light", row: 9, col: 9, w: 1, h: 1, z: 1 }];
+  const before = JSON.stringify(board);
+  const turns = generateTurns(board, "dark");
+  ok("the AI's turns include a quarter turn out past the edge, and no half-turn move", turns.some((t) => t.dirs[0] === "pivot-ccw") && !turns.some((t) => t.dirs.some((d) => /pivot-c?cw2/.test(d))));
+  ok("...and it still finds a turn, leaving the board untouched", !!(await findBestAiTurn(board, "dark", { ...AI_DIFFICULTY.easy, timeBudgetMs: 300 }, 0, 10)) && JSON.stringify(board) === before);
+  setActiveLaws(LAWS_OFF);
+  ok("off again, nothing hangs out", !placedOnBoard(hang));
+  console.log("[stop past the edge] quarter turns stop out there, no half turn of their own; slides along/in/out, tip back; rolls and pushes may leave a raised part out; any raised part, never a box or a Cabeza; parts out there block each other; AI sees it");
 }
 
 // ---- The move log pairs rounds in play order ----

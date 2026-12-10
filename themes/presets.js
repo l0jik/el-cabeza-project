@@ -68,6 +68,7 @@ export function fromSphere(sp) {
     holeSpots: [cellOf(bh.manual, bh.random), bh.second ? cellOf(bh.second, bh.second.random) : null].filter(Boolean),
     holeAnyExit: !!bh.anyExit,
     pivotPastEdge: !!src.pivotPastEdge,
+    pivotStopPastEdge: !!src.pivotStopPastEdge,
     random: !!m.randomizeStart,
     halfStart: !!m.halfStart,
   });
@@ -86,6 +87,7 @@ export function toSphere(sel) {
     missingSquare: { spots: s.missingSpots.map((p) => ({ row: p.row, col: p.col, random: !!p.random })), count: s.missingCount },
     shove: { ...s.shove },
     pivotPastEdge: !!s.pivotPastEdge,
+    pivotStopPastEdge: !!s.pivotStopPastEdge,
   };
 }
 
@@ -148,12 +150,13 @@ export function selectionOfGame({ laws = {}, pieces = [], missing = [], holes = 
   s.holeSpots = s.laws.blackHoleSquares ? hp.slice(0, 2) : [];
   s.holeAnyExit = s.holeSets === 2 && !!laws.holeAnyExit;
   s.pivotPastEdge = !!laws.cantileverPivot && !!laws.pivotPastEdge;
+  s.pivotStopPastEdge = !!laws.cantileverPivot && !!laws.pivotStopPastEdge;
   return normalizeSelections(s);
 }
 
 // The laws as the engine has them, Shoving's settings and the two-set
 // exits with them.
-const ENGINE_LAWS = [...LAW_OPTIONS.map((l) => l.key), "shoveOnRolls", "shoveOwn", "shoveChain", "holeAnyExit", "pivotPastEdge"];
+const ENGINE_LAWS = [...LAW_OPTIONS.map((l) => l.key), "shoveOnRolls", "shoveOwn", "shoveChain", "holeAnyExit", "pivotPastEdge", "pivotStopPastEdge"];
 /* Whether the choices a game began with are the game on the board (read
    off it): the same laws, board, pieces, and as many cut-out pairs and
    sets of black holes. */

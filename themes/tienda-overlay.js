@@ -33,7 +33,7 @@ import { t as inWords, tr, language } from "../chassis/i18n.js";
 import {
   PIECE_OPTIONS, RULE_LAWS, HOLES_LAW, ARCO_SIZES, BIG_ARMY, BIG_ARMY_NOTE, MAX_MISSING_PAIRS, MIN_BOARD_DIM, MAX_BOARD_DIM, DEFAULT_BOARD_DIM,
   defaultSelections, standardSelections, cloneSelections, normalizeSelections, totalPieces, toggleLaw, allLawsOn, setAllLaws, setShove, shoveNow, shoveShown, beginCustomGame, boardLabel, clampDim,
-  pieceTypeOf, lawWarnings, fillSpots, refreshSpots, missingCellsOf, holeCellsOf, holeSetsOf, setHoleSets, holeSetsText, HOLE_ANY_EXIT, holeAnyExitOn, PIVOT_PAST_EDGE, HALF_START,
+  pieceTypeOf, lawWarnings, fillSpots, refreshSpots, missingCellsOf, holeCellsOf, holeSetsOf, setHoleSets, holeSetsText, HOLE_ANY_EXIT, holeAnyExitOn, PIVOT_EDGE, pivotEdgeOf, setPivotEdge, pivotEdgeChoice, HALF_START,
 } from "./rules-selections.js";
 import { SquarePicker, OpponentSection, CarbonCopies, ORDER_PARTS_CSS } from "./tienda-order.js";
 import { ShopCorner, StorePA, useShoppingVisit } from "./tienda-shopping.js";
@@ -1914,11 +1914,20 @@ function OrderForm({ initial, onChange, onCancel, onPlace, audio, where = "store
             }, o.name))))),
         h("span", { className: "td-sub-val", "data-testid": "tienda-shove-now" }, shoveNow(sel))));
     }
-    // Cantilever pivot's own switch, Swing past the edge (user: "make it a
-    // toggleable rules option. Off by default."): a box to mark under it.
+    // Cantilever pivot's own setting, the board's edge (user's checklist:
+    // "One setting, 3 choices"), laid out as Shoving's: its three choices,
+    // the chosen one's words under them.
     if (on && l.key === "cantileverPivot") {
       out.push(h("div", { key: "pivot-edge", className: "td-sub", "data-testid": "tienda-pivot-settings" },
-        check("pivot-edge", !!sel.pivotPastEdge, PIVOT_PAST_EDGE.name, h(React.Fragment, null, PIVOT_PAST_EDGE.off, h("br"), PIVOT_PAST_EDGE.on), () => change((s) => { s.pivotPastEdge = !s.pivotPastEdge; }))));
+        h("div", { className: "td-sub-row" },
+          h("span", { className: "td-sub-h" }, PIVOT_EDGE.name),
+          h("div", { className: "td-seg", role: "group", "aria-label": PIVOT_EDGE.name },
+            ...PIVOT_EDGE.choices.map((c) => h("button", {
+              key: c.key, type: "button", "aria-pressed": pivotEdgeOf(sel) === c.key ? "true" : "false",
+              "data-testid": `tienda-pivot-edge-${c.key}`,
+              onClick: () => { click(); change((s) => setPivotEdge(s, c.key)); },
+            }, c.name)))),
+        h("span", { className: "td-sub-val", "data-testid": "tienda-pivot-edge-now" }, pivotEdgeChoice(sel).text)));
     }
     return [...out, ...warnFor(l.key)];
   });
