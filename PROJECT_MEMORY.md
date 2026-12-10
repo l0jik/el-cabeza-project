@@ -63,11 +63,34 @@ rim, the front-page mock-ups of NOVA as a neon sign.
   off, because you could essentially swing a cantilevered bota outside of
   the board and then just use that to slide as if, and that just doesn't
   seem right, unless you can think of any reasons as to why we should
-  allow that for sliding to be included."). Not built: answered with a
+  allow that for sliding to be included."). Answered with a
   recommendation (slides and rolls keep their rule that they end with the
   whole piece over the board, so a piece hanging out past the edge can't
   slide along it; it swings back first, or moves only where that brings it
-  wholly back on), waiting on the user's word.
+  wholly back on). The user: "The issue that I foresee is if you have a,
+  well, what really make a difference with it? So basically someone could
+  cheat in a sense to where, like, if you had a bota up on its end and it
+  was on one square, if everything had to be on the board, it would run
+  into a lot more stuff, like by sliding. But with it, if you hung like
+  the long arm off the board, you would essentially be sliding like an
+  upright flocko up the board. So I don't know, that seems kind of like
+  it's circumventing the rules or cheating, but maybe it's just strategic
+  play. What do you think?" Answered from the engine (a Bota on its foot
+  with its arm out past the edge had no slides, only the swings back and a
+  roll wholly onto the board; parking the arm out there is strategy),
+  suggesting a "Stop past the edge" switch with Slide as it is. Then the
+  user: "It can slide even with a portion off the board. It can tip back
+  onto the board. But I think, so sliding should be allowed. Yeah, let's
+  just try that. Ask me if you have any questions before you make any
+  changes." Not built yet: four questions asked, waiting on the answers,
+  each with a suggestion: (1) one setting under Cantilever pivot with three
+  choices (Over the board, Swing past the edge, Stop past the edge), or
+  two switches; (2) slides with part off the board in any direction,
+  diagonals too where Diagonal slide is on, as long as the cube it stands
+  on stays on a square and the part over the board runs into nothing,
+  shoves the same; (3) rolls only where they land it wholly back on the
+  board; (4) only a balanced piece's held-up arm may be off the board, the
+  cube it stands on and a piece lying flat never.
 - **Revisit a Trusted Web Activity** (user, 2026-10-16: "Remind me to
   revisit this later: Trusted Web Activity"): the Android app as the
   website in a Chrome shell, about 1 MB from the Play Store instead of
