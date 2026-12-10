@@ -462,8 +462,14 @@ game's rules list (pivotText), the Piece guide's line ("its arm may stop
 out past the board's edge"), the corner card ("The board's edge" with the
 choice's name), "{law} (stops past the edge)" in summaries; es and vi.
 Presets carry it (fromSphere, toSphere, selectionOfGame, ENGINE_LAWS).
-Drawn: every world draws a part past the edge as it is (checked in all
-twelve, landscape and phone); in Noir it can cover the board's letters,
+Drawn: every world draws a part past the edge as it is, checked with a
+piece hanging past each edge in all twenty of Other realities (the twelve
+pages the site builds, Parrish's two looks, the Lab's nine designs) and in
+Cabeza Nova's page in its four worlds, wide and on a phone (user, of "All
+twelve worlds" in the report: "What did you mean by this?" It had meant
+the twelve pages, and Nova's page, Parrish's second look and eight of the
+Lab's designs hadn't been looked at yet; they were then, before saying
+so again). In Noir it can cover the board's letters,
 and a 2-long arm past a side edge on a phone, or past the far edge in a
 wide window, can reach the screen's edge (the camera isn't moved for it;
 zooming out shows it). Tests: `[stop past the edge]` in engine.smoke,
