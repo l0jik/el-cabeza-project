@@ -25,7 +25,13 @@ concurrency:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # (Not ubuntu-latest: GitHub's move of it to 26.04 brought machines whose
+    # apt has no Ubuntu archive at all, only Microsoft's, so Playwright's
+    # --with-deps couldn't find its fonts and the shard died installing:
+    # run 48589506060, shards 6 and 10, image ubuntu26/20261207.23, while
+    # shard 1 on the same image had the archive. 24.04 is what the suite
+    # has always run on.)
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

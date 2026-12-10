@@ -162,7 +162,13 @@ async function home(url, flares = 0) {
   // shout (by the audio clock).
   const preEnv = await page.evaluate(() => { window.__preStop(); return window.__preEnv; });
   const preAt = (a, b) => preEnv.filter((p) => p.t - p.shout >= a && p.t - p.shout < b).map((p) => p.rms);
-  const preStart = preAt(-1.8, -1.55), preMid = preAt(-1.4, -1.0), preEnd = preAt(-0.4, 0);
+  // (Its start: the earliest readings of its first half second. It begins
+  // with the eruption, whose first frames can hold the page up longer than
+  // the meter looks back (about 0.7 s): GitHub's run on 299bd84 had none
+  // from its first quarter second, and "mid" all silent.)
+  const preFirst = preEnv.filter((p) => p.t - p.shout >= -1.8 && p.t - p.shout < -1.3);
+  const preT0 = preFirst.length ? Math.min(...preFirst.map((p) => p.t)) : 0;
+  const preStart = preFirst.filter((p) => p.t < preT0 + 0.25).map((p) => p.rms), preMid = preAt(-1.4, -1.0), preEnd = preAt(-0.4, 0);
   const preShow = JSON.stringify({ start: preStart.slice(0, 4), mid: preMid.slice(0, 4), end: preEnd.slice(-4) });
   check(`the preverb near silent as it starts ${preShow}`, preStart.length > 0 && Math.max(...preStart) < 0.004);
   check("...swelling up into the shout", preMid.length > 0 && preEnd.length > 0 && Math.max(...preEnd) > 0.015 && Math.max(...preEnd) > 2.5 * Math.max(...preMid));

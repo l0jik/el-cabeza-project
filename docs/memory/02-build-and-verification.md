@@ -131,3 +131,23 @@
   (assets/fonts/app/): when a page asks for a new one, app_www.mjs stops;
   `node tools/app_fonts.mjs` (after the build; it needs the internet)
   fetches the copy again. Details: docs/memory/android-app.md.
+
+## The Browser tests' machines pinned to Ubuntu 24.04 (2026-12-10)
+
+.github/workflows/e2e.yml runs on `ubuntu-24.04`, not `ubuntu-latest`. As
+GitHub moved ubuntu-latest to 26.04, some of its machines came up with no
+Ubuntu archive in apt (only packages.microsoft.com), so `npx playwright
+install --with-deps chromium` couldn't find its fonts (fonts-unifont,
+xfonts-cyrillic, ...) and the shard died before any test ran: run
+48589506060, shards 6 and 10, image ubuntu26/20261207.23, while shard 1 on
+the same image fetched azure.archive.ubuntu.com through
+/etc/apt/apt-mirrors.txt and passed. Job logs are readable with
+`gh api repos/l0jik/el-cabeza-project/actions/jobs/<id>/logs` (the redirect
+to blob storage went through that day). The Pages deploy still runs on
+ubuntu-latest (no apt in it).
+
+The same run's shard 8 failed e2e-hall-sound's "the preverb near silent as
+it starts" with no readings at all from the preverb's first quarter second:
+it begins with the eruption, whose first frames can hold the page up longer
+than the meter looks back (an AnalyserNode of 32768 samples, about 0.7 s).
+The check now takes the earliest readings of its first half second.
