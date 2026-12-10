@@ -46,7 +46,7 @@ const MODES = {
   // Steel plate: many close, uneven partials, all damped fast (a clank,
   // not a ring), and a metallic scrape on the contact (the win, the
   // menus', the bowl).
-  tungsten: { ratios: [1, 1.47, 2.09, 2.56, 3.39, 4.18, 5.43], decays: [0.2, 0.13, 0.1, 0.075, 0.055, 0.042, 0.032], amps: [1, 0.75, 0.62, 0.48, 0.36, 0.26, 0.18], click: 1, scrape: 0.62 },
+  plate: { ratios: [1, 1.47, 2.09, 2.56, 3.39, 4.18, 5.43], decays: [0.2, 0.13, 0.1, 0.075, 0.055, 0.042, 0.032], amps: [1, 0.75, 0.62, 0.48, 0.36, 0.26, 0.18], click: 1, scrape: 0.62 },
   // A dry clack: denser, closer partials, heavily damped (the knock of a
   // move that isn't allowed; it was the Shungite board's, user: "as far as
   // the not allowed move sound, that's fine").
@@ -152,7 +152,7 @@ export function createAudio() {
 
   /* One struck block. f0 in Hz; level is the peak of the fundamental. */
   function strike(t0, f0, level, opts = {}) {
-    const m = MODES[opts.stone] || MODES.tungsten;
+    const m = MODES[opts.mode] || MODES.plate;
     const sus = opts.sustain || 1;
     const sum = ctx.createGain(); sum.gain.value = 1;
     m.ratios.forEach((r, i) => {
@@ -263,7 +263,7 @@ export function createAudio() {
     bowlTimer = setTimeout(() => {
       if (!ctx || windingDown) return;
       const notes = [110, 123.5, 146.8, 164.8];
-      strike(now(), notes[Math.floor(Math.random() * notes.length)], 0.02, { stone: "tungsten", sustain: 3, send: 1.2, bus: amb });
+      strike(now(), notes[Math.floor(Math.random() * notes.length)], 0.02, { mode: "plate", sustain: 3, send: 1.2, bus: amb });
       scheduleBowl();
     }, 22000 + Math.random() * 26000);
   }
@@ -347,8 +347,8 @@ export function createAudio() {
   function playBlocked() {
     ensureGraph(); if (!ctx) return;
     const t = now();
-    strike(t, 170, 0.05, { stone: "clack", send: 0.1 });
-    strike(t + 0.09, 150, 0.04, { stone: "clack", send: 0.1 });
+    strike(t, 170, 0.05, { mode: "clack", send: 0.1 });
+    strike(t + 0.09, 150, 0.04, { mode: "clack", send: 0.1 });
   }
   // A roll: nothing as the piece tips over its edge (a block going over
   // makes no sound till it lands); its landing is its sound.
@@ -391,7 +391,7 @@ export function createAudio() {
   function playWin() {
     ensureGraph(); if (!ctx) return;
     const t = now();
-    [220, 329.6, 440, 659.3].forEach((f, i) => strike(t + i * 0.19, f, 0.04, { stone: "tungsten", sustain: 1.6, send: 0.3 }));
+    [220, 329.6, 440, 659.3].forEach((f, i) => strike(t + i * 0.19, f, 0.04, { mode: "plate", sustain: 1.6, send: 0.3 }));
   }
   function playPowerOn() {
     ensureStarted(); if (!ctx) return;
@@ -401,12 +401,12 @@ export function createAudio() {
     lp.type = "lowpass"; lp.frequency.setValueAtTime(120, t); lp.frequency.exponentialRampToValueAtTime(1800, t + 0.9);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.018, t + 0.8); g.gain.linearRampToValueAtTime(0, t + 1.05);
     o.connect(lp).connect(g); out(g, 1, 0.5); o.start(t); o.stop(t + 1.1);
-    strike(t + 0.95, 440, 0.035, { stone: "tungsten", sustain: 1.3, send: 0.25 });
+    strike(t + 0.95, 440, 0.035, { mode: "plate", sustain: 1.3, send: 0.25 });
   }
   function playPowerOff() {
     ensureStarted(); if (!ctx) return;
     const t = now();
-    strike(t, 330, 0.03, { stone: "tungsten", sustain: 1.2, send: 0.25 });
+    strike(t, 330, 0.03, { mode: "plate", sustain: 1.2, send: 0.25 });
     const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = "sawtooth"; o.frequency.value = 55;
     lp.type = "lowpass"; lp.frequency.setValueAtTime(1600, t + 0.1); lp.frequency.exponentialRampToValueAtTime(110, t + 1.1);
@@ -415,9 +415,9 @@ export function createAudio() {
   }
   function playDockOpen() { ensureGraph(); if (ctx) airSlide(now(), 0.24, 520, 1500, 0.014); }
   function playDockClose() { ensureGraph(); if (ctx) airSlide(now(), 0.22, 1400, 480, 0.012); }
-  function playRulesOpen() { ensureGraph(); if (ctx) strike(now(), 1318.5, 0.022, { stone: "tungsten", sustain: 0.7, send: 0.2 }); }
-  function playRulesClose() { ensureGraph(); if (ctx) strike(now(), 987.8, 0.018, { stone: "tungsten", sustain: 0.6, send: 0.2 }); }
-  function playRulesTab() { ensureGraph(); if (ctx) strike(now(), 2637 * (1 + (Math.random() - 0.5) * 0.02), 0.014, { stone: "tungsten", sustain: 0.45, send: 0.1 }); }
+  function playRulesOpen() { ensureGraph(); if (ctx) strike(now(), 1318.5, 0.022, { mode: "plate", sustain: 0.7, send: 0.2 }); }
+  function playRulesClose() { ensureGraph(); if (ctx) strike(now(), 987.8, 0.018, { mode: "plate", sustain: 0.6, send: 0.2 }); }
+  function playRulesTab() { ensureGraph(); if (ctx) strike(now(), 2637 * (1 + (Math.random() - 0.5) * 0.02), 0.014, { mode: "plate", sustain: 0.45, send: 0.1 }); }
   // The About card's "menu" voice: a quiet sustained chord of struck bars.
   function playMenu() {
     ensureGraph(); if (!ctx) return;

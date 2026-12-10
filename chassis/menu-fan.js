@@ -280,8 +280,8 @@ export function readDock(host, phase) {
   for (const id of ["change-rules-setup", "change-rules"]) { const b = one(`[data-testid="${id}"]`); if (b) beside.push(b); }
   // (One that changes things where they are, data-dock-stay, keeps the
   // fan out, its word after in the read-out: Futuris's Anomaly, a new
-  // layout a tap (and Cromo's stone, till the user had it gone: "just
-  // remove Shungite completely"). User: "when you click anomaly, it
+  // layout a tap (and Cromo's stone, till the user had the choice gone:
+  // "it's not even a choice"). User: "when you click anomaly, it
   // closes the menu... It should just keep the menu open.")
   beside.forEach((b, i) => {
     const id = b.getAttribute("data-testid") || "", stay = b.hasAttribute("data-dock-stay");
@@ -296,9 +296,9 @@ export function readDock(host, phase) {
      was Cromo's board surface (user: "I don't know where you select what
      material you're playing on the playing surface. It's not obvious. So
      if I want to switch it mid-game, I should be able to do that
-     somehow."), till the user had the choice gone: "just remove Shungite
-     completely ... it's not even a choice. It's just that's what the
-     surface is for this reality".) Each as the rest are read: { key,
+     somehow."), till the user had the choice gone: "it's not even a
+     choice. It's just that's what the surface is for this reality"; the
+     one stone kept, Shungite.) Each as the rest are read: { key,
      kind, type, name, value, tip, icon, choices }. */
   for (const it of (host.worldSettings ? host.worldSettings(phase) : []) || []) add(it.key, { ...it, world: true });
   const buy = one('[data-testid="story-purchase"], [data-testid="story-go-home-confused"]');

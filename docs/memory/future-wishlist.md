@@ -115,9 +115,10 @@
 - **Cromo theme (built).** themes/cromo.js (+ cromo-fx.js scene effects,
   cromo-audio.js), apps/cromo.jsx, dist/el-cabeza-cromo.html, linked on
   the Pages landing page. The board is the top of a monolith cube of
-  TUNGSTEN (it was Tungsten or Shungite, a switch by Begin and then the
-  menu's Surface, till the user, 2026-12-09: "just remove Shungite
-  completely ... it's not even a choice"); the cube (vertex-colour fade to
+  SHUNGITE (it was Tungsten or Shungite, a switch by Begin and then the
+  menu's Surface, till the user, 2026-12-09: "it's not even a choice";
+  Tungsten kept for a day, then 2026-12-10: "My mistake, I wanted
+  Shungite, not Tungsten."); the cube (vertex-colour fade to
   black, one piece with the slab: the NaN band, 11-fragile-areas.md) is
   added under the slab by mountAmbientEffects, which also hides
   ec-slab-edges and runs the light sweeps (Begin Game, idle every 9-16 s,

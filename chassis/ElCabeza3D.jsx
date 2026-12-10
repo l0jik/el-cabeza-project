@@ -4441,7 +4441,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     markSeen: () => setDockCallSeen(true),
     sideName: (side) => sideName(side),
     // A world's own settings, for Rings in every phase (theme.dockSettings;
-    // none now: Cromo's board surface was one, till it was Tungsten only).
+    // none now: Cromo's board surface was one, till it was Shungite only).
     worldSettings: (phase) => (theme.dockSettings ? theme.dockSettings({ phase, audio: audioRef.current }) : null),
     // Leave game, where the page has a title screen to go to (Nova's:
     // apps/unified.jsx keeps the game and goes there). Null elsewhere.
