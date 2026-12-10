@@ -13,8 +13,11 @@
      weight, louder the heavier, heavy steel under the heaviest: the Flaco
      on its end higher than on its side, the Opa lowest and loudest;
    - a roll silent till it lands (nothing played as a piece tips);
-   - the Cabeza's slide: a scrape held for the glide, nothing struck
-     (cromo.js slidesGlide);
+   - the Cabeza's slide: a short scrape as the glide starts, nothing
+     struck (cromo.js slidesGlide);
+   - all of it short (user: "I like the new sounds, but I want them to be
+     more abbreviated"): each landing damped, the heaviest the longest
+     and still gone 30 dB in 0.3 s;
    - a block rolled onto the other side's Cabeza: the crush, recorded;
    - the About card credits the recordings;
    - no page errors.
@@ -25,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDockPanel } from "./dock-helpers.mjs";
-import { landingRate, landingLevel, heavyShare, slideRate, HITS, HIT_COUNT, HIT_SLOT, SLIDES, SLIDES_LENGTH, XFADE, CROMO_FILES } from "../themes/cromo-sounds.js";
+import { landingRate, landingLevel, heavyShare, slideRate, landingDamp, HOLD, SLIDE_SHARE, HITS, HIT_COUNT, HIT_SLOT, SLIDES, SLIDES_LENGTH, XFADE, CROMO_FILES } from "../themes/cromo-sounds.js";
 import * as cromo from "../themes/cromo.js";
 
 let fails = 0;
@@ -40,6 +43,12 @@ console.log("the weight rules");
   check("louder for its cubes: 0.85 a cube to 1 an Opa", Math.abs(landingLevel(1) - 0.85) < 1e-9 && Math.abs(landingLevel(8) - 1) < 1e-9 && landingLevel(2) < landingLevel(4));
   check("heavy steel under it: none for a cube or two, all of it for the heaviest", heavyShare(1) === 0 && heavyShare(2) === 0 && heavyShare(4) > 0 && heavyShare(4) < 1 && heavyShare(8) === 1);
   check("a heavier piece slides lower", slideRate(8) < slideRate(2) && slideRate(2) < slideRate(1));
+  // Short (user: "I like the new sounds, but I want them to be more
+  // abbreviated"): a hit's ring damped after its strike, gone 30 dB in
+  // HOLD + 3.45 time constants.
+  const gone = (d) => HOLD + d * Math.log(Math.pow(10, 30 / 20));
+  check(`short: a cube's landing gone 30 dB in ${gone(landingDamp(1, 1)).toFixed(2)} s, an Opa's flat in ${gone(landingDamp(8, 4)).toFixed(2)} s`, gone(landingDamp(1, 1)) < 0.13 && gone(landingDamp(8, 4)) < 0.31 && landingDamp(8, 4) > landingDamp(2, 2) && landingDamp(2, 2) > landingDamp(2, 1));
+  check("...a slide's scrape the start of its glide only", SLIDE_SHARE > 0 && SLIDE_SHARE <= 0.6);
 }
 console.log("the recordings' layout");
 {
@@ -131,11 +140,12 @@ console.log("the page: the recordings, a landing by its weight, a roll, the Cabe
   const onEnd = lands.find((n) => n.units === 2 && n.contact === 1), onSide = lands.find((n) => n.units === 2 && n.contact === 2), flat = lands.find((n) => n.units === 8);
   check("the Flaco on its end lands higher than back on its side", !!onEnd && !!onSide && onEnd.rate > onSide.rate, JSON.stringify({ onEnd, onSide }));
   check("the Opa (eight cubes) lands lowest and loudest, heavy steel under it", !!flat && !!onSide && flat.rate < onSide.rate * 0.85 && flat.level > onSide.level && flat.heavy === 1 && onSide.heavy === 0, JSON.stringify({ flat, onSide }));
+  check("...each one damped short, the Opa's ring the longest of them", !!flat && !!onSide && !!onEnd && flat.damp > onSide.damp && onSide.damp > onEnd.damp && flat.damp < 0.08, JSON.stringify({ flat, onSide, onEnd }));
   const rollsAsked = sounds.filter((x) => x.kind === "rollStart").length;
   check("a roll silent till it lands: nothing played as a piece tips", rollsAsked >= 3 && notes.filter((n) => n.part === "slide").length === 1 && notes.every((n) => ["loaded", "land", "slide", "select", "deselect"].includes(n.part)), JSON.stringify({ rollsAsked, parts: notes.map((n) => n.part) }));
   const cabSounds = sounds.filter((x) => x.id === cabeza);
   const glide = notes.find((n) => n.part === "slide");
-  check("the Cabeza's slide: a scrape held for the glide, nothing struck", cabSounds.some((x) => x.kind === "slide" && x.played) && !cabSounds.some((x) => x.kind === "landing" || x.kind === "rollStart") && !!glide && Math.abs(glide.secs - 0.5) < 1e-9 && glide.heavy === 0, JSON.stringify({ cabSounds, glide }));
+  check("the Cabeza's slide: a short scrape as the glide starts, nothing struck", cabSounds.some((x) => x.kind === "slide" && x.played) && !cabSounds.some((x) => x.kind === "landing" || x.kind === "rollStart") && !!glide && Math.abs(glide.secs - SLIDE_SHARE * 0.5) < 1e-9 && glide.heavy === 0, JSON.stringify({ cabSounds, glide }));
 
   // ---- the About card
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("el-cabeza:open-rules", { detail: { tab: "about" } })));

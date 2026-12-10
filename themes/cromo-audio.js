@@ -13,11 +13,17 @@
        down on and a little for the whole piece (landingRate), louder for
        its cubes; the hammer's tick in it, steel meeting steel; and under
        a big piece, heavy steel struck
-     - a slide (the Cabeza, any slid block): a scrape held for the glide,
-       a light piece's long and even, a heavy one's a rail's grind, lower
-       as it's heavier, nothing struck at its end (cromo.js slidesGlide)
+     - a slide (the Cabeza, any slid block): a short scrape as the glide
+       starts, a light piece's long and even, a heavy one's a rail's
+       grind, lower as it's heavier, nothing struck at its end (cromo.js
+       slidesGlide)
      - a crush: heavy steel struck and its clunk, slowed, the fragments
        ticking after
+   All of it short (user: "I like the new sounds, but I want them to be
+   more abbreviated"): a hit's ring damped after its strike, a hand laid
+   on the metal (cromo-sounds.js landingDamp): a cube's landing gone in
+   0.08 s, an Opa's in 0.2 (they were 0.15 and 0.8), a slide's scrape
+   0.3 s of its 0.5 s glide, a crush 0.3 s (it was 1).
    Until the recordings are in (fetched as Cromo opens, decoded once
    there's a context), the pieces are silent rather than stand in with a
    synthesizer. The move that isn't allowed keeps its synthesized knock
@@ -38,7 +44,7 @@
    chassis expects (see beginFadeOut/resetWindDown). */
 
 import { fetchSoundBytes, decodeBytes } from "../chassis/sound-files.js";
-import { CROMO_FILES, HIT_COUNT, HITS, SLIDES, attackIn, endIn, landingRate, landingLevel, heavyShare, slideRate } from "./cromo-sounds.js";
+import { CROMO_FILES, HIT_COUNT, HITS, SLIDES, attackIn, endIn, landingRate, landingLevel, heavyShare, slideRate, HOLD, landingDamp, SLIDE_SHARE } from "./cromo-sounds.js";
 
 export const hasAudio = true;
 
@@ -196,24 +202,31 @@ export function createAudio() {
 
   /* A recording played: [at, at + len) of buf at `rate` (or its loop held
      `len` seconds, swelling in and out), `g` its level, into the dry bus
-     and a little of it (`send`) into the room. */
-  function sample({ buf, at = 0, len = 0.5, rate = 1, g = 0.3, delay = 0, filter, send = 0.08, loop, swell }) {
+     and a little of it (`send`) into the room. `damp`: its ring dies
+     away after the strike (HOLD seconds on) with that time constant, and
+     it stops once it's 50 dB down (cromo-sounds.js landingDamp). */
+  function sample({ buf, at = 0, len = 0.5, rate = 1, g = 0.3, delay = 0, filter, send = 0.08, loop, swell, damp }) {
     if (!buf || !ctx) return;
     const t0 = now() + delay;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
-    const dur = loop ? len : len / rate;
+    let dur = loop ? len : len / rate;
+    if (damp && !loop) dur = Math.min(dur, HOLD + damp * 5.8);
     const env = ctx.createGain();
     env.gain.setValueAtTime(0, t0);
     if (swell) {
       env.gain.linearRampToValueAtTime(g, t0 + dur * 0.25);
       env.gain.setValueAtTime(g, t0 + dur * 0.7);
+      env.gain.linearRampToValueAtTime(0, t0 + dur);
+    } else if (damp) {
+      env.gain.linearRampToValueAtTime(g, t0 + 0.002);
+      env.gain.setTargetAtTime(0, t0 + HOLD, damp);
     } else {
       env.gain.linearRampToValueAtTime(g, t0 + 0.002);
       env.gain.setValueAtTime(g, t0 + Math.max(0.002, dur - 0.03));
+      env.gain.linearRampToValueAtTime(0, t0 + dur);
     }
-    env.gain.linearRampToValueAtTime(0, t0 + dur);
     let last = src;
     if (filter) {
       const f = ctx.createBiquadFilter();
@@ -329,7 +342,8 @@ export function createAudio() {
   // (Levels measured offline against the synthesized cues these replace,
   // loudness over an eighth of a second: each within a dB of the old one;
   // a slide 5 dB under a cube's landing. On a phone's speaker the old
-  // crush, all below 100 Hz, was hardly there; this one is.)
+  // crush, all below 100 Hz, was hardly there; this one is. Made short,
+  // each brought back up to that loudness.)
   const massOf = (v) => Math.max(1, Math.min(8, v || 1));
   // Picked up: the small hammer's tap on steel; put back, the same, lower.
   function playSelect() {
@@ -359,19 +373,24 @@ export function createAudio() {
   function playLanding(volumeUnits, contact) {
     ensureGraph(); if (!ctx) return;
     const u = massOf(volumeUnits), rate = landingRate(u, contact) * jitter(0.03);
-    const level = landingLevel(u), heavy = heavyShare(u);
-    hit(pick(HITS.clunk), rate, 0.5 * level, { send: 0.1 });
-    hit(pick(HITS.tick), rate * 1.15, 0.2 * level, { send: 0.03, filter: { type: "highpass", f: 900 } });
-    if (heavy > 0) hit(pick(HITS.heavy), rate * 0.9, 0.15 * heavy * level, { send: 0.12, filter: { type: "lowpass", f: 2800 } });
-    note("land", { units: u, contact, rate, level, heavy });
+    const level = landingLevel(u), heavy = heavyShare(u), damp = landingDamp(u, contact);
+    // (Each 8% up from before they were damped: as loud as they were over
+    // their first eighth of a second, measured offline.)
+    hit(pick(HITS.clunk), rate, 0.54 * level, { send: 0.05, damp });
+    hit(pick(HITS.tick), rate * 1.15, 0.216 * level, { send: 0.02, filter: { type: "highpass", f: 900 }, damp });
+    if (heavy > 0) hit(pick(HITS.heavy), rate * 0.9, 0.16 * heavy * level, { send: 0.05, filter: { type: "lowpass", f: 2800 }, damp });
+    note("land", { units: u, contact, rate, level, heavy, damp });
   }
-  // A slide, held for the glide (ms): the long scrape for a light piece,
-  // the rail's grind for a heavy one, the two together between; lower as
-  // it's heavier.
+  // A slide, the start of its glide (ms; SLIDE_SHARE of it): the long
+  // scrape for a light piece, the rail's grind for a heavy one, the two
+  // together between; lower as it's heavier.
   function playSlide(volumeUnits, ms) {
     ensureGraph(); if (!ctx || !rec.slides) return;
-    const u = massOf(volumeUnits), secs = Math.max(0.25, (ms || 500) / 1000), rate = slideRate(u);
-    const heavy = Math.min(1, Math.max(0, (u - 1.5) / 4)), level = 0.085 + 0.03 * ((u - 1) / 7);
+    // (The start of the glide only, SLIDE_SHARE of it: short.)
+    const u = massOf(volumeUnits), secs = Math.max(0.15, SLIDE_SHARE * (ms || 500) / 1000), rate = slideRate(u);
+    // (A third up from when it was held for the whole glide: as loud over
+    // an eighth of a second as it was, measured offline.)
+    const heavy = Math.min(1, Math.max(0, (u - 1.5) / 4)), level = 0.11 + 0.04 * ((u - 1) / 7);
     // (Crossfaded at equal power: the two aren't one sound, so a straight
     // mix of them dips halfway.)
     const glide = Math.cos(heavy * Math.PI / 2), grind = Math.sin(heavy * Math.PI / 2);
@@ -383,9 +402,11 @@ export function createAudio() {
   // ticking after.
   function playCapture() {
     ensureGraph(); if (!ctx) return;
-    hit(HITS.big[0], 0.8, 0.24, { send: 0.25 });
-    hit(pick(HITS.clunk), 0.6, 0.4, { send: 0.12 });
-    [0.08, 0.17, 0.29].forEach((d, i) => hit(pick(HITS.tick), (1.25 - i * 0.12) * jitter(0.05), 0.1 / (1 + i * 0.7), { delay: d + Math.random() * 0.03, send: 0.08 }));
+    // (Damped as a landing is, and the fragments closer after it: gone in
+    // under half a second, not a whole one.)
+    hit(HITS.big[0], 0.8, 0.31, { send: 0.12, damp: 0.11 });
+    hit(pick(HITS.clunk), 0.6, 0.52, { send: 0.06, damp: 0.08 });
+    [0.06, 0.12, 0.19].forEach((d, i) => hit(pick(HITS.tick), (1.25 - i * 0.12) * jitter(0.05), 0.13 / (1 + i * 0.7), { delay: d + Math.random() * 0.02, send: 0.04 }));
     note("capture", {});
   }
   function playWin() {

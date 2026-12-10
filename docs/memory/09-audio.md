@@ -253,3 +253,15 @@ reason.
   dB of the old; a slide 5 dB under a cube's landing; the crush, all
   below 100 Hz before, now heard on a phone. Credited on the About card
   (cromo.js soundCredits). Test: tests/e2e-cromo-sound.mjs (served).
+  Short since 2026-12-10 (user: "I like the new sounds, but I want them
+  to be more abbreviated"): every hit's ring is damped after its strike,
+  30 ms untouched then an exponential fall (setTargetAtTime; the source
+  stopped 50 dB down), the time constant a landing's by its face and
+  weight (cromo-sounds.js landingDamp: 26 ms a cube to 78 ms an Opa
+  flat). Measured offline, gone 30 dB: a cube's landing in 0.08 s (was
+  0.15), a 1x3 on its side 0.13 (0.32), a 2x2 flat 0.18 (0.54), an Opa
+  0.2 (0.8); a slide's scrape the first 60% of the glide, 0.3 s
+  (SLIDE_SHARE; it was the whole 0.5 s); the crush 0.3 s (it was 1), its
+  fragments closer after it. Each brought back up to its loudness before
+  over an eighth of a second (landings 8%, the crush 30%, a slide a
+  third); the rooms' sends halved.

@@ -67,3 +67,18 @@ export function heavyShare(units) {
 export function slideRate(units) {
   return 1.1 / Math.cbrt(massOf(units));
 }
+
+/* Short (user: "I like the new sounds, but I want them to be more
+   abbreviated"): each hit's ring is damped after its strike, as a hand
+   laid on the metal would: HOLD seconds untouched, then dying away
+   exponentially with the time constant given (gone 30 dB about 3.5 of
+   them later). A landing's: 26 ms for a single cube up to 78 ms for an
+   Opa coming down flat, by the face it lands on and a little the whole
+   piece (landingSize, as its pitch): a cube's gone in 0.12 s, an Opa's in
+   0.3 (it was 0.15 and 0.8). */
+export const HOLD = 0.03;
+export function landingDamp(units, contact) {
+  return 0.026 + 0.052 * Math.min(1, Math.log2(landingSize(units, contact)) / 3);
+}
+/* A slide's scrape, the start of the glide only: this much of it. */
+export const SLIDE_SHARE = 0.6;
