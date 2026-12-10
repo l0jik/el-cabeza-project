@@ -2,8 +2,8 @@
    between the Standard and Futuris theme sources before extraction — see
    build/scratch/. Pure logic: no React, no Three.js, no DOM. */
 
-import { BOARD_ROWS, BOARD_COLS, ROLL_DIRS, STEP_DIRS, ACTIVE_LAWS, slideKey, otherExitKey, BLACK_HOLES, MISSING_SQUARES, SLIDE_COST, OPA_MOVE_COST, maxPiecesPerTurn, moveCost, PIVOT_KEYS } from "./constants.js";
-import { rollVox, groundCellsOf, piecesClash, rollSweepClashes, anyOddShape, cubeCount, pivotCellOf, pivotPiece, pivotSweepClashes, caughtInNarrowArch } from "./shapes.js";
+import { BOARD_ROWS, BOARD_COLS, ROLL_DIRS, STEP_DIRS, ACTIVE_LAWS, slideKey, otherExitKey, BLACK_HOLES, MISSING_SQUARES, SLIDE_COST, OPA_MOVE_COST, maxPiecesPerTurn, moveCost, PIVOT_KEYS, PIVOT_HALF_KEYS } from "./constants.js";
+import { rollVox, groundCellsOf, piecesClash, rollSweepClashes, anyOddShape, cubeCount, pivotCellOf, pivotPiece, pivotSweepClashes, caughtInNarrowArch, parseVox, voxKey } from "./shapes.js";
 
 /* Dark's half of the opening setup, with columns expressed RELATIVE to
    the leftmost of the four columns the formation occupies, so the whole
@@ -720,25 +720,52 @@ export function legalSlideSteps(pieces, piece) {
    crushes: a Cabeza it swings over is sheltered, like any overhang.
    Caught in a narrow Arco's opening (a Chico or an Alto), it can't turn
    at all; under an Arco Ancho it can (user: "a global rule";
-   caughtInNarrowArch). */
+   caughtInNarrowArch).
+   With Swing past the edge (ACTIVE_LAWS.pivotPastEdge; user, of where
+   the arm may stop: "b", only on the way, "but make it a toggleable
+   rules option. Off by default."): a quarter turn that would leave the
+   arm out past the board's edge may go on round instead, a half turn the
+   long way (PIVOT_HALF_KEYS, 2 points), out past the edge and back over
+   the board, as long as it stops there clear of every piece and nothing
+   on the board is in the way of either quarter of its swing. */
 export function legalPivots(pieces, piece) {
   const out = {};
   if (!ACTIVE_LAWS.cantileverPivot || !pivotCellOf(piece) || caughtInNarrowArch(pieces, piece)) return out;
   for (const turn of ["cw", "ccw"]) {
     const candidate = pivotPiece(piece, turn);
-    if (!inBounds(candidate)) continue;
+    if (!inBounds(candidate)) {
+      if (ACTIVE_LAWS.pivotPastEdge) {
+        const half = pivotPastEdge(pieces, piece, turn, candidate);
+        if (half) out[PIVOT_HALF_KEYS[turn]] = half;
+      }
+      continue;
+    }
     if (pieces.some((p) => p.id !== piece.id && piecesClash(candidate, p))) continue;
     if (pivotSweepClashes(pieces, piece, turn)) continue;
     out[PIVOT_KEYS[turn]] = { candidate, crushes: null, isPivot: true };
   }
   return out;
 }
+// The half turn the long way round, through `mid` (the quarter turn out
+// past the edge), or null. (A piece that's the same turned half round, a
+// Cruce on its stem, would end where it began: no move.)
+function pivotPastEdge(pieces, piece, turn, mid) {
+  const candidate = pivotPiece(mid, turn);
+  if (!inBounds(candidate)) return null;
+  if (candidate.row === piece.row && candidate.col === piece.col && candidate.w === piece.w && candidate.h === piece.h && voxKey(parseVox(candidate.vox)) === voxKey(parseVox(piece.vox))) return null;
+  if (pieces.some((p) => p.id !== piece.id && (piecesClash(candidate, p) || piecesClash(mid, p)))) return null;
+  if (pivotSweepClashes(pieces, piece, turn) || pivotSweepClashes(pieces, mid, turn)) return null;
+  return { candidate, crushes: null, isPivot: true, quarters: 2 };
+}
 
 export function legalMovesFor(pieces, piece, remaining = Infinity) {
   if (piece.type === "cabeza") return legalCabezaSteps(pieces, piece);
   // An Opa's cheapest move is two points; with fewer left it can't move.
   if (piece.type === "opa" && remaining < OPA_MOVE_COST) return {};
-  const rolls = { ...legalRolls(pieces, piece), ...legalPivots(pieces, piece) };
+  // (A half turn the long way round costs 2: offered only with 2 left.)
+  const pivots = legalPivots(pieces, piece);
+  for (const k of Object.keys(pivots)) if (moveCost(pivots[k]) > remaining) delete pivots[k];
+  const rolls = { ...legalRolls(pieces, piece), ...pivots };
   if (!(ACTIVE_LAWS.slide || ACTIVE_LAWS.diagonalSlide) || remaining < SLIDE_COST) return withinBudget(rolls, remaining);
   // Prefixed keys (see slideKey/constants.js): a block piece's roll and
   // slide can legally coexist in the same cardinal direction (e.g. "E"

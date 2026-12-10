@@ -207,6 +207,22 @@ check(`${games} random games (${wins} won) through encode, decode and the rules 
   check("shoves pushing the line behind survives the code", !!back && back.laws && back.laws.shoveChain === true && back.laws.shoving === true);
   check("...and pieces behind blocking (the default) stays the default", !!plain && plain.laws && plain.laws.shoveChain === false);
 }
+{
+  // Swing past the edge: in the code with the laws, back out of it; a code
+  // without it has the arm stay over the board; a pasted log with a half
+  // turn the long way round shows it was on (and that it cost 2).
+  const g = randomGame(12, { cantileverPivot: true, pivotPastEdge: true, slide: true }, 4);
+  const back = decodeReplay(`Replay code: ${encodeReplay(g.rec)}`);
+  const plain = decodeReplay(`Replay code: ${encodeReplay({ ...g.rec, laws: { ...g.rec.laws, pivotPastEdge: false } })}`);
+  check("Swing past the edge survives the code", !!back && back.laws && back.laws.pivotPastEdge === true && back.laws.cantileverPivot === true);
+  check("...and off (the default) stays off", !!plain && plain.laws && plain.laws.pivotPastEdge === false && VANILLA_LAWS.pivotPastEdge === false);
+  // (The moves needn't replay from the classic start for the laws to be
+  // read off them: lawsSeen, before they're followed.)
+  const read = parseLogText("\n1. Photon: C: pivot-ccw2 | Plasma: C: S", NAMES);
+  check("a log with a half turn the long way round reads as Swing past the edge, on", !!read && !!read.laws && read.laws.pivotPastEdge === true && read.laws.cantileverPivot === true);
+  const quarter = parseLogText("\n1. Photon: C: pivot-ccw | Plasma: C: S", NAMES);
+  check("...one with only quarter turns, off", !!quarter && !!quarter.laws && quarter.laws.pivotPastEdge === false && quarter.laws.cantileverPivot === true);
+}
 check("...each ends on the board it was played to, with the same winner", finals);
 check("...and their readable lines alone read back to the same moves (no shoving)", legacyOk);
 

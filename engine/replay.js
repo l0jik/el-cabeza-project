@@ -36,7 +36,7 @@
 import {
   ACTIVE_LAWS, setActiveLaws, BLACK_HOLES, setBlackHoles, MISSING_SQUARES, setMissingSquares,
   getBoardDimensions, setBoardDimensions, PIECE_META, GOAL_ROW, maxStepsFor, turnBudget, moveCost,
-  maxPiecesPerTurn, isSlideKey, isPivotKey, baseDirOfSlideKey,
+  maxPiecesPerTurn, isSlideKey, isPivotKey, pivotQuartersOfKey, baseDirOfSlideKey,
   OPENING_TURN, setOpeningTurn,
 } from "./constants.js";
 import { legalMovesFor, applyShoves, turnContinues, initialPiecesFor, sameState } from "./rules.js";
@@ -56,6 +56,9 @@ export const VANILLA_LAWS = {
   // (As does where two sets' holes let out: a code from before it has
   // none, and its pieces come out on the far half, as they did.)
   holeAnyExit: false,
+  // (And Swing past the edge: a code from before it has none, and a
+  // balanced piece's arm stays over the board, as it did.)
+  pivotPastEdge: false,
 };
 const LAW_KEYS = Object.keys(VANILLA_LAWS).filter((k) => k !== "shoveOnRolls" && k !== "shoveOwn");
 
@@ -344,7 +347,13 @@ function lawsSeen(turns) {
           if (baseDirOfSlideKey(d).length === 2) laws.diagonalSlide = true;
           else laws.slide = true;
           points += 2;
-        } else if (isPivotKey(d)) { laws.cantileverPivot = true; points += 1; }
+        } else if (isPivotKey(d)) {
+          laws.cantileverPivot = true;
+          // (A half turn the long way round only ever comes of Swing past
+          // the edge, and costs 2.)
+          if (pivotQuartersOfKey(d) === 2) laws.pivotPastEdge = true;
+          points += pivotQuartersOfKey(d);
+        }
         else points += 1;
       }
     }

@@ -5,6 +5,10 @@
    one) and flashes them; a tap on the warning shows it again. Tienda's
    order form, the gate's sheet (Cromo), Lluvia's city panels. Futuris's
    sphere: e2e-singularity.
+   And with Cantilever pivot on, its own switch under it, Swing past the
+   edge (user: "make it a toggleable rules option. Off by default."): off
+   to start with, on at a tap, gone with the law; from the gate's sheet a
+   game begun with it on has it.
 
    node tests/e2e-pivot-guide.mjs */
 import { chromium } from "playwright";
@@ -76,6 +80,10 @@ console.log("Tienda's order form (phone)");
   await show(page, { label: "a tap on the warning", warn: '[data-testid="law-warning-cantileverPivot"]', row: (k) => `[data-testid="tienda-piece-${k}"]` });
   await page.locator('[data-testid="tienda-piece-codo-inc"]').click();
   check("a Codo ordered: no warning", (await page.locator('[data-testid="law-warning-cantileverPivot"]').count()) === 0);
+  const edgeBox = page.locator('[data-testid="tienda-pivot-edge-input"]');
+  check("Swing past the edge under it, unmarked (off by default)", (await edgeBox.count()) === 1 && !(await edgeBox.isChecked()));
+  await page.locator('[data-testid="tienda-pivot-edge"]').click();
+  check("...marked at a tap", await edgeBox.isChecked());
   check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
   await ctx.close();
 }
@@ -90,8 +98,18 @@ console.log("\nthe gate's sheet (Cromo, phone)");
   await page.waitForTimeout(500);
   const rows = await order(page, "gate-piece-");
   check(`the pivot pieces together at the end (${rows.join(" ")})`, rows.slice(-PIVOTS.length).join(",") === PIVOTS.join(","));
+  check("Swing past the edge not there while Cantilever pivot's off", (await page.locator('[data-testid="gate-pivot-edge"]').count()) === 0);
   await page.locator('[data-testid="gate-law-cantileverPivot"]').click();
   await show(page, { label: "pivot on", warn: '[data-testid="gate-law-warning-cantileverPivot"]', row: (k) => `[data-testid="gate-piece-${k}"]` });
+  const edgeSwitch = page.locator('[data-testid="gate-pivot-edge"]');
+  check("Swing past the edge under it, off by default", (await edgeSwitch.count()) === 1 && (await edgeSwitch.getAttribute("aria-checked")) === "false");
+  check("...its Off and On said", /stays over the board/.test(await page.locator('[data-testid="gate-pivot-edge-note"]').textContent()) && /half turn the long way/.test(await page.locator('[data-testid="gate-pivot-edge-note"]').textContent()));
+  await edgeSwitch.scrollIntoViewIfNeeded();
+  await edgeSwitch.click();
+  check("...on at a tap", (await edgeSwitch.getAttribute("aria-checked")) === "true");
+  await page.locator('[data-testid="gate-play"]').click();
+  const laws = await poll(() => page.evaluate(() => { const r = window.__EC_TEST_RULES__ && window.__EC_TEST_RULES__(); return r && r.laws.cantileverPivot ? r.laws : null; }), 8000);
+  check("Play: the game has Cantilever pivot with Swing past the edge", !!laws && laws.pivotPastEdge === true, JSON.stringify(laws && { c: laws.cantileverPivot, e: laws.pivotPastEdge }));
   check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
   await ctx.close();
 }
@@ -118,6 +136,14 @@ console.log("\nLluvia's city");
   check("pivot on: the warning flashes", !!(await poll(() => flashing(page, '[data-testid="law-warning-cantileverPivot"]'), 1500, 50)));
   check("...then over to MATTER", !!(await poll(() => page.locator('[data-testid="lluvia-panel-matter"]').count(), 3000)));
   check("...where the eight pivot pieces flash", !!(await poll(async () => (await Promise.all(PIVOTS.map((k) => flashing(page, `[data-testid="lluvia-matter-${k}"]`)))).every(Boolean), 4000, 80)));
+  await page.waitForTimeout(1500);
+  await page.locator('[data-testid="lluvia-panel-close"]').click();
+  await page.locator('[data-testid="lluvia-open-laws"]').click();
+  await page.waitForTimeout(300);
+  const edgeRow = page.locator('[data-testid="lluvia-pivot-edge"]');
+  check("Swing past the edge under Cantilever pivot, [OFF ] (off by default)", (await edgeRow.count()) === 1 && (await edgeRow.getAttribute("aria-pressed")) === "false");
+  await edgeRow.click();
+  check("...[ ON ] at a tap", (await edgeRow.getAttribute("aria-pressed")) === "true");
   check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
   await ctx.close();
 }

@@ -7,7 +7,7 @@ import {
   CAMERA_DAMPING, RESET_CAMERA_DAMPING, RESET_TRANSITION_MS,
   ORBIT_SENS_THETA, ORBIT_SENS_PHI, DRAG_DEAD_ZONE_PX, ZOOM_MIN, ZOOM_MAX_FOR_BOARD,
   PIECE_META, GOAL_ROW, STEP_DIRS, INVERSE_DIR, getBoardDimensions, setBoardDimensions, maxStepsFor, setActiveLaws, ACTIVE_LAWS,
-  isSlideKey, slideKey, baseDirOfSlideKey, isPivotKey, pivotTurnOfKey, BLACK_HOLES, setBlackHoles as setActiveBlackHoles, moveCost, plainKeyOf,
+  isSlideKey, slideKey, baseDirOfSlideKey, isPivotKey, pivotTurnOfKey, pivotQuartersOfKey, BLACK_HOLES, setBlackHoles as setActiveBlackHoles, moveCost, plainKeyOf,
   MISSING_SQUARES, setMissingSquares as setActiveMissingSquares,
   turnBudget, maxPiecesPerTurn, setOpeningTurn, withFullTurn,
 } from "../engine/constants.js";
@@ -8431,7 +8431,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
         } else if (st.kind === "pivot") {
           const pc = pivotCellOf(st.from);
           const point = new THREE.Vector3((pc.col + 0.5) * SQUARE_SIZE - OFF_X, 0, (pc.row + 0.5) * SQUARE_SIZE - OFF_Z);
-          pl.pv = { point, axis: new THREE.Vector3(0, 1, 0), angle: pivotTurnOfKey(st.dir) === "cw" ? -Math.PI / 2 : Math.PI / 2, dirVec: new THREE.Vector3(), residual: 0 };
+          pl.pv = { point, axis: new THREE.Vector3(0, 1, 0), angle: (pivotTurnOfKey(st.dir) === "cw" ? -Math.PI / 2 : Math.PI / 2) * pivotQuartersOfKey(st.dir), dirVec: new THREE.Vector3(), residual: 0 };
           pl.holder.position.copy(point);
           pl.mesh.position.sub(point);
         } else {
@@ -8567,14 +8567,17 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       // of a square marker (see buildPivotArrow).
       if (move.isPivot) {
         const cand = move.candidate;
-        const cw = dir === "pivot-cw";
+        const cw = pivotTurnOfKey(dir) === "cw";
+        // (A half turn the long way round, Swing past the edge's: its arrow
+        // goes half round, out over the edge it swings past.)
+        const quarters = pivotQuartersOfKey(dir);
         const { center, ax, az } = pivotEnd(cand);
-        const across = tip === null ? null : cw ? tip : tip + Math.PI;
+        const across = tip === null || quarters > 1 ? null : cw ? tip : tip + Math.PI;
         const toAngle = across === null ? pivotEnd(cand).toAngle : across + (cw ? Math.PI / 4 : -Math.PI / 4);
         const arrow = buildPivotArrow({
           center,
           radius: Math.hypot(ax, az),
-          fromAngle: toAngle + (cw ? -Math.PI / 2 : Math.PI / 2),
+          fromAngle: toAngle + (cw ? -Math.PI / 2 : Math.PI / 2) * quarters,
           toAngle,
           y: cand.z * PIECE_SCALE + 0.14,
           color: cand.owner === "dark" ? HEX.glowCyan : HEX.glowAmber,
@@ -9205,7 +9208,11 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
        negative angle about +Y (x = column, z = row). */
     if (isPivotKey(dir)) {
       const turn = pivotTurnOfKey(dir);
-      const landing = pivotPiece(state, turn);
+      // (A half turn the long way round, Swing past the edge's: two quarter
+      // turns in one swing, out past the board's edge and back over it,
+      // given a little longer.)
+      const quarters = pivotQuartersOfKey(dir);
+      const landing = pivotPiece(state, turn, quarters);
       const landingCenter = pieceCenter(landing);
       const pc = pivotCellOf(state);
       const point = new THREE.Vector3((pc.col + 0.5) * SQUARE_SIZE - OFF_X, 0, (pc.row + 0.5) * SQUARE_SIZE - OFF_Z);
@@ -9223,9 +9230,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
         dirVec: new THREE.Vector3(),
         residual: 0,
         axis: new THREE.Vector3(0, 1, 0),
-        angle: turn === "cw" ? -Math.PI / 2 : Math.PI / 2,
+        angle: (turn === "cw" ? -Math.PI / 2 : Math.PI / 2) * quarters,
         elapsed: 0,
-        duration: ROLL_MS,
+        duration: quarters > 1 ? ROLL_MS * 1.6 : ROLL_MS,
         push,
         onComplete: () => bake(spin, landing, landingCenter),
       };
@@ -10374,8 +10381,10 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
             // clockwise on screen.
             const across = (pivotDrag.leverX * tdy - pivotDrag.leverY * tdx) / (lever * len);
             if (Math.abs(across) > 0.55) {
-              const key = across > 0 ? "pivot-cw" : "pivot-ccw";
-              if (pivotDrag.keys.includes(key)) chosen = key;
+              // (That way round: a quarter turn, or where only a half turn
+              // the long way round goes that way, Swing past the edge's.)
+              const way = across > 0 ? "cw" : "ccw";
+              chosen = [`pivot-${way}`, `pivot-${way}2`].find((k) => pivotDrag.keys.includes(k)) || null;
             }
           }
           if (chosen && !pivotDrag.claimed) {
@@ -11566,7 +11575,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       const [dr, dc] = STEP_DIRS[baseDirOfSlideKey(dir)];
       return { ...anchor, row: anchor.row + dr, col: anchor.col + dc };
     }
-    if (isPivotKey(dir)) return pivotPiece(state, pivotTurnOfKey(dir));
+    if (isPivotKey(dir)) return pivotPiece(state, pivotTurnOfKey(dir), pivotQuartersOfKey(dir));
     if (PIECE_META[state.type].shape === "disc") {
       const [dr, dc] = STEP_DIRS[dir];
       return { ...anchor, row: anchor.row + dr, col: anchor.col + dc };
@@ -11934,7 +11943,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       // session settings — cleared here for a plain game (both the engine
       // module state read by rules.js/the AI worker and the chassis's own
       // React copies).
-      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false });
+      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false, pivotPastEdge: false });
       setActiveBlackHoles([]);
       setBlackHoles([]);
       setActiveMissingSquares([]);
@@ -12312,7 +12321,8 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   // snapshot (the New Game card's line, Plain rules).
   function replayVariants(rec) {
     const groups = [];
-    const laws = RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => l.name);
+    // (Cantilever pivot with Swing past the edge says so.)
+    const laws = RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => (l.key === "cantileverPivot" && rec.laws.pivotPastEdge ? t("{law} (past the edge)", { law: l.name }) : l.name));
     if (laws.length) groups.push({ key: "laws", label: "LAWS", items: laws, keys: RULE_LAWS.filter((l) => rec.laws[l.key]).map((l) => l.key) });
     const topo = [];
     if (rec.rows !== bootBoardRef.current.rows || rec.cols !== bootBoardRef.current.cols) topo.push(t("{cols} × {rows} board", { cols: rec.cols, rows: rec.rows }));

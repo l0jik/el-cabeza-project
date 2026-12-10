@@ -405,8 +405,11 @@ export function pivotCellOf(piece) {
    planted cube: "cw" or "ccw" as seen from above, looking down on the
    board with rows running down the screen (so cw takes an arm pointing
    east round to the south). Every cube keeps its level; the planted
-   column turns in place. Returns the new bounding box and cubes. */
-export function pivotPiece(piece, turn) {
+   column turns in place. Returns the new bounding box and cubes.
+   `quarters`: 2 for a half turn (Swing past the edge's, the long way
+   round), the same quarter turn twice. */
+export function pivotPiece(piece, turn, quarters = 1) {
+  if (quarters > 1) return pivotPiece(pivotPiece(piece, turn), turn, quarters - 1);
   const pc = pivotCellOf(piece);
   const cubes = parseVox(piece.vox).map(([x, y, l]) => {
     const dx = piece.col + x - pc.col;

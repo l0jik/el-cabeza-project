@@ -45,6 +45,12 @@ export const LAW_TEXT = {
   shoving: { name: "Shoving", text: "A piece rolling or sliding into pieces with fewer cubes than it, all together, pushes them along, for 1 extra action. A slide pushes them one square; a roll pushes them just past where it lands. Never diagonally, even with Diagonal Slide. Nothing may be behind them." },
   punto: { name: "Punto (komi)", text: "The side that opens has one action fewer on the game's first turn, to blunt the first strike: one action with 2 actions a turn, two with 3. Every turn after is whole." },
 };
+// The sentence Swing past the edge adds (ACTIVE_LAWS.pivotPastEdge, off
+// unless set; user: "make it a toggleable rules option. Off by default").
+export const PIVOT_EDGE_TEXT = "With Swing past the edge, where a quarter turn would leave its arm out past the board's edge, it can go on round instead: a half turn the long way, out past the edge and back over the board, for 2 actions.";
+// Cantilever pivot as this game has it.
+export const pivotText = (laws = {}) => (laws.pivotPastEdge ? `${LAW_TEXT.cantileverPivot.text} ${PIVOT_EDGE_TEXT}` : LAW_TEXT.cantileverPivot.text);
+
 // Black holes as this game has them: one set, or two letting out on the
 // other half (ACTIVE_LAWS.holeAnyExit off) or anywhere (on). `holes`: how
 // many there are on the board, 2 or 4 (0: say it all).
@@ -192,7 +198,7 @@ function GameCard({ C, game, onFocus, classic, reality }) {
         <div style={{ color: C.slate }}>{classic ? "This game plays the classic rules." : "No laws are on: this game plays the standard rules."}</div>
       ) : (
         on.map((k) => {
-          const text = k === "shoving" ? shovingText(game.laws) : k === "blackHoleSquares" ? blackHoleText(game.laws, game.holes) : LAW_TEXT[k].text;
+          const text = k === "shoving" ? shovingText(game.laws) : k === "blackHoleSquares" ? blackHoleText(game.laws, game.holes) : k === "cantileverPivot" ? pivotText(game.laws) : LAW_TEXT[k].text;
           return (
             <button
               key={k}
@@ -472,7 +478,7 @@ function tiles(C) {
       ),
     },
     {
-      key: "cantileverPivot", law: "cantileverPivot", title: "Pivot", cost: <Dots n={1} C={C} />, text: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro balanced on one cube turns a quarter turn around it. Its arm is held up, so it swings right over a Cabeza. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can.",
+      key: "cantileverPivot", law: "cantileverPivot", title: "Pivot", cost: <Dots n={1} C={C} />, text: "A Codo, Hombro, Cruce, Bota, Rayo, Zeta, Zurdo or Diestro balanced on one cube turns a quarter turn around it. Its arm is held up, so it swings right over a Cabeza. Not while it's caught in a narrow Arco's opening (a Chico or an Alto); under an Arco Ancho, it can. " + PIVOT_EDGE_TEXT,
       svg: (
         <>
           {panels}
@@ -827,7 +833,8 @@ function lawExtras(piece, laws = {}) {
       ? { both: "It can also slide one square, diagonals too, still 2 actions.", straight: "It can also slide one square, still 2 actions.", diagonal: "It can also slide one square corner to corner, still 2 actions." }[way]
       : { both: "Or slide one square, diagonals too, without tipping, 2 actions.", straight: "Or slide one square without tipping, 2 actions.", diagonal: "Or slide one square corner to corner without tipping, 2 actions." }[way]);
   }
-  if (laws.cantileverPivot && PIVOTERS.includes(piece.type)) extra.push("Or pivot a quarter turn on one cube, 1 action.");
+  // (With Swing past the edge, its half turn the long way round too.)
+  if (laws.cantileverPivot && PIVOTERS.includes(piece.type)) extra.push(laws.pivotPastEdge ? "Or pivot a quarter turn on one cube, 1 action; at the board's edge, a half turn the long way round, out past it, 2 actions." : "Or pivot a quarter turn on one cube, 1 action.");
   if (laws.shoving && piece.type !== "cabeza") {
     // (Set to the opponent's pieces only: "the opponent's lighter pieces".)
     const theirs = laws.shoveOwn === false;

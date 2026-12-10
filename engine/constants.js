@@ -335,6 +335,15 @@ export let ACTIVE_LAWS = {
   diagonalSlide: false,
   blackHoleSquares: false,
   cantileverPivot: false,
+  // Cantilever Pivot's own switch, Swing past the edge (user: "As a global
+  // rule, Cantilever pieces should be able to swing outside the
+  // boundaries of the [board] ..."; of where the arm may stop, "b, but
+  // make it a toggleable rules option. Off by default."): a balanced
+  // piece whose quarter turn one way would leave its arm out past the
+  // board's edge may turn a half turn that way instead, swinging out past
+  // the edge and back, as long as it stops over the board (legalPivots;
+  // PIVOT_HALF_KEYS).
+  pivotPastEdge: false,
   threeActions: false,
   // Shoving LAW: a piece rolling or sliding into lighter pieces (fewer
   // cubes, all together) pushes them instead of being blocked; a slide
@@ -516,6 +525,9 @@ export function moveCost(move) {
   const extra = move.shoves ? SHOVE_COST : 0;
   if (move.isSlide) return SLIDE_COST + extra;
   if (move.candidate && move.candidate.type === "opa") return OPA_MOVE_COST + extra;
+  // (A half turn the long way round, past the board's edge: two quarter
+  // turns' worth.)
+  if (move.isPivot && move.quarters === 2) return 2 + extra;
   return 1 + extra;
 }
 
@@ -600,7 +612,16 @@ for (const dir of Object.keys(STEP_DIRS)) {
    quarter turn about it, clockwise or counter-clockwise as seen from
    above (see legalPivots in rules.js). Each undoes the other. */
 export const PIVOT_KEYS = { cw: "pivot-cw", ccw: "pivot-ccw" };
-export const isPivotKey = (key) => key === PIVOT_KEYS.cw || key === PIVOT_KEYS.ccw;
-export const pivotTurnOfKey = (key) => (key === PIVOT_KEYS.cw ? "cw" : "ccw");
+/* ...and, with Swing past the edge (ACTIVE_LAWS.pivotPastEdge), a half
+   turn the long way round, out past the board's edge and back over it:
+   two quarter turns' worth, in one move (it can't stop half way, out
+   there). Each undoes the other, the same way back. */
+export const PIVOT_HALF_KEYS = { cw: "pivot-cw2", ccw: "pivot-ccw2" };
+export const isPivotKey = (key) => key === PIVOT_KEYS.cw || key === PIVOT_KEYS.ccw || key === PIVOT_HALF_KEYS.cw || key === PIVOT_HALF_KEYS.ccw;
+export const pivotTurnOfKey = (key) => (key === PIVOT_KEYS.cw || key === PIVOT_HALF_KEYS.cw ? "cw" : "ccw");
+// How many quarter turns: 2 for a half turn the long way round, else 1.
+export const pivotQuartersOfKey = (key) => (key === PIVOT_HALF_KEYS.cw || key === PIVOT_HALF_KEYS.ccw ? 2 : 1);
 INVERSE_DIR[PIVOT_KEYS.cw] = PIVOT_KEYS.ccw;
 INVERSE_DIR[PIVOT_KEYS.ccw] = PIVOT_KEYS.cw;
+INVERSE_DIR[PIVOT_HALF_KEYS.cw] = PIVOT_HALF_KEYS.ccw;
+INVERSE_DIR[PIVOT_HALF_KEYS.ccw] = PIVOT_HALF_KEYS.cw;

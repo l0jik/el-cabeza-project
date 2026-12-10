@@ -1123,7 +1123,17 @@ if (state.activeCategory === "laws") {
     await closeOverlay();
     await navigateToCategory("laws");
   }
+  // Cantilever Pivot's own switch, Swing past the edge, under it while it's
+  // on (user: "make it a toggleable rules option. Off by default.").
+  if (!(await sphereState()).selections.laws.cantileverPivot) { await page.locator('[data-testid="law-cantileverPivot"]').click(); await page.waitForTimeout(150); }
+  check("Swing Past the Edge under Cantilever Pivot, off by default", (await page.locator('[data-testid="law-pivot-edge"]').count()) === 1 && !(await sphereState()).selections.pivotPastEdge);
+  await page.locator('[data-testid="law-pivot-edge"]').click();
+  await page.waitForTimeout(150);
+  check("...on at a tap", (await sphereState()).selections.pivotPastEdge === true);
+  await page.locator('[data-testid="law-pivot-edge"]').click();
+  await page.waitForTimeout(120);
   if (!pivotWasOn) { await page.locator('[data-testid="law-cantileverPivot"]').click(); await page.waitForTimeout(120); }
+  check("...gone with the law", (await page.locator('[data-testid="law-pivot-edge"]').count()) === 0 || pivotWasOn);
   // Each law's "i" opens its rules card: the MOVES tab, that law's tile.
   await page.locator('[data-testid="law-slide-info"]').click();
   await page.waitForTimeout(600);

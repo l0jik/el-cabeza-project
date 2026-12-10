@@ -17,7 +17,15 @@
    3. Two quarter turns the same way make a half turn in one turn, and
       the move log records both.
    4. An AI opponent plays a turn with the law on and a balanced Codo.
-   5. Rolling a piece out and back also costs nothing. */
+   5. Rolling a piece out and back also costs nothing.
+   6. Swing past the edge (user: "make it a toggleable rules option. Off
+      by default"): on the top row with its arm east, the way round to the
+      north would leave the arm off the board; with the option on, that
+      way is a half turn the long way round instead (its arrow goes half
+      round, out over the edge), tapped it swings out past the edge and
+      stops with its arm west, for 2 points (the turn), logged as
+      pivot-ccw2, and Undo move takes it back; with the option off there's
+      no way round to the north at all. */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 
@@ -38,12 +46,12 @@ const position = [
   { id: "light-cabeza-1", type: "cabeza", owner: "light", row: 3, col: 4, w: 1, h: 1, z: 1 },
 ];
 
-async function openPage() {
+async function openPage(laws = { cantileverPivot: true }) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/ERR_CERT|ERR_CONNECTION/.test(m.text())) errs.push(m.text()); });
-  await page.addInitScript(() => { window.__EC_TEST_HOOKS__ = true; window.__EC_LAWS__ = { cantileverPivot: true }; });
+  await page.addInitScript((laws) => { window.__EC_TEST_HOOKS__ = true; window.__EC_LAWS__ = laws; }, laws);
   await page.goto(FILE);
   await page.waitForTimeout(1500);
   return { page, errs };
@@ -182,6 +190,65 @@ const same = (a, b) => a && a.row === b.row && a.col === b.col && a.w === b.w &&
   check("its Codo still has its 3 cubes", !!codo && codo.vox.split(";").length === 3, JSON.stringify(codo));
   check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
   await page.close();
+}
+
+// ---- 6. Swing past the edge ----
+{
+  // On the top row, arm east over (0,5): the way round to the north would
+  // leave the arm off the board.
+  const EDGE = { id: "dark-codo", type: "codo", owner: "dark", row: 0, col: 4, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,1" };
+  const edgePosition = [
+    { id: "dark-cabeza", type: "cabeza", owner: "dark", row: 1, col: 0, w: 1, h: 1, z: 1 },
+    EDGE,
+    { id: "light-cabeza", type: "cabeza", owner: "light", row: 9, col: 5, w: 1, h: 1, z: 1 },
+  ];
+  const begin = async (page) => {
+    await page.evaluate((ps) => window.__EC_TEST_SET_PIECES__(ps), edgePosition);
+    await page.waitForTimeout(300);
+    await openDockPanel(page);
+    await page.locator("button", { hasText: /Begin Game|Try a Demo Game/ }).click();
+    await page.waitForTimeout(1200);
+  };
+  const arrowsOf = async (page, keys) => {
+    let a = {};
+    for (let attempt = 0; attempt < 4 && !Object.values(a).some(Boolean); attempt++) {
+      const at = await page.evaluate(() => window.__EC_TEST_CUBE_POS__(0, 4, 0));
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(900);
+      a = await page.evaluate((ks) => Object.fromEntries(ks.map((k) => [k, window.__EC_TEST_PIVOT_ARROW_POS__(k)])), keys);
+    }
+    return a;
+  };
+  {
+    const { page, errs } = await openPage({ cantileverPivot: true });
+    await begin(page);
+    const a = await arrowsOf(page, ["pivot-cw", "pivot-ccw", "pivot-ccw2"]);
+    check("Swing past the edge off (the default): at the top edge only the way round to the south", !!a["pivot-cw"] && !a["pivot-ccw"] && !a["pivot-ccw2"], JSON.stringify(a));
+    check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
+    await page.close();
+  }
+  {
+    const { page, errs } = await openPage({ cantileverPivot: true, pivotPastEdge: true });
+    await begin(page);
+    const a = await arrowsOf(page, ["pivot-cw", "pivot-ccw", "pivot-ccw2"]);
+    check("on: the way to the south a quarter turn, the way to the north a half turn the long way round (an arrow each)", !!a["pivot-cw"] && !a["pivot-ccw"] && !!a["pivot-ccw2"], JSON.stringify(a));
+    await page.screenshot({ path: "/tmp/e2e-pivot-edge-arrow.png" });
+    if (a["pivot-ccw2"]) await page.mouse.click(a["pivot-ccw2"].x, a["pivot-ccw2"].y);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: "/tmp/e2e-pivot-edge-mid.png" });
+    await page.waitForTimeout(1600);
+    const after = await codoOf(page);
+    check("tapped, it swings out past the edge and stops over the board, its arm west", same(after, { row: 0, col: 3, w: 2, h: 1, vox: "0,0,1;1,0,0;1,0,1" }), JSON.stringify(after));
+    const log = await page.evaluate(() => window.__EC_TEST_LOG__ || []);
+    check("...logged as the half turn the long way round", log.length === 1 && /pivot-ccw2/.test(log[0].notation), JSON.stringify(log));
+    check("...for 2 points: the whole turn (Plasma to move)", /plasma to move/i.test(await statusText(page)), await statusText(page));
+    await openDockPanel(page);
+    await page.locator("button", { hasText: /^Undo move$/ }).click();
+    await page.waitForTimeout(2000);
+    check("Undo move swings it back the same way round", same(await codoOf(page), EDGE), JSON.stringify(await codoOf(page)));
+    check(`no page errors (${errs.length})`, errs.length === 0, errs.join(" | "));
+    await page.close();
+  }
 }
 
 await browser.close();

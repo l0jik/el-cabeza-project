@@ -42,7 +42,8 @@ export function gameRules(pieces = [], missing = [], holes = []) {
   // below, as the menus set them.)
   // (Shoving's settings, both, in the chassis's words: chassis/shove-settings.js.)
   if (A.shoving) laws.push({ key: "shoving", name: "Shoving", sets: shoveChosen(shoveFromLaws(A)) });
-  if (A.cantileverPivot) laws.push({ key: "cantileverPivot", name: "Cantilever pivot" });
+  // (And its own switch, Swing past the edge, as Shoving's settings are.)
+  if (A.cantileverPivot) laws.push({ key: "cantileverPivot", name: "Cantilever pivot", sets: [["Swing past the edge", A.pivotPastEdge ? "On" : "Off"]] });
   if (A.splitMovement) laws.push({ key: A.splitThree ? "splitThree" : "splitMovement", name: "Split movement", sets: [["Pieces", A.splitThree ? "Up to 3" : "Up to 2"], ["Actions", A.splitThree || A.threeActions ? "3 a turn" : "2 a turn"]] });
   else if (A.threeActions) laws.push({ key: "threeActions", name: "3 actions per turn" });
   if (A.punto) laws.push({ key: "punto", name: "Punto (komi)" });

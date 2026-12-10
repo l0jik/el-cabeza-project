@@ -42,7 +42,7 @@ import {
   PIECE_OPTIONS, RULE_LAWS, HOLES_LAW, ARCO_SIZES, SIZES, BIG_ARMY, BIG_ARMY_NOTE, MAX_MISSING_PAIRS, MIN_BOARD_DIM, MAX_BOARD_DIM,
   defaultSelections, standardSelections, cloneSelections, normalizeSelections, totalPieces, toggleLaw, allLawsOn, setAllLaws, setShove, shoveNow, shoveShown, lawWarnings,
   beginCustomGame, fillSpots, randomizeSpots, refreshSpots, spotProblem, mirrorCell, missingCellsOf, holeCellsOf, boardLabel, clampDim, pieceTypeOf,
-  holeSetsOf, setHoleSets, holeSpotsAfterTap, SPOT_PROBLEMS, holeSetsText, HOLE_ANY_EXIT, HALF_START,
+  holeSetsOf, setHoleSets, holeSpotsAfterTap, SPOT_PROBLEMS, holeSetsText, HOLE_ANY_EXIT, PIVOT_PAST_EDGE, HALF_START,
 } from "./rules-selections.js";
 import { WORLDS, createRealitiesMenu, goToWorld, REALITIES_VISIT_KEY } from "./realities.js";
 import { shoveOf } from "../chassis/shove-settings.js";
@@ -945,7 +945,13 @@ function NovaSheet({ api, initial, onBack, onPlay, world, pieceLook }) {
       l.key === "shoving" && sel.laws.shoving && h("div", { className: "rg-sub" },
         shoveShown(sel).map((s) => h(Seg, { key: s.key, label: s.name }, s.options.map((o) => segBtn(String(o.value), shoveOf(sel.shove)[s.key] === o.value, o.name, () => change((n) => setShove(n, s.key, o.value)),
           s.key === "onRolls" ? `gate-shove-${o.value ? "rolls" : "slides"}` : s.key === "own" ? `gate-shove-${o.value ? "all" : "opponents"}` : `gate-shove-${o.value ? "line" : "block"}`)))),
-        h("span", { className: "rg-note", "data-testid": "gate-shove-now" }, shoveNow(sel))))),
+        h("span", { className: "rg-note", "data-testid": "gate-shove-now" }, shoveNow(sel))),
+      // Cantilever pivot's own switch, Swing past the edge (user: "make it
+      // a toggleable rules option. Off by default."), under it while it's on.
+      l.key === "cantileverPivot" && sel.laws.cantileverPivot && h("div", { className: "rg-sub" },
+        h("div", { className: "rg-row" },
+          h("span", { className: "rg-name" }, PIVOT_PAST_EDGE.name, h("span", { className: "rg-note", "data-testid": "gate-pivot-edge-note" }, PIVOT_PAST_EDGE.off, h("br"), PIVOT_PAST_EDGE.on)),
+          h(Switch, { on: !!sel.pivotPastEdge, label: PIVOT_PAST_EDGE.name, testid: "gate-pivot-edge", onClick: () => change((n) => { n.pivotPastEdge = !n.pivotPastEdge; }) }))))),
     warnings.map((w) => h("div", { key: w.testid, className: "rg-warn", "data-testid": `gate-${w.testid}`, ...(w.key === "cantileverPivot" ? { onClick: showPivots, style: { cursor: "pointer" }, title: "Show me" } : {}) }, w.text)));
 
   const board = h("section", { className: "rg-sec", "aria-label": "Board" },

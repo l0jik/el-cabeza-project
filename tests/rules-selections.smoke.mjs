@@ -271,6 +271,16 @@ import("../themes/rules-selections.js").then(async (m) => {
     check("back to one set: the spot marked by hand stays", h.holeSpots.length === 1 && !h.holeSpots[0].random, JSON.stringify(h.holeSpots));
     check("...and Exit from any hole goes nowhere with one set", m.lawsForEngine(h).holeAnyExit === false && !/exit from any other singularity/.test(JSON.stringify(m.variantsOf(h))) && /A singularity and its partner/.test(m.holeSetsText(h)));
     h.holeAnyExit = false;
+    // Swing past the edge, Cantilever pivot's own switch: off to start
+    // with; on, to the engine and in the summary, but only with the law.
+    const pv = m.defaultSelections();
+    check("Swing past the edge: off to start with", pv.pivotPastEdge === false && m.lawsForEngine(pv).pivotPastEdge === false);
+    pv.pivotPastEdge = true;
+    check("...on but Cantilever pivot off: goes nowhere, and doesn't make a different game", m.lawsForEngine(pv).pivotPastEdge === false && m.effective(pv).pivotPastEdge === false);
+    m.toggleLaw(pv, "cantileverPivot");
+    check("...on with the law: to the engine, and in the summary", m.lawsForEngine(pv).pivotPastEdge === true && /Cantilever pivot \(past the edge\)/.test(JSON.stringify(m.variantsOf(pv))));
+    check("...kept through a save; an older save has it off", m.normalizeSelections(JSON.parse(JSON.stringify(pv))).pivotPastEdge === true && m.normalizeSelections({ laws: {} }).pivotPastEdge === false);
+    check("...its words: Off and On", /stays over the board/.test(m.PIVOT_PAST_EDGE.off) && /half turn the long way/.test(m.PIVOT_PAST_EDGE.on));
     m.setHoleSets(h, 2);
     h.holeSpots = [{ row: 3, col: 2, random: false }, { row: 2, col: 6, random: false }];
     const x2 = { applyBoardResize: (r, c) => setBoardDimensions(r, c) };

@@ -128,5 +128,14 @@ check("today", whenLabel(new Date(2026, 10, 29, 1, 0).getTime(), now) === "Today
 check("yesterday", whenLabel(new Date(2026, 10, 28, 23, 0).getTime(), now) === "Yesterday");
 check("before that, the day", whenLabel(new Date(2026, 10, 27, 12, 0).getTime(), now) === "Nov 27", whenLabel(new Date(2026, 10, 27, 12, 0).getTime(), now));
 
+// Swing past the edge (Cantilever pivot's switch): to the sphere and back,
+// read off a game, and a game with it is another game than one without.
+{
+  const on = normalizeSelections({ ...defaultSelections(), laws: { ...defaultSelections().laws, cantileverPivot: true }, pivotPastEdge: true });
+  check("Swing past the edge: to the sphere's shape and back", fromSphere(toSphere(on)).pivotPastEdge === true);
+  check("...read off a game's laws", selectionOfGame({ laws: { cantileverPivot: true, pivotPastEdge: true }, pieces, rows: 10, cols: 10 }).pivotPastEdge === true);
+  check("...a different game from the same without it", !sameRules(on, { ...on, pivotPastEdge: false }));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
 process.exit(failures ? 1 : 0);

@@ -380,6 +380,40 @@ Not built from the design doc: the swipe gesture (the arrows are tapped).
 Tests: the `[pivot]` block in tests/engine.smoke.mjs and
 tests/e2e-pivot.mjs.
 
+**Swing past the edge** (2026-12-10; user: "As a global rule, Cantilever
+pieces should be able to swing outside the boundaries of the [board] ...";
+asked whether the arm may stop out there or only pass out there on the
+way: "b, but make it a toggleable rules option. Off by default."). A
+switch of Cantilever pivot's own, under it in every menu while it's on
+(the gate sheets, the store's order form, Lluvia's terminal, Futuris's
+sphere): `sel.pivotPastEdge` (the sphere's `selections.pivotPastEdge`),
+`ACTIVE_LAWS.pivotPastEdge` to the engine (lawsForEngine, only with the
+law). Off, nothing changes: a swing must end with the whole piece over
+the board. On, where a quarter turn one way would leave the arm out past
+the edge, that way is a half turn the long way round instead: keys
+`pivot-cw2` / `pivot-ccw2` (PIVOT_HALF_KEYS, constants.js;
+`pivotQuartersOfKey` 2, `isPivotKey` and `pivotTurnOfKey` take them,
+INVERSE_DIR pairs them), 2 points (moveCost: `move.quarters`, offered
+only with 2 left, legalMovesFor), legal when it ends over the board clear
+of every piece, the quarter out there clear of every piece on the board,
+and neither quarter's sweep hits anything (pivotSweepClashes twice); not
+when it would end where it began (a Cruce on its stem). It can't stop
+half way, out past the edge. `pivotPiece(piece, turn, quarters)`. The
+chassis: the half turn's swing 180° (1.6 x ROLL_MS), its arrow half round
+out over the edge, a swipe that way takes it, Undo takes it back the same
+way round, the check-show turns it too. Replays: in the code's law list
+(VANILLA_LAWS), and a pasted log with a `pivot-cw2` reads it as on
+(lawsSeen, 2 points). Said in the rules: PIVOT_PAST_EDGE's Off/On lines
+(rules-selections.js), PIVOT_EDGE_TEXT on the Pivot card and in the
+game's rules list (RulesCards.jsx pivotText), the Piece guide's line, the
+corner menu's card ("Swing past the edge" On/Off under the law), "{law}
+(past the edge)" in summaries; es and vi. Presets carry it (fromSphere,
+toSphere, selectionOfGame, ENGINE_LAWS). Tests: `[pivot past the edge]`
+in engine.smoke, replay.smoke, rules-selections.smoke, presets.smoke,
+e2e-pivot (6: the arrows, the tap, 2 points, the log, Undo, off), and the
+switch in each menu: e2e-pivot-guide (store, gate with Play, Lluvia),
+e2e-singularity (sphere).
+
 **Hard's thinking time: 4300 -> 3500ms** (user request, to shorten the
 stretch where the AI and the 3D scene compete for the CPU). Sim vs
 Medium on the classic board, both colours:

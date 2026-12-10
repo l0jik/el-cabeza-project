@@ -580,6 +580,7 @@ setActiveLaws({ splitMovement: false, threeActions: false });
   const standing = { id: "co", type: "codo", owner: "dark", row: 4, col: 4, w: 2, h: 1, z: 2, vox: "0,0,0;0,0,1;1,0,0" };
   const tall = { id: "tu", type: "turrito", owner: "light", row: 5, col: 5, w: 1, h: 1, z: 2 };
   const keys = (ps, p) => Object.keys(legalMovesFor(ps, p)).filter((k) => k.startsWith("pivot-")).sort().join(",");
+  const keys2 = (ps, p, left) => Object.keys(legalMovesFor(ps, p, left)).filter((k) => k.startsWith("pivot-")).sort().join(",");
 
   setActiveLaws(LAWS_OFF);
   ok("no pivots without the law", keys([balanced], balanced) === "");
@@ -601,6 +602,32 @@ setActiveLaws({ splitMovement: false, threeActions: false });
     turns.some((t) => t.dirs.join() === "pivot-cw,pivot-cw") && turns.some((t) => t.dirs.join() === "pivot-ccw,pivot-ccw"));
   setActiveLaws(LAWS_OFF);
   console.log("[pivot] one-cube stance only; both ways; swept diagonal blocks; 1-tall never blocks; stays on board; 1 point; exact inverse; AI sees it");
+
+  // Swing past the edge (user: of where the arm may stop, "b" (only on
+  // the way round, stopping over the board), "but make it a toggleable
+  // rules option. Off by default."): a quarter turn that would end off the
+  // board goes on round, a half turn the long way, 2 points.
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true });
+  ok("off (the default): still no swing past the edge", keys([edge], edge) === "pivot-cw", keys([edge], edge));
+  setActiveLaws({ ...LAWS_OFF, cantileverPivot: true, pivotPastEdge: true });
+  ok("on: at the edge, the half turn the long way round as well as the quarter turn", keys([edge], edge) === "pivot-ccw2,pivot-cw", keys([edge], edge));
+  const half = legalMovesFor([edge], edge)["pivot-ccw2"];
+  ok("...it stops over the board, its arm the other side of its cube (west)", half.candidate.row === 0 && half.candidate.col === 3 && half.candidate.w === 2 && half.candidate.h === 1 && half.quarters === 2, JSON.stringify(half.candidate));
+  ok("...for 2 points, crushing nothing", moveCost(half) === 2 && !half.crushes);
+  ok("...not with 1 point left", keys2([edge], edge, 1) === "pivot-cw", keys2([edge], edge, 1));
+  const home = legalMovesFor([half.candidate], half.candidate)["pivot-cw2"];
+  ok("...and back the same way round, exactly where it was", !!home && sameState(home.candidate, edge));
+  ok("nothing new away from the edge", keys([balanced], balanced) === "pivot-ccw,pivot-cw", keys([balanced], balanced));
+  const wall = { id: "fl", type: "flaco", owner: "light", row: 0, col: 3, w: 1, h: 1, z: 2 };
+  ok("a 2-tall piece where it would stop blocks the half turn", keys([edge, wall], edge) === "pivot-cw", keys([edge, wall], edge));
+  const under = { ...wall, z: 1, id: "tu2", type: "turrito" };
+  ok("...a 1-tall one doesn't (the arm stops over it)", keys([edge, under], edge) === "pivot-ccw2,pivot-cw", keys([edge, under], edge));
+  const corner = { ...balanced, row: 0, col: 0 }; // planted in the corner, arm east: the long way round ends west, off the board too
+  ok("in the corner, a half turn that would still end off the board isn't one", keys([corner], corner) === "pivot-cw", keys([corner], corner));
+  const cruce = { id: "cr", type: "cruce", owner: "dark", row: 0, col: 4, w: 3, h: 1, z: 2, vox: "1,0,0;0,0,1;1,0,1;2,0,1" };
+  ok("a Cruce on its stem (the same turned half round) has no half turn", keys([cruce], cruce) === "", keys([cruce], cruce));
+  setActiveLaws(LAWS_OFF);
+  console.log("[pivot past the edge] off by default; on, the half turn the long way at the edge; 2 points; back the same way; blocked where it stops; never ends off the board; no empty half turn");
 }
 
 // ---- The move log pairs rounds in play order ----
