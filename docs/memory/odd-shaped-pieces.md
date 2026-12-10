@@ -471,8 +471,9 @@ the twelve pages, and Nova's page, Parrish's second look and eight of the
 Lab's designs hadn't been looked at yet; they were then, before saying
 so again). In Noir it can cover the board's letters,
 and a 2-long arm past a side edge on a phone, or past the far edge in a
-wide window, can reach the screen's edge (the camera isn't moved for it;
-zooming out shows it). Tests: `[stop past the edge]` in engine.smoke,
+wide window, reached the screen's edge until the camera was made to make
+room for it (the same day, docs/memory/05-camera-input.md, "Room made for
+a piece out past the board's edge"). Tests: `[stop past the edge]` in engine.smoke,
 replay.smoke (a game that hangs out replays from its code),
 rules-selections.smoke, presets.smoke, e2e-pivot (7: the arrows, the tap,
 1 point, Undo, the turn ending out there, a slide along the edge),

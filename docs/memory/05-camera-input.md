@@ -746,3 +746,50 @@ the controls; H or Escape brings them back."
   and Focus still on; a second Escape: Focus off. tests/e2e-lab.mjs (the
   panel's button), tests/e2e-nova-mobile.mjs (the phone menu's row: away,
   four fingers said, Escape back).
+
+## Room made for a piece out past the board's edge (2026-12-10)
+
+User, of an arm two squares out past the side of a phone's screen (Stop
+past the edge, Cantilever pivot's third choice): "Yes, make the camera
+zoom out, But if the user chooses to manually zoom back in, it'll keep
+whatever zoom level they changed it to, as long as it wasn't like just an
+accidental touch. I don't know if it's just a slight or incremental that
+could have been interpreted as just an accident. You can keep it zoomed
+out to per your suggestion. However, if they choose to rotate the board or
+zoom in to where it's no longer able to be seen, then that's fine. They can
+leave it like that and then zoom out again manually."
+
+chassis/ElCabeza3D.jsx, after topDownView: `edgeFitCheck()` runs 120 ms
+after every change of `pieces`, 300 ms after a resize, and 400 ms after a
+game or replay begins. Every piece whose box runs past the board
+(`row < 0`, `col < 0`, past rows/cols) is measured with measureBoxPx from
+where the camera's headed (cam.current, not the eased view): its box
+corners, from the board to `z * PIECE_SCALE`, inside the canvas less
+viewInsetsRef (the phone's bars) and 14 px. Not all inside: the distance
+that fits them is bisected (up to zoomMaxFor()), at the same heading,
+pitch and aim, and the camera glides there (glideRef `{ ms: 900 }`).
+edgeFitRef keeps `before` (the camera it zoomed out from) and `auto`
+(where it put it). Nothing past the edge any more, or it all fits from
+`before` again: back to `before`. Not while the camera's somewhere of its
+own: awaitingBegin, setting out, the Room view (dollhouse), Show me
+(checkCamRef) or the tour (tourCamRef).
+
+The player's own view: `edgeFitLetGo()` runs when the last finger or the
+mouse button lifts (onUp, onCancel, 60 ms later, after a two-finger flick
+has chosen its view) and 450 ms after the wheel stops. The camera's goal
+against `auto` (EDGE_FIT_SLIP: a tenth of the distance, 0.17 rad of turn
+(about 10 degrees), 0.1 of tilt, half a unit of pan): more than a slip
+sets `mine`, and nothing moves the camera for it again until no piece is
+past the edge (then `mine` is dropped, the view left as it is) or a view
+is chosen: Current Player View and Top-Down View call `edgeFitRearm()`
+(the state cleared, then a check from their own framing); the Room view
+just clears it. A slip glides back to `auto` (500 ms). Nothing turns the
+board on its own during play (only setup, the view buttons and the
+framings above), so a change of the goal is the player's.
+
+Normal games never see it: with nothing past the edge, the check is a
+filter and a reset. Test: tests/e2e-edge-camera.mjs (phone-wide Futuris:
+out two squares, the zoom out, the arm on screen, a wheel slip back, the
+arm back home and the camera with it, out again, a deliberate zoom in
+kept through the other side's move, Current Player View; and Over the
+board, never moved).

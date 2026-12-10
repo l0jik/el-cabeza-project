@@ -10631,6 +10631,8 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       const wasAltPan = altPanning;
       active.delete(ev.pointerId);
       if (active.size === 0) manyFingers = false;
+      // (The camera's room for a piece past the edge: a hand's change let go of.)
+      if (active.size === 0) setTimeout(() => edgeFitApiRef.current && edgeFitApiRef.current.letGo(), 60);
       el.releasePointerCapture && el.releasePointerCapture(ev.pointerId);
       el.style.cursor = "grab";
       if (setOutDragRef.current && setOutPointerRef.current.up(ev)) {
@@ -10901,6 +10903,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       if (endHoldRef.current && ev.pointerId === endHoldRef.current.id) { if (endHoldRef.current.done) endHoldRef.current = null; else cancelEndHold(); }
       if (setOutDragRef.current && ev.pointerId === setOutDragRef.current.pointerId) setOutPointerRef.current.cancel();
       active.delete(ev.pointerId);
+      if (active.size === 0) setTimeout(() => edgeFitApiRef.current && edgeFitApiRef.current.letGo(), 60);
       if (active.size < 2) {
         pinchDist = 0;
         panAnchor = null;
@@ -10932,8 +10935,12 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
        Top-Down, closer in (the user, twice: "it stutters, and rezooms
        in"). No telling the two apart reliably, so no flick. A trackpad's
        two-finger tap is still read (the contextmenu event, below). */
+    let edgeWheelTimer = null;
     function onWheel(ev) {
       ev.preventDefault();
+      // (The camera's room for a piece past the edge: the wheel let go of.)
+      clearTimeout(edgeWheelTimer);
+      edgeWheelTimer = setTimeout(() => edgeFitApiRef.current && edgeFitApiRef.current.letGo(), 450);
       // In pixels whatever the browser reports in (Firefox: lines).
       const unit = ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 800 : 1;
       const dy = ev.deltaY * unit;
@@ -11166,6 +11173,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     if (currentPlayerViewRadiusRef.current == null) captureViewBaselines();
     cam.current.radius = currentPlayerViewRadiusRef.current;
     glideCamera();
+    edgeFitRearm();
   }
 
   /* The Room view held off (user, of the zoom-out glass pressed on the
@@ -11207,6 +11215,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     cam.current.radius = d.radius;
     setViewMode("room");
     glideCamera();
+    edgeFitReset();
   }
 
   function topDownView(facePlayer = currentPlayer) {
@@ -11240,6 +11249,147 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     if (topDownViewRadiusRef.current == null) captureViewBaselines();
     cam.current.radius = topDownViewRadiusRef.current;
     glideCamera();
+    edgeFitRearm();
+  }
+
+  /* The camera makes room for a piece out past the board's edge (Stop
+     past the edge, Cantilever pivot's third choice; user, of an arm two
+     squares out past the side of a phone's screen: "Yes, make the camera
+     zoom out, But if the user chooses to manually zoom back in, it'll
+     keep whatever zoom level they changed it to, as long as it wasn't
+     like just an accidental touch. I don't know if it's just a slight or
+     incremental that could have been interpreted as just an accident.
+     You can keep it zoomed out to per your suggestion. However, if they
+     choose to rotate the board or zoom in to where it's no longer able to
+     be seen, then that's fine. They can leave it like that and then zoom
+     out again manually.").
+     After each move and resize (edgeFitCheck), every piece with a part
+     past the board's edge is measured where the camera's headed: any of
+     it off the screen (less the phone's bars), and the camera glides out,
+     at the same heading, pitch and aim, just far enough to show it all;
+     when nothing needs it any more (the pieces back over the board, or
+     near enough to fit from where it was), back to where it was.
+     Changed by hand meanwhile, a turn, a tilt, a pan, a pinch or the
+     wheel past a slip's worth (EDGE_FIT_SLIP: a tenth of the distance,
+     about 10 degrees round, 6 of tilt, half a square of pan) is the
+     player's view (`mine`), left alone until no piece is past the edge
+     or a view's chosen (Current Player View, Top-Down View:
+     edgeFitRearm); a slip's worth, let go of, glides back to the zoomed
+     out view (edgeFitLetGo). Not while the camera's somewhere of its own:
+     the setup's framing, setting out, the Room view, Show me, the first
+     game's tour. */
+  const EDGE_FIT_SLIP = { radius: 0.1, theta: 0.17, phi: 0.1, target: 0.5 };
+  const EDGE_FIT_MS = 900;
+  const edgeFitRef = useRef({ before: null, auto: null, mine: false });
+  const edgeFitPiecesRef = useRef(pieces);
+  edgeFitPiecesRef.current = pieces;
+  const edgeCamNow = () => { const c = cam.current; return { theta: c.theta, phi: c.phi, radius: c.radius, target: c.target.clone() }; };
+  // How far `b` is from `a`, the most of the four ways against a slip's worth (over 1: more than a slip).
+  const edgeCamOff = (a, b) => {
+    const turn = Math.abs((((b.theta - a.theta) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+    return Math.max(Math.abs(b.radius / a.radius - 1) / EDGE_FIT_SLIP.radius, turn / EDGE_FIT_SLIP.theta,
+      Math.abs(b.phi - a.phi) / EDGE_FIT_SLIP.phi, b.target.distanceTo(a.target) / EDGE_FIT_SLIP.target);
+  };
+  const edgePutCam = (v, ms) => {
+    const c = cam.current;
+    c.theta = v.theta; c.phi = v.phi; c.radius = v.radius; c.target.copy(v.target);
+    glideRef.current = { ms };
+  };
+  function edgeFitReset() { edgeFitRef.current = { before: null, auto: null, mine: false }; }
+  // Where the camera has to be, from `base`, for every piece in `out` to be on the screen: its distance, base's own when they already are (null: nothing to measure with yet).
+  function edgeFitRadius(base, out) {
+    const t = three.current;
+    const measure = t.measureBoxPx, size = t.getMountSize && t.getMountSize();
+    if (!measure || !size) return null;
+    const ins = viewInsetsRef.current || { top: 0, right: 0, bottom: 0, left: 0 };
+    // (A little room round it, so it doesn't sit against the screen's edge.)
+    const M = 14;
+    const reg = { l: ins.left + M, r: size.w - ins.right - M, t: ins.top + M, b: size.h - ins.bottom - M };
+    const boxes = out.map((p) => {
+      const x0 = p.col * SQUARE_SIZE - OFF_X, x1 = (p.col + p.w) * SQUARE_SIZE - OFF_X;
+      const z0 = p.row * SQUARE_SIZE - OFF_Z, z1 = (p.row + p.h) * SQUARE_SIZE - OFF_Z;
+      return { corners: [[x0, z0], [x1, z0], [x0, z1], [x1, z1]], heights: [0, p.z * PIECE_SCALE] };
+    });
+    const fits = (r) => boxes.every((b) => {
+      const m = measure(r, base.phi, base.theta, base.target, b.corners, b.heights);
+      return !m || (m.left >= reg.l && m.right <= reg.r && m.top >= reg.t && m.bottom <= reg.b);
+    });
+    if (fits(base.radius)) return base.radius;
+    let lo = base.radius, hi = Math.max(base.radius, zoomMaxFor());
+    if (!fits(hi)) return hi;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) hi = mid; else lo = mid;
+    }
+    return hi;
+  }
+  function edgeFitCheck() {
+    const ef = edgeFitRef.current;
+    const c = cam.current;
+    if (awaitingBeginRef.current || setOutRef.current || c.dollhouse || checkCamRef.current || tourCamRef.current) return;
+    const { rows, cols } = getBoardDimensions();
+    const out = (edgeFitPiecesRef.current || []).filter((p) => p.row < 0 || p.col < 0 || p.row + p.h > rows || p.col + p.w > cols);
+    // Moved by hand since it zoomed out, past a slip: the player's view.
+    if (ef.auto && !ef.mine && edgeCamOff(ef.auto, edgeCamNow()) > 1) ef.mine = true;
+    if (!out.length) {
+      // Nothing out past the edge: back where it was, unless it's the player's view now.
+      if (ef.auto && !ef.mine) edgePutCam(ef.before, EDGE_FIT_MS);
+      edgeFitReset();
+      return;
+    }
+    if (ef.mine) return;
+    const base = ef.before || edgeCamNow();
+    const r = edgeFitRadius(base, out);
+    if (r == null) return;
+    if (r <= base.radius * 1.001) {
+      if (ef.auto) edgePutCam(base, EDGE_FIT_MS);
+      edgeFitReset();
+      return;
+    }
+    if (ef.auto && Math.abs(r / ef.auto.radius - 1) < 0.005 && edgeCamOff(ef.auto, edgeCamNow()) < 1e-3) return;
+    edgePutCam({ ...base, target: base.target.clone(), radius: r }, EDGE_FIT_MS);
+    edgeFitRef.current = { before: base, auto: edgeCamNow(), mine: false };
+  }
+  // A finger, the mouse or the wheel let go of: past a slip, the player's
+  // view; a slip, back to the zoomed out view.
+  function edgeFitLetGo() {
+    const ef = edgeFitRef.current;
+    if (!ef.auto || ef.mine) return;
+    const off = edgeCamOff(ef.auto, edgeCamNow());
+    if (off > 1) ef.mine = true;
+    else if (off > 1e-3) edgePutCam(ef.auto, 500);
+  }
+  // A view chosen: the camera's own again, room made from there.
+  function edgeFitRearm() {
+    edgeFitReset();
+    edgeFitCheck();
+  }
+  const edgeFitApiRef = useRef(null);
+  edgeFitApiRef.current = { check: edgeFitCheck, letGo: edgeFitLetGo };
+  useEffect(() => {
+    const id = setTimeout(() => edgeFitApiRef.current.check(), 120);
+    return () => clearTimeout(id);
+  }, [pieces]);
+  useEffect(() => {
+    let id = null;
+    const onResize = () => { clearTimeout(id); id = setTimeout(() => edgeFitApiRef.current.check(), 300); };
+    window.addEventListener("resize", onResize);
+    return () => { clearTimeout(id); window.removeEventListener("resize", onResize); };
+  }, []);
+  // (A new game, or a replay starting or done, frames its own view; then
+  // a look, as the game's under way.)
+  useEffect(() => {
+    edgeFitReset();
+    if (awaitingBegin) return undefined;
+    const id = setTimeout(() => edgeFitApiRef.current.check(), 400);
+    return () => clearTimeout(id);
+  }, [awaitingBegin, replaying]);
+  if (typeof window !== "undefined" && window.__EC_TEST_HOOKS__) {
+    window.__EC_TEST_EDGE_FIT__ = () => {
+      const ef = edgeFitRef.current, c = cam.current;
+      const v = (x) => x && { radius: x.radius, theta: x.theta, phi: x.phi, target: x.target.toArray() };
+      return { before: v(ef.before), auto: v(ef.auto), mine: ef.mine, cam: v(c), view: v(c.view) };
+    };
   }
 
   /* The camera's distance and pan that bring a stretch of the board (foot:

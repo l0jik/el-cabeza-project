@@ -23,7 +23,7 @@ const E2E = [
   ["e2e-lluvia.mjs"], ["e2e-odd-pieces.mjs"], ["e2e-shoving.mjs"], ["e2e-anomaly.mjs"], ["e2e-pivot.mjs"], ["e2e-pivot-drag.mjs"], ["e2e-points.mjs"], ["e2e-rules.mjs"],
   ["e2e-costs.mjs"], ["e2e-original.mjs"], ["e2e-nova-mobile.mjs"], ["e2e-ambient.mjs"], ["e2e-singularity.mjs"], ["e2e-tienda.mjs"],
   ["e2e-sound-channels.mjs"], ["e2e-nova-sound.mjs"], ["e2e-wood-sounds.mjs"], ["e2e-piece-guide.mjs"], ["e2e-den.mjs"], ["e2e-story.mjs"],
-  ["e2e-store-nudge.mjs"], ["e2e-try-it.mjs"], ["e2e-store-opening.mjs"], ["e2e-dock-moments.mjs"], ["e2e-wake.mjs"], ["e2e-camera-glide.mjs"], ["e2e-pivot-guide.mjs"], ["e2e-fullscreen.mjs"],
+  ["e2e-store-nudge.mjs"], ["e2e-try-it.mjs"], ["e2e-store-opening.mjs"], ["e2e-dock-moments.mjs"], ["e2e-wake.mjs"], ["e2e-camera-glide.mjs"], ["e2e-pivot-guide.mjs"], ["e2e-fullscreen.mjs"], ["e2e-edge-camera.mjs"],
   ["e2e-outline.mjs"], ["audio-bell.mjs"], ["e2e-now-playing.mjs"], ["e2e-split-three.mjs"], ["e2e-check-alert.mjs"],
   // (In tests/ but never in the chain until the 2026-10 audit; each passes.)
   ["e2e-gate.mjs"], ["e2e-ending.mjs"], ["e2e-hall-after-game.mjs"], ["e2e-summon.mjs"], ["e2e-den-spot.mjs"], ["e2e-den-return.mjs"], ["e2e-drag-latch.mjs"], ["e2e-journey.mjs"], ["e2e-tv-lure.mjs"], ["e2e-clerk.mjs"],
@@ -143,7 +143,7 @@ const SECS = {
   "e2e-lluvia": 469, "e2e-odd-pieces": 25, "e2e-shoving": 65, "e2e-anomaly": 7, "e2e-pivot": 48, "e2e-pivot-drag": 121, "e2e-points": 109, "e2e-rules": 75,
   "e2e-costs": 89, "e2e-original": 33, "e2e-nova-mobile": 103, "e2e-ambient": 29, "e2e-singularity": 223, "e2e-tienda": 785,
   "e2e-sound-channels": 53, "e2e-nova-sound": 36, "e2e-wood-sounds": 51, "e2e-piece-guide": 69, "e2e-den": 207, "e2e-story": 337,
-  "e2e-store-nudge": 231, "e2e-try-it": 27, "e2e-store-opening": 20, "e2e-dock-moments": 620, "e2e-wake": 14, "e2e-camera-glide": 82, "e2e-pivot-guide": 67, "e2e-fullscreen": 72,
+  "e2e-store-nudge": 231, "e2e-try-it": 27, "e2e-store-opening": 20, "e2e-dock-moments": 620, "e2e-wake": 14, "e2e-camera-glide": 82, "e2e-pivot-guide": 67, "e2e-fullscreen": 72, "e2e-edge-camera": 40,
   "e2e-outline": 70, "audio-bell": 34, "e2e-now-playing": 206, "e2e-split-three": 60, "e2e-check-alert": 167,
   "e2e-gate": 311, "e2e-ending": 108, "e2e-hall-after-game": 133, "e2e-summon": 306, "e2e-den-spot": 78, "e2e-den-return": 50, "e2e-drag-latch": 115, "e2e-journey": 120, "e2e-tv-lure": 89, "e2e-clerk": 73,
   "e2e-touch-in-game": 640, "e2e-noir-streets": 52, "e2e-noir-sound": 90, "e2e-dock-call": 332, "e2e-hall-sound": 115, "e2e-luna-floors": 19, "e2e-luna-rover": 12,
