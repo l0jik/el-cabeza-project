@@ -166,8 +166,12 @@ jobs:
           # The emulator gone by the time the app's had its 45 seconds
           # (2026-12-11, an Ubuntu 26.04 runner: no word from it, and every
           # adb after that waiting for it till the job's 30 minutes ran
-          # out): said so at once, with the runner's kernel log for an
-          # out-of-memory kill, and the job ends there.)
+          # out): said so at once and the job ends there. It went twice
+          # that day in four runs, none in nine before, the same image and
+          # emulator, the same app passing and not, and no out-of-memory
+          # kill in the kernel's log; so the phone's log is kept from the
+          # app's start (logcat.txt, beside the screenshot), its last lines
+          # shown, with the kernel's own last lines, for what went.)
           script: |
             adb install -r el-cabeza.apk
             adb shell svc wifi disable || true
@@ -176,9 +180,10 @@ jobs:
             sleep 5
             adb shell ping -c 1 -W 3 8.8.8.8 > /dev/null 2>&1 && echo "NETWORK STILL UP" || echo "NO NETWORK"
             adb logcat -c
+            (adb logcat -v time > logcat.txt 2>&1 &)
             adb shell am start -W -n io.github.l0jik.elcabeza/.MainActivity
             sleep 45
-            adb get-state > /dev/null 2>&1 && echo "EMULATOR UP" || (echo "EMULATOR GONE while the app was open; the runner's kernel log:"; sudo dmesg | grep -iE "out of memory|oom|killed process" | tail -8; exit 1)
+            adb get-state > /dev/null 2>&1 && echo "EMULATOR UP" || (echo "EMULATOR GONE while the app was open. The phone's log, its last lines:"; tail -60 logcat.txt; echo "The runner's kernel log, its last lines:"; sudo dmesg | tail -30; ls -la /tmp/android-runner 2>/dev/null; exit 1)
             adb shell pidof io.github.l0jik.elcabeza && echo "APP RUNNING" || echo "APP NOT RUNNING"
             echo "OFFLINE: anything the pages failed to load or were refused (none expected):"
             adb logcat -d -v brief | grep -E "net::ERR|Failed to load resource|Refused to" | head -20 || true
@@ -199,6 +204,7 @@ jobs:
           path: |
             app-screen.png
             ui.xml
+            logcat.txt
           retention-days: 7
 
   # The site and, if it was built, the app beside it.

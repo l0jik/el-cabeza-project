@@ -193,15 +193,23 @@ for (const world of WORLDS) {
   // The tap after the raise opens it. On a loaded machine (CI runs 66 and
   // 68: the City by touch) a tap can land late, after the raise has lapsed
   // (RAISE_MS 5 s), and is a first tap again, so it only raises: then once
-  // more, soon (a short wait for the card, so the next tap comes well
-  // within the raise), as a hand would. A tap on a raised button that
-  // doesn't open it, five times over, is the failure this guards.
+  // more, straight away, inside the raise that tap began, as a hand would.
+  // (Run 48878780816: five taps in 35 s, each a first tap again. Before
+  // each, the button was found again, up to 2 s on that page, then the card
+  // waited for 2 s, so every next tap came after the raise. Now the button
+  // is found once, and each tap's click is counted as the page handles it,
+  // its outcome read then.) A tap on a raised button that doesn't open it,
+  // five times over, is the failure this guards.
   const tapOpens = async (sel, state, since) => {
+    await page.evaluate(() => { if (window.__tapClicks == null) { window.__tapClicks = 0; document.addEventListener("click", () => { window.__tapClicks++; }, true); } });
+    const b = await page.locator(sel).boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
     for (let i = 1; i <= 5; i++) {
-      await tapAt(sel);
-      const opened = await poll(async () => { const v = await state(); return v && v.open === "true" ? v : null; }, 2000);
-      if (opened) return { taps: i, ms: Date.now() - since };
+      const n = await page.evaluate(() => window.__tapClicks);
+      await page.touchscreen.tap(x, y);
+      await poll(() => page.evaluate((n) => window.__tapClicks > n, n), 4000);
       const v = await state();
+      if (v && v.open === "true") return { taps: i, ms: Date.now() - since };
       if (!(v && v.raised === "true" && v.open === "false")) return { taps: 0, ms: Date.now() - since, state: v };
     }
     return { taps: 0, ms: Date.now() - since, state: await state() };

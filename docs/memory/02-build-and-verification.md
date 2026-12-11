@@ -183,3 +183,23 @@ longer signed", apt stopped, and Playwright's --with-deps with it (run
 source file that names packages.microsoft.com and not Ubuntu's archive
 (ubuntu.com or the mirror list); Ubuntu's own sources stay. e2e-device-fit
 passed on its shard of that run (109 s) with its 40 ms a frame.
+
+On e4de3cf (the apt step worked: "apt: left out
+/etc/apt/sources.list.d/microsoft-prod.list") shard 3 failed
+e2e-corner-menu, the City by touch: five taps on the raised Rules tab in
+35 s, each only raising it again (run 48878780816, on a runner where the
+whole test took 1008 s, not 706). A tap opens the tab only within 5 s of
+the raise (RAISE_MS, raise-on-tap.js); between taps the test found the
+button again (up to 2 s a time on that page, measured here) and waited 2 s
+for the card, so every next tap came after the raise. tapOpens now finds
+the button once and counts each tap's click as the page handles it
+(a capture listener), reading the outcome then and tapping again at once
+after a tap that only raised: with the raise let lapse and the page's CPU
+throttled 10 times, the second tap opened it, 1.4 s on.
+
+The same run's android-check: the emulator gone again within the 45 s
+(two of four runs that day, none of nine before, same image 20261129.15.1
+and emulator 37.3.10, the same app content passing and not; no
+out-of-memory kill). The phone's log is now kept from the app's start
+(logcat.txt, uploaded beside the screenshot) and, when the emulator's
+gone, its last lines and the kernel's are printed, for the cause.
