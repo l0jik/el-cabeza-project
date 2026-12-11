@@ -162,7 +162,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # (Each line its own command. The app opened with the phone's
-          # network off: it carries everything it needs, its fonts too.)
+          # network off: it carries everything it needs, its fonts too.
+          # The emulator gone by the time the app's had its 45 seconds
+          # (2026-12-11, an Ubuntu 26.04 runner: no word from it, and every
+          # adb after that waiting for it till the job's 30 minutes ran
+          # out): said so at once, with the runner's kernel log for an
+          # out-of-memory kill, and the job ends there.)
           script: |
             adb install -r el-cabeza.apk
             adb shell svc wifi disable || true
@@ -173,6 +178,7 @@ jobs:
             adb logcat -c
             adb shell am start -W -n io.github.l0jik.elcabeza/.MainActivity
             sleep 45
+            adb get-state > /dev/null 2>&1 && echo "EMULATOR UP" || (echo "EMULATOR GONE while the app was open; the runner's kernel log:"; sudo dmesg | grep -iE "out of memory|oom|killed process" | tail -8; exit 1)
             adb shell pidof io.github.l0jik.elcabeza && echo "APP RUNNING" || echo "APP NOT RUNNING"
             echo "OFFLINE: anything the pages failed to load or were refused (none expected):"
             adb logcat -d -v brief | grep -E "net::ERR|Failed to load resource|Refused to" | head -20 || true

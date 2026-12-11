@@ -121,6 +121,10 @@ box art and an ad standee (assets/tienda/*.jpg).
     and rebuilds the slab materials (disposing the old maps it no longer
     uses). Other themes draw squares as a grid (already rebuilt), so they
     don't opt in. e2e-tienda checks plate and paint proportions match.
+    (Not all of them: Cromo engraves its grid into the texture and Lluvia
+    paints its road lines there, Futuris its goal rows, and those three
+    showed a second grid, stretched from 10 x 10, until they opted in on
+    2026-12-11; see 03b-board-dimensions.md.)
 - **Sample the wares: 3-D wood pieces in the order form (user request,
   like Futuris's MATTER viewer).** themes/tienda-showcase.js, on the pattern
   of piece-showcase.js (POSES now exported from there): catalog-photo

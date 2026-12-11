@@ -126,6 +126,8 @@ const E2E = [
   ["e2e-scene-aside.mjs"],
   // The way into the Singularity from recordings where the audio can't make it live (a Chromebook, a phone): the toll, the hum, the fall, the last clap; late recordings; a desktop live.
   ["e2e-way-in.mjs"],
+  // A board made another size once a world's up (a replay of a bigger game) painted again at it: Cromo's engraved grid and Lluvia's road paint on the board's own grid lines, not stretched from 10 x 10 into a second grid off them; Futuris's too.
+  ["e2e-board-repaint.mjs"],
 ];
 
 const label = ([f, ...a]) => [f.replace(/\.mjs$/, ""), ...a].join(" ");
@@ -154,6 +156,7 @@ const SECS = {
   "e2e-menu-tips worlds": 456, "e2e-menu-tips more": 164, "e2e-leave": 111, "e2e-glass-layers": 17, "e2e-see-lens": 44, "e2e-store-records": 4,
   "e2e-cromo": 36, "e2e-cromo-sound": 60, "e2e-you-win": 45, "e2e-arrow-lab": 75, "e2e-hidden-marker": 56, "e2e-floor-seams": 13, "e2e-undo-move": 51, "e2e-singularity-stall": 16,
   "e2e-why-not": 233, "e2e-change-rules": 233, "e2e-presets": 160, "e2e-piece-card-place": 51, "e2e-zoom-pan": 109, "e2e-picture-out": 64, "e2e-scene-aside": 74, "e2e-way-in": 58,
+  "e2e-board-repaint": 45,
 };
 const SECS_ELSE = 90;
 const secsOf = (t) => SECS[label(t)] ?? SECS_ELSE;

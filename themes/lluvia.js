@@ -142,6 +142,12 @@ function noise2(seed) {
 }
 const puddleAt = (n, u, v) => Math.max(0, Math.min(1, (n.fbm(u * 3.2 + 4, v * 3.2 + 1, 4) - 0.5) * 9));
 
+/* The road paint below is the grid, so a board of another size needs it
+   painted again (the chassis's resizeBoardPlate): kept, the 10 x 10 lines
+   were stretched over a bigger board, a second grid off the real one (as
+   in Cromo; user: "white lines ... offset from the actual grid"). */
+export const boardTextureFollowsSize = true;
+
 /* Wet asphalt: aggregate grain, broad puddles (darker, and glossy on the
    roughness map, so they mirror the signs), painted grid lines, and a
    few ring marks where drops have hit. */

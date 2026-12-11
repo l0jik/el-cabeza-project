@@ -264,6 +264,11 @@ export function computeTension(pieces) {
   return Math.min(1, tension);
 }
 
+/* The goal rows' wash below is drawn square by square, so a board of
+   another size needs it drawn again (the chassis's resizeBoardPlate):
+   kept, it was stretched off the real goal rows of a bigger board. */
+export const boardTextureFollowsSize = true;
+
 export function makeBoardTexture() {
   const RES = 2048;
   const canvas = document.createElement("canvas");

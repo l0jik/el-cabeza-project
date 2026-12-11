@@ -177,6 +177,15 @@ function noise2(seed) {
   };
 }
 
+/* The grid's engraved into the texture below, so a board of another size
+   needs it engraved again (the chassis's resizeBoardPlate): kept, the
+   10 x 10 grooves were stretched over a bigger board, a second grid off
+   the real one (user, of a 12 x 12 game, the thin lines ringed in pink:
+   "additional lines onto the surface of the board, some like white lines
+   ... they're offset from the actual grid ... It's as if you combined the
+   two boards somehow"). */
+export const boardTextureFollowsSize = true;
+
 /* The top face: colour on one canvas, roughness on a second (hung on the
    returned texture as userData.roughnessMap for buildSlabMaterials). The
    grid is engraved in both — a dark groove with a lit lower lip, rougher

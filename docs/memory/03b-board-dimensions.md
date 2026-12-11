@@ -50,7 +50,17 @@
   by name, plus a rescaled shadow frustum), while piece placement, picking
   math and camera fit all read the live engine bindings and follow the new
   size on their own. `topDownView()` on Begin Game reframes the camera to
-  the new plate. New Game restores the boot size (`bootBoardRef`) ONLY for a
+  the new plate. The board's texture is painted again only for a theme
+  that exports `boardTextureFollowsSize = true`, and EVERY theme that
+  paints anything square by square into it must: its grid lines, its
+  squares, its goal rows (Tienda, Standard, Noir, Plano, Ciudad, Parrish,
+  the Lab's, and since 2026-12-11 Cromo, Lluvia and Futuris). Without it
+  the 10 x 10 painting is stretched over the new plate: Cromo's engraved
+  grooves and Lluvia's road paint became a second grid off the real one
+  (user, of a 12 x 12 Cromo game: "white lines ... offset from the actual
+  grid ... It's as if you combined the two boards somehow"). Only a
+  texture with nothing of the board's size in it keeps its own (Luna,
+  false). Test: tests/e2e-board-repaint.mjs. New Game restores the boot size (`bootBoardRef`) ONLY for a
   vanilla reset — see the Singularity-persistence note below. The
   black-hole picker uses `selections.topologies` (the chosen size), since
   the live board isn't resized until Begin Game.

@@ -7044,10 +7044,12 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
         boardGroup.remove(old);
         old.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      // A theme that paints its squares into the board texture (Tienda)
-      // needs it painted again for the new size; the old one would be
-      // stretched over the new plate. The rest draw their squares as a
-      // grid (rebuilt below) over a size-free texture, and keep theirs.
+      // A theme that paints anything square by square into the board
+      // texture (Tienda's squares, Cromo's engraved grid, Lluvia's road
+      // paint, the goal rows' tints) needs it painted again for the new
+      // size; the old one would be stretched over the new plate, a second
+      // grid off the real one. Only a texture with nothing of the board's
+      // size in it (Luna's) keeps its own.
       if (theme.boardTextureFollowsSize) {
         const old = slabMats;
         const tex = theme.makeBoardTexture();
