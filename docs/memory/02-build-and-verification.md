@@ -173,3 +173,13 @@ stayed (this machine: stuck at x1.25, 37.0 ms). The test now adds 40 ms of
 the page's own work to every frame (a rAF loop, gone with the reload that
 checks what was kept), over the mark on any machine; it passes unthrottled
 too. Not the governor's to change: its marks are for real devices.
+
+On 7bc9f9f the Browser tests' shard 2 died installing, before any test:
+Microsoft's apt server (packages.microsoft.com, on GitHub's machines'
+list, not used by these tests) answered that machine 403 Forbidden, "no
+longer signed", apt stopped, and Playwright's --with-deps with it (run
+48871918127; the other nine shards fetched it at the same moment).
+.github/workflows/e2e.yml now leaves out of apt, before the install, any
+source file that names packages.microsoft.com and not Ubuntu's archive
+(ubuntu.com or the mirror list); Ubuntu's own sources stay. e2e-device-fit
+passed on its shard of that run (109 s) with its 40 ms a frame.

@@ -43,6 +43,16 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # Microsoft's apt server is on GitHub's machines' list and isn't used
+      # here; one machine had it answer 403 Forbidden ("no longer signed"),
+      # and apt, so Playwright's install, stopped before a test ran (run
+      # 48871918127, shard 2, while the other nine fetched it). Its files
+      # left out of apt for this job; Ubuntu's own archive kept.
+      - name: Only Ubuntu's archive in apt
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -qF packages.microsoft.com "$f" && ! grep -qiE 'ubuntu\.com|mirror\+file' "$f"; then sudo rm -f "$f"; echo "apt: left out $f"; fi
+          done
       - run: npx playwright install --with-deps chromium
       # The tests name the paths of the development machine (the project
       # under /home/user, Chromium under /opt/pw-browsers): made to exist
