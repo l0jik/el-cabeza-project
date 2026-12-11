@@ -1,7 +1,8 @@
 /* The frame-rate governor in the pages (user: "We need to see how we can
    make the animations run more smoothly for low capability machines";
-   chassis/device-fit.js). The software renderer here is a slow machine
-   on every frame, so with the governor's full relief asked for
+   chassis/device-fit.js). Every frame made slow on purpose (the page's
+   own work 40 ms a frame, whatever the machine), so with the governor's
+   full relief asked for
    (__EC_TEST_FIT__; the other tests keep only the pixel ratio moving): a
    world governed by the chassis (Futuris) and one that makes its own
    (the store) each come down to the pixel ratio's floor, the shadow map
@@ -36,6 +37,14 @@ async function world(name, key) {
   // map was never halved).
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  // ...and 40 ms of the page's own work in every frame, whatever the
+  // machine. The throttle slows only the page's script, 2 ms of a frame
+  // here; the rest is the software renderer's drawing, at the machine's
+  // own speed: a CI runner drew Futuris at x1.05 in 36.9 ms a frame and
+  // this one at x1.25 in 37.0, each just under the 37 ms mark for "held
+  // to 30 and still missing it", so the governor rightly stopped there,
+  // a step or two over the floor (2026-12-11). Gone with the reload below.
+  await page.evaluate(() => { const slow = () => requestAnimationFrame(() => { const end = performance.now() + 40; while (performance.now() < end); slow(); }); slow(); });
   const readout = () => page.evaluate(() => (document.querySelector('[data-testid="fps-readout"]') || {}).textContent || "");
   const shadow = () => page.evaluate(() => { const t = window.__EC_TEST_THREE__ && window.__EC_TEST_THREE__(); const k = t && t.lights && t.lights.key; return k ? k.shadow.mapSize.x : null; });
   let text = "";

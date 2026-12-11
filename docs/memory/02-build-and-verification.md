@@ -151,3 +151,25 @@ it starts" with no readings at all from the preverb's first quarter second:
 it begins with the eruption, whose first frames can hold the page up longer
 than the meter looks back (an AnalyserNode of 32768 samples, about 0.7 s).
 The check now takes the earliest readings of its first half second.
+
+## The app's emulator check, and e2e-device-fit's slow phone (2026-12-11)
+
+The Pages deploy's android-check (continue-on-error) hung on 463bec9: on an
+Ubuntu 26.04 runner the emulator quit, without a word, within the 45 s the
+app is given after it opens, and every `adb` after that waited for a device
+until the job's 30 minutes ran out (run 48855798621, shown "cancelled"; the
+site and the app had deployed). It now checks `adb get-state` after the 45 s
+and, the emulator gone, says "EMULATOR GONE" with the runner's kernel log
+(an out-of-memory kill would show there) and ends. The next run's emulator
+stayed up and the check passed.
+
+e2e-device-fit (Futuris) failed on e66466e, settled at x1.05 and not the
+floor, x0.85. Its slow phone was the page's script throttled 4 times
+(CDP), but that's 2 ms of a frame there: the rest is the software
+renderer's drawing, at the machine's own speed, so a faster runner drew
+at 36.9 ms a frame, just under the governor's 37 ms mark for "held to 30
+and still missing it" (PACED_SLOW, 1000/27), and the governor rightly
+stayed (this machine: stuck at x1.25, 37.0 ms). The test now adds 40 ms of
+the page's own work to every frame (a rAF loop, gone with the reload that
+checks what was kept), over the mark on any machine; it passes unthrottled
+too. Not the governor's to change: its marks are for real devices.
