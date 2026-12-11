@@ -170,9 +170,7 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
     m.position.set(x, 0.003, z);
     m.renderOrder = 3;
     group.add(m);
-    // (Shungite's: a little brighter than the grey Tungsten's 0.2 was, on
-    // the dark stone.)
-    ripples.push({ m, born: performance.now(), life: 1100 + size * 250, peak: 0.24 });
+    ripples.push({ m, born: performance.now(), life: 1100 + size * 250, peak: 0.2 });
   }
 
   // Pieces coming to rest somewhere new: a piece whose square changed
@@ -234,7 +232,7 @@ export function mountAmbientEffects(refs, { three, windingDownRef }) {
       if (winding && !wasWinding) startSweep(now, 0.2, 4200); // the game's end: one slow, bright pass
       wasWinding = winding;
       if (!sweep && !winding && now > nextSweep) {
-        startSweep(now, 0.075, 2600 + Math.random() * 900); // (Shungite's; Tungsten's was 0.06)
+        startSweep(now, 0.06, 2600 + Math.random() * 900);
         nextSweep = now + 9000 + Math.random() * 7000;
       }
       if (sweep) {

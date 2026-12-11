@@ -95,7 +95,7 @@ const E2E = [
   ["e2e-glass-layers.mjs"],
   ["e2e-see-lens.mjs"],
   ["e2e-store-records.mjs"],
-  // Cromo on a phone: the board Shungite only (no Surface to choose), the cube under it one piece with it; the dark side's dots; the title clear of the corner tab.
+  // Cromo on a phone: the board Tungsten only (no Surface to choose), the cube under it one piece with it; the dark side's dots; the title clear of the corner tab.
   ["e2e-cromo.mjs"],
   // Cromo's pieces, recorded steel: fetched and decoded, a landing by its weight, a roll silent, the Cabeza's slide, a crush, the credits.
   ["e2e-cromo-sound.mjs"],

@@ -291,10 +291,7 @@ Shungite". Test: tests/e2e-cromo.mjs.
 (Since 2026-12-09 no world has a setting here: the user had Cromo's choice
 gone, "just remove Shungite completely. I never use it. This choice
 shouldn't even be available ... it's not even a choice. It's just that's
-what the surface is for this reality". Cromo's board is one stone only,
-Shungite since 2026-12-10 (Tungsten was kept first; then the user, shown
-the two side by side: "My mistake, I wanted Shungite, not Tungsten.
-Revert the previous change and switch everything over to Shungite.");
+what the surface is for this reality". Cromo's board is Tungsten only;
 its dockSettings, useSetupExtras and renderSetupExtras, the stone's
 watchers and the setup's button are gone. The chassis keeps
 theme.dockSettings, the host's worldSettings and the shell's rows for a

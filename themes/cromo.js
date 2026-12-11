@@ -1,13 +1,15 @@
 /* Cromo theme: polished steel on a monolith.
 
-   The board is the top face of one massive cube of SHUNGITE (black,
-   glassy, with a faint silvery lustre). It was once a choice, Shungite
-   or a grey brushed Tungsten; it's not a choice now (user: "it's not
-   even a choice. It's just that's what the surface is for this
-   reality"), and the one kept is Shungite (user, shown the two side by
-   side after Tungsten had been kept: "My mistake, I wanted Shungite,
-   not Tungsten. Revert the previous change and switch everything over
-   to Shungite."). The cube runs far below the playing surface and fades into
+   The board is the top face of one massive cube of TUNGSTEN (heavy,
+   grey, brushed and polished). It was once a choice, Tungsten or a
+   black glassy Shungite; Tungsten alone now (user: "just remove Shungite
+   completely ... it's not even a choice. It's just that's what the
+   surface is for this reality"). Shungite for a day (user, shown the two
+   side by side: "My mistake, I wanted Shungite, not Tungsten."), then
+   Tungsten again (user, 2026-12-11, of a screenshot of Shungite in play:
+   "I thought we had switched it to the other one. Which one is this, and
+   what was the name of the other one? I want the other one.").
+   The cube runs far below the playing surface and fades into
    the dark, so the board reads as the top of something enormous rather
    than a plate on a table. Pieces are machined steel: mirror chrome for
    Light, warm gunmetal for Dark.
@@ -94,17 +96,16 @@ export const lights = {
 
 /* ------------------------------------------------------------ the stone */
 
-// Shungite: the board's top black glassy stone, mottled, with silvery
-// flecks, under a clear coat; the cube's sides the same stone; the grid's
-// lines light, the stone dark.
+// Tungsten: the board's top brushed and polished grey metal, the cube's
+// sides the same metal.
 const STONE = {
-  label: "Shungite",
-  base: [28, 29, 32], fleck: 0.5,
-  groove: "rgba(0,0,0,0.9)", grooveLight: "rgba(205,210,220,0.42)", goalTint: "rgba(210,215,225,0.045)",
-  topMetal: 0.35, topRough: [0.14, 0.34], topClear: 0.85,
-  side: 0x19191c, sideMetal: 0.4, sideRough: 0.2, sideClear: 0.8,
-  env: 1.2,
-  gridColor: 0xc9cdd5, gridOpacity: 0.2, borderColor: 0xd5d9e0, borderOpacity: 0.42,
+  label: "Tungsten",
+  base: [128, 131, 136], streak: 0.07,
+  groove: "rgba(12,12,14,0.92)", grooveLight: "rgba(236,240,246,0.55)", goalTint: "rgba(255,255,255,0.05)",
+  topMetal: 1, topRough: [0.26, 0.4], topClear: 0.15,
+  side: 0x8b8e94, sideMetal: 1, sideRough: 0.3, sideClear: 0,
+  env: 1.35,
+  gridColor: 0x141518, gridOpacity: 0.42, borderColor: 0xe6e9ee, borderOpacity: 0.5,
 };
 const stone = () => STONE;
 // (The surface a player once chose, kept on this device: let go of.)
@@ -184,7 +185,7 @@ export function makeBoardTexture() {
   const col = document.createElement("canvas"); col.width = W; col.height = H;
   const rough = document.createElement("canvas"); rough.width = W; rough.height = H;
   const g = col.getContext("2d"), r = rough.getContext("2d");
-  const n = noise2(29);
+  const n = noise2(12);
 
   // Base colour and roughness, pixel by pixel on a reduced grid, then
   // scaled up: the stone's large-scale variation.
@@ -192,10 +193,10 @@ export function makeBoardTexture() {
   const [br, bg, bb] = st.base;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S, i = (y * S + x) * 4;
-    // Conchoidal mottling: soft, broad, low-contrast.
-    const s = n(u * 5, v * 5) * 0.55 + n(u * 17, v * 17) * 0.3 + n(u * 60, v * 60) * 0.15;
-    const k = 0.82 + s * 0.4;
-    const rv = st.topRough[0] + (st.topRough[1] - st.topRough[0]) * (1 - s);
+    // Brushed along the columns: long, thin streaks.
+    const s = n(u * 3, v * 180) * 0.6 + n(u * 14, v * 420) * 0.4;
+    const k = 0.9 + (s - 0.5) * st.streak * 3;
+    const rv = st.topRough[0] + (st.topRough[1] - st.topRough[0]) * s;
     img.data[i] = br * k; img.data[i + 1] = bg * k; img.data[i + 2] = bb * k; img.data[i + 3] = 255;
     const rr = Math.max(0, Math.min(255, rv * 255));
     rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rr; rimg.data[i + 3] = 255;
@@ -206,14 +207,14 @@ export function makeBoardTexture() {
   tmp.getContext("2d").putImageData(rimg, 0, 0);
   r.drawImage(tmp, 0, 0, W, H);
 
-  // Silvery flecks.
+  // Fine brushing: hairline streaks at full resolution.
   {
-    let s = 3;
+    let s = 7;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < 1400; i++) {
-      g.fillStyle = `rgba(215,220,230,${0.08 + rnd() * 0.3 * st.fleck})`;
-      const x = rnd() * W, y = rnd() * H, d = rnd() < 0.85 ? 1 : 2;
-      g.fillRect(x, y, d, d);
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * W, len = 60 + rnd() * 700, y0 = rnd() * H;
+      g.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.02 + rnd() * 0.05})` : `rgba(0,0,0,${0.02 + rnd() * 0.06})`;
+      g.fillRect(x, y0, 1, len);
     }
   }
 

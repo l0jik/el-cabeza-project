@@ -8,15 +8,12 @@
    chromo, C-R-O-M-O, needs to reflect the color of pieces. I'm not sure
    why it's blue at this point.").
 
-   - The board is Shungite, and only Shungite (user, since: "This choice
-     shouldn't even be available ... it's not even a choice. It's just
-     that's what the surface is for this reality"; Tungsten kept at
-     first, then, shown the two side by side: "My mistake, I wanted
-     Shungite, not Tungsten. Revert the previous change and switch
-     everything over to Shungite."): no Surface in the dock's menu
-     before a game or in play, no switch by Begin Game, and a Tungsten
-     chosen before on this device let go of (the board Shungite all the
-     same).
+   - The board is Tungsten, and only Tungsten (user, since: "just remove
+     Shungite completely. I never use it. This choice shouldn't even be
+     available ... it's not even a choice. It's just that's what the
+     surface is for this reality"): no Surface in the dock's menu before
+     a game or in play, no switch by Begin Game, and a Shungite chosen
+     before on this device let go of (the board Tungsten all the same).
    - The cube under the board fades from the board's edge down, one piece
      with it (user, of a black band ringed between them on a 14 x 15
      board: "It should just fade in. I mean, it's all one piece"): no
@@ -46,7 +43,7 @@ const poll = async (fn, ms = 15000, step = 200) => {
   }
 };
 
-async function cromo({ width = 390, height = 844, stone = "tungsten" } = {}) {
+async function cromo({ width = 390, height = 844, stone = "shungite" } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await ctx.addInitScript((stone) => {
     window.__EC_TEST_HOOKS__ = true;
@@ -102,16 +99,15 @@ async function choicesOf(page, key) {
   }
   return false;
 }
-// The board's top as dressed now: Shungite's glassy stone (a little metal,
-// 0.35, under a thick clear coat, 0.85; Tungsten was all metal, 1, under
-// a thin one, 0.15), and what's kept on this device of a stone chosen.
+// The board's top as dressed now: Tungsten's polished metal (metalness 1,
+// a thin clearcoat), and what's kept on this device of a stone chosen.
 const slabTop = (page) => page.evaluate(() => {
   const t = window.__EC_TEST_THREE__ && window.__EC_TEST_THREE__();
   const slab = t && t.boardGroup && t.boardGroup.getObjectByName("ec-slab");
   const top = slab && Array.isArray(slab.material) && slab.material.find((m) => m.userData.cromoRole === "top");
   return top ? { metal: +top.metalness.toFixed(2), clear: +top.clearcoat.toFixed(2), stored: localStorage.getItem("el-cabeza:cromo-stone") } : null;
 });
-const shungite = (s) => !!s && Math.abs(s.metal - 0.35) < 0.01 && Math.abs(s.clear - 0.85) < 0.01;
+const tungsten = (s) => !!s && s.metal > 0.9 && s.clear < 0.3;
 // Anything of the old Surface choice in the dock's menu: a wedge, a card's
 // chips, a row; and the switch that sat by Begin Game.
 const surfaceAnywhere = (page) => page.evaluate(() => !!document.querySelector('[data-testid="dock-menu"] [data-ml-item="surface"], [data-testid="dock-menu"] [data-mf-choice="tungsten"], [data-testid="dock-menu"] [data-mf-choice="shungite"], [data-testid="dock-menu"] [data-mf-row="surface"], [data-testid="cromo-stone"]'));
@@ -136,8 +132,8 @@ const cube = (page) => page.evaluate(() => {
 {
   console.log("[before a game, then in play]");
   const { ctx, page, errs } = await cromo();
-  const s0 = await poll(async () => { const s = await slabTop(page); return shungite(s) ? s : null; }, 8000, 150) || await slabTop(page);
-  check(`the board in Shungite, a Tungsten chosen before on this device let go of (${JSON.stringify(s0)})`, shungite(s0) && s0.stored === null);
+  const s0 = await poll(async () => { const s = await slabTop(page); return tungsten(s) ? s : null; }, 8000, 150) || await slabTop(page);
+  check(`the board in Tungsten, a Shungite chosen before on this device let go of (${JSON.stringify(s0)})`, tungsten(s0) && s0.stored === null);
   const cb = await cube(page);
   check(`the cube under the board: one piece with it, fading from its edge, no corner black (NaN) (${JSON.stringify(cb)})`, !!cb && cb.nan === 0 && cb.topMin > 0.99 && cb.cubeTop > cb.slabBottom);
   const r = await openRings(page);
@@ -157,7 +153,7 @@ const cube = (page) => page.evaluate(() => {
   const r2 = await openRings(page);
   check(`in play: the corner fan from the corner piece (${r2 && r2.keys.join(",")})`, !!r2 && r2.phase === "play" && r2.keys.includes("view"));
   check("...View's card: its views, and no surface to choose", (await choicesOf(page, "view")) && !(await surfaceAnywhere(page)));
-  check("...the board Shungite still", shungite(await slabTop(page)));
+  check("...the board Tungsten still", tungsten(await slabTop(page)));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }

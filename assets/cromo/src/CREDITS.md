@@ -1,7 +1,7 @@
 # Cromo's recordings
 
 The sources of Cromo's recorded piece sounds (the steel pieces on the
-monolith; user: "Piece sounds need to be redone. I don't know if we
+tungsten monolith; user: "Piece sounds need to be redone. I don't know if we
 need to like search in an outside sound database, but the sounds we
 currently have just sound too artificial. ... They sound too, I don't know,
 8-bit"). All five came straight from freesound.org, each its uploader's HQ
