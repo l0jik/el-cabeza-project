@@ -8,3 +8,6 @@ server/cloudflare/.wrangler/
 assets/front/*.png
 assets/models/
 app-www/
+
+# The complexity study writes here while it runs; results/ is the kept copy (research/complexity/chunk.sh).
+research/complexity/live/
