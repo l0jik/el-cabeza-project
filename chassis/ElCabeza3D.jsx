@@ -68,7 +68,8 @@ import { collectSave, applySave, downloadSave, readSaveFile, cloudSave, cloudFet
 import { relayReady, relayUrl } from "./online-config.js";
 import { soundElement } from "./sound-files.js";
 import { IN_APP, appWakeLock } from "./in-app.js";
-import { useLanguage, t, tr, trIn, rich, listOf } from "./i18n.js";
+import { useLanguage, t, tr, trIn, rich, listOf, language } from "./i18n.js";
+import { keepLastGame, lastGame, endedAgo } from "./last-game.js";
 import LanguageBadge from "./LanguageBadge.jsx";
 import { createRelayClient, takeJoinParam, joinLink, keepOnlineSession, savedOnlineSession, otherSide } from "./online.js";
 // ?join=CODE (the link a host copies, chassis/online.js): the code, read
@@ -12454,8 +12455,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   // A log names its sides as the world it was copied in did: this one's
   // names first, then every world's.
   const replayNames = React.useMemo(() => [SIDE_NAMES, ...Object.values(WORLD_SIDE_NAMES), DEFAULT_SIDE_NAMES], [SIDE_NAMES]);
-  const replayReading = React.useMemo(() => {
-    const text = replayText.trim();
+  // What a pasted log, or the last game's kept code, holds: read, and
+  // played through the rules first.
+  const readReplay = (text) => {
     if (!text) return null;
     const rec = readPastedLog(text, replayNames);
     if (!rec || !rec.turns || !rec.turns.length) return { error: (rec && rec.error) || "No moves found. Paste a move log copied with Copy Move Log." };
@@ -12468,7 +12470,41 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
         : null;
     if (!total) return { error: problem || "No moves found." };
     return { rec, total, problem, legacy: !!rec.legacy, codeDamaged: !!rec.codeDamaged, final: res.final };
-  }, [replayText, replayNames]);
+  };
+  const replayReading = React.useMemo(() => readReplay(replayText.trim()), [replayText, replayNames]);
+  /* The last game finished on this device (chassis/last-game.js; user:
+     "When a game ends and you pull this screen up, there should be a
+     button there to say replay, game just played, or most recent game
+     ..."; picked: a LAST GAME card at the top of the sheet, "Replay last
+     game", a line saying how it went). Read each time the sheet opens;
+     a code that no longer reads at all shows no card. */
+  const lastGameNow = React.useMemo(() => (showReplaySheet ? lastGame() : null), [showReplaySheet]);
+  const lastReading = React.useMemo(() => (lastGameNow ? readReplay(lastGameNow.code) : null), [lastGameNow, replayNames]);
+  const lastCard = lastGameNow && lastReading && !lastReading.error ? { game: lastGameNow, reading: lastReading } : null;
+  const lastGameLine = (g) => [
+    g.you ? t(g.you === "win" ? "You won" : "You lost") : t("{side} won", { side: sideName(g.winner) }),
+    tr(g.why === "crush" ? "Cabeza crushed" : "Cabeza reached the far edge"),
+    t(g.turns === 1 ? "{n} turn" : "{n} turns", { n: g.turns }),
+  ].join(" \u00b7 ");
+  const lastAgo = lastCard ? endedAgo(lastCard.game.at, language()) : null;
+  /* A game won or lost here is kept as the last game, as it ends: not a
+     replay playing out (a pasted game isn't yours, nor is the last one
+     shown again), nor one ended by hand (End game: "ended"), nor one left
+     for a New Game (never finished). The same game coming back finished
+     (carried into another world) keeps its first time. */
+  const lastStatusRef = useRef(status);
+  useEffect(() => {
+    const was = lastStatusRef.current;
+    lastStatusRef.current = status;
+    if (was === "finished" || status !== "finished" || !winner || replay || !turnHistory.length) return;
+    let code;
+    try {
+      code = encodeReplay(gameRecord({ turnHistory, pieces: turnSnapshot || pieces, currentPlayer, status, winner }));
+    } catch (e) { return; }
+    const kept = lastGame();
+    if (kept && kept.code === code) return;
+    keepLastGame({ code, winner, why: winReason === "Cabeza crushed" ? "crush" : "goal", you: youResult, turns: turnHistory.length, at: Date.now() });
+  }, [status]);
   // The rules a replayed game was played under, as a custom game's own
   // snapshot (the New Game card's line, Plain rules).
   function replayVariants(rec) {
@@ -16122,9 +16158,58 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
           <h2 style={{ margin: 0, textAlign: "center", fontFamily: titleFontFamily, fontWeight: 600, fontSize: 19, letterSpacing: "0.04em", color: COLORS.charcoal }}>
             REPLAY A GAME
           </h2>
-          <p style={{ margin: 0, textAlign: "center", fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13, lineHeight: 1.45, color: COLORS.slate }}>
-            Paste a move log copied with Copy Move Log. It plays back on the board, both sides, from the first move.
-          </p>
+          {/* The last game finished here, a tap away (see lastGameNow). */}
+          {lastCard && (
+            <div data-testid="replay-last" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, letterSpacing: "0.16em", textTransform: "uppercase", color: COLORS.slate }}>
+                Last game
+              </div>
+              <div data-testid="replay-last-line" style={{ fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 14, lineHeight: 1.4, color: COLORS.charcoal }}>
+                {lastGameLine(lastCard.game)}
+              </div>
+              {lastAgo && (
+                <div data-testid="replay-last-when" style={{ fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 12, lineHeight: 1.4, color: COLORS.slate }}>
+                  {lastAgo}
+                </div>
+              )}
+              {lastCard.reading.problem && (
+                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5, lineHeight: 1.5, color: COLORS.slate }}>
+                  {lastCard.reading.problem}
+                </div>
+              )}
+              <button
+                className="ec-btn"
+                data-testid="replay-last-start"
+                title="Play back the last game finished on this device"
+                onClick={() => startReplay(lastCard.reading)}
+                style={{
+                  marginTop: 4,
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 11,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  color: COLORS.cream,
+                  background: COLORS.charcoal,
+                  border: `1.5px solid ${COLORS.charcoal}`,
+                  padding: "10px 12px",
+                  cursor: "pointer",
+                }}
+              >
+                {lastCard.reading.problem ? t("Replay {n} turns", { n: lastCard.reading.total }) : "Replay last game"}
+              </button>
+            </div>
+          )}
+          {lastCard ? (
+            <div data-testid="replay-or-paste" style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, letterSpacing: "0.14em", textTransform: "uppercase", color: COLORS.slate }}>
+              <span aria-hidden="true" style={{ flex: "1 1 0", height: 1, background: COLORS.slateSoft }} />
+              <span>or paste a move log</span>
+              <span aria-hidden="true" style={{ flex: "1 1 0", height: 1, background: COLORS.slateSoft }} />
+            </div>
+          ) : (
+            <p style={{ margin: 0, textAlign: "center", fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13, lineHeight: 1.45, color: COLORS.slate }}>
+              Paste a move log copied with Copy Move Log. It plays back on the board, both sides, from the first move.
+            </p>
+          )}
           <label htmlFor="ec-replay-text" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Move log to replay</label>
           <textarea
             id="ec-replay-text"
