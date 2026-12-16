@@ -1,0 +1,34 @@
+{
+ "read": "2026-12-16",
+ "how": "Wikipedia's 'Game complexity' table could not be opened from the study machine (en.wikipedia.org is outside its network); its rows were read from web search results quoting the current table and earlier revisions, and checked against the sources the table credits. The table's columns: board size (positions), state-space complexity (as log to base 10), game-tree complexity (as log to base 10), average game length (plies), branching factor; it gives the ceiling of each log.",
+ "table": "https://en.wikipedia.org/wiki/Game_complexity",
+ "games": [
+  { "game": "Checkers (English draughts, 8 x 8)", "board": 32, "stateSpace": 20, "gameTree": 40, "plies": 70, "branching": 2.8,
+    "note": "Allis (1994) gave a state space of 10^18 and a game tree of 10^31; the table's 10^40 game tree follows Schaeffer's correction.",
+    "sources": ["Allis 1994", "Schaeffer et al. 2007"] },
+  { "game": "Othello (Reversi)", "board": 64, "stateSpace": 28, "gameTree": 58, "plies": 58, "branching": 10,
+    "sources": ["Allis 1994"] },
+  { "game": "Chess", "board": 64, "stateSpace": 44, "gameTree": 123, "plies": 70, "branching": 35,
+    "note": "Earlier revisions gave 47 for the state space (Allis 1994: an upper bound near 10^46); the game tree of 10^123 is Allis's.",
+    "sources": ["Allis 1994", "Tromp (chess positions)"] },
+  { "game": "Shogi", "board": 81, "stateSpace": 71, "gameTree": 226, "plies": 115, "branching": 92,
+    "note": "Iida, Sakuta and Rollason (2002) base 10^226 on a branching factor of 80 over 115 plies.",
+    "sources": ["Iida, Sakuta & Rollason 2002"] },
+  { "game": "Go (19 x 19)", "board": 361, "stateSpace": 170, "gameTree": 505, "plies": 211, "branching": 250,
+    "note": "The current table's game tree is 211 plies at 250 options (10^505); Allis (1994) gave 10^360 from 150 plies, the figure most often quoted. Legal positions counted exactly by Tromp (2016): 2.08 x 10^170.",
+    "allis": { "stateSpace": 172, "gameTree": 360, "plies": 150, "branching": 250 },
+    "sources": ["Allis 1994", "Tromp & Farneback 2016"] },
+  { "game": "Arimaa", "board": 64, "stateSpace": 43, "gameTree": 402, "plies": 92, "branching": 17281,
+    "note": "Branching counted as distinct end-of-turn positions, the measure used here for Cabeza Nova; a turn is one ply.",
+    "sources": ["Cox 2006"] }
+ ],
+ "references": {
+  "Allis 1994": "L. V. Allis, Searching for Solutions in Games and Artificial Intelligence, PhD thesis, University of Limburg, Maastricht, 1994.",
+  "Schaeffer et al. 2007": "J. Schaeffer et al., Checkers Is Solved, Science 317 (2007) 1518-1522.",
+  "Iida, Sakuta & Rollason 2002": "H. Iida, M. Sakuta, J. Rollason, Computer shogi, Artificial Intelligence 134 (2002) 121-144.",
+  "Tromp & Farneback 2016": "J. Tromp, G. Farneback, Combinatorics of Go; the exact count of 19 x 19 legal positions, J. Tromp, 2016.",
+  "Tromp (chess positions)": "J. Tromp, the number of legal chess positions, about 4.8 x 10^44 (cited by the table).",
+  "Cox 2006": "C.-J. Cox, Analysis and Implementation of the Game Arimaa, MSc thesis, Maastricht University, 2006.",
+  "Knuth 1975": "D. E. Knuth, Estimating the efficiency of backtrack programs, Mathematics of Computation 29 (1975) 121-136."
+ }
+}
