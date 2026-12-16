@@ -27,7 +27,7 @@ import {
   setBoardDimensions, setActiveLaws, setBlackHoles, setMissingSquares, PIECE_META, GOAL_ROW,
   turnBudget, maxPiecesPerTurn, moveCost, setOpeningTurn, ACTIVE_LAWS, withFullTurn, BOARD_ROWS, BOARD_COLS,
 } from "../../engine/constants.js";
-import { legalMovesFor, pickBlackHoleSets, placedOnBoard, blackHoleAt } from "../../engine/rules.js";
+import { legalMovesFor, pickBlackHoleSets, placedOnBoard, blackHoleAt, initialPiecesFor } from "../../engine/rules.js";
 import { setOutPoses } from "../../engine/placement.js";
 import { piecesClash, groundCellsOf, maskAt, allPosesOf } from "../../engine/shapes.js";
 import { PIECE_ORIENTATIONS } from "../../engine/anomaly.js";
@@ -71,9 +71,11 @@ function shuffle(a) {
 }
 
 /* ---- the board, laws and singularities ---- */
+// (A board's own laws: every one on for the 18-piece setups, every one
+// off for the standard game; see config.mjs.)
 export function configure(board, holes) {
   setBoardDimensions(board.rows, board.cols);
-  setActiveLaws({ ...ALL_OFF, ...LAWS });
+  setActiveLaws({ ...ALL_OFF, ...(board.laws || LAWS) });
   setBlackHoles(holes || []);
   setMissingSquares([]);
 }
@@ -115,7 +117,10 @@ export function quickEnd(pieces) {
   return withFullTurn(() =>
     canEndGame(pieces, "dark") || canEndGame(pieces, "light") || cabezaInDanger(pieces, "light") || cabezaInDanger(pieces, "dark"));
 }
+// The standard game opens as the game does: rules.js initialPiecesFor.
+const standardStart = (board) => initialPiecesFor(board.rows, board.cols).map((p) => ({ ...p }));
 export function placeStart(board) {
+  if (board.start === "standard") return { pieces: standardStart(board), redraws: 0, attempts: 0 };
   let redraws = 0, attempts = 0;
   for (;;) {
     const d = placeSide("dark", board), l = placeSide("light", board);
@@ -320,9 +325,10 @@ export function posesOf(type) {
   return curated.map(({ w, h, z }) => ({ w, h, z }));
 }
 const cubesOf = (type, pose) => pose.vox ? pose.vox.split(";").length : pose.w * pose.h * pose.z;
-export function positionPieces() {
+export function positionPieces(board = null) {
   const list = [];
-  for (const side of ["dark", "light"]) for (const type of TYPES) list.push({ id: `${side}-${type}`, type, owner: side });
+  if (board && board.roster === "standard") for (const p of standardStart(board)) list.push({ id: p.id, type: p.type, owner: p.owner, start: p });
+  else for (const side of ["dark", "light"]) for (const type of TYPES) list.push({ id: `${side}-${type}`, type, owner: side });
   const size = (t) => Math.max(...posesOf(t).map((p) => cubesOf(t, p)));
   return list.sort((a, b) => size(b.type) - size(a.type) || (a.id < b.id ? -1 : 1));
 }
@@ -338,7 +344,7 @@ function poseCells(pose) {
   }
   return cells;
 }
-export function samplePosition(order) {
+export function samplePosition(order, statesOf = null) {
   const rows = BOARD_ROWS, cols = BOARD_COLS;
   const W = cols + 2 * PAD, H = rows + 2 * PAD;
   const grid = new Int32Array(W * H);
@@ -347,7 +353,19 @@ export function samplePosition(order) {
   let log10 = 0;
   for (const pc of order) {
     const opts = [];
-    for (const pose of posesOf(pc.type)) {
+    // (The standard game: only the squares and poses the piece can reach.)
+    if (statesOf) for (const st of statesOf(pc)) {
+      if (pc.type === "cabeza" && st.row === GOAL_ROW[pc.owner]) continue;
+      // (The pose alone: poseCells measures from the square it's given.)
+      const cells = poseCells({ w: st.w, h: st.h, z: st.z, ...(st.vox ? { vox: st.vox } : {}) });
+      let free = true;
+      for (const [y, x, m] of cells) {
+        if (grid[(st.row + y + PAD) * W + (st.col + x + PAD)] & m) { free = false; break; }
+        if ((m & 1) && blackHoleAt(st.row + y, st.col + x)) { free = false; break; }
+      }
+      if (free) opts.push([{ ...pc, ...st }, cells]);
+    }
+    else for (const pose of posesOf(pc.type)) {
       const cells = poseCells(pose);
       for (let row = -pose.h + 1; row < rows; row++) {
         for (let col = -pose.w + 1; col < cols; col++) {
@@ -374,8 +392,9 @@ export function samplePosition(order) {
 }
 // The same count with nothing else on the board, each piece alone: the
 // product of these is a bound that ignores pieces getting in each other's way.
-export function aloneCounts(order) {
+export function aloneCounts(order, statesOf = null) {
   return order.map((pc) => {
+    if (statesOf) return statesOf(pc).filter((st) => !(pc.type === "cabeza" && st.row === GOAL_ROW[pc.owner])).length;
     let n = 0;
     for (const pose of posesOf(pc.type)) {
       for (let row = -pose.h + 1; row < BOARD_ROWS; row++) for (let col = -pose.w + 1; col < BOARD_COLS; col++) {
@@ -388,6 +407,34 @@ export function aloneCounts(order) {
     }
     return n;
   });
+}
+
+/* Where a piece can get to on its own, from where it stands: every square
+   and pose its moves reach on an otherwise empty board (the engine's own
+   legalMovesFor, under the laws in force). Under the standard game's
+   rolls alone this is less than everywhere: a 2 x 2 x 2 Opa rolls two
+   squares at a time, so it keeps to a quarter of the squares, and the
+   other boxes have their own such limits; the position count of the
+   standard game draws from these. (With slides on, the 18-piece setups'
+   pieces reach every square and pose, which validate.mjs checks.) */
+export function reachableStates(start) {
+  const key = (p) => `${p.row},${p.col},${p.w},${p.h},${p.z},${p.vox || ""}`;
+  const first = { row: start.row, col: start.col, w: start.w, h: start.h, z: start.z, ...(start.vox ? { vox: start.vox } : {}) };
+  const seen = new Map([[key(first), first]]);
+  const queue = [first];
+  const budget = turnBudget();
+  for (let k = 0; k < queue.length; k++) {
+    const at = { ...start, ...queue[k] };
+    if (!at.vox) delete at.vox;
+    const moves = legalMovesFor([at], at, budget);
+    for (const dir in moves) {
+      const c = moves[dir].candidate;
+      const st = { row: c.row, col: c.col, w: c.w, h: c.h, z: c.z, ...(c.vox ? { vox: c.vox } : {}) };
+      const kk = key(st);
+      if (!seen.has(kk)) { seen.set(kk, st); queue.push(st); }
+    }
+  }
+  return [...seen.values()];
 }
 
 export { setOpeningTurn, turnBudget, AI_DIFFICULTY, piecesClash };

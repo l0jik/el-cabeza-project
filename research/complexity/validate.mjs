@@ -11,15 +11,25 @@
       engine lets it stand (placedOnBoard), nothing standing on a
       singularity, no Cabeza on its own goal row.
    3. A sample's last count recomputed by brute force with piecesClash.
-   4. Random starts: legal and inside each side's starting area. */
+   4. Random starts: legal and inside each side's starting area (the
+      standard game: the game's own opening).
+   5. (With --reach; slow.) Where a piece can get to on its own: under the
+      18-piece setups' laws every square and pose the position count
+      allows (so it needs no reachability limit); under the standard
+      game's, the limits its count uses (an Opa on a quarter of the
+      squares).
+
+     node research/complexity/validate.mjs [--reach] [--board=19|10|std] */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BOARDS } from "./config.mjs";
 import {
   mulberry32, configure, placeStart, randomTurn, countTurnPositions, applyMove, undoMove, positionPieces,
-  samplePosition, posesOf, setOpeningTurn, stateKey,
+  samplePosition, posesOf, setOpeningTurn, stateKey, reachableStates, TYPES,
 } from "./lib.mjs";
+import { initialPiecesFor } from "../../engine/rules.js";
+import { setOutPoses } from "../../engine/placement.js";
 import { generateTurns } from "../../engine/ai.js";
 import { placedOnBoard, blackHoleAt } from "../../engine/rules.js";
 import { piecesClash, groundCellsOf } from "../../engine/shapes.js";
@@ -46,16 +56,25 @@ function viaGenerateTurns(pieces, player) {
   return seen.size;
 }
 
+const only = (process.argv.find((a) => a.startsWith("--board=")) || "").slice(8);
 for (const key of Object.keys(BOARDS)) {
+  if (only && key !== only) continue;
   const board = BOARDS[key];
   const holes = setup.boards[key].singularities;
   configure(board, holes);
-  Math.random = mulberry32(12345 + Number(key));
-  console.log(`${key} x ${key}:`);
+  Math.random = mulberry32(12345 + (key === "std" ? 777 : Number(key)));
+  const standard = board.start === "standard";
+  console.log(standard ? "the standard game (10 x 10):" : `${key} x ${key}:`);
 
   // 4. Starts.
   for (let n = 0; n < 50; n++) {
     const { pieces } = placeStart(board);
+    if (standard) {
+      const want = initialPiecesFor(board.rows, board.cols);
+      check(JSON.stringify(pieces) === JSON.stringify(want), "start: not the game's own opening");
+      for (let a = 0; a < pieces.length; a++) for (let b = a + 1; b < pieces.length; b++) check(!piecesClash(pieces[a], pieces[b]), `start: ${pieces[a].id} and ${pieces[b].id} clash`);
+      continue;
+    }
     for (const p of pieces) {
       const [r0, r1] = p.owner === "dark" ? [0, board.startRows] : [board.rows - board.startRows, board.rows];
       check(p.row >= r0 && p.row + p.h <= r1 && p.col >= 0 && p.col + p.w <= board.cols, `start: ${p.id} outside its area`);
@@ -90,10 +109,12 @@ for (const key of Object.keys(BOARDS)) {
   console.log(`  whole-turn counts: ${same} the same as the game's generator, ${more} with ${extra} more (split turns it prunes)`);
 
   // 2 and 3. Positions.
-  const byId = new Map(positionPieces().map((p) => [p.id, p]));
+  const byId = new Map(positionPieces(board).map((p) => [p.id, p]));
   const order = setup.boards[key].positionOrder.map((id) => byId.get(id));
+  const reach = standard ? new Map(order.map((p) => [p.id, reachableStates(p.start)])) : null;
+  const statesOf = reach ? (pc) => reach.get(pc.id) : null;
   for (let n = 0; n < 100; n++) {
-    const r = samplePosition(order);
+    const r = samplePosition(order, statesOf);
     if (!check(!r.dead, "positions: a sample died")) continue;
     const ps = r.placed;
     for (const p of ps) {
@@ -105,8 +126,10 @@ for (const key of Object.keys(BOARDS)) {
     if (n < 5) {
       const last = order[order.length - 1], before = ps.slice(0, -1);
       let brute = 0;
-      for (const pose of posesOf(last.type)) for (let row = -pose.h + 1; row < BOARD_ROWS; row++) for (let col = -pose.w + 1; col < BOARD_COLS; col++) {
-        const cand = { ...last, row, col, ...pose };
+      const where = statesOf ? statesOf(last).map((st) => ({ ...last, ...st }))
+        : posesOf(last.type).flatMap((pose) => { const out = []; for (let row = -pose.h + 1; row < BOARD_ROWS; row++) for (let col = -pose.w + 1; col < BOARD_COLS; col++) out.push({ ...last, row, col, ...pose }); return out; });
+      for (const cand of where) {
+        const row = cand.row;
         if (!placedOnBoard(cand)) continue;
         if (last.type === "cabeza" && row === GOAL_ROW[last.owner]) continue;
         if (groundCellsOf(cand).some(([rr, cc]) => blackHoleAt(rr, cc))) continue;
@@ -117,6 +140,31 @@ for (const key of Object.keys(BOARDS)) {
     }
   }
   console.log("  positions: 100 samples checked, 5 last counts recomputed");
+
+  // 5. Where a piece gets to on its own (slow; --reach).
+  if (process.argv.includes("--reach")) {
+    const roster = standard ? order.filter((p) => p.owner === "dark") : TYPES.map((type) => ({ id: `dark-${type}`, type, owner: "dark" }));
+    let all = 0, short = 0;
+    for (const pc of roster) {
+      // From a start where it may stand: its own in the standard game,
+      // else its first set-out pose by the middle of the board.
+      const pose = setOutPoses(pc.type)[0];
+      const start = pc.start || { ...pc, row: Math.floor(BOARD_ROWS / 2), col: Math.floor(BOARD_COLS / 2), ...pose };
+      const got = new Set(reachableStates(start).map((st) => stateKey(st)));
+      let allowed = 0, missing = 0;
+      for (const ps of posesOf(pc.type)) for (let row = -ps.h + 1; row < BOARD_ROWS; row++) for (let col = -ps.w + 1; col < BOARD_COLS; col++) {
+        const cand = { ...pc, row, col, ...ps };
+        if (!placedOnBoard(cand) || groundCellsOf(cand).some(([rr, cc]) => blackHoleAt(rr, cc))) continue;
+        allowed++;
+        if (!got.has(stateKey(cand))) missing++;
+      }
+      all++;
+      if (missing) short++;
+      if (standard || missing) console.log(`    ${pc.type}: reaches ${allowed - missing} of the ${allowed} places the count allows${standard && missing ? " (the standard game's count uses the " + (allowed - missing) + ")" : ""}`);
+      if (!standard) check(!missing, `reach: ${pc.type} can't get to ${missing} of ${allowed} places the position count allows`);
+    }
+    console.log(`  reach: ${all} piece kinds walked, ${short} limited`);
+  }
 }
 console.log(fails ? `${fails} check(s) failed` : "all checks passed");
 process.exit(fails ? 1 : 0);

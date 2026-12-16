@@ -4,21 +4,26 @@
      node research/complexity/run.mjs <job> <worker> <minutes>
      node research/complexity/run.mjs status
 
-   Jobs: random-19, random-10, positions-19, positions-10, ai-19, ai-10.
-   A job's items are numbered; worker w of WORKERS takes the items with
-   i % WORKERS === w, in order, skipping any already in a results file.
-   Each finished item is one line in results/<job>/w<w>.jsonl. An AI game
-   is checkpointed after every turn (results/<job>/w<w>.ckpt.json), so a
-   worker stopped by its deadline or by the machine going away picks the
-   game up where it was. Nothing is lost but the turn in hand. */
+   Jobs: random-19, random-10, random-std, positions-19, positions-10,
+   positions-std, ai-19, ai-std (std: the standard game; the 10 x 10
+   18-piece ladder, ai-10, was dropped for it). A job's items are
+   numbered and shared: a worker takes the lowest one not done, not held
+   in another worker's checkpoint and not claimed (an empty file in
+   .claims/<job>/, made atomically; chunk.sh clears them before a chunk),
+   so no worker idles while another has a queue. Each finished item is
+   one line in results/<job>/w<w>.jsonl; its seed depends on the job and
+   the item only, never on the worker. An AI game is checkpointed after
+   every turn (results/<job>/w<w>.ckpt.json), and its worker picks it up
+   first next time, so one stopped by its deadline or by the machine
+   going away goes on where it was. Nothing is lost but the turn in hand. */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
-import { BOARDS, LAWS, SINGULARITY_SETS, TURN_CAP, RANDOM, TURN_COUNT_LIMIT_MS, POSITIONS, PLAYERS, AI, WORKERS } from "./config.mjs";
+import { BOARDS, LAWS, SINGULARITY_SETS, TURN_CAP, RANDOM, TURN_COUNT_LIMIT_MS, POSITIONS, PLAYERS, AI } from "./config.mjs";
 import {
   mulberry32, seedOf, configure, pickSingularities, placeStart, randomTurn, countTurnPositions, aiTurn, newAiMemory,
-  positionPieces, samplePosition, aloneCounts, setOpeningTurn,
+  positionPieces, samplePosition, aloneCounts, setOpeningTurn, reachableStates,
 } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -29,23 +34,38 @@ fs.mkdirSync(RESULTS, { recursive: true });
 
 const [cmd, workerArg, minutesArg] = process.argv.slice(2);
 
-/* ---------- setup: the singularities, placed once ---------- */
+/* ---------- setup: the singularities, placed once ----------
+   A board already in setup.json is never touched; one added to config.mjs
+   later (the standard game) is added to it. */
+// (The standard game: each piece's reachable squares and poses, which its
+// position count draws from; see lib.mjs reachableStates.)
+const statesFor = (board, order) => {
+  if (board.start !== "standard") return null;
+  const cache = new Map(order.map((p) => [p.id, reachableStates(p.start)]));
+  return (pc) => cache.get(pc.id);
+};
 if (cmd === "setup") {
-  if (fs.existsSync(SETUP)) {
-    console.log("setup already made, kept as it is:", fs.readFileSync(SETUP, "utf8"));
-    process.exit(0);
-  }
-  const out = { made: new Date().toISOString(), engineCommit: execSync("git rev-parse HEAD", { cwd: HERE }).toString().trim(), laws: LAWS, sets: SINGULARITY_SETS, boards: {} };
+  const had = fs.existsSync(SETUP) ? JSON.parse(fs.readFileSync(SETUP, "utf8")) : null;
+  const out = had || { made: new Date().toISOString(), engineCommit: execSync("git rev-parse HEAD", { cwd: HERE }).toString().trim(), laws: LAWS, sets: SINGULARITY_SETS, boards: {} };
+  let added = 0;
   for (const key of Object.keys(BOARDS)) {
+    if (out.boards[key]) { console.log(`${key}: kept as it is`); continue; }
     const board = BOARDS[key];
-    const holes = pickSingularities(board, SINGULARITY_SETS);
+    const holes = board.singularities ? pickSingularities(board, SINGULARITY_SETS) : [];
     configure(board, holes);
-    const order = positionPieces();
-    const alone = aloneCounts(order);
-    out.boards[key] = { rows: board.rows, cols: board.cols, startRows: board.startRows, singularities: holes, positionOrder: order.map((p) => p.id), aloneCounts: alone };
-    console.log(`${key}x${key}: singularities at ${holes.map((h) => `row ${h.row + 1}, col ${h.col + 1}`).join(" and ")} (1-based)`);
+    const order = positionPieces(board);
+    const statesOf = statesFor(board, order);
+    const alone = aloneCounts(order, statesOf);
+    out.boards[key] = {
+      rows: board.rows, cols: board.cols, startRows: board.startRows, singularities: holes, positionOrder: order.map((p) => p.id), aloneCounts: alone,
+      ...(had ? { added: new Date().toISOString(), engineCommit: execSync("git rev-parse HEAD", { cwd: HERE }).toString().trim() } : {}),
+      ...(board.laws !== LAWS ? { laws: board.laws, start: board.start, roster: board.roster } : {}),
+      ...(statesOf ? { aloneCountsEverywhere: aloneCounts(order) } : {}),
+    };
+    added++;
+    console.log(`${key}: ${holes.length ? `singularities at ${holes.map((h) => `row ${h.row + 1}, col ${h.col + 1}`).join(" and ")} (1-based)` : "no singularities"}`);
   }
-  fs.writeFileSync(SETUP, JSON.stringify(out, null, 1) + "\n");
+  if (added) fs.writeFileSync(SETUP, JSON.stringify(out, null, 1) + "\n");
   process.exit(0);
 }
 
@@ -55,10 +75,12 @@ if (!setup) throw new Error("run `node research/complexity/run.mjs setup` first"
 const jobs = {
   "random-19": { board: "19", items: RANDOM[19].games, run: runRandom },
   "random-10": { board: "10", items: RANDOM[10].games, run: runRandom },
+  "random-std": { board: "std", items: RANDOM.std.games, run: runRandom },
   "positions-19": { board: "19", items: POSITIONS[19].samples, run: runPositions },
   "positions-10": { board: "10", items: POSITIONS[10].samples, run: runPositions },
+  "positions-std": { board: "std", items: POSITIONS.std.samples, run: runPositions },
   "ai-19": { board: "19", items: AI[19].pairings.length * AI[19].gamesPerPairing, run: runAi },
-  "ai-10": { board: "10", items: AI[10].pairings.length * AI[10].gamesPerPairing, run: runAi },
+  "ai-std": { board: "std", items: AI.std.pairings.length * AI.std.gamesPerPairing, run: runAi },
 };
 
 function doneItems(job) {
@@ -142,16 +164,21 @@ async function runRandom(i) {
 }
 
 /* ---------- the number of positions ---------- */
-let order = null;
+let order = null, statesOf = null;
 async function runPositions(i) {
   const seed = seedOf(cmd, i);
   Math.random = mulberry32(seed);
   if (!order) {
-    const byId = new Map(positionPieces().map((p) => [p.id, p]));
+    const byId = new Map(positionPieces(board).map((p) => [p.id, p]));
     order = setup.boards[job.board].positionOrder.map((id) => byId.get(id));
+    statesOf = statesFor(board, order);
   }
-  const r = samplePosition(order);
-  return { seed, log10: r.log10, counts: r.counts, dead: r.dead };
+  const r = samplePosition(order, statesOf);
+  const rec = { seed, log10: r.log10, counts: r.counts, dead: r.dead };
+  // (The standard game: also the count with every placement allowed, for
+  // what rolling's limits take away.)
+  if (statesOf) { const all = samplePosition(order); rec.log10All = all.log10; rec.countsAll = all.counts; rec.deadAll = all.dead; }
+  return rec;
 }
 
 /* ---------- the AI ladder ---------- */
@@ -253,9 +280,24 @@ process.on("SIGINT", () => { stopping = true; });
 
 configure(board, holes);
 const done = doneItems(cmd);
+const claimsDir = path.join(RESULTS, ".claims", cmd);
+fs.mkdirSync(claimsDir, { recursive: true });
+const claim = (i) => { try { fs.closeSync(fs.openSync(path.join(claimsDir, String(i)), "wx")); return true; } catch (e) { return false; } };
+// Items held in the other workers' checkpoints (their games mid-way).
+const heldByOthers = new Set();
+for (const f of fs.readdirSync(dir)) {
+  const m = /^w(\d+)\.ckpt\.json$/.exec(f);
+  if (!m || Number(m[1]) === worker) continue;
+  try { heldByOthers.add(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).i); } catch (e) { /* torn: its worker redoes it */ }
+}
+// This worker's own game mid-way first, then the shared queue in order.
+const own = loadCkpt();
+const queue = own && !done.has(own.i) ? [own.i] : [];
+for (let i = 0; i < job.items; i++) if (!own || i !== own.i) queue.push(i);
 let finished = 0;
-for (let i = worker; i < job.items; i += WORKERS) {
-  if (done.has(i)) continue;
+for (const i of queue) {
+  if (done.has(i) || heldByOthers.has(i)) continue;
+  if (!claim(i) && !(own && i === own.i)) continue;
   await yieldToSignals();
   if (timeUp() || stopping) break;
   const t0 = Date.now();

@@ -29,11 +29,6 @@
    - End: only the game's own: the last Cabeza crushed, or a Cabeza's own
      move onto its goal row. No stall rule; TURN_CAP is a safety net only,
      and a game reaching it is a problem to report, not a result. */
-export const BOARDS = {
-  19: { key: "19", rows: 19, cols: 19, startRows: 3, startLabel: "the three back rows" },
-  10: { key: "10", rows: 10, cols: 10, startRows: 5, startLabel: "the side's half (5 rows)" },
-};
-
 export const LAWS = {
   slide: true,
   diagonalSlide: true,
@@ -52,6 +47,20 @@ export const LAWS = {
   holeAnyExit: false,
 };
 
+// The standard game (user, 2026-12-16: added in place of the 10 x 10
+// AI ladder, "Default rules"): Nova's own 10 x 10 game as a new game
+// starts, the five standard pieces a side in the standard opening
+// (rules.js initialPiecesFor), every law off (chassis resetGame): one
+// piece a turn, up to two rolls; no slides, pushes, pivots or
+// singularities.
+export const STANDARD_LAWS = {};
+
+export const BOARDS = {
+  19: { key: "19", rows: 19, cols: 19, startRows: 3, startLabel: "the three back rows", laws: LAWS, roster: "all", start: "random", singularities: true },
+  10: { key: "10", rows: 10, cols: 10, startRows: 5, startLabel: "the side's half (5 rows)", laws: LAWS, roster: "all", start: "random", singularities: true },
+  std: { key: "std", rows: 10, cols: 10, startRows: 2, startLabel: "the standard opening", laws: STANDARD_LAWS, roster: "standard", start: "standard", singularities: false },
+};
+
 export const SINGULARITY_SETS = 1;
 export const TURN_CAP = 5000;
 
@@ -61,16 +70,18 @@ export const TURN_CAP = 5000;
 export const RANDOM = {
   19: { games: 2000, turnSampleP: 0.01 },
   10: { games: 2000, turnSampleP: 0.02 },
+  std: { games: 2000, turnSampleP: 0.02 },
 };
 // A whole-turn count that runs longer than this is kept as a lower bound.
 export const TURN_COUNT_LIMIT_MS = 120000;
 
 // Position-count samples (Knuth's sequential estimator).
-export const POSITIONS = { 19: { samples: 4000 }, 10: { samples: 4000 } };
+export const POSITIONS = { 19: { samples: 4000 }, 10: { samples: 4000 }, std: { samples: 4000 } };
 
 // The AI ladder. Players: "random" (lib.mjs randomTurn), the game's own
 // AI strengths as shipped (engine/ai.js AI_DIFFICULTY), and "hard10",
-// Hard given 10 s a turn (sees the reply on 10 x 10; user's pick).
+// Hard given 10 s a turn (the deep rung; user's pick, for 10 x 10, now
+// the standard game's).
 export const PLAYERS = {
   random: { kind: "random", label: "Random" },
   easy: { kind: "ai", tier: "easy", label: "Easy" },
@@ -78,9 +89,11 @@ export const PLAYERS = {
   hard: { kind: "ai", tier: "hard", label: "Hard" },
   hard10: { kind: "ai", tier: "hard", timeBudgetMs: 10000, label: "Hard, 10 s a turn" },
 };
+// (The 10 x 10 ladder of the 18-piece setup was dropped for the standard
+// game's, its deep rung with it; user, 2026-12-16.)
 export const AI = {
   19: { gamesPerPairing: 200, pairings: [["random", "easy"], ["easy", "medium"], ["medium", "hard"], ["easy", "hard"]] },
-  10: { gamesPerPairing: 200, pairings: [["random", "easy"], ["easy", "medium"], ["medium", "hard"], ["easy", "hard"], ["hard10", "hard"]] },
+  std: { gamesPerPairing: 200, pairings: [["random", "easy"], ["easy", "medium"], ["medium", "hard"], ["easy", "hard"], ["hard10", "hard"]] },
 };
 
 // Workers per job (one per core); fixed, so each item has one worker.
