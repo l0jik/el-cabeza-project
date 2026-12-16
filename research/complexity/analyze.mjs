@@ -139,33 +139,50 @@ function analyzeRandom(key) {
 function analyzePositions(key) {
   const s = load(`positions-${key}`);
   if (!s.length) return null;
-  const live = s.filter((x) => !x.dead).map((x) => x.log10);
-  const est = log10MeanExp(live.concat(Array(s.length - live.length).fill(-Infinity)).filter(Number.isFinite)) + Math.log10(live.length / s.length);
-  const rng = mulberry32(7);
-  const boots = [];
-  for (let b = 0; b < 1000; b++) {
-    const pickN = [];
-    for (let k = 0; k < s.length; k++) { const x = s[Math.floor(rng() * s.length)]; pickN.push(x.dead ? -Infinity : x.log10); }
-    const lv = pickN.filter(Number.isFinite);
-    boots.push(log10MeanExp(lv) + Math.log10(lv.length / pickN.length));
-  }
-  boots.sort((a, b) => a - b);
-  const alone = setup.boards[key].aloneCounts;
   const side = Math.log10(2);
-  return {
-    samples: s.length, dead: s.length - live.length,
-    log10Arrangements: r(est), ci95: [r(quantile(boots, 0.025)), r(quantile(boots, 0.975))],
-    log10Positions: r(est + side), log10PositionsCi95: [r(quantile(boots, 0.025) + side), r(quantile(boots, 0.975) + side)],
-    log10Geometric: r(mean(live) + side), spreadOfSamples: describe(live.map((v) => r(v, 3))),
+  // One estimate from a field of the samples: log10 (what the count
+  // allows; for the standard game, each piece where it can get to), or
+  // log10All (the standard game: every placement allowed).
+  function estimate(field, deadField) {
+    const live = s.filter((x) => !x[deadField]).map((x) => x[field]);
+    const est = log10MeanExp(live.filter(Number.isFinite)) + Math.log10(live.length / s.length);
+    const rng = mulberry32(7);
+    const boots = [];
+    for (let b = 0; b < 1000; b++) {
+      const pickN = [];
+      for (let k = 0; k < s.length; k++) { const x = s[Math.floor(rng() * s.length)]; pickN.push(x[deadField] ? -Infinity : x[field]); }
+      const lv = pickN.filter(Number.isFinite);
+      boots.push(log10MeanExp(lv) + Math.log10(lv.length / pickN.length));
+    }
+    boots.sort((a, b) => a - b);
+    return { live, est, lo: quantile(boots, 0.025), hi: quantile(boots, 0.975) };
+  }
+  const e = estimate("log10", "dead");
+  const alone = setup.boards[key].aloneCounts;
+  const out = {
+    samples: s.length, dead: s.length - e.live.length,
+    log10Arrangements: r(e.est), ci95: [r(e.lo), r(e.hi)],
+    log10Positions: r(e.est + side), log10PositionsCi95: [r(e.lo + side), r(e.hi + side)],
+    log10Geometric: r(mean(e.live) + side), spreadOfSamples: describe(e.live.map((v) => r(v, 3))),
     log10Bound: r(sum(alone.map((n) => Math.log10(n))) + side),
   };
+  if (s.every((x) => x.log10All !== undefined)) {
+    const a = estimate("log10All", "deadAll");
+    const everywhere = setup.boards[key].aloneCountsEverywhere;
+    out.everyPlacement = {
+      log10Positions: r(a.est + side), log10PositionsCi95: [r(a.lo + side), r(a.hi + side)],
+      ...(everywhere ? { log10Bound: r(sum(everywhere.map((n) => Math.log10(n))) + side) } : {}),
+    };
+  }
+  return out;
 }
 
 /* ---------- the AI ladder ---------- */
 function analyzeAi(key) {
+  const cfg = AI[key];
+  if (!cfg) return null; // (no ladder on this board: the 10 x 10 one was dropped)
   const games = load(`ai-${key}`);
   if (!games.length) return null;
-  const cfg = AI[key];
   const pairings = {};
   for (const [A, B] of cfg.pairings) {
     const gs = games.filter((g) => g.pairing === `${A}-${B}`);
@@ -253,15 +270,16 @@ for (const key of Object.keys(BOARDS)) {
   const gtAi = ai && random && ai.lengthAmongAi.mean ? { d: ai.lengthAmongAi.mean, log10: r(ai.lengthAmongAi.mean * Math.log10(random.turnOptions.mean), 0), log10Geometric: r(ai.lengthAmongAi.mean * Math.log10(random.turnOptions.geometricMean), 0) } : null;
   summary.boards[key] = {
     rows: b.rows, cols: b.cols, startRows: b.startRows, singularities: setup.boards[key].singularities.map((h) => ({ row: h.row + 1, col: h.col + 1 })),
-    targets: { random: RANDOM[key].games, positions: POSITIONS[key].samples, ai: AI[key].pairings.length * AI[key].gamesPerPairing },
+    standard: b.start === "standard", rules: Object.keys(b.laws || {}).length ? "every law on" : "every law off",
+    targets: { random: RANDOM[key].games, positions: POSITIONS[key].samples, ai: AI[key] ? AI[key].pairings.length * AI[key].gamesPerPairing : 0 },
     random, positions, ai, gameTreeWithAiLength: gtAi,
   };
 }
 fs.writeFileSync(path.join(RESULTS, "summary.json"), JSON.stringify(summary, null, 1) + "\n");
 for (const [key, b] of Object.entries(summary.boards)) {
   const R = b.random, P = b.positions, A = b.ai;
-  console.log(`${key} x ${key}:`);
+  console.log(b.standard ? "the standard game (10 x 10):" : `${key} x ${key}:`);
   if (R) console.log(`  random: ${R.games} games (${R.problems.length} problems), length mean ${R.length.mean} median ${R.length.median}; step options ${R.stepOptions.mean}; turn options mean ${R.turnOptions.mean} (geometric ${R.turnOptions.geometricMean}, ${R.turnOptions.samples} samples); game tree 10^${R.gameTree.log10} (geometric 10^${R.gameTree.log10Geometric}); first player ${R.firstPlayer.rate}`);
-  if (P) console.log(`  positions: 10^${P.log10Positions} [${P.log10PositionsCi95.join(", ")}] from ${P.samples} samples (bound 10^${P.log10Bound})`);
+  if (P) console.log(`  positions: 10^${P.log10Positions} [${P.log10PositionsCi95.join(", ")}] from ${P.samples} samples (bound 10^${P.log10Bound})${P.everyPlacement ? `; every placement allowed 10^${P.everyPlacement.log10Positions} (bound 10^${P.everyPlacement.log10Bound})` : ""}`);
   if (A) console.log(`  ai: ${A.games} games; Elo ${Object.entries(A.ratings).map(([k, v]) => `${k} ${v.elo}`).join(", ")}; first player ${A.firstPlayer ? A.firstPlayer.rate : "-"}`);
 }
