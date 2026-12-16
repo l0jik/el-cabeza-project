@@ -427,8 +427,9 @@ export default {
   "Replaying ends the game on the board.": "Reproducir termina la partida que está en el tablero.",
   // Replay a game's LAST GAME card (chassis/last-game.js)
   "Last game": "Última partida",
-  "Replay last game": "Reproducir la última partida",
-  "Play back the last game finished on this device": "Reproducir la última partida terminada en este dispositivo",
+  "Watch a replay of the last game": "Ver la repetición de la última partida",
+  "Watch a replay of {n} turns": "Ver la repetición de {n} turnos",
+  "Watch the last game finished on this device, move by move": "Mirá la última partida terminada en este dispositivo, jugada por jugada",
   "or paste a move log": "o pegá un registro de jugadas",
   "You won": "Ganaste",
   "You lost": "Perdiste",

@@ -2,21 +2,24 @@
    and you pull this screen up, there should be a button there to say
    replay, game just played, or most recent game, or game you just lost
    ..."; the picks: a card at the top of the sheet, the last game only,
-   kept on this device, "Replay last game" with a line saying how it went,
-   finished games only).
+   kept on this device, a line saying how it went, finished games only;
+   its button "Watch a replay of the last game": "it just sounds like it
+   means to play it again ... we're going to watch a game that just got
+   played, where you can pause it and stuff like that").
 
    - Before any game: no card; the sheet as it was.
    - A game against the computer, won: kept (its replay code, "you won",
      how, its length); the sheet (from the Move Log, as after a game) has
      the card at its top: "You won · Cabeza reached the far edge · 1
-     turn", how long ago, Replay last game, then "or paste a move log".
-   - Replay last game plays it back to the same board, and its end isn't
+     turn", how long ago, Watch a replay of the last game, then "or paste
+     a move log".
+   - Its button plays it back to the same board, and its end isn't
      kept in its place (nor once the board's handed back).
    - A New Game, a reload: the card still there.
    - A game ended by hand (End game), one left for a New Game: not kept.
    - Two people at one screen: "<winner> won", and it takes the place of
      the last one.
-   - Spanish: "Última partida", "Reproducir la última partida".
+   - Spanish: "Última partida", "Ver la repetición de la última partida".
 
    node tests/e2e-replay-last.mjs */
 import { chromium } from "playwright";
@@ -128,11 +131,14 @@ console.log("the standard world, against the computer");
   check(`the LAST GAME card at its top ("${c.label}"), above the paste box`, c.shown && /^Last game$/i.test(c.label) && c.above, JSON.stringify(c));
   check(`...how it went ("${c.line}")`, c.line === "You won · Cabeza reached the far edge · 1 turn");
   check(`...when ("${c.when}")`, /now|second|minute/i.test(c.when));
-  check(`...its button ("${c.button}"), and "or paste a move log" under it, the sentence gone`, /^Replay last game$/i.test(c.button.trim()) && /or paste a move log/i.test(c.or) && !c.sentence);
+  check(`...its button ("${c.button}"), and "or paste a move log" under it, the sentence gone`, /^Watch a replay of the last game$/i.test(c.button.trim()) && /or paste a move log/i.test(c.or) && !c.sentence);
 
   await page.locator('[data-testid="replay-last-start"]').click();
-  const playing = await poll(() => page.evaluate(() => window.__EC_TEST_REPLAY_STATE__ && window.__EC_TEST_REPLAY_STATE__.phase === "play"), 12000);
-  check("Replay last game: the sheet goes, the replay plays", !!playing && !(await page.locator('[data-testid="replay-sheet"]').isVisible()));
+  // (A one-turn game can be played through between two looks: "done" is
+  // as good as "play" here.)
+  const playing = await poll(() => page.evaluate(() => window.__EC_TEST_REPLAY_STATE__ && /^(play|done)$/.test(window.__EC_TEST_REPLAY_STATE__.phase)), 12000);
+  const sheetGone = await poll(async () => !(await page.locator('[data-testid="replay-sheet"]').isVisible()), 3000);
+  check("Watch a replay of the last game: the sheet goes, the replay plays", !!playing && !!sheetGone, JSON.stringify({ playing, sheetGone, state: await page.evaluate(() => window.__EC_TEST_REPLAY_STATE__) }));
   const done = await poll(() => page.evaluate(() => window.__EC_TEST_REPLAY_STATE__ && window.__EC_TEST_REPLAY_STATE__.phase === "done"), 30000, 250);
   check("...to the same board it ended on", !!done && (await board(page)) === won, `${await board(page)} vs ${won}`);
   const k2 = await kept(page);
@@ -209,7 +215,7 @@ console.log("Spanish");
   check("the sheet from the dock", await sheetFromDock(page));
   const c = await card(page);
   check(`the card in Spanish ("${c.label}" / "${c.line}" / "${c.when}" / "${c.button.trim()}" / "${c.or}")`,
-    c.shown && c.label === "Última partida" && c.line === "Perdiste · Cabeza aplastada · 34 turnos" && /hace 3 minutos/.test(c.when) && c.button.trim() === "Reproducir la última partida" && /o pegá un registro de jugadas/.test(c.or), JSON.stringify(c));
+    c.shown && c.label === "Última partida" && c.line === "Perdiste · Cabeza aplastada · 34 turnos" && /hace 3 minutos/.test(c.when) && c.button.trim() === "Ver la repetición de la última partida" && /o pegá un registro de jugadas/.test(c.or), JSON.stringify(c));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }

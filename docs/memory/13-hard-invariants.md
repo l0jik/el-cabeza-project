@@ -45,7 +45,8 @@
   a game ends and you pull this screen up, there should be a button there
   to say replay, game just played, or most recent game ..."; picks: a
   LAST GAME card at the top of Replay a game, the last game only, kept on
-  the device, "Replay last game", finished games only) is kept only as a
+  the device, finished games only; its button "Watch a replay of the last
+  game", since "Replay" read as playing it again) is kept only as a
   game turns "finished" (won or lost) and never while a replay plays
   (`replay` set): the chassis's effect on `status` acts on the change
   into "finished" alone, so a replay's end, the board handed back after

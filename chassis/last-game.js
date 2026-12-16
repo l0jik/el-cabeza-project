@@ -4,8 +4,9 @@
    most recent game, or game you just lost, or some, I don't know,
    something like that. But yeah, give me some options here before we
    make any changes."; the picks: the card at the top of the sheet, the
-   last game only, kept on this device, "Replay last game" with a line
-   saying how it went, finished games only).
+   last game only, kept on this device, a line saying how it went,
+   finished games only; its button "Watch a replay of the last game",
+   user: "it just sounds like it means to play it again").
 
    Kept when a game is won or lost (not one ended by hand or left for a
    New Game, and not a replay playing out): its replay code (engine/

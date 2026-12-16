@@ -12475,8 +12475,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   /* The last game finished on this device (chassis/last-game.js; user:
      "When a game ends and you pull this screen up, there should be a
      button there to say replay, game just played, or most recent game
-     ..."; picked: a LAST GAME card at the top of the sheet, "Replay last
-     game", a line saying how it went). Read each time the sheet opens;
+     ..."; picked: a LAST GAME card at the top of the sheet, its button
+     "Watch a replay of the last game", a line saying how it went). Read
+     each time the sheet opens;
      a code that no longer reads at all shows no card. */
   const lastGameNow = React.useMemo(() => (showReplaySheet ? lastGame() : null), [showReplaySheet]);
   const lastReading = React.useMemo(() => (lastGameNow ? readReplay(lastGameNow.code) : null), [lastGameNow, replayNames]);
@@ -16180,12 +16181,15 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               <button
                 className="ec-btn"
                 data-testid="replay-last-start"
-                title="Play back the last game finished on this device"
+                title="Watch the last game finished on this device, move by move"
                 onClick={() => startReplay(lastCard.reading)}
                 style={{
                   marginTop: 4,
                   fontFamily: "'IBM Plex Mono', monospace",
                   fontSize: 11,
+                  lineHeight: 1.5,
+                  // (Two even lines where it doesn't fit one, a phone's.)
+                  textWrap: "balance",
                   letterSpacing: "0.14em",
                   textTransform: "uppercase",
                   color: COLORS.cream,
@@ -16195,7 +16199,9 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                   cursor: "pointer",
                 }}
               >
-                {lastCard.reading.problem ? t("Replay {n} turns", { n: lastCard.reading.total }) : "Replay last game"}
+                {/* (Watching it, not playing it again: user, "the phrasing
+                    should be watch a replay of the last game".) */}
+                {lastCard.reading.problem ? t("Watch a replay of {n} turns", { n: lastCard.reading.total }) : "Watch a replay of the last game"}
               </button>
             </div>
           )}

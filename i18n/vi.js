@@ -437,8 +437,9 @@ export default {
   "Replaying ends the game on the board.": "Xem lại sẽ kết thúc ván đang chơi trên bàn.",
   // Replay a game's LAST GAME card (chassis/last-game.js)
   "Last game": "Ván gần nhất",
-  "Replay last game": "Xem lại ván gần nhất",
-  "Play back the last game finished on this device": "Xem lại ván gần nhất đã kết thúc trên thiết bị này",
+  "Watch a replay of the last game": "Xem phát lại ván gần nhất",
+  "Watch a replay of {n} turns": "Xem phát lại {n} lượt",
+  "Watch the last game finished on this device, move by move": "Xem ván gần nhất đã kết thúc trên thiết bị này, từng nước một",
   "or paste a move log": "hoặc dán nhật ký nước đi",
   "You won": "Bạn đã thắng",
   "You lost": "Bạn đã thua",
