@@ -201,6 +201,53 @@
     340,
     359
    ]
+  },
+  "std": {
+   "rows": 10,
+   "cols": 10,
+   "startRows": 2,
+   "singularities": [],
+   "positionOrder": [
+    "dark-opa",
+    "light-opa",
+    "dark-chato",
+    "light-chato",
+    "dark-flaco",
+    "light-flaco",
+    "dark-cabeza",
+    "dark-turrito",
+    "light-cabeza",
+    "light-turrito"
+   ],
+   "aloneCounts": [
+    20,
+    20,
+    261,
+    261,
+    280,
+    280,
+    90,
+    100,
+    90,
+    100
+   ],
+   "added": "2026-12-16T19:40:33.207Z",
+   "engineCommit": "270ba1b8951ab75fda5b8f155971ed18bc189d2f",
+   "laws": {},
+   "start": "standard",
+   "roster": "standard",
+   "aloneCountsEverywhere": [
+    81,
+    81,
+    261,
+    261,
+    280,
+    280,
+    90,
+    100,
+    90,
+    100
+   ]
   }
  }
 }
