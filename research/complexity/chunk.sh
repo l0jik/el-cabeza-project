@@ -33,7 +33,7 @@ stamp() { date -u +%FT%TZ; }
 sync_results() {
   # live/ -> results/ (whole files: they only grow, and a finished game's
   # checkpoint is gone from both), then commit and push.
-  rm -rf "$KEEP.tmp" && cp -R "$LIVE" "$KEEP.tmp" && find "$KEEP.tmp" -name "*.tmp" -delete && rm -rf "$KEEP" && mv "$KEEP.tmp" "$KEEP"
+  rm -rf "$KEEP.tmp" && cp -R "$LIVE" "$KEEP.tmp" && find "$KEEP.tmp" -mindepth 1 -type f -name "*.tmp" -delete && rm -rf "$KEEP" && mv "$KEEP.tmp" "$KEEP"
   git add -A "$KEEP"
   if git diff --cached --quiet -- "$KEEP"; then return 0; fi
   local status
