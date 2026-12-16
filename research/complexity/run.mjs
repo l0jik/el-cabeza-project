@@ -209,6 +209,9 @@ async function runAi(i) {
     st.player = st.player === "dark" ? "light" : "dark";
     st.t++;
     st.rng = rng.state();
+    // (A turn is one long synchronous search: let a SIGTERM's handler run
+    // here, so a stop lands between turns with the game checkpointed.)
+    await yieldToSignals();
     if (timeUp() || stopping) {
       st.wallBefore += Date.now() - startedWall;
       saveCkpt(st);
@@ -244,6 +247,7 @@ const ckptFile = path.join(dir, `w${worker}.ckpt.json`);
 const write = (rec) => fs.appendFileSync(outFile, JSON.stringify(rec) + "\n");
 const timeUp = () => Date.now() > until;
 let stopping = false;
+const yieldToSignals = () => new Promise((r) => setImmediate(r));
 process.on("SIGTERM", () => { stopping = true; });
 process.on("SIGINT", () => { stopping = true; });
 
@@ -252,6 +256,7 @@ const done = doneItems(cmd);
 let finished = 0;
 for (let i = worker; i < job.items; i += WORKERS) {
   if (done.has(i)) continue;
+  await yieldToSignals();
   if (timeUp() || stopping) break;
   const t0 = Date.now();
   const rec = await job.run(i);
