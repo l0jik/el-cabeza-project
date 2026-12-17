@@ -547,8 +547,9 @@ const DOCK_WORDS = {
   endGame: "End game",
   newGame: "New game",
   moveLog: "Move log",
-  // The way into Replay a game (a pasted move log, played back).
-  replay: "Replay a game",
+  // The way into Watch a replay (a pasted move log, played back; watch,
+  // since "Replay" read as playing it again: user, "Switch to watch").
+  replay: "Watch a replay",
   plainRules: "Plain rules",
   nextGame: "Next game",
 };
@@ -12188,7 +12189,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     setLogCopied(false);
     setLogCopyFailed(false);
     setShowMoveLog(false);
-    setReplay(null); // a new game ends a replay (Replay a game sets one up after this)
+    setReplay(null); // a new game ends a replay (Watch a replay sets one up after this)
     aiDirsRef.current = null;
     aiCabezaStreakRef.current = 0;
     aiPieceStreaksRef.current = {};
@@ -12283,7 +12284,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      text and what's on screen can never drift apart into two separate
      formats. One line per turn, minimal punctuation, for a person
      reading it; then, last, the game's replay code (engine/replay.js),
-     which Replay a game reads back exactly (the lines alone only say
+     which Watch a replay reads back exactly (the lines alone only say
      which kind of piece moved, not which one, nor the setup). Last so a
      code a chat app wraps over lines still reads to the end. */
   // The Move Log's column order: whoever opened this game first (the log's
@@ -12311,7 +12312,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
         ? t("Game ended manually, no winner")
         : "";
     const code = encodeReplay(gameRecord({ turnHistory, pieces: turnSnapshot || pieces, currentPlayer, status, winner }));
-    const text = [summary, "", ...lines, "", `${t("Replay code (paste the whole log into Replay a game):")} ${code}`].join("\n");
+    const text = [summary, "", ...lines, "", `${t("Replay code (paste the whole log into Watch a replay):")} ${code}`].join("\n");
     if (typeof window !== "undefined" && window.__EC_TEST_HOOKS__) window.__EC_TEST_COPIED__ = text; // tests: what was copied
 
     function announce(ok) {
@@ -12368,11 +12369,13 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   }
 
   /* --------------------------------------------- replay a game */
-  /* Replay a game (user: "a way to take a copied move log and have it
-     replay a game"): a sheet takes a pasted move log, says what it reads
-     (how many turns, the result, the rules), and Replay sets up the
-     game's own start and plays it through on the board, both sides,
-     with play/pause, a turn at a time, a turn back, speed, and stop.
+  /* Watch a replay (user: "a way to take a copied move log and have it
+     replay a game"; its words say watch since the user's "Switch to
+     watch", Replay having read as playing it again): a sheet takes a
+     pasted move log, says what it reads (how many turns, the result, the
+     rules), and Watch sets up the game's own start and plays it through
+     on the board, both sides, with play/pause, a turn at a time, a turn
+     back, speed, and stop.
      engine/replay.js reads the log and checks every move against the
      rules before anything moves. */
   function openReplaySheet() {
@@ -15308,7 +15311,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             </svg>
           </button>
         )}
-        {/* With no game under way (before one, or after), Replay a game (a
+        {/* With no game under way (before one, or after), Watch a replay (a
            game already played, from its copied move log) in the footer
            strip, left, where the players' read-out goes during a game.
            Absolutely placed: in the panel's flow it moved Begin Game up to
@@ -15333,7 +15336,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               className="ec-btn"
               data-testid="replay-link"
               data-dock-role="link"
-              title="Replay a game from a copied move log"
+              title="Watch a replay from a copied move log"
               disabled={firstLook}
               onClick={openReplaySheet}
               style={{
@@ -15347,7 +15350,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               }}
             >
               {/* (Its short form where a language's runs long: es.js has
-                 "Replay a game [link]".) */}
+                 "Watch a replay [link]".) */}
               {trIn(dockWords.replay, "link")}
             </button>
             {/* ...and beside it, everything this browser keeps, carried
@@ -16005,7 +16008,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             onClick={openReplaySheet}
             style={{ ...dockLinkStyle(), display: "block", margin: "-6px auto 2px" }}
           >
-            Replay a game from a copied log
+            Watch a replay from a copied log
           </button>
           {/* (Everything this browser keeps, carried: a file, or the cloud.) */}
           <button
@@ -16112,7 +16115,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
         </div>
       </div>
 
-      {/* Replay a game: paste a copied move log, see what it holds, play
+      {/* Watch a replay: paste a copied move log, see what it holds, play
           it back (see startReplay). Always mounted, like the Move Log
           popup, so it fades both ways; a tap outside closes it. */}
       <div
@@ -16139,7 +16142,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
           onClick={(e) => e.stopPropagation()}
           data-testid="replay-sheet"
           role="dialog"
-          aria-label="Replay a game"
+          aria-label="Watch a replay"
           style={{
             position: "relative",
             width: "clamp(280px, 90%, 460px)",
@@ -16157,7 +16160,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
           }}
         >
           <h2 style={{ margin: 0, textAlign: "center", fontFamily: titleFontFamily, fontWeight: 600, fontSize: 19, letterSpacing: "0.04em", color: COLORS.charcoal }}>
-            REPLAY A GAME
+            WATCH A REPLAY
           </h2>
           {/* The last game finished here, a tap away (see lastGameNow). */}
           {lastCard && (
@@ -16216,7 +16219,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
               Paste a move log copied with Copy Move Log. It plays back on the board, both sides, from the first move.
             </p>
           )}
-          <label htmlFor="ec-replay-text" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Move log to replay</label>
+          <label htmlFor="ec-replay-text" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Move log to watch</label>
           <textarea
             id="ec-replay-text"
             data-testid="replay-text"
@@ -16257,7 +16260,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                 )}
                 {replayReading.problem && (
                   <span style={{ display: "block", color: COLORS.slate }}>
-                    {replayReading.problem}{" "}{t(replayReading.total === 1 ? "The {n} turn before it can be replayed." : "The {n} turns before it can be replayed.", { n: replayReading.total })}
+                    {replayReading.problem}{" "}{t(replayReading.total === 1 ? "The {n} turn before it can be watched." : "The {n} turns before it can be watched.", { n: replayReading.total })}
                   </span>
                 )}
               </>
@@ -16265,7 +16268,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
           </div>
           {log.length > 0 && status === "playing" && !replay && (
             <p style={{ margin: 0, fontFamily: "'IBM Plex Sans', sans-serif", fontStyle: "italic", fontSize: 12, color: COLORS.slate }}>
-              Replaying ends the game on the board.
+              Watching a replay ends the game on the board.
             </p>
           )}
           <div style={{ display: "flex", gap: 8 }}>
@@ -16302,7 +16305,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                 opacity: !replayReading || replayReading.error ? 0.4 : 1,
               }}
             >
-              {replayReading && !replayReading.error && replayReading.problem ? t("Replay {n} turns", { n: replayReading.total }) : "Replay"}
+              {replayReading && !replayReading.error && replayReading.problem ? t("Watch {n} turns", { n: replayReading.total }) : "Watch"}
             </button>
           </div>
         </div>

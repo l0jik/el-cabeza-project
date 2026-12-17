@@ -60,7 +60,7 @@ async function toMenu(page) {
 const panelText = (page) => page.evaluate(() => { const p = document.querySelector('[data-testid="dock-panel"]'); return p ? p.innerText : ""; });
 // English that mustn't be left in the setup in another language ("Manual"
 // is Spanish too).
-const ENGLISH = [/\bBegin Game\b/i, /\bOpponent\b/i, /\bHuman\b/i, /\bOnline\b/i, /\bStandard\b/i, /\bto move\b/i, /\bReplay a game\b/i, /\bSave & carry\b/i];
+const ENGLISH = [/\bBegin Game\b/i, /\bOpponent\b/i, /\bHuman\b/i, /\bOnline\b/i, /\bStandard\b/i, /\bto move\b/i, /\bWatch a replay\b/i, /\bSave & carry\b/i];
 const englishIn = (text) => ENGLISH.filter((re) => re.test(text)).map((re) => re.source);
 
 /* ---------------- the title ---------------- */

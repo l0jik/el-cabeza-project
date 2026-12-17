@@ -104,7 +104,7 @@ const KIND_OF = {
 };
 const NAMES = {
   you: "You", first: "First move", opponent: "Opponent", level: "Level", check: "Check alert", start: "Starting position", half: "My half", cart: "Cart",
-  sound: "Sound", language: "Language", replay: "Replay", saves: "Saves", points: "Actions left",
+  sound: "Sound", language: "Language", replay: "Watch a replay", saves: "Saves", points: "Actions left",
   guide: "Piece guide", whynot: "Why not", bar: "Control bar", view: "View", focus: "Focus", hide: "Hide controls", endturn: "End turn", undomove: "Undo move",
   undoturn: "Undo turn", endgame: "End game", movelog: "Move log", plainrules: "Plain rules", leave: "Leave game",
 };
@@ -119,7 +119,7 @@ const TIPS = {
   cart: "Put a copy in your cart, then check out at the register.",
   sound: "The volume, and each kind of sound.",
   language: "The language the game speaks.",
-  replay: "Replay a game from a copied move log.",
+  replay: "Watch a replay from a copied move log.",
   saves: "Save your progress and settings to a file or the cloud, or bring them back.",
   points: "Dots that count the actions left in your turn.",
   guide: "A card that says what the chosen piece does.",

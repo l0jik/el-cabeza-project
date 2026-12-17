@@ -1,4 +1,4 @@
-/* Replay a game's LAST GAME card (user, of the sheet: "When a game ends
+/* Watch a replay's LAST GAME card (user, of the sheet: "When a game ends
    and you pull this screen up, there should be a button there to say
    replay, game just played, or most recent game, or game you just lost
    ..."; the picks: a card at the top of the sheet, the last game only,
@@ -20,6 +20,9 @@
    - Two people at one screen: "<winner> won", and it takes the place of
      the last one.
    - Spanish: "Última partida", "Ver la repetición de la última partida".
+   - The sheet's words say watch (user, "Switch to watch"): its title
+     WATCH A REPLAY, its paste button Watch, the dock's link Watch a
+     replay (Spanish: VER UNA REPETICIÓN, Ver, Ver repetición).
 
    node tests/e2e-replay-last.mjs */
 import { chromium } from "playwright";
@@ -95,6 +98,10 @@ const card = (page) => page.evaluate(() => {
     button: c ? (c.querySelector('[data-testid="replay-last-start"]') || {}).textContent || "" : "",
     or: (document.querySelector('[data-testid="replay-or-paste"]') || {}).textContent || "",
     sentence: sheet ? /Paste a move log copied with Copy Move Log/.test(sheet.textContent) : false,
+    // (Its words say watch, not replay: user, "Switch to watch".)
+    title: sheet ? ((sheet.querySelector("h2") || {}).textContent || "").trim() : "",
+    paste: ((document.querySelector('[data-testid="replay-start"]') || {}).textContent || "").trim(),
+    link: ((document.querySelector('[data-testid="replay-link"]') || {}).textContent || "").trim(),
     // (The card above the paste box.)
     above: !!c && !!document.querySelector('[data-testid="replay-text"]') && c.getBoundingClientRect().bottom <= document.querySelector('[data-testid="replay-text"]').getBoundingClientRect().top,
   };
@@ -113,6 +120,7 @@ console.log("the standard world, against the computer");
   check("before any game: the sheet opens", await sheetFromDock(page));
   let c = await card(page);
   check("...with no LAST GAME card, its sentence as before", !c.shown && c.sentence && !c.or, JSON.stringify(c));
+  check(`...its words say watch: "${c.title}", its button "${c.paste}", the dock's link "${c.link}"`, c.title === "WATCH A REPLAY" && c.paste === "Watch" && c.link === "Watch a replay", JSON.stringify(c));
   await closeSheet(page);
 
   check("a game against the computer begun", await begin(page, "ai-light"));
@@ -122,7 +130,7 @@ console.log("the standard world, against the computer");
   check(`kept as the last game: you won, reached the far row, 1 turn, a replay code (${k1 && JSON.stringify({ ...k1, code: k1.code && k1.code.slice(0, 12) + "…" })})`,
     !!k1 && k1.you === "win" && k1.why === "goal" && k1.turns === 1 && k1.winner === "dark" && /^ECR1\./.test(k1.code) && Math.abs(Date.now() - k1.at) < 60000);
 
-  // After the game: the placard's Move Log, then its Replay a game link.
+  // After the game: the placard's Move Log, then its Watch a replay link.
   await page.locator('[data-testid="victory-placard"] button', { hasText: /^Move Log$/ }).first().click();
   await page.waitForTimeout(600);
   await page.locator('[data-testid="open-replay"]').click();
@@ -216,6 +224,7 @@ console.log("Spanish");
   const c = await card(page);
   check(`the card in Spanish ("${c.label}" / "${c.line}" / "${c.when}" / "${c.button.trim()}" / "${c.or}")`,
     c.shown && c.label === "Última partida" && c.line === "Perdiste · Cabeza aplastada · 34 turnos" && /hace 3 minutos/.test(c.when) && c.button.trim() === "Ver la repetición de la última partida" && /o pegá un registro de jugadas/.test(c.or), JSON.stringify(c));
+  check(`...its words in Spanish too: "${c.title}", its button "${c.paste}", the dock's link "${c.link}"`, c.title === "VER UNA REPETICIÓN" && c.paste === "Ver" && c.link === "Ver repetición", JSON.stringify(c));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }

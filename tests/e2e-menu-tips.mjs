@@ -11,7 +11,7 @@
    arrows reach says it at once, and is described by it); a click (the
    tooltip gone, the card out). In play, the corner fan's wedges, each
    with its tooltip. After a game in the Monolith (the user's picture: More,
-   View, Opponent, Carvings, Replay a game): each, Opponent saying the
+   View, Opponent, Carvings, Replay a game, now Watch a replay): each, Opponent saying the
    computer plays Basalt, Carvings that it's every move of the game. On a
    phone in the store: a finger held on a wedge brings its tooltip up
    above the wedge, and letting go is no tap (no card, the menu still

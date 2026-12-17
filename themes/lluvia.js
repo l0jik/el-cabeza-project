@@ -310,7 +310,7 @@ export const dockWords = {
   endGame: "Walk away",
   newGame: "Another round",
   moveLog: "Case file",
-  replay: "Replay a case",
+  replay: "Watch a case",
   plainRules: "Strip the rules",
   nextGame: "Next rival",
 };

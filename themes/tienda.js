@@ -318,7 +318,7 @@ export const dockWords = {
   endGame: "Put them down",
   newGame: "Set up the demo again",
   moveLog: "Register tape",
-  replay: "Replay a game",
+  replay: "Watch a replay",
   plainRules: "Plain rules",
   nextGame: "Next customer",
 };

@@ -841,8 +841,8 @@ function MenuSheet({ ctl, t, open, onClose, landscape, safe }) {
             <Row label="How to play" testid="shell-menu-rules" onClick={run(() => ctl.onOpenRules("quick"))} chevron t={t} />
             {!(ctl.rulesTabsHidden || []).includes("game") && <Row label="Rules in this game" testid="shell-menu-game-rules" onClick={run(() => ctl.onOpenRules("game"))} chevron t={t} />}
             <Row label="Move log" testid="shell-menu-movelog" disabled={!ctl.logCount} detail={ctl.logCount ? inWords(ctl.logCount === 1 ? "{n} move" : "{n} moves", { n: ctl.logCount }) : "No moves yet"} onClick={run(ctl.onOpenMoveLog)} chevron t={t} />
-            {/* A copied log back in, played back on the board (the chassis's Replay a game). */}
-            {ctl.onOpenReplay && <Row label="Replay a game" testid="shell-menu-replay" detail="From a copied move log" onClick={run(ctl.onOpenReplay)} chevron t={t} />}
+            {/* A copied log back in, played back on the board (the chassis's Watch a replay). */}
+            {ctl.onOpenReplay && <Row label="Watch a replay" testid="shell-menu-replay" detail="From a copied move log" onClick={run(ctl.onOpenReplay)} chevron t={t} />}
             {/* Everything this browser keeps, carried (the chassis's Save & carry). */}
             {ctl.onOpenSaves && <Row label="Save & carry" testid="shell-menu-saves" detail="A file, or the cloud" onClick={run(ctl.onOpenSaves)} chevron t={t} />}
             {ctl.phase === "playing" && (

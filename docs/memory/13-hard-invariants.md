@@ -39,12 +39,12 @@
   ("Result: you win, as {side}", the moves below going by sides). Two
   people at one screen, a replay and a pasted log's summary keep the
   winner's name. A new place that says who won takes `youResult` too.
-  Test: e2e-you-win. (Replay a game's LAST GAME card is one: it keeps
+  Test: e2e-you-win. (Watch a replay's LAST GAME card is one: it keeps
   `youResult` with the game, "You won" / "You lost", else "{side} won".)
 - The last game (chassis/last-game.js, `el-cabeza:last-game`; user: "When
   a game ends and you pull this screen up, there should be a button there
   to say replay, game just played, or most recent game ..."; picks: a
-  LAST GAME card at the top of Replay a game, the last game only, kept on
+  LAST GAME card at the top of Watch a replay, the last game only, kept on
   the device, finished games only; its button "Watch a replay of the last
   game", since "Replay" read as playing it again) is kept only as a
   game turns "finished" (won or lost) and never while a replay plays

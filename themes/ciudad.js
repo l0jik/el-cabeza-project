@@ -611,7 +611,7 @@ export const dockWords = {
   endGame: "Call it a day",
   newGame: "Break ground",
   moveLog: "City record",
-  replay: "Replay a record",
+  replay: "Watch a record",
   plainRules: "Zoning code",
   nextGame: "Break new ground",
 };

@@ -54,7 +54,7 @@ table hasn't got shows in English. In English nothing is looked up at all.
   round their own words). Lists: `listOf([...])` (Intl.ListFormat).
 - **A word with two senses in English**: `trIn("Play", "music")` looks up
   "Play [music]" first, then "Play". Used for Play (the music vs a game),
-  Turn (a piece round vs a turn of the game), and "Replay a game [link]"
+  Turn (a piece round vs a turn of the game), and "Watch a replay [link]"
   (Spanish's short form for the dock's foot link, "Ver repetición": the
   long one ran past its room).
 - **Text a page puts in by hand** (the story's cards, the store's and the
@@ -89,7 +89,7 @@ table hasn't got shows in English. In English nothing is looked up at all.
   they were painted in until the scene's built again (a reload, the next
   visit).
 - A copied move log's move lines keep the sides' English names (Walnut,
-  Ash) so "Replay a game" can always read them back; its summary line and
+  Ash) so "Watch a replay" can always read them back; its summary line and
   the replay code's label are in the language. The replay code is found by
   its tag, not the label.
 - Lluvia's corner menu has the street's Vietnamese over the English; in

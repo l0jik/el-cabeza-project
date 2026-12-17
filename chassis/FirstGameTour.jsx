@@ -393,7 +393,7 @@ function cardText(t) {
           ["Game", "End your turn, undo, and end the game (it asks first)."],
           ["Help on the board", say("{list}.", { list: list(hints) })],
           ["Sound and language", t.sound ? "The volume, and the language the game speaks." : "The language the game speaks."],
-          ["Your games", "Replay a game, and save your progress."],
+          ["Your games", "Watch a replay, and save your progress."],
         ];
         if (t.layout) rows.push(["Layout", "The control bar, in place of the piece."]);
         return {

@@ -2439,7 +2439,7 @@ export const dockWords = {
   endGame: "Disconnect",
   newGame: "Reboot",
   moveLog: "Trace log",
-  replay: "Replay a trace",
+  replay: "Watch a trace",
   plainRules: "Purge rules",
   nextGame: "Next link",
 };

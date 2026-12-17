@@ -1,7 +1,8 @@
-/* Replay a game (user: "a way to take a copied move log and have it
-   replay a game"). A game is played on the board under Split Movement,
-   3 Actions and Slide (turns handed between pieces, slides and rolls),
-   ended, and its log copied; the log is pasted into Replay a game, which
+/* Watch a replay (user: "a way to take a copied move log and have it
+   replay a game"; Replay a game until the user's "Switch to watch"). A
+   game is played on the board under Split Movement, 3 Actions and Slide
+   (turns handed between pieces, slides and rolls), ended, and its log
+   copied; the log is pasted into Watch a replay, which
    reads it, plays it back through the board, both sides, and ends on the
    same board with the same moves logged. Pause holds it, a turn back
    takes one back, Play on hands the board back. A log copied before
@@ -87,7 +88,7 @@ await page.waitForTimeout(1500);
 
 console.log("a game played, ended and copied");
 await openDockPanel(page);
-check("the setup offers Replay a game", await page.locator('[data-testid="replay-link"]').isVisible());
+check("the setup offers Watch a replay", await page.locator('[data-testid="replay-link"]').isVisible() && (await page.locator('[data-testid="replay-link"]').textContent()).trim() === "Watch a replay");
 // (Out of the panel's flow: Begin Game where it always was.)
 await page.locator("button", { hasText: /Begin Game|Try a Demo Game/ }).first().click();
 await page.waitForTimeout(1500);
@@ -119,11 +120,20 @@ await page.waitForTimeout(400);
 const copied = await page.evaluate(() => window.__EC_TEST_COPIED__ || "");
 check("the copied log ends with a replay code", /\nReplay code[^\n]*: ECR1\.[A-Za-z0-9_-]+$/.test(copied), copied.slice(-120));
 check("...after its readable lines", /^1\. Walnut: /m.test(copied));
+check("...its label saying where it goes: Watch a replay", /\nReplay code \(paste the whole log into Watch a replay\): ECR1\./.test(copied), copied.slice(-160, -60));
 
-console.log("pasted into Replay a game");
+console.log("pasted into Watch a replay");
 await page.locator('[data-testid="open-replay"]').click();
 await page.waitForTimeout(500);
 check("the Move Log's link opens the Replay sheet", await page.locator('[data-testid="replay-sheet"]').isVisible());
+{
+  const say = await page.evaluate(() => ({
+    title: document.querySelector('[data-testid="replay-sheet"] h2').textContent.trim(),
+    button: document.querySelector('[data-testid="replay-start"]').textContent.trim(),
+    link: document.querySelector('[data-testid="open-replay"]').textContent.trim(),
+  }));
+  check(`...its words say watch ("${say.title}", "${say.button}", the Move Log's "${say.link}")`, say.title === "WATCH A REPLAY" && say.button === "Watch" && say.link === "Watch a replay from a copied log", JSON.stringify(say));
+}
 await page.locator('[data-testid="replay-text"]').fill(copied);
 await page.waitForTimeout(300);
 const reading = await page.locator('[data-testid="replay-reading"]').innerText();

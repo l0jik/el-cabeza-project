@@ -352,7 +352,7 @@ export const dockWords = {
   endGame: "Roll up the plans",
   newGame: "A fresh sheet",
   moveLog: "Revision log",
-  replay: "Replay a sheet",
+  replay: "Watch a sheet",
   plainRules: "General notes",
   nextGame: "Next sheet",
 };

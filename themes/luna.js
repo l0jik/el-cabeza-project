@@ -211,7 +211,7 @@ export const dockWords = {
   endGame: "End mission",
   newGame: "New mission",
   moveLog: "Mission log",
-  replay: "Replay a mission",
+  replay: "Watch a mission",
   plainRules: "Flight rules",
   nextGame: "Next mission",
 };

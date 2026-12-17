@@ -336,7 +336,7 @@ export const dockWords = {
   endGame: "Lay down the brush",
   newGame: "A fresh canvas",
   moveLog: "The sketchbook",
-  replay: "Replay a canvas",
+  replay: "Watch a canvas",
   plainRules: "The plain rules",
   nextGame: "Another canvas",
 };

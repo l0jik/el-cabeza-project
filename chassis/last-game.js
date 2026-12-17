@@ -1,4 +1,4 @@
-/* The last game finished on this device, for Replay a game's LAST GAME
+/* The last game finished on this device, for Watch a replay's LAST GAME
    card (user, of the sheet: "When a game ends and you pull this screen
    up, there should be a button there to say replay, game just played, or
    most recent game, or game you just lost, or some, I don't know,

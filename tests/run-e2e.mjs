@@ -128,7 +128,7 @@ const E2E = [
   ["e2e-way-in.mjs"],
   // A board made another size once a world's up (a replay of a bigger game) painted again at it: Cromo's engraved grid and Lluvia's road paint on the board's own grid lines, not stretched from 10 x 10 into a second grid off them; Futuris's too.
   ["e2e-board-repaint.mjs"],
-  // Replay a game's LAST GAME card: a game won or lost kept on the device (not one ended by hand or left), a tap replays it to the same board, kept through a New Game and a reload; "<winner> won" for two people; Spanish.
+  // Watch a replay's LAST GAME card: a game won or lost kept on the device (not one ended by hand or left), a tap replays it to the same board, kept through a New Game and a reload; "<winner> won" for two people; Spanish.
   ["e2e-replay-last.mjs"],
 ];
 
