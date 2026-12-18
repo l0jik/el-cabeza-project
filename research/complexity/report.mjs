@@ -159,6 +159,7 @@ p{max-width:68ch;margin:.5em 0 .9em}
 .chart .lab.n{font-weight:600}
 .chart .grid{stroke:var(--line);stroke-dasharray:2 4}
 .panel{background:var(--panel);border-radius:14px;padding:clamp(14px,2.4vw,24px)}
+.cols>figure.panel{align-self:start}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:7px;max-width:260px;z-index:5;opacity:0;transition:opacity .12s}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -350,9 +351,13 @@ function drawLengths(svg) {
   const bw = (W - m.l - m.r) / nb, y = (v) => H - m.b - (v / top) * (H - m.t - m.b);
   const stepV = top > 0.5 ? 0.2 : top > 0.3 ? 0.1 : 0.05;
   for (let v = 0; v <= top + 1e-9; v += stepV) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid" }, svg); txt(svg, m.l - 6, y(v) + 4, Math.round(v * 100) + "%", "", "end"); }
+  const labs = edges.slice(0, nb).map((e, i) => (edges[i + 1] > 5000 ? e + "+" : e + "–" + (edges[i + 1] - 1)));
+  const probe = txt(svg, 0, -20, labs.reduce((a, b) => (b.length > a.length ? b : a)), "", "start");
+  const every = Math.max(1, Math.ceil((probe.getComputedTextLength() + 12) / bw));
+  probe.remove();
   for (let i = 0; i < nb; i++) {
-    const lab = edges[i + 1] > 5000 ? edges[i] + "+" : edges[i] + "–" + (edges[i + 1] - 1);
-    if (i % 2 === 0 || W > 640) txt(svg, m.l + (i + 0.5) * bw, H - m.b + 16, lab, "", "middle");
+    const lab = labs[i];
+    if (i % every === 0) txt(svg, m.l + (i + 0.5) * bw, H - m.b + 16, lab, "", "middle");
     const w = (bw - 4) / series.length;
     series.forEach((s, j) => {
       const v = shares[j][i]; if (!v) return;
@@ -398,6 +403,7 @@ function drawLadder(svg) {
 const charts = [["map", drawMap], ["phases", drawPhases], ["lengths", drawLengths], ["ladder", drawLadder]];
 const ro = new ResizeObserver((entries) => { for (const e of entries) { const f = charts.find((c) => c[0] === e.target.id); if (f) f[1](e.target); } });
 for (const [id] of charts) ro.observe(document.getElementById(id));
+if (document.fonts) document.fonts.ready.then(() => { for (const [id, f] of charts) f(document.getElementById(id)); });
 }
 </script>
 `;
