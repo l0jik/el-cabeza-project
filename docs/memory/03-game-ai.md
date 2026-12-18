@@ -258,3 +258,23 @@ user's standing Arco Ancho, and walked home at its 36th. The user's
 under). The user never had a turn that ended the game. The check alert
 reads cabezaThreats only (a single block's crush on your own Cabeza):
 it says nothing of the other side's Cabeza walking home.
+
+### Measured strengths (complexity study, 2026-12-18)
+
+The AI ladder in research/complexity (report.html; raw games in
+results/ai-19 and results/ai-std) is the baseline for tuning the
+strengths. 200 games a pairing, sides swapped, four games at once on four
+cores, engine at e7452f2. Elo above a random player (Bradley-Terry):
+
+- Standard game (10 x 10, five pieces, every law off): Easy +1,041 (a
+  floor: Easy won all 200 against Random), Medium +1,201, Hard +1,339,
+  Hard given 10 s +1,446. Steps: +160, +138, +107. Mean search depth (in
+  whole turns): Easy 2.5, Medium 3.9, Hard 4.0, Hard 10 s 4.9; time a
+  turn Easy 0.23-0.34 s, Medium 1.0 s, Hard 2.4 s, Hard 10 s 8.7 s. Hard
+  10 s beat Hard 65% (95%: 58% to 71%). Opener won 50.8%.
+- 19 x 19, full roster, every law on: Easy +850, Medium +983, Hard
+  +1,398. Steps: +133, +415: Medium sits near Easy. Every strength
+  searches depth 1 (scoring a turn's ~15,800 options takes the whole
+  budget), and each overruns its budget: Easy 1.1-1.4 s against 0.45 s,
+  Medium 1.7-1.8 s against 1.2 s, Hard 4.7-5.3 s against 2.8 s. Opener won
+  55.5% (95%: 52.0% to 58.9%).

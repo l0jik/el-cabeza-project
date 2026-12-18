@@ -12,7 +12,9 @@
   on and their settings (shoving's, the black holes' sets and exits), the
   pieces each side has, the board's size, missing squares, Punto, the
   starting position. Evidence to hand: the AI-vs-AI win rates (Punto,
-  docs/memory/03-game-ai.md) and the complexity measures.
+  docs/memory/03-game-ai.md) and the complexity measures
+  (research/complexity/report.html, 2026-12-18: the standard game and the
+  full roster on 10 x 10 and 19 x 19).
 
 - **Open since 2026-10-16: revisit a Trusted Web Activity** (the bundled
   app, recommended over it, built 2026-11-19 for the user's own phone,

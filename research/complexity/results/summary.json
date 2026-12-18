@@ -1,5 +1,5 @@
 {
- "made": "2026-12-16T16:35:17.509Z",
+ "made": "2026-12-18T13:41:25.437Z",
  "setup": {
   "engineCommit": "e7452f2a198665909c06e394972b08e7ed4eb38f",
   "laws": {
@@ -35,54 +35,44 @@
      "col": 1
     }
    ],
+   "standard": false,
+   "rules": "every law on",
    "targets": {
     "random": 2000,
     "positions": 4000,
-    "ai": 1000
-   },
-   "random": null,
-   "positions": null,
-   "ai": null,
-   "gameTreeWithAiLength": null
-  },
-  "19": {
-   "rows": 19,
-   "cols": 19,
-   "startRows": 3,
-   "singularities": [
-    {
-     "row": 11,
-     "col": 10
-    },
-    {
-     "row": 9,
-     "col": 10
-    }
-   ],
-   "targets": {
-    "random": 2000,
-    "positions": 4000,
-    "ai": 800
+    "ai": 0
    },
    "random": {
-    "games": 459,
-    "decided": 459,
-    "problems": [],
+    "games": 2000,
+    "decided": 1998,
+    "problems": [
+     {
+      "i": 357,
+      "ending": "stuck",
+      "turns": 16
+     },
+     {
+      "i": 545,
+      "ending": "stuck",
+      "turns": 6
+     }
+    ],
     "endings": {
-     "crush": 452,
-     "goal": 7
+     "crush": 1784,
+     "goal": 214,
+     "stuck": 2
     },
     "length": {
-     "n": 459,
-     "mean": 601.89,
-     "sd": 356.72,
-     "min": 29,
-     "p10": 237.6,
-     "p25": 345,
-     "median": 520,
-     "p75": 769.5,
-     "p90": 1050.4,
-     "max": 2227
+     "n": 1998,
+     "mean": 267.89,
+     "sd": 246.28,
+     "min": 2,
+     "p10": 36,
+     "p25": 88,
+     "median": 191.5,
+     "p75": 374.75,
+     "p90": 610,
+     "max": 1759
     },
     "lengthHist": {
      "edges": [
@@ -102,144 +92,469 @@
       5001
      ],
      "counts": [
-      1,
-      1,
-      11,
-      18,
-      56,
-      67,
-      60,
-      123,
-      65,
-      45,
-      10,
-      2,
+      274,
+      275,
+      255,
+      226,
+      300,
+      217,
+      138,
+      206,
+      77,
+      25,
+      5,
+      0,
       0
      ]
     },
     "firstPlayer": {
-     "wins": 234,
-     "rate": 0.5098,
-     "lo": 0.4642,
-     "hi": 0.5553,
+     "wins": 1001,
+     "rate": 0.501,
+     "lo": 0.4791,
+     "hi": 0.5229,
      "byEnding": {
       "crush": {
-       "dark": 229,
-       "light": 223
+       "dark": 905,
+       "light": 879
       },
       "goal": {
-       "dark": 5,
-       "light": 2
+       "dark": 96,
+       "light": 118
       }
      }
     },
     "stepOptions": {
-     "mean": 96.41,
+     "mean": 17.33,
      "byStep": {
       "1": {
-       "points": 276268,
-       "mean": 130.47,
-       "sd": 18.85
+       "points": 535259,
+       "mean": 24.04,
+       "sd": 8.58
       },
       "2": {
-       "points": 264492,
-       "mean": 66.42,
-       "sd": 41.77
+       "points": 488310,
+       "mean": 10.93,
+       "sd": 8.63
       },
       "3": {
-       "points": 26248,
-       "mean": 40.07,
-       "sd": 6.57
+       "points": 45193,
+       "mean": 7.14,
+       "sd": 2.77
       }
      },
      "byPhase": {
       "0": {
-       "turns": 459,
-       "meanFirstStep": 48.78
+       "turns": 2000,
+       "meanFirstStep": 14.04
       },
       "1-9": {
-       "turns": 4131,
-       "meanFirstStep": 66.32
+       "turns": 17877,
+       "meanFirstStep": 16.48
       },
       "10-49": {
-       "turns": 18339,
-       "meanFirstStep": 97.01
+       "turns": 73615,
+       "meanFirstStep": 19.04
       },
       "50-99": {
-       "turns": 22852,
-       "meanFirstStep": 119.04
+       "turns": 78725,
+       "meanFirstStep": 21.38
       },
       "100-199": {
-       "turns": 44350,
-       "meanFirstStep": 131.07
+       "turns": 119613,
+       "meanFirstStep": 23.63
       },
       "200-499": {
-       "turns": 101250,
-       "meanFirstStep": 136.38
+       "turns": 171764,
+       "meanFirstStep": 26.44
       },
       "500-999": {
-       "turns": 67455,
-       "meanFirstStep": 137.19
+       "turns": 64622,
+       "meanFirstStep": 29.04
       },
       "1000+": {
-       "turns": 17432,
-       "meanFirstStep": 136.18
+       "turns": 7043,
+       "meanFirstStep": 30.55
       }
      },
      "firstStepHist": {
-      "20": 1,
-      "30": 81,
-      "40": 534,
-      "50": 1224,
-      "60": 1845,
-      "70": 2879,
-      "80": 4265,
-      "90": 6885,
-      "100": 13007,
-      "110": 28175,
-      "120": 53228,
-      "130": 71957,
-      "140": 59230,
-      "150": 26619,
-      "160": 5845,
-      "170": 481,
-      "180": 12
+      "0": 18118,
+      "10": 151364,
+      "20": 228396,
+      "30": 113885,
+      "40": 21862,
+      "50": 1588,
+      "60": 46
      },
      "stepsPerGame": {
-      "n": 459,
-      "mean": 1235.31,
-      "sd": 732.86,
-      "min": 60,
-      "p10": 485.4,
-      "p25": 705.5,
-      "median": 1065,
-      "p75": 1566,
-      "p90": 2157.6,
-      "max": 4579
+      "n": 1998,
+      "mean": 534.9,
+      "sd": 493.86,
+      "min": 4,
+      "p10": 72.4,
+      "p25": 175,
+      "median": 380.5,
+      "p75": 747,
+      "p90": 1228.3,
+      "max": 3507
      }
     },
     "actionsPerTurn": {
-     "one": 11776,
-     "two": 238244,
-     "three": 26248,
+     "one": 46949,
+     "two": 443117,
+     "three": 45193,
+     "none": 2
+    },
+    "openingRedraws": 192,
+    "voidedTurnsRedrawn": 4679,
+    "turnOptions": {
+     "samples": 10692,
+     "lowerBounds": 0,
+     "mean": 216,
+     "geometricMean": 160,
+     "n": 10692,
+     "sd": 167.55,
+     "min": 1,
+     "p10": 53,
+     "p25": 97,
+     "median": 174.5,
+     "p75": 286,
+     "p90": 438,
+     "max": 1749,
+     "log10Hist": {
+      "edges": [
+       0,
+       0.5,
+       1,
+       1.5,
+       2,
+       2.5,
+       3,
+       3.5,
+       4,
+       4.5,
+       5,
+       5.5,
+       6
+      ],
+      "counts": [
+       8,
+       33,
+       393,
+       2328,
+       5718,
+       2183,
+       29,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "byPhase": {
+      "1-9": {
+       "samples": 352,
+       "mean": 97,
+       "median": 83
+      },
+      "10-49": {
+       "samples": 1548,
+       "mean": 129,
+       "median": 102
+      },
+      "50-99": {
+       "samples": 1532,
+       "mean": 169,
+       "median": 138
+      },
+      "100-199": {
+       "samples": 2368,
+       "mean": 206,
+       "median": 170
+      },
+      "200-499": {
+       "samples": 3431,
+       "mean": 256,
+       "median": 213
+      },
+      "500-999": {
+       "samples": 1318,
+       "mean": 304,
+       "median": 260
+      },
+      "1000+": {
+       "samples": 143,
+       "mean": 354,
+       "median": 313
+      }
+     },
+     "winningShare": 0.004901,
+     "opening": {
+      "samples": 2000,
+      "n": 2000,
+      "mean": 23.14,
+      "sd": 12.34,
+      "min": 1,
+      "p10": 10,
+      "p25": 14,
+      "median": 21,
+      "p75": 30,
+      "p90": 39,
+      "max": 84
+     },
+     "msPerCount": {
+      "n": 12692,
+      "mean": 26.58,
+      "sd": 22.99,
+      "min": 1,
+      "p10": 2,
+      "p25": 10,
+      "median": 22,
+      "p75": 37,
+      "p90": 56,
+      "max": 254
+     }
+    },
+    "gameTree": {
+     "d": 267.9,
+     "b": 216,
+     "log10": 625,
+     "log10Geometric": 590,
+     "perStep": {
+      "steps": 534.9,
+      "b": 17.33,
+      "log10": 663
+     }
+    }
+   },
+   "positions": {
+    "samples": 4000,
+    "dead": 0,
+    "log10Arrangements": 79.36,
+    "ci95": [
+     79.22,
+     79.48
+    ],
+    "log10Positions": 79.66,
+    "log10PositionsCi95": [
+     79.52,
+     79.79
+    ],
+    "log10Geometric": 77.24,
+    "spreadOfSamples": {
+     "n": 4000,
+     "mean": 76.93,
+     "sd": 1.8,
+     "min": 67.904,
+     "p10": 74.66,
+     "p25": 75.78,
+     "median": 77.05,
+     "p75": 78.22,
+     "p90": 79.14,
+     "max": 81.898
+    },
+    "log10Bound": 97.81
+   },
+   "ai": null,
+   "gameTreeWithAiLength": null
+  },
+  "19": {
+   "rows": 19,
+   "cols": 19,
+   "startRows": 3,
+   "singularities": [
+    {
+     "row": 11,
+     "col": 10
+    },
+    {
+     "row": 9,
+     "col": 10
+    }
+   ],
+   "standard": false,
+   "rules": "every law on",
+   "targets": {
+    "random": 2000,
+    "positions": 4000,
+    "ai": 800
+   },
+   "random": {
+    "games": 2000,
+    "decided": 2000,
+    "problems": [],
+    "endings": {
+     "crush": 1969,
+     "goal": 31
+    },
+    "length": {
+     "n": 2000,
+     "mean": 603.78,
+     "sd": 354.87,
+     "min": 28,
+     "p10": 221.9,
+     "p25": 349,
+     "median": 530,
+     "p75": 792.25,
+     "p90": 1075.3,
+     "max": 2396
+    },
+    "lengthHist": {
+     "edges": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      400,
+      500,
+      750,
+      1000,
+      1500,
+      2000,
+      3000,
+      5001
+     ],
+     "counts": [
+      2,
+      16,
+      55,
+      90,
+      213,
+      280,
+      256,
+      544,
+      284,
+      213,
+      41,
+      6,
+      0
+     ]
+    },
+    "firstPlayer": {
+     "wins": 1014,
+     "rate": 0.507,
+     "lo": 0.4851,
+     "hi": 0.5289,
+     "byEnding": {
+      "crush": {
+       "dark": 999,
+       "light": 970
+      },
+      "goal": {
+       "dark": 15,
+       "light": 16
+      }
+     }
+    },
+    "stepOptions": {
+     "mean": 96.42,
+     "byStep": {
+      "1": {
+       "points": 1207568,
+       "mean": 130.45,
+       "sd": 18.89
+      },
+      "2": {
+       "points": 1155859,
+       "mean": 66.44,
+       "sd": 41.79
+      },
+      "3": {
+       "points": 114475,
+       "mean": 40.1,
+       "sd": 6.56
+      }
+     },
+     "byPhase": {
+      "0": {
+       "turns": 2000,
+       "meanFirstStep": 48.52
+      },
+      "1-9": {
+       "turns": 18000,
+       "meanFirstStep": 65.9
+      },
+      "10-49": {
+       "turns": 79957,
+       "meanFirstStep": 96.65
+      },
+      "50-99": {
+       "turns": 99595,
+       "meanFirstStep": 118.69
+      },
+      "100-199": {
+       "turns": 191681,
+       "meanFirstStep": 130.83
+      },
+      "200-499": {
+       "turns": 443540,
+       "meanFirstStep": 136.54
+      },
+      "500-999": {
+       "turns": 297401,
+       "meanFirstStep": 137.04
+      },
+      "1000+": {
+       "turns": 75394,
+       "meanFirstStep": 136.66
+      }
+     },
+     "firstStepHist": {
+      "20": 12,
+      "30": 328,
+      "40": 2462,
+      "50": 5360,
+      "60": 8434,
+      "70": 12943,
+      "80": 19055,
+      "90": 29965,
+      "100": 56356,
+      "110": 120341,
+      "120": 231532,
+      "130": 318367,
+      "140": 260632,
+      "150": 115154,
+      "160": 24408,
+      "170": 2150,
+      "180": 69
+     },
+     "stepsPerGame": {
+      "n": 2000,
+      "mean": 1238.95,
+      "sd": 729.02,
+      "min": 60,
+      "p10": 453,
+      "p25": 717.25,
+      "median": 1086,
+      "p75": 1623.25,
+      "p90": 2214,
+      "max": 4941
+     }
+    },
+    "actionsPerTurn": {
+     "one": 51709,
+     "two": 1041384,
+     "three": 114475,
      "none": 0
     },
     "openingRedraws": 0,
-    "voidedTurnsRedrawn": 317,
+    "voidedTurnsRedrawn": 1335,
     "turnOptions": {
-     "samples": 2830,
+     "samples": 12152,
      "lowerBounds": 0,
-     "mean": 15724,
-     "geometricMean": 14426,
-     "n": 2830,
-     "sd": 5812.38,
-     "min": 1136,
-     "p10": 8277,
-     "p25": 11927.25,
-     "median": 15635.5,
-     "p75": 19572.75,
-     "p90": 23131.7,
-     "max": 39462,
+     "mean": 15843,
+     "geometricMean": 14513,
+     "n": 12152,
+     "sd": 5903.02,
+     "min": 730,
+     "p10": 8473.1,
+     "p25": 11953.75,
+     "median": 15681.5,
+     "p75": 19608.25,
+     "p90": 23389,
+     "max": 41339,
      "log10Hist": {
       "edges": [
        0,
@@ -262,94 +577,1094 @@
        0,
        0,
        0,
-       0,
-       35,
-       428,
-       2350,
-       17,
+       1,
+       183,
+       1704,
+       10178,
+       86,
        0,
        0
       ]
      },
      "byPhase": {
       "1-9": {
-       "samples": 40,
-       "mean": 2779,
-       "median": 2892
+       "samples": 182,
+       "mean": 2955,
+       "median": 2721
       },
       "10-49": {
-       "samples": 193,
-       "mean": 7222,
-       "median": 6811
+       "samples": 838,
+       "mean": 7214,
+       "median": 6804
       },
       "50-99": {
-       "samples": 248,
-       "mean": 12272,
-       "median": 11643
+       "samples": 1024,
+       "mean": 12317,
+       "median": 11692
       },
       "100-199": {
-       "samples": 458,
-       "mean": 16015,
-       "median": 15894
+       "samples": 1905,
+       "mean": 16069,
+       "median": 15553
       },
       "200-499": {
-       "samples": 1044,
-       "mean": 17344,
-       "median": 16950
+       "samples": 4441,
+       "mean": 17377,
+       "median": 16882
       },
       "500-999": {
-       "samples": 678,
-       "mean": 17100,
-       "median": 16615
+       "samples": 2978,
+       "mean": 17458,
+       "median": 16929
       },
       "1000+": {
-       "samples": 169,
-       "mean": 17242,
-       "median": 16469
+       "samples": 784,
+       "mean": 17291,
+       "median": 16825
       }
      },
-     "winningShare": 0.003252,
+     "winningShare": 0.003715,
      "opening": {
-      "samples": 459,
-      "n": 459,
-      "mean": 187.12,
-      "sd": 50.54,
-      "min": 72,
+      "samples": 2000,
+      "n": 2000,
+      "mean": 183.54,
+      "sd": 48.95,
+      "min": 54,
       "p10": 124,
-      "p25": 151.5,
-      "median": 182,
-      "p75": 219.5,
-      "p90": 251.2,
+      "p25": 148,
+      "median": 179,
+      "p75": 214,
+      "p90": 248,
       "max": 377
      },
      "msPerCount": {
-      "n": 3289,
-      "mean": 712.55,
-      "sd": 407.06,
+      "n": 14152,
+      "mean": 708.13,
+      "sd": 406.27,
       "min": 2,
-      "p10": 8,
-      "p25": 484,
-      "median": 746,
-      "p75": 975,
-      "p90": 1200,
+      "p10": 7,
+      "p25": 482,
+      "median": 742,
+      "p75": 967,
+      "p90": 1195.9,
       "max": 2275
      }
     },
     "gameTree": {
-     "d": 601.9,
-     "b": 15724,
-     "log10": 2526,
-     "log10Geometric": 2503,
+     "d": 603.8,
+     "b": 15843,
+     "log10": 2536,
+     "log10Geometric": 2513,
      "perStep": {
-      "steps": 1235.3,
-      "b": 96.41,
-      "log10": 2451
+      "steps": 1239,
+      "b": 96.42,
+      "log10": 2458
      }
     }
    },
-   "positions": null,
-   "ai": null,
-   "gameTreeWithAiLength": null
+   "positions": {
+    "samples": 4000,
+    "dead": 0,
+    "log10Arrangements": 114.66,
+    "ci95": [
+     114.65,
+     114.67
+    ],
+    "log10Positions": 114.96,
+    "log10PositionsCi95": [
+     114.95,
+     114.97
+    ],
+    "log10Geometric": 114.84,
+    "spreadOfSamples": {
+     "n": 4000,
+     "mean": 114.54,
+     "sd": 0.34,
+     "min": 113.265,
+     "p10": 114.08,
+     "p25": 114.32,
+     "median": 114.55,
+     "p75": 114.78,
+     "p90": 114.98,
+     "max": 115.596
+    },
+    "log10Bound": 119.36
+   },
+   "ai": {
+    "games": 800,
+    "decided": 800,
+    "pairings": {
+     "random-easy": {
+      "A": "random",
+      "B": "easy",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 1,
+      "bWins": 199,
+      "aWinRate": {
+       "rate": 0.005,
+       "lo": 0.0009,
+       "hi": 0.0278
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -920,
+       "lo": -1218,
+       "hi": -617
+      },
+      "aAsFirst": {
+       "rate": 0.01,
+       "lo": 0.0018,
+       "hi": 0.0545
+      },
+      "aAsSecond": {
+       "rate": 0,
+       "lo": 0,
+       "hi": 0.037
+      },
+      "firstPlayerWins": {
+       "rate": 0.505,
+       "lo": 0.4363,
+       "hi": 0.5735
+      },
+      "endings": {
+       "crush": 189,
+       "goal": 11
+      },
+      "length": {
+       "n": 200,
+       "mean": 238.91,
+       "sd": 377.7,
+       "min": 4,
+       "p10": 15.9,
+       "p25": 38,
+       "median": 81.5,
+       "p75": 260,
+       "p90": 653.4,
+       "max": 2349
+      },
+      "msPerTurn": {
+       "random": null,
+       "easy": 1391
+      },
+      "depth": {
+       "random": null,
+       "easy": 1
+      }
+     },
+     "easy-medium": {
+      "A": "easy",
+      "B": "medium",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 65,
+      "bWins": 135,
+      "aWinRate": {
+       "rate": 0.325,
+       "lo": 0.2639,
+       "hi": 0.3927
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -127,
+       "lo": -178,
+       "hi": -76
+      },
+      "aAsFirst": {
+       "rate": 0.49,
+       "lo": 0.3942,
+       "hi": 0.5865
+      },
+      "aAsSecond": {
+       "rate": 0.16,
+       "lo": 0.101,
+       "hi": 0.2442
+      },
+      "firstPlayerWins": {
+       "rate": 0.665,
+       "lo": 0.597,
+       "hi": 0.7268
+      },
+      "endings": {
+       "crush": 198,
+       "goal": 2
+      },
+      "length": {
+       "n": 200,
+       "mean": 174.13,
+       "sd": 143.24,
+       "min": 7,
+       "p10": 28.9,
+       "p25": 65.75,
+       "median": 148,
+       "p75": 252.25,
+       "p90": 347.7,
+       "max": 1155
+      },
+      "msPerTurn": {
+       "easy": 1102,
+       "medium": 1714
+      },
+      "depth": {
+       "easy": 1,
+       "medium": 1
+      }
+     },
+     "medium-hard": {
+      "A": "medium",
+      "B": "hard",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 18,
+      "bWins": 182,
+      "aWinRate": {
+       "rate": 0.09,
+       "lo": 0.0577,
+       "hi": 0.1378
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -402,
+       "lo": -485,
+       "hi": -319
+      },
+      "aAsFirst": {
+       "rate": 0.13,
+       "lo": 0.0776,
+       "hi": 0.2098
+      },
+      "aAsSecond": {
+       "rate": 0.05,
+       "lo": 0.0215,
+       "hi": 0.1118
+      },
+      "firstPlayerWins": {
+       "rate": 0.54,
+       "lo": 0.4708,
+       "hi": 0.6077
+      },
+      "endings": {
+       "crush": 176,
+       "goal": 24
+      },
+      "length": {
+       "n": 200,
+       "mean": 242.09,
+       "sd": 231.71,
+       "min": 7,
+       "p10": 40.8,
+       "p25": 76.5,
+       "median": 167,
+       "p75": 328,
+       "p90": 570.5,
+       "max": 1606
+      },
+      "msPerTurn": {
+       "medium": 1816,
+       "hard": 5302
+      },
+      "depth": {
+       "medium": 1,
+       "hard": 1
+      }
+     },
+     "easy-hard": {
+      "A": "easy",
+      "B": "hard",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 6,
+      "bWins": 194,
+      "aWinRate": {
+       "rate": 0.03,
+       "lo": 0.0138,
+       "hi": 0.0639
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -604,
+       "lo": -742,
+       "hi": -466
+      },
+      "aAsFirst": {
+       "rate": 0.04,
+       "lo": 0.0157,
+       "hi": 0.0984
+      },
+      "aAsSecond": {
+       "rate": 0.02,
+       "lo": 0.0055,
+       "hi": 0.07
+      },
+      "firstPlayerWins": {
+       "rate": 0.51,
+       "lo": 0.4412,
+       "hi": 0.5784
+      },
+      "endings": {
+       "crush": 173,
+       "goal": 27
+      },
+      "length": {
+       "n": 200,
+       "mean": 153.36,
+       "sd": 149.3,
+       "min": 5,
+       "p10": 19,
+       "p25": 47,
+       "median": 99,
+       "p75": 219,
+       "p90": 380.4,
+       "max": 898
+      },
+      "msPerTurn": {
+       "easy": 1106,
+       "hard": 4662
+      },
+      "depth": {
+       "easy": 1,
+       "hard": 1
+      }
+     }
+    },
+    "ratings": {
+     "random": {
+      "label": "Random",
+      "elo": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     },
+     "easy": {
+      "label": "Easy",
+      "elo": 850,
+      "ci95": [
+       701,
+       1041
+      ]
+     },
+     "medium": {
+      "label": "Medium",
+      "elo": 983,
+      "ci95": [
+       803,
+       1209
+      ]
+     },
+     "hard": {
+      "label": "Hard",
+      "elo": 1398,
+      "ci95": [
+       1211,
+       1661
+      ]
+     }
+    },
+    "span": 1398,
+    "classSteps200": 7,
+    "firstPlayer": {
+     "rate": 0.555,
+     "lo": 0.5204,
+     "hi": 0.5891
+    },
+    "endings": {
+     "crush": 736,
+     "goal": 64
+    },
+    "lengthAmongAi": {
+     "n": 600,
+     "mean": 189.86,
+     "sd": 183.02,
+     "min": 5,
+     "p10": 25.9,
+     "p25": 58.5,
+     "median": 139.5,
+     "p75": 267,
+     "p90": 409.2,
+     "max": 1606
+    }
+   },
+   "gameTreeWithAiLength": {
+    "d": 189.86,
+    "log10": 797,
+    "log10Geometric": 790
+   }
+  },
+  "std": {
+   "rows": 10,
+   "cols": 10,
+   "startRows": 2,
+   "singularities": [],
+   "standard": true,
+   "rules": "every law off",
+   "targets": {
+    "random": 2000,
+    "positions": 4000,
+    "ai": 1000
+   },
+   "random": {
+    "games": 2000,
+    "decided": 2000,
+    "problems": [],
+    "endings": {
+     "goal": 381,
+     "crush": 1619
+    },
+    "length": {
+     "n": 2000,
+     "mean": 64.96,
+     "sd": 38.73,
+     "min": 4,
+     "p10": 24,
+     "p25": 37,
+     "median": 57,
+     "p75": 85,
+     "p90": 118,
+     "max": 279
+    },
+    "lengthHist": {
+     "edges": [
+      0,
+      50,
+      100,
+      150,
+      200,
+      300,
+      400,
+      500,
+      750,
+      1000,
+      1500,
+      2000,
+      3000,
+      5001
+     ],
+     "counts": [
+      839,
+      834,
+      257,
+      57,
+      13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "firstPlayer": {
+     "wins": 1024,
+     "rate": 0.512,
+     "lo": 0.4901,
+     "hi": 0.5339,
+     "byEnding": {
+      "crush": {
+       "dark": 824,
+       "light": 795
+      },
+      "goal": {
+       "dark": 200,
+       "light": 181
+      }
+     }
+    },
+    "stepOptions": {
+     "mean": 10.22,
+     "byStep": {
+      "1": {
+       "points": 129916,
+       "mean": 14.87,
+       "sd": 3.51
+      },
+      "2": {
+       "points": 104931,
+       "mean": 4.47,
+       "sd": 1.88
+      },
+      "3": {
+       "points": 0,
+       "mean": null,
+       "sd": null
+      }
+     },
+     "byPhase": {
+      "0": {
+       "turns": 2000,
+       "meanFirstStep": 5
+      },
+      "1-9": {
+       "turns": 17975,
+       "meanFirstStep": 10.35
+      },
+      "10-49": {
+       "turns": 65376,
+       "meanFirstStep": 15.57
+      },
+      "50-99": {
+       "turns": 33784,
+       "meanFirstStep": 16.09
+      },
+      "100-199": {
+       "turns": 10346,
+       "meanFirstStep": 16.11
+      },
+      "200-499": {
+       "turns": 435,
+       "meanFirstStep": 16.49
+      }
+     },
+     "firstStepHist": {
+      "0": 10914,
+      "10": 111719,
+      "20": 7283
+     },
+     "stepsPerGame": {
+      "n": 2000,
+      "mean": 117.42,
+      "sd": 70.97,
+      "min": 6,
+      "p10": 41.9,
+      "p25": 66,
+      "median": 103,
+      "p75": 153,
+      "p90": 215,
+      "max": 507
+     }
+    },
+    "actionsPerTurn": {
+     "one": 24985,
+     "two": 104931,
+     "three": 0,
+     "none": 0
+    },
+    "openingRedraws": 0,
+    "voidedTurnsRedrawn": 43702,
+    "turnOptions": {
+     "samples": 2615,
+     "lowerBounds": 0,
+     "mean": 36,
+     "geometricMean": 35,
+     "n": 2615,
+     "sd": 8.14,
+     "min": 11,
+     "p10": 25,
+     "p25": 32,
+     "median": 37,
+     "p75": 42,
+     "p90": 46,
+     "max": 56,
+     "log10Hist": {
+      "edges": [
+       0,
+       0.5,
+       1,
+       1.5,
+       2,
+       2.5,
+       3,
+       3.5,
+       4,
+       4.5,
+       5,
+       5.5,
+       6
+      ],
+      "counts": [
+       0,
+       0,
+       627,
+       1988,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "byPhase": {
+      "1-9": {
+       "samples": 366,
+       "mean": 25,
+       "median": 25
+      },
+      "10-49": {
+       "samples": 1309,
+       "mean": 37,
+       "median": 38
+      },
+      "50-99": {
+       "samples": 722,
+       "mean": 39,
+       "median": 40
+      },
+      "100-199": {
+       "samples": 213,
+       "mean": 40,
+       "median": 40
+      },
+      "200-499": {
+       "samples": 5,
+       "mean": 33,
+       "median": 30
+      }
+     },
+     "winningShare": 0.00929,
+     "opening": {
+      "samples": 2000,
+      "n": 2000,
+      "mean": 13,
+      "sd": 0,
+      "min": 13,
+      "p10": 13,
+      "p25": 13,
+      "median": 13,
+      "p75": 13,
+      "p90": 13,
+      "max": 13
+     },
+     "msPerCount": {
+      "n": 4615,
+      "mean": 0.03,
+      "sd": 0.41,
+      "min": 0,
+      "p10": 0,
+      "p25": 0,
+      "median": 0,
+      "p75": 0,
+      "p90": 0,
+      "max": 15
+     }
+    },
+    "gameTree": {
+     "d": 65,
+     "b": 36,
+     "log10": 101,
+     "log10Geometric": 101,
+     "perStep": {
+      "steps": 117.4,
+      "b": 10.22,
+      "log10": 119
+     }
+    }
+   },
+   "positions": {
+    "samples": 4000,
+    "dead": 0,
+    "log10Arrangements": 19.52,
+    "ci95": [
+     19.52,
+     19.53
+    ],
+    "log10Positions": 19.83,
+    "log10PositionsCi95": [
+     19.82,
+     19.83
+    ],
+    "log10Geometric": 19.82,
+    "spreadOfSamples": {
+     "n": 4000,
+     "mean": 19.52,
+     "sd": 0.06,
+     "min": 19.333,
+     "p10": 19.44,
+     "p25": 19.48,
+     "median": 19.53,
+     "p75": 19.56,
+     "p90": 19.59,
+     "max": 19.666
+    },
+    "log10Bound": 20.54,
+    "everyPlacement": {
+     "log10Positions": 21.02,
+     "log10PositionsCi95": [
+      21.02,
+      21.03
+     ],
+     "log10Bound": 21.75
+    }
+   },
+   "ai": {
+    "games": 1000,
+    "decided": 1000,
+    "pairings": {
+     "random-easy": {
+      "A": "random",
+      "B": "easy",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 0,
+      "bWins": 200,
+      "aWinRate": {
+       "rate": 0,
+       "lo": 0,
+       "hi": 0.0188
+      },
+      "sweep": true,
+      "eloAminusB": {
+       "est": null,
+       "lo": null,
+       "hi": -687
+      },
+      "aAsFirst": {
+       "rate": 0,
+       "lo": 0,
+       "hi": 0.037
+      },
+      "aAsSecond": {
+       "rate": 0,
+       "lo": 0,
+       "hi": 0.037
+      },
+      "firstPlayerWins": {
+       "rate": 0.5,
+       "lo": 0.4314,
+       "hi": 0.5686
+      },
+      "endings": {
+       "crush": 195,
+       "goal": 5
+      },
+      "length": {
+       "n": 200,
+       "mean": 19.22,
+       "sd": 10.31,
+       "min": 4,
+       "p10": 9,
+       "p25": 13,
+       "median": 16.5,
+       "p75": 23,
+       "p90": 31.2,
+       "max": 68
+      },
+      "msPerTurn": {
+       "random": null,
+       "easy": 229
+      },
+      "depth": {
+       "random": null,
+       "easy": 2.49
+      }
+     },
+     "easy-medium": {
+      "A": "easy",
+      "B": "medium",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 54,
+      "bWins": 146,
+      "aWinRate": {
+       "rate": 0.27,
+       "lo": 0.2132,
+       "hi": 0.3354
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -173,
+       "lo": -227,
+       "hi": -119
+      },
+      "aAsFirst": {
+       "rate": 0.3,
+       "lo": 0.2189,
+       "hi": 0.3959
+      },
+      "aAsSecond": {
+       "rate": 0.24,
+       "lo": 0.1669,
+       "hi": 0.3323
+      },
+      "firstPlayerWins": {
+       "rate": 0.53,
+       "lo": 0.4609,
+       "hi": 0.598
+      },
+      "endings": {
+       "crush": 144,
+       "goal": 56
+      },
+      "length": {
+       "n": 200,
+       "mean": 55.67,
+       "sd": 33.76,
+       "min": 15,
+       "p10": 23,
+       "p25": 33,
+       "median": 46,
+       "p75": 71,
+       "p90": 95.1,
+       "max": 254
+      },
+      "msPerTurn": {
+       "easy": 333,
+       "medium": 1010
+      },
+      "depth": {
+       "easy": 2.48,
+       "medium": 3.89
+      }
+     },
+     "medium-hard": {
+      "A": "medium",
+      "B": "hard",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 59,
+      "bWins": 141,
+      "aWinRate": {
+       "rate": 0.295,
+       "lo": 0.2361,
+       "hi": 0.3616
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -151,
+       "lo": -204,
+       "hi": -99
+      },
+      "aAsFirst": {
+       "rate": 0.28,
+       "lo": 0.2014,
+       "hi": 0.3749
+      },
+      "aAsSecond": {
+       "rate": 0.31,
+       "lo": 0.2278,
+       "hi": 0.4063
+      },
+      "firstPlayerWins": {
+       "rate": 0.485,
+       "lo": 0.4167,
+       "hi": 0.5539
+      },
+      "endings": {
+       "crush": 156,
+       "goal": 44
+      },
+      "length": {
+       "n": 200,
+       "mean": 61.84,
+       "sd": 28.93,
+       "min": 12,
+       "p10": 28.9,
+       "p25": 41,
+       "median": 57,
+       "p75": 78,
+       "p90": 99.1,
+       "max": 153
+      },
+      "msPerTurn": {
+       "medium": 1017,
+       "hard": 2407
+      },
+      "depth": {
+       "medium": 3.91,
+       "hard": 3.97
+      }
+     },
+     "easy-hard": {
+      "A": "easy",
+      "B": "hard",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 33,
+      "bWins": 167,
+      "aWinRate": {
+       "rate": 0.165,
+       "lo": 0.12,
+       "hi": 0.2227
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": -282,
+       "lo": -346,
+       "hi": -217
+      },
+      "aAsFirst": {
+       "rate": 0.14,
+       "lo": 0.0853,
+       "hi": 0.2214
+      },
+      "aAsSecond": {
+       "rate": 0.19,
+       "lo": 0.1251,
+       "hi": 0.2778
+      },
+      "firstPlayerWins": {
+       "rate": 0.475,
+       "lo": 0.4069,
+       "hi": 0.544
+      },
+      "endings": {
+       "crush": 143,
+       "goal": 57
+      },
+      "length": {
+       "n": 200,
+       "mean": 58.23,
+       "sd": 29.54,
+       "min": 14,
+       "p10": 28,
+       "p25": 36,
+       "median": 51.5,
+       "p75": 73.25,
+       "p90": 98.1,
+       "max": 175
+      },
+      "msPerTurn": {
+       "easy": 338,
+       "hard": 2410
+      },
+      "depth": {
+       "easy": 2.47,
+       "hard": 3.97
+      }
+     },
+     "hard10-hard": {
+      "A": "hard10",
+      "B": "hard",
+      "games": 200,
+      "decided": 200,
+      "problems": [],
+      "aWins": 130,
+      "bWins": 70,
+      "aWinRate": {
+       "rate": 0.65,
+       "lo": 0.5816,
+       "hi": 0.7127
+      },
+      "sweep": false,
+      "eloAminusB": {
+       "est": 108,
+       "lo": 57,
+       "hi": 158
+      },
+      "aAsFirst": {
+       "rate": 0.7,
+       "lo": 0.6041,
+       "hi": 0.7811
+      },
+      "aAsSecond": {
+       "rate": 0.6,
+       "lo": 0.502,
+       "hi": 0.6906
+      },
+      "firstPlayerWins": {
+       "rate": 0.55,
+       "lo": 0.4808,
+       "hi": 0.6174
+      },
+      "endings": {
+       "crush": 158,
+       "goal": 42
+      },
+      "length": {
+       "n": 200,
+       "mean": 69.21,
+       "sd": 39.06,
+       "min": 18,
+       "p10": 34.8,
+       "p25": 46,
+       "median": 58.5,
+       "p75": 81,
+       "p90": 107.1,
+       "max": 339
+      },
+      "msPerTurn": {
+       "hard10": 8709,
+       "hard": 2383
+      },
+      "depth": {
+       "hard10": 4.87,
+       "hard": 3.98
+      }
+     }
+    },
+    "ratings": {
+     "random": {
+      "label": "Random",
+      "elo": 0,
+      "ci95": [
+       0,
+       0
+      ]
+     },
+     "easy": {
+      "label": "Easy",
+      "elo": 1041,
+      "ci95": [
+       1041,
+       1041
+      ]
+     },
+     "medium": {
+      "label": "Medium",
+      "elo": 1201,
+      "ci95": [
+       1155,
+       1246
+      ]
+     },
+     "hard": {
+      "label": "Hard",
+      "elo": 1339,
+      "ci95": [
+       1293,
+       1388
+      ]
+     },
+     "hard10": {
+      "label": "Hard, 10 s a turn",
+      "elo": 1446,
+      "ci95": [
+       1380,
+       1517
+      ]
+     }
+    },
+    "span": 1446,
+    "classSteps200": 7.2,
+    "firstPlayer": {
+     "rate": 0.508,
+     "lo": 0.477,
+     "hi": 0.5389
+    },
+    "endings": {
+     "crush": 796,
+     "goal": 204
+    },
+    "lengthAmongAi": {
+     "n": 800,
+     "mean": 61.24,
+     "sd": 33.4,
+     "min": 12,
+     "p10": 28,
+     "p25": 39,
+     "median": 54,
+     "p75": 77,
+     "p90": 100,
+     "max": 339
+    }
+   },
+   "gameTreeWithAiLength": {
+    "d": 61.24,
+    "log10": 95,
+    "log10Geometric": 95
+   }
   }
  }
 }
