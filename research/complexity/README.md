@@ -38,7 +38,9 @@ Files:
   generator, sampled positions against its clash, edge and singularity
   tests, starts, and with `--reach` where each piece can get to).
 - `analyze.mjs`: reads every results file and writes `results/summary.json`.
-- `report.mjs`, `text.mjs`, `published.json`: the report page.
+- `report.mjs`, `text.mjs`, `published.json`: the report page,
+  `report.html`, for all three setups (`COMPLEXITY_RESULTS` and
+  `COMPLEXITY_REPORT` change where it reads and writes).
 - `results/setup.json`: the singularities (placed once, by the game's own
   picker, kept for every game), the engine commit, the laws, each board's
   position-count order.
