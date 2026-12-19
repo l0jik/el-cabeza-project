@@ -1621,7 +1621,8 @@ function checkOneTurnChoice(pieces, player, rootScores, deadline, weights) {
   if (forced) return { turn: forced.turn, score: forced.score + FORCED_CRUSH_VALUE };
   const opp = opponentOf(player);
   if (!weights.verifyGraceMs) {
-    // Medium: the best few, while the time lasts.
+    // No grace (no level now; Medium's way before the big-board tuning):
+    // the best few, while the time lasts.
     for (let i = 0; i < rootScores.length && i < 40 && (i < 3 || performance.now() < deadline); i++) {
       const { turn } = rootScores[i];
       if (turn.endsGame) return rootScores[i];
@@ -1644,7 +1645,8 @@ function checkOneTurnChoice(pieces, player, rootScores, deadline, weights) {
      turn that holds is also checked for a net (opponentNet): one the
      opponent can answer with a threat no turn of ours meets is passed
      over for the next that holds, up to `netMax` looks within
-     netGraceMs. */
+     netGraceMs. Medium looks the same way for 0.8 s, without the net
+     (see its note in AI_DIFFICULTY). */
   const now = performance.now();
   const stopAt = Math.max(deadline, now) + weights.verifyGraceMs;
   const netStop = Math.max(deadline, now) + (weights.netGraceMs || 0);
@@ -2309,6 +2311,24 @@ export const AI_DIFFICULTY = {
        answers is found and played (checkOneTurnChoice, findForcedCrush). */
     verifyReplies: true,
     forcedCrush: true,
+    /* Big boards (user: "Tune big boards"): at a one-turn search it keeps
+       checking its best turns against the replies until one holds, for up
+       to 0.8 s past its time, as Hard does (without Hard's net), where it
+       used to check three and then play the best-scoring anyway. With
+       every law on and one of every kind a side on 19 x 19 (about 15,800
+       turns a side, so every level searches one turn), the complexity
+       study measured Medium near Easy: Easy +850, Medium +983, Hard
+       +1,398 (research/complexity, 200 games a pairing). With this, on
+       that board: 15 of 17 games against the old Medium, 11 of 12 against
+       Easy, 2 of 10 against Hard (about halfway). Think time unchanged:
+       1.66 s a turn against 1.65; at a quarter of the speed (as on a
+       phone) the check took 0.23 s a turn against 0.07, at most 2.7 s.
+       The standard game is unmoved: its search goes deeper than one turn,
+       so the check never runs (80 games against the old Medium: 44 won,
+       1.00 s a turn against 1.01). Tried and dropped: Hard's net as well
+       (netGraceMs 1200, netMax 2, jitter 1.0), 9 of 15 against the old
+       Medium at 2.9 s a turn. See checkOneTurnChoice. */
+    verifyGraceMs: 800,
     blockAdvance: 0.8,
     /* Was 0.9: an extra reward for advancing the Turrito specifically,
        from before the MATTER pieces existed. With 3 actions it made the

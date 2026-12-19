@@ -157,7 +157,8 @@ What changed (de0c2fb):
   back (setups use Math.random; scratchpad equiv/ending.mjs dumps such a
   position now). If it's ever seen again, that's where to start.
 - Medium's reply check uses endingLine (same answers, sooner).
-- Hard (`verifyGraceMs` 1500): checks past its time until a turn holds.
+- Hard (`verifyGraceMs` 1500) and Medium (800, since "Medium on big
+  boards" below): check past their time until a turn holds.
   A line found after a turn is kept as its region (lineRegion: the boxes
   it uses, a square wider), and any other turn that doesn't touch it
   (turnTouches) is passed over without a search: it leaves the line
@@ -278,3 +279,44 @@ cores, engine at e7452f2. Elo above a random player (Bradley-Terry):
   budget), and each overruns its budget: Easy 1.1-1.4 s against 0.45 s,
   Medium 1.7-1.8 s against 1.2 s, Hard 4.7-5.3 s against 2.8 s. Opener won
   55.5% (95%: 52.0% to 58.9%).
+
+### Medium on big boards (2026-12-19)
+
+User: "Tune big boards" (after the study; before it, "can we use the data
+gathered from this process to refine the AI difficulties to be more in
+line with their indicated strengths?"). The standard game's steps were
+already even (+160, +138); on 19 x 19 full stretch Medium sat near Easy
+(+133, then +415 to Hard). Medium now has `verifyGraceMs` 800
+(AI_DIFFICULTY.medium): at a one-turn search it checks its best turns
+until one holds, up to 0.8 s past its time, as Hard does, without Hard's
+net. Its budget (1.2 s) is unchanged. Target: halfway between Easy and
+Hard on the study's 19 x 19 board (about +1,124: 83% against Easy, 17%
+against Hard, 69% against the old Medium).
+
+Measured in the scratchpad (tune/: the study's own setup and game loop,
+lib.mjs aiTurn; candidates added to AI_DIFFICULTY in memory, engine/ai.js
+untouched until chosen; four games at once on four cores):
+
+- 19 x 19, full roster, every law on: against the old Medium 15 of 17
+  (88%; 95%: 66% to 97%), against Easy 11 of 12 (92%; 65% to 99%),
+  against Hard 2 of 10 (20%; 6% to 51%). Each interval holds the target;
+  pooled, roughly +1,250 (about +1,100 to +1,400): halfway or a little
+  above. A run to 40 games each against Easy and Hard stopped at 22 at
+  its two-hour limit: games against Hard take about 32 minutes (median
+  386 turns). Think time 1.66 s a turn against 1.65 s; a game's slowest
+  turn no worse (median 10.4 s against 11.8 s).
+- At a quarter of the speed (16 games at once on four cores, like the 4x
+  throttled phone; 3,527 turns timed in parts with an instrumented copy):
+  the check took 0.23 s a turn against the old Medium's 0.07 s, at most
+  2.7 s against 0.55 s. Usually it checks one turn (the first holds); at
+  most 49. Every long turn (the old Medium's up to 74 s, the new one's up
+  to 59 s) was the search running past its time before the check began,
+  at every level: the study's slow turns on 19 x 19 (Medium had a turn
+  over 10 s in 146 of its 400 games), not this. That overrun is open.
+- The standard game is unmoved: 80 games against the old Medium, 44 won
+  (55%; 44% to 65%), 1.00 s a turn against 1.01 s, depth 3.91 against
+  3.92. Its only one-turn-deep turns (80 of 4,422) were each winner's
+  last turn (a found win stops the search), played alike either way.
+- Tried and dropped: the same with Hard's net (netGuard, netGraceMs 1200,
+  netMax 2) and jitter 1.0: 9 of 15 against the old Medium (60%), 2.9 s
+  a turn.
