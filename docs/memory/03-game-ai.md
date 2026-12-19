@@ -298,13 +298,20 @@ lib.mjs aiTurn; candidates added to AI_DIFFICULTY in memory, engine/ai.js
 untouched until chosen; four games at once on four cores):
 
 - 19 x 19, full roster, every law on: against the old Medium 15 of 17
-  (88%; 95%: 66% to 97%), against Easy 11 of 12 (92%; 65% to 99%),
-  against Hard 2 of 10 (20%; 6% to 51%). Each interval holds the target;
-  pooled, roughly +1,250 (about +1,100 to +1,400): halfway or a little
-  above. A run to 40 games each against Easy and Hard stopped at 22 at
-  its two-hour limit: games against Hard take about 32 minutes (median
-  386 turns). Think time 1.66 s a turn against 1.65 s; a game's slowest
-  turn no worse (median 10.4 s against 11.8 s).
+  (88%; 95%: 66% to 97%), against Easy 36 of 40 (90%; 77% to 96%),
+  against Hard 8 of 40 (20%; 10% to 35%). Each interval holds the
+  target. One rating fitted to all 97 games (maximum likelihood on the
+  study's scale, likelihood-ratio interval): +1,210 (+1,120 to +1,300),
+  about two-thirds of the way from Easy to Hard (49% to 82%); from the
+  80 against Easy and Hard alone, +1,185 (+1,084 to +1,286). Halfway or
+  a little above, so left as is. Think time 1.66 s a turn against the
+  old Medium's 1.65 s in the same games (1.67 s and 1.83 s in the games
+  against Easy and Hard); a game's slowest turn no worse (median 10.4 s
+  against 11.8 s); the slowest turn of the 80 games 42 s, inside what
+  every level shows on this board (the study's: Easy 70 s, Medium 55 s,
+  Hard 63 s; the overrun below). Games against Hard take about 35
+  minutes (median 449 turns, the longest 68 minutes), so the 40-game
+  runs ended detached, without the two-hour chunks.
 - At a quarter of the speed (16 games at once on four cores, like the 4x
   throttled phone; 3,527 turns timed in parts with an instrumented copy):
   the check took 0.23 s a turn against the old Medium's 0.07 s, at most
