@@ -413,6 +413,9 @@ the same. Time: the 112 positions on 19 x 19 full stretch 158.9 s ->
 10 x 10 every law 2.4x; npm run test:engine 54 s -> 38 s.
 
 With the listing quicker, every level scores more turns in its time on
-big boards, so plays stronger there: on 19 x 19 full stretch (first
-games of a timed run) Easy 0.87 s a turn -> 0.51 s, its turns scored
-(median) 32 -> 128; Medium 1.59 s -> 1.28 s, 64 -> 480.
+big boards, so plays stronger there. 15 minutes of games on 19 x 19 full
+stretch (1,670 turns; scratchpad pause/), against the same after the
+long-pause fix: Easy 0.87 s a turn -> 0.54 s, turns scored (median)
+32 -> 64; Medium 1.59 s -> 1.36 s, 64 -> 288; Hard 5.10 s -> 4.75 s,
+544 -> 896; the listing itself 0.69 s -> 0.29 s, 1.03 s -> 0.43 s,
+1.02 s -> 0.50 s. Slowest turns 1.2 s, 2.1 s, 5.8 s.
