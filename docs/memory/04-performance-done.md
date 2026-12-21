@@ -180,3 +180,12 @@
     ~0.1 ms). Scratch: parrish-perf/passes.mjs (per pass, per layer,
     scissored), shot.mjs (a steady still: reduced motion, the governor
     held at 1), sky-ab.mjs.
+- **The AI's turn listing on big boards** (generateTurns,
+  generateSplitTurns; 2026-12-21, user: "Speed up the turn listing too"):
+  no push worked out that the points left can't pay for (legalRolls and
+  legalSlideSteps take `remaining`); end-position keys as numbers;
+  pivots worked out once per shape (pivotCellOf, pivotPiece,
+  pivotSweepClashes); roll-sweep obstacles as flat pairs. About 3x on
+  19 x 19 full stretch, the very same turns: see 03-game-ai.md "Faster
+  turn listing" for the fingerprint check that holds any change here to
+  that.

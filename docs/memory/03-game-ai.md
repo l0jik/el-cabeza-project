@@ -370,3 +370,49 @@ cores; every turn over 4 s saved with its position):
   level would play stronger on big boards and the ladder would need
   measuring again. Hard's checks after the search (2.4 s a turn on
   average: verifyGraceMs 1.5 s, netGraceMs 2.5 s) are its design.
+
+### Faster turn listing (2026-12-21)
+
+User: "Speed up the turn listing too" (after the long pauses above, whose
+report left the listing as the rest of the wait on big boards). On 19 x 19
+full stretch, generateTurns took 1.4 s a turn for about 17,000 turns (95%
+of them moving two or three pieces), most of Easy's and Medium's time
+before a turn was scored. Profiled (scratchpad gen/: prof.mjs, profsum.mjs):
+94% in generateSplitTurns' walk; legalMovesFor about 70% of it (rolls'
+pushes 29%, the roll sweep 17%, pivots 12%), the end-position keys
+(record) 20%. Most legalMovesFor calls come with one point left (the
+third step of a three-point turn, for the one or two pieces already
+moved).
+
+Changes, each leaving the very same turns in the same order:
+- A push the points left can't pay for isn't worked out: legalRolls
+  (rollMove) and legalSlideSteps take legalMovesFor's `remaining`; a roll
+  that pushes costs 2 (an Opa's 3), a slide that pushes 3. withinBudget
+  used to drop them after the work. 1.8x on its own.
+- End-position keys (generateSplitTurns' record): a shape as a short
+  number, not its cube string; the crush and push parts only when a step
+  crushed or pushed (the push part from the steps' own shoves); and a
+  turn of two or three pieces with neither told apart by numbers, each
+  piece's end pose packed into one (-1 when a value doesn't fit: the
+  string key then), kept in nested maps (codesSeen).
+- Pivots worked out once per shape (engine/shapes.js): pivotCellOf's
+  planted cube, pivotPiece's turned pose (turnedPose, placed), and
+  pivotSweepClashes' arm and reach (squares and half squares add exactly,
+  so the reach is the same number). The roll sweep's obstacles are flat
+  number pairs, not an array per cube.
+
+Checked: a fingerprint of every turn listed (who moves, where, what it
+crushes or pushes, in order) on 528 positions, the code before against
+after (gen/bench.mjs with ROOT on a git-archive copy): 270 from saved and
+random games on 19 x 19 full stretch, the standard game and 10 x 10 with
+every law; 258 under other laws (no Split Three, rolls not pushing, no
+push chains, no pushing one's own, Swing past the edge, no shoving, no
+Split Movement) on 19 x 19 and 10 x 10, two sets of holes, 12 x 12. All
+the same. Time: the 112 positions on 19 x 19 full stretch 158.9 s ->
+51.7 s (1.42 s -> 0.46 s a listing, 3.1x); the other laws 1.5x-2.9x;
+10 x 10 every law 2.4x; npm run test:engine 54 s -> 38 s.
+
+With the listing quicker, every level scores more turns in its time on
+big boards, so plays stronger there: on 19 x 19 full stretch (first
+games of a timed run) Easy 0.87 s a turn -> 0.51 s, its turns scored
+(median) 32 -> 128; Medium 1.59 s -> 1.28 s, 64 -> 480.

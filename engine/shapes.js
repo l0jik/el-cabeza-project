@@ -330,8 +330,10 @@ export function rollSweepClashes(pieces, piece, dir, ignore = null) {
         const mask = maskAt(other, other.row + y, other.col + x);
         for (let l = 0; mask >> l; l++) {
           if (!((mask >> l) & 1)) continue;
-          if (!obstacles.has(lane)) obstacles.set(lane, []);
-          obstacles.get(lane).push([u, l]);
+          // (Flat: u, l, u, l, ... — no small array per cube.)
+          let o = obstacles.get(lane);
+          if (!o) obstacles.set(lane, (o = []));
+          o.push(u, l);
         }
       }
     }
@@ -358,7 +360,8 @@ export function rollSweepClashes(pieces, piece, dir, ignore = null) {
       if (u1 < minU) minU = u1; if (u1 > maxU) maxU = u1; if (v1 < minV) minV = v1; if (v1 > maxV) maxV = v1;
       if (u2 < minU) minU = u2; if (u2 > maxU) maxU = u2; if (v2 < minV) minV = v2; if (v2 > maxV) maxV = v2;
       if (u3 < minU) minU = u3; if (u3 > maxU) maxU = u3; if (v3 < minV) minV = v3; if (v3 > maxV) maxV = v3;
-      for (const [ou, ol] of obs) {
+      for (let j = 0; j < obs.length; j += 2) {
+        const ou = obs[j], ol = obs[j + 1];
         if (maxU - SWEEP_EPS <= ou + SWEEP_EPS || ou + 1 - SWEEP_EPS <= minU + SWEEP_EPS) continue;
         if (maxV - SWEEP_EPS <= ol + SWEEP_EPS || ol + 1 - SWEEP_EPS <= minV + SWEEP_EPS) continue;
         if (turnedSquareHits(u0, v0, u1, v1, u2, v2, u3, v3, ou, ol)) return true;
@@ -395,10 +398,20 @@ function turnedSquareHits(u0, v0, u1, v1, u2, v2, u3, v3, ou, ol) {
 /* The one square a piece stands on, if it stands on exactly one — the
    cube it can pivot about. null for a piece with more ground contact
    (every box, and most poses of an odd shape). */
+// (Each shape's planted cube, relative to its box, or null, worked out
+// once: the same wherever the shape stands. The AI's turn listing asks
+// this tens of thousands of times a turn; user: "Speed up the turn
+// listing too".)
+const plantedCache = new Map();
 export function pivotCellOf(piece) {
   if (!piece.vox) return null;
-  const cells = groundCellsOf(piece);
-  return cells.length === 1 ? { row: cells[0][0], col: cells[0][1] } : null;
+  let rel = plantedCache.get(piece.vox);
+  if (rel === undefined) {
+    const cells = groundCellsOf({ ...piece, row: 0, col: 0 });
+    rel = cells.length === 1 ? cells[0] : null;
+    plantedCache.set(piece.vox, rel);
+  }
+  return rel ? { row: piece.row + rel[0], col: piece.col + rel[1] } : null;
 }
 
 /* The piece after a quarter turn about the vertical axis through its
@@ -408,8 +421,21 @@ export function pivotCellOf(piece) {
    column turns in place. Returns the new bounding box and cubes.
    `quarters`: 2 for a half turn (Swing past the edge's, the long way
    round), the same quarter turn twice. */
+// (A quarter turn's result for each shape and way round, relative to the
+// box — offsets, size, turned shape — is the same wherever the shape
+// stands: worked out once, in turnedPose, and placed.)
+const pivotCache = { cw: new Map(), ccw: new Map() };
 export function pivotPiece(piece, turn, quarters = 1) {
   if (quarters > 1) return pivotPiece(pivotPiece(piece, turn), turn, quarters - 1);
+  const cache = pivotCache[turn];
+  let t = cache && cache.get(piece.vox);
+  if (!t) {
+    t = turnedPose({ ...piece, row: 0, col: 0 }, turn);
+    if (cache) cache.set(piece.vox, t);
+  }
+  return { ...piece, row: piece.row + t.row, col: piece.col + t.col, w: t.w, h: t.h, vox: t.vox };
+}
+function turnedPose(piece, turn) {
   const pc = pivotCellOf(piece);
   const cubes = parseVox(piece.vox).map(([x, y, l]) => {
     const dx = piece.col + x - pc.col;
@@ -421,14 +447,7 @@ export function pivotPiece(piece, turn, quarters = 1) {
   const row = Math.min(...cubes.map((c) => c[1]));
   const w = Math.max(...cubes.map((c) => c[0])) - col + 1;
   const h = Math.max(...cubes.map((c) => c[1])) - row + 1;
-  return {
-    ...piece,
-    row,
-    col,
-    w,
-    h,
-    vox: voxKey(cubes.map(([c, r, l]) => [c - col, r - row, l])),
-  };
+  return { row, col, w, h, vox: voxKey(cubes.map(([c, r, l]) => [c - col, r - row, l])) };
 }
 
 /* Caught in a narrow Arco (user: "If a piece is captured or caught
@@ -523,15 +542,25 @@ for (const sg of [1, -1]) {
     PIVOT_TRIG[sg].push([Math.cos(phi), Math.sin(phi)]);
   }
 }
+// (Each shape's arm — its cubes but the planted one's, relative to its box
+// — and the arm's reach from the planted cube, worked out once. Squares
+// and half squares add and subtract exactly, so the reach is the very
+// number measured from the board's squares.)
+const armCache = new Map();
 export function pivotSweepClashes(pieces, piece, turn) {
   const pc = pivotCellOf(piece);
   const cu = pc.col + 0.5;
   const cv = pc.row + 0.5;
-  const arm = parseVox(piece.vox)
-    .map(([x, y, l]) => [piece.col + x, piece.row + y, l])
-    .filter(([c, r]) => c !== pc.col || r !== pc.row);
+  let shape = armCache.get(piece.vox);
+  if (!shape) {
+    const x0 = pc.col - piece.col, y0 = pc.row - piece.row;
+    const rel = parseVox(piece.vox).filter(([x, y]) => x !== x0 || y !== y0);
+    shape = { rel, reach: rel.length ? Math.max(...rel.map(([x, y]) => Math.hypot(x - x0, y - y0))) + 1 : 0 };
+    armCache.set(piece.vox, shape);
+  }
+  const arm = shape.rel;
   if (!arm.length) return false;
-  const reach = Math.max(...arm.map(([c, r]) => Math.hypot(c + 0.5 - cu, r + 0.5 - cv))) + 1;
+  const reach = shape.reach;
   const sign = turn === "cw" ? 1 : -1;
   const trig = PIVOT_TRIG[sign];
   for (const other of pieces) {
@@ -542,8 +571,9 @@ export function pivotSweepClashes(pieces, piece, turn) {
       for (let c = other.col; c < other.col + other.w; c++) {
         const mask = maskAt(other, r, c);
         if (!mask) continue;
-        for (const [ac, ar, l] of arm) {
+        for (const [x, y, l] of arm) {
           if (!((mask >> l) & 1)) continue;
+          const ac = piece.col + x, ar = piece.row + y;
           // The arm cube at its drawn size, its corners as offsets from
           // the planted cube's centre.
           const a0 = ac + DRAWN_INSET, a1 = ac + 1 - DRAWN_INSET, b0 = ar + DRAWN_INSET, b1 = ar + 1 - DRAWN_INSET;

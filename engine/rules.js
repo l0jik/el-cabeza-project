@@ -2,7 +2,7 @@
    between the Standard and Futuris theme sources before extraction — see
    build/scratch/. Pure logic: no React, no Three.js, no DOM. */
 
-import { BOARD_ROWS, BOARD_COLS, ROLL_DIRS, STEP_DIRS, ACTIVE_LAWS, slideKey, otherExitKey, BLACK_HOLES, MISSING_SQUARES, SLIDE_COST, OPA_MOVE_COST, maxPiecesPerTurn, moveCost, PIVOT_KEYS, PIVOT_HALF_KEYS } from "./constants.js";
+import { BOARD_ROWS, BOARD_COLS, ROLL_DIRS, STEP_DIRS, ACTIVE_LAWS, slideKey, otherExitKey, BLACK_HOLES, MISSING_SQUARES, SLIDE_COST, OPA_MOVE_COST, SHOVE_COST, maxPiecesPerTurn, moveCost, PIVOT_KEYS, PIVOT_HALF_KEYS } from "./constants.js";
 import { rollVox, groundCellsOf, piecesClash, rollSweepClashes, anyOddShape, cubeCount, pivotCellOf, pivotPiece, pivotSweepClashes, caughtInNarrowArch, parseVox, voxKey } from "./shapes.js";
 
 /* Dark's half of the opening setup, with columns expressed RELATIVE to
@@ -581,7 +581,13 @@ function rollShove(pieces, piece, candidate, dir, sweep) {
   return { candidate, crushes: null, shoves };
 }
 
-export function legalRolls(pieces, piece) {
+/* `remaining`: the points left this turn (legalMovesFor's). A push they
+   can't pay for isn't worked out: withinBudget would only drop it. In the
+   AI's turn listing most rolls are looked at with one point left, where a
+   push (two points) never fits, and working each out anyway was about a
+   quarter of a big board's listing (user: "Speed up the turn listing
+   too"). */
+export function legalRolls(pieces, piece, remaining = Infinity) {
   const out = {};
   // With an odd-shaped piece anywhere on the board, a roll must also not
   // sweep a cube through another piece on its way over (engine/shapes.js,
@@ -590,7 +596,7 @@ export function legalRolls(pieces, piece) {
   for (const dir of ROLL_DIRS) {
     const candidate = rollBlock(piece, dir);
     const verdict = evaluateBlockLanding(pieces, candidate, STEP_DIRS[dir]);
-    const move = rollMove(pieces, piece, dir, candidate, verdict, sweep);
+    const move = rollMove(pieces, piece, dir, candidate, verdict, sweep, remaining);
     if (move) out[dir] = move;
     // Two sets of black holes: coming out of each of the other ways out
     // is a move of its own (otherExitKey).
@@ -605,10 +611,11 @@ export function legalRolls(pieces, piece) {
 }
 
 // One roll's move, or null (legalRolls).
-function rollMove(pieces, piece, dir, candidate, verdict, sweep) {
+function rollMove(pieces, piece, dir, candidate, verdict, sweep, remaining = Infinity) {
   if (verdict.legal && sweep && rollSweepClashes(pieces, piece, dir, verdict.crushes)) return null;
-  // Rolls shove unless Shoving is set to slides only.
-  if (!verdict.legal && ACTIVE_LAWS.shoving && ACTIVE_LAWS.shoveOnRolls !== false) return rollShove(pieces, piece, candidate, dir, sweep);
+  // Rolls shove unless Shoving is set to slides only, and while the points
+  // left pay for the roll and the push (see legalRolls).
+  if (!verdict.legal && ACTIVE_LAWS.shoving && ACTIVE_LAWS.shoveOnRolls !== false && moveCost({ candidate }) + SHOVE_COST <= remaining) return rollShove(pieces, piece, candidate, dir, sweep);
   if (!verdict.legal) return null;
   // A wormhole roll ejects the piece one cell past the far hole (see
   // evaluateBlockLanding) — it never sits on either hole. teleportsTo
@@ -697,14 +704,15 @@ export function legalCabezaSteps(pieces, piece) {
    Cabeza's own baseline stepping (legalCabezaSteps) is unchanged and
    still 8-directional; this divergence is intentional. */
 const DIAGONAL_DIRS = Object.keys(STEP_DIRS).filter((d) => !ROLL_DIRS.includes(d));
-export function legalSlideSteps(pieces, piece) {
+export function legalSlideSteps(pieces, piece, remaining = Infinity) {
   const out = {};
   const dirs = [...(ACTIVE_LAWS.slide ? ROLL_DIRS : []), ...(ACTIVE_LAWS.diagonalSlide ? DIAGONAL_DIRS : [])];
   for (const dir of dirs) {
     const [dr, dc] = STEP_DIRS[dir];
     // Shoves are never diagonal (user), even with Diagonal slide on: a
-    // diagonal slide into a piece is simply blocked.
-    const move = translatedCandidate(pieces, piece, dr, dc, !!ACTIVE_LAWS.shoving && (dr === 0 || dc === 0));
+    // diagonal slide into a piece is simply blocked. Nor is a push worked
+    // out that the points left can't pay for (see legalRolls).
+    const move = translatedCandidate(pieces, piece, dr, dc, !!ACTIVE_LAWS.shoving && (dr === 0 || dc === 0) && SLIDE_COST + SHOVE_COST <= remaining);
     if (move) {
       out[dir] = move.teleports
         ? { candidate: move.candidate, crushes: move.crushes, isSlide: true, teleports: true }
@@ -791,7 +799,7 @@ export function legalMovesFor(pieces, piece, remaining = Infinity) {
   // (A half turn the long way round costs 2: offered only with 2 left.)
   const pivots = legalPivots(pieces, piece);
   for (const k of Object.keys(pivots)) if (moveCost(pivots[k]) > remaining) delete pivots[k];
-  const rolls = { ...legalRolls(pieces, piece), ...pivots };
+  const rolls = { ...legalRolls(pieces, piece, remaining), ...pivots };
   if (!(ACTIVE_LAWS.slide || ACTIVE_LAWS.diagonalSlide) || remaining < SLIDE_COST) return withinBudget(rolls, remaining);
   // Prefixed keys (see slideKey/constants.js): a block piece's roll and
   // slide can legally coexist in the same cardinal direction (e.g. "E"
@@ -799,7 +807,7 @@ export function legalMovesFor(pieces, piece, remaining = Infinity) {
   // it one cell), so the two dicts are merged rather than either
   // overwriting the other.
   const out = { ...rolls };
-  for (const [dir, move] of Object.entries(legalSlideSteps(pieces, piece))) out[slideKey(dir)] = move;
+  for (const [dir, move] of Object.entries(legalSlideSteps(pieces, piece, remaining))) out[slideKey(dir)] = move;
   return withinBudget(out, remaining);
 }
 

@@ -664,20 +664,90 @@ function generateSplitTurns(pieces, player, turns) {
   const starts = new Map(); // piece -> its state before its first step this turn
   const crushedBy = new Map(); // piece -> number of crushes it made this turn
 
-  const record = (last) => {
-    const moved = [...starts.keys()];
-    if (moved.length < 2) return;
-    for (const q of moved) {
-      if (sameState(starts.get(q), q) && !crushedBy.get(q) && !steps.some((st) => st.piece === q && st.move.shoves)) return;
+  /* Each pose's shape goes into the keys below as a short number, not its
+     cube string (dozens of characters for an odd shape): the same shape
+     always the same number, so the keys tell turns apart exactly as the
+     strings did. The crush and push parts are built only when a step
+     crushed or pushed. Those keys were a quarter of a big board's listing
+     (user: "Speed up the turn listing too"). */
+  const voxIds = new Map();
+  const shapeId = (q) => {
+    if (!q.vox) return 0;
+    let v = voxIds.get(q.vox);
+    if (v === undefined) voxIds.set(q.vox, (v = voxIds.size + 1));
+    return v;
+  };
+  const poseKey = (q) => `${q.id}@${q.row},${q.col},${q.w},${q.h},${q.z},${shapeId(q)}`;
+  /* The usual turn, two or three pieces moved (three under Split Three)
+     with nothing crushed or pushed, is told apart by numbers instead: each
+     piece's end pose packed into one whole number (which piece, row,
+     column, size, shape; -1 when a value doesn't fit, and then the key
+     above is used), the numbers in order kept in nested maps, one tree
+     for each number of pieces (codesSeen). One number per pose, so two
+     turns share the numbers exactly when they'd share a key. */
+  const indexOf = new Map(pieces.map((p, i) => [p, i]));
+  const poseCode = (q) => {
+    const i = indexOf.get(q), r = q.row + 32, c = q.col + 32, v = shapeId(q);
+    if (i === undefined || i > 63 || r < 0 || r > 63 || c < 0 || c > 63 || !(q.w >= 0 && q.w <= 7 && q.h >= 0 && q.h <= 7 && q.z >= 0 && q.z <= 7) || v > 2047) return -1;
+    return (((((i * 64 + r) * 64 + c) * 8 + q.w) * 8 + q.h) * 8 + q.z) * 2048 + v;
+  };
+  const codesSeen = [null, null, new Map(), new Map()];
+  // Whether the numbers (in order) were seen before; noted if not.
+  const seenBefore = (codes) => {
+    let m = codesSeen[codes.length];
+    for (let i = 0; i < codes.length - 2; i++) {
+      let next = m.get(codes[i]);
+      if (!next) m.set(codes[i], (next = new Map()));
+      m = next;
     }
-    const key = moved
-      .map((q) => `${q.id}@${q.row},${q.col},${q.w},${q.h},${q.z},${q.vox || ""}`)
-      .sort()
-      .join("|") + "|x" + steps.filter((st) => st.move.crushes).map((st) => st.move.crushes.id).sort().join(",") +
-      // A shoved piece ends somewhere too — part of the end position.
-      "|s" + pieces.filter((p) => steps.some((st) => st.move.shoves && st.move.shoves.some((sh) => sh.id === p.id))).map((p) => `${p.id}@${p.row},${p.col}`).sort().join(",");
-    if (seen.has(key)) return;
-    seen.add(key);
+    let set = m.get(codes[codes.length - 2]);
+    if (!set) m.set(codes[codes.length - 2], (set = new Set()));
+    const last = codes[codes.length - 1];
+    if (set.has(last)) return true;
+    set.add(last);
+    return false;
+  };
+  // The pushed pieces where they ended (the key's push part): the same
+  // pieces, as the same sorted text, as going through every piece on the
+  // board (one pushed and then crushed has left it: not counted).
+  const byId = new Map(pieces.map((p) => [p.id, p]));
+  const shovedPart = () => {
+    const ids = new Set();
+    for (const st of steps) if (st.move.shoves) for (const sh of st.move.shoves) ids.add(sh.id);
+    const out = [];
+    for (const id of ids) {
+      const p = byId.get(id);
+      if (p && pieces.includes(p)) out.push(`${p.id}@${p.row},${p.col}`);
+    }
+    return out.sort().join(",");
+  };
+  const record = (last) => {
+    if (starts.size < 2) return;
+    const moved = [...starts.keys()];
+    let crushed = false, shoved = false;
+    for (const st of steps) {
+      if (st.move.crushes) crushed = true;
+      if (st.move.shoves) shoved = true;
+    }
+    for (const q of moved) {
+      if (sameState(starts.get(q), q) && !crushedBy.get(q) && !(shoved && steps.some((st) => st.piece === q && st.move.shoves))) return;
+    }
+    let codes = null;
+    if (!crushed && !shoved && (moved.length === 2 || moved.length === 3)) {
+      codes = moved.map(poseCode);
+      if (codes.some((c) => c < 0)) codes = null;
+      else codes.sort((x, y) => x - y);
+    }
+    if (codes) {
+      if (seenBefore(codes)) return;
+    } else {
+      const key = moved.map(poseKey).sort().join("|") +
+        "|x" + (crushed ? steps.filter((st) => st.move.crushes).map((st) => st.move.crushes.id).sort().join(",") : "") +
+        // A shoved piece ends somewhere too — part of the end position.
+        "|s" + (shoved ? shovedPart() : "");
+      if (seen.has(key)) return;
+      seen.add(key);
+    }
     turns.push({
       piece: steps[0].piece,
       pieceId: steps[0].piece.id,
