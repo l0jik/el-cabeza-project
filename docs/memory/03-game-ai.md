@@ -419,3 +419,25 @@ long-pause fix: Easy 0.87 s a turn -> 0.54 s, turns scored (median)
 32 -> 64; Medium 1.59 s -> 1.36 s, 64 -> 288; Hard 5.10 s -> 4.75 s,
 544 -> 896; the listing itself 0.69 s -> 0.29 s, 1.03 s -> 0.43 s,
 1.02 s -> 0.50 s. Slowest turns 1.2 s, 2.1 s, 5.8 s.
+
+Medium's place after it (scratchpad tune/L1.sh, the confirmation's setup:
+19 x 19 full stretch, 24 games each against Easy and Hard, four at once on
+four cores): against Easy 24 of 24 (100%; 95%: 86% to 100%), against Hard
+7 of 24 (29%; 15% to 49%). On the study's scale (Easy +850 and Hard
++1,398, both measured before the listing got faster, so only a yardstick
+now; tune/edit/pool2.mjs): +1,300 (+1,171 to +1,428), about four-fifths
+of the way from Easy to Hard (58% to 105%), where the confirmation's 80
+games had +1,185, 61% (43% to 79%). From the two win rates alone (Easy to
+Medium against Medium to Hard, half a game added to each side so the
+sweep stays finite): 82%. Halfway (83% against Easy, 17% against Hard) is
+now outside: the listing had taken most of Medium's 1.2 s, so Medium
+gained most (turns scored 64 -> 288, Easy 32 -> 64, Hard 544 -> 896).
+Think time in these games: Medium 1.30 s a turn against Easy and 1.36 s
+against Hard (1.67 s and 1.83 s in the confirmation), slowest 2.4 s (42 s
+there); Easy 0.53 s (slowest 1.2 s); Hard 5.15 s (slowest 5.9 s). Games
+against Hard: median 519 turns and 31 minutes, the longest 1,690 turns
+and 106 minutes. Not retuned: reported to the user with a proposal
+(Medium weighing fewer turns at its one-turn search on big boards, the
+standard game untouched), waiting on an answer. The comment on
+AI_DIFFICULTY.medium's verifyGraceMs gives the ladder before the faster
+listing.
