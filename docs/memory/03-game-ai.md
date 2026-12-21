@@ -356,7 +356,10 @@ cores; every turn over 4 s saved with its position):
   a fixed step, so the time cuts fall alike) with the same random
   numbers. The 80 slowest replayed in real time: Hard 12.5 s on average
   to 5.6 s (worst 49.9 s to 6.8 s), Medium 16.9 s to 2.0 s (42.1 s to
-  3.7 s), Easy 9.7 s to 1.3 s; the walk itself at most 0.25 s.
+  3.7 s), Easy 9.7 s to 1.3 s; the walk itself at most 0.25 s. Then 15
+  minutes of games with the shipped code (1,019 turns): average think
+  Easy 0.87 s, Medium 1.59 s, Hard 5.10 s; slowest 1.8 s, 3.0 s, 6.0 s;
+  none over 10 s (30 before); the walk at most 35 ms.
 - Left as it was: listing the turns (generateTurns, 0.4 to 2 s a turn at
   full speed for 13,000 to 19,000 turns a side, 95% of them moving two
   pieces; four times that on a phone). It takes most of Easy's and
