@@ -212,13 +212,18 @@ console.log("two people at one screen");
 
 console.log("Spanish");
 {
-  const game = { v: 1, code: null, winner: "dark", why: "crush", you: "lose", turns: 34, at: Date.now() - 3 * 60000 };
+  const game = { v: 1, code: null, winner: "dark", why: "crush", you: "lose", turns: 34, at: 0 };
   // (A real code, from a game played here: the one-turn win.)
   const { ctx: c0, page: p0 } = await open(`${D}/el-cabeza-standard.html`, { "el-cabeza:check-alert": "0" });
   await begin(p0, "ai-light");
   await winNow(p0);
   game.code = ((await kept(p0)) || {}).code;
   await c0.close();
+  /* Ended two and a half minutes before its page opens: "3 minutes ago"
+     (rounded) for the next minute. Stamped here, not before the game
+     played above for its code: on a slow runner that game took long
+     enough for the card to say 4. */
+  game.at = Date.now() - 150000;
   const { ctx, page, errs } = await open(`${D}/el-cabeza-standard.html?lang=es`, { "el-cabeza:check-alert": "0", [KEY]: JSON.stringify(game) });
   check("the sheet from the dock", await sheetFromDock(page));
   const c = await card(page);
