@@ -319,7 +319,9 @@ untouched until chosen; four games at once on four cores):
   most 49. Every long turn (the old Medium's up to 74 s, the new one's up
   to 59 s) was the search running past its time before the check began,
   at every level: the study's slow turns on 19 x 19 (Medium had a turn
-  over 10 s in 146 of its 400 games), not this. That overrun is open.
+  over 10 s in 146 of its 400 games), not this. That overrun was the
+  root loop walking the unscored turns: fixed since (see "Long pauses on
+  big boards").
 - The standard game is unmoved: 80 games against the old Medium, 44 won
   (55%; 44% to 65%), 1.00 s a turn against 1.01 s, depth 3.91 against
   3.92. Its only one-turn-deep turns (80 of 4,422) were each winner's
@@ -327,3 +329,41 @@ untouched until chosen; four games at once on four cores):
 - Tried and dropped: the same with Hard's net (netGuard, netGraceMs 1200,
   netMax 2) and jitter 1.0: 9 of 15 against the old Medium (60%), 2.9 s
   a turn.
+
+### Long pauses on big boards (2026-12-21)
+
+User: "Yes", to "Should I look into the long AI pauses on big boards
+next?" (after the Medium tuning above, whose runs had turns of a minute
+and more at every level there). Measured in the scratchpad (pause/: a
+copy of engine/ai.js that times each part of every search; 19 x 19 full
+stretch, the levels against each other, four games at once on four
+cores; every turn over 4 s saved with its position):
+
+- Before: 30 minutes, 1,778 turns. Average think Easy 0.84 s (budget
+  0.45 s), Medium 1.91 s (1.2 s), Hard 5.73 s (2.8 s); slowest 8.6 s,
+  30.6 s, 40.0 s; 30 turns over 10 s. Every one of them was the root loop
+  after the time-cut scoring (capRoot): the turns left unscored, sorted
+  last, were still walked one by one (applied, nudged, compared), each
+  with a cabezaInDanger (it walks every enemy block's whole turn) while
+  the AI's own Cabeza stood threatened, about 1 ms a turn over up to
+  20,000 turns: 7.5 s of the 8.6, 28.4 of the 30.6, 34.5 of the 40.0.
+  None of them can be chosen over a scored turn.
+- Now (minimaxSearch): an unscored turn goes straight onto the one-turn
+  check's list (rootScores, at -Infinity as before), and the danger check
+  runs only where its answer counts, a two-step turn at a level with
+  twoStepBias (Hard). The same turn every time: all 675 saved positions
+  played by both versions under a counting clock (each performance.now()
+  a fixed step, so the time cuts fall alike) with the same random
+  numbers. The 80 slowest replayed in real time: Hard 12.5 s on average
+  to 5.6 s (worst 49.9 s to 6.8 s), Medium 16.9 s to 2.0 s (42.1 s to
+  3.7 s), Easy 9.7 s to 1.3 s; the walk itself at most 0.25 s.
+- Left as it was: listing the turns (generateTurns, 0.4 to 2 s a turn at
+  full speed for 13,000 to 19,000 turns a side, 95% of them moving two
+  pieces; four times that on a phone). It takes most of Easy's and
+  Medium's time before a turn is scored: Easy scores only its first 32
+  turns in most turns there. Profiled: generateSplitTurns' record (its
+  end-position keys) about 20%, shoveLine about 19%, rollSweepClashes
+  15%. A faster listing leaves every level more time to score, so every
+  level would play stronger on big boards and the ladder would need
+  measuring again. Hard's checks after the search (2.4 s a turn on
+  average: verifyGraceMs 1.5 s, netGraceMs 2.5 s) are its design.

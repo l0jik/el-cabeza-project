@@ -1417,6 +1417,17 @@ export function minimaxSearch(pieces, player, aiPlayer, depth, alpha, beta, dead
   let firstSettled = false; // rootFirst's own search finished
 
   for (const turn of turns) {
+    /* Past the turns scored in time (capRoot, above) the rest are
+       unscored, and none of them can be chosen over a scored one: each
+       only goes on the one-turn check's list, last, as before. They used
+       to be walked one by one (applied, nudged, compared), and on a big
+       board that walk was the longest wait of all: on 19 x 19 with every
+       law on, up to 20,000 turns at about 1 ms each, 44 s of a 50 s turn
+       (user: "Yes", to looking into the long pauses there). */
+    if (outOfTime && !turn.endsGame && !Number.isFinite(leafScore.get(turn))) {
+      if (rootScores) rootScores.push({ turn, score: -Infinity });
+      continue;
+    }
     let score;
     let finished = true;
     const undos = applyTurn(pieces, turn);
@@ -1462,12 +1473,16 @@ export function minimaxSearch(pieces, player, aiPlayer, depth, alpha, beta, dead
         // lose to a one-step move that merely LOOKS comparable once
         // twoStepBias knocks it down — style should never outweigh
         // survival.
-        const resolvesDanger = dangerBeforeMove && !cabezaInDanger(pieces, player);
+        // Worked out only where it can count, a two-step turn at a level
+        // with the nudge (Hard): it walks every enemy block's whole turn,
+        // and for every turn of a big board that came to seconds.
+        const twoStep = turn.dirs.length === 2 && rootBias.twoStepBias !== 0;
+        const resolvesDanger = twoStep && dangerBeforeMove && !cabezaInDanger(pieces, player);
 
         // Prefer a single movement over automatically chaining the
         // second one, unless the second movement is worth enough on its
         // own merits to overcome the nudge.
-        if (!resolvesDanger && turn.dirs.length === 2) score -= rootBias.twoStepBias;
+        if (twoStep && !resolvesDanger) score -= rootBias.twoStepBias;
 
         /* The repeat biases apply even to a turn that rescues the Cabeza.
            They used to be waived there, and a reported game showed the
