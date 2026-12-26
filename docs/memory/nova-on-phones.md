@@ -653,3 +653,99 @@ choice).
   turn still takes a whole turn. Not online. Test: tests/e2e-undo-move.mjs
   (a person and the computer: the button's there when it should be,
   takes back one move, then Ctrl+Z the one before).
+
+### What's being typed slides clear of the keyboard (2026-12-26)
+
+User, with a phone's screen recording (the Lab's De Stijl, a lost game's
+card, the keyboard over its lower half): "When renaming a preset or a
+ruleset and you click in the text field on a slab phone, the keyboard comes
+up but you can't type anything and you can't see anything because the
+keyboard is covering the text box. So, in these sorts of situations, the
+text box should slide up to where you can see what you're typing."
+
+What it was, measured on CI's Android (below):
+
+- The recording is Chrome in full screen, by its look (the page not squeezed
+  and its words at their normal size, both unlike the app then), where the
+  game nearly always is on a phone (any tap puts it there). The page keeps
+  its size; Chrome
+  shortens only its visual viewport, and in 133, 134 and 149 by too little:
+  the keyboard's height less the navigation bar's (24 px with gestures, 48
+  with buttons; 113 exact), and without the bar of its own it may lay over
+  the keyboard (saved passwords, cards, addresses: 48 px, seen in 134, over
+  half of Save). Nothing brings the field up till something's
+  typed, and then only to just under the keyboard's top, so what's typed
+  isn't seen either. The name fields also take the cursor with
+  preventScroll. A tab is exact, and Chrome does bring the field up there.
+- The VirtualKeyboard API is no help in full screen: with overlaysContent
+  on, 134 and 149 report nothing at all (113 does), and Chrome then stops
+  shortening the visual viewport too. Not used.
+- The Android app squeezed the whole page into the space above the
+  keyboard (Capacitor's SystemBars pads the window): the field just in
+  view, Save and Cancel under the keyboard, the board redrawn small, and on
+  a small enough space the phone's sideways layout.
+- Typing itself was never blocked in Chrome. Two things did stop it: a
+  filled-in name could already be as long as a name may be (40; many
+  two-law names are 36 to 40), so nothing more went in; and on an iPhone
+  the page-wide `user-select: none` locks every field (WebKit takes no
+  typing where text can't be selected: known of it, not measured here).
+- The pale strip along the top of the recording is the browser's: with
+  something opaque over the foot of the screen, the 3D canvas is drawn with
+  its top cut off by as much (headless Chromium does it too). Nothing's
+  moved, and it goes with the keyboard.
+
+What changed:
+
+- chassis/keyboard-room.js, installed once by ElCabeza3D for every world
+  (watchKeyboard). While a text field has the cursor and a keyboard's up,
+  the card it's on slides up (its `translate`, 240 ms; none with reduced
+  motion) just enough that the field and its own buttons, the smallest
+  thing holding both (partOf, up to 360 px), stand 12 px clear of the
+  keyboard; the field first when there isn't room for both. The keyboard
+  away or the field left, it slides back. What slides (cardOf): the nearest
+  thing pinned to the screen, or the sheet inside it when that covers the
+  whole screen (a backdrop); the board behind stays put. On a card that
+  scrolls (the Lab's rules list) the field and its buttons are scrolled
+  into its view first.
+- Where the keyboard begins (seen): the app's word; the visual viewport,
+  less FOOT (104, both bars) in full screen; the page made shorter. In full screen with
+  no word 700 ms after a finger chose the field: taken to begin at 46% of
+  the screen's height upright, 30% on its side (GUESS). Not on a computer:
+  only where the main pointer is a finger.
+- The Android app (MainActivity.java), Android 11 on: the keyboard lies
+  over the page (SOFT_INPUT_ADJUST_NOTHING) and the page is told how much
+  of it it covers, as it starts to move and at any layout
+  ("el-cabeza:keyboard", detail.height in CSS px). Before Android 11 the
+  page is squeezed as before, which the same code reads as a shorter page.
+  Needs the new APK; the website's fix doesn't.
+- Text fields can be selected and typed in everywhere (ElCabeza3D's CSS:
+  input, textarea, [contenteditable]).
+- A preset's name can be 60 characters (themes/presets.js NAME_MAX); one
+  filled in for them is still 40 at most.
+
+Every field in the game: Keep these rules (the end card), Save as preset
+(the corner menu's, the Lab's), the setup sheet's star, Futuris's Saved
+presets, the store's carbon copies, a pasted replay, a save's code, an
+online game's code (the dock's and the phone bar's). A new one needs
+nothing.
+
+Tests: tests/e2e-keyboard.mjs (a phone the recording's size, its keyboard
+told of in each of those ways; eight of the ten fields; nothing slides on a
+computer), e2e-tienda and e2e-singularity for their own (keyboard-helpers.mjs),
+presets.smoke, e2e-app (the activity). And tests/android-keyboard.mjs on
+CI's emulators (deploy-pages.yml, android-keyboard; it reports, it holds
+nothing up): Android 14, 16 and 17 with Chrome 113, 134 and 149, Gboard, a
+camera in the screen, words at 1.5x, the newest with three navigation
+buttons; the recording's screen in a tab, in full screen and in the app,
+driven by adb's own taps, the keyboard's place taken from Android
+(dumpsys window): the field and Save in view above it, a key of its own
+typed, a word typed, put away with Back, tapped again, Save pressed. Its
+pictures are in the log too, small, as text (THUMBS; the artifacts' host is
+shut to this machine). The deploy workflow run by hand with check_only does
+all this and puts nothing on the site:
+`gh api -X POST repos/l0jik/el-cabeza-project/actions/workflows/deploy-pages.yml/dispatches -f ref=<branch> -F 'inputs[check_only]=true'`.
+
+Seen in the recording and on the emulator, not asked for: with a camera in
+the screen, the Lab's bar (03, the arrows) comes down below it
+(env(safe-area-inset-top)) but its read-out doesn't (.lab-hud top: 58px),
+so the bar covers the read-out's first row. Offered to the user.

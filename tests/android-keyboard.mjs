@@ -16,8 +16,8 @@
      SITE    dist/ (served here, reached from the phone as localhost)
      APK     the app, a copy built with its pages open to DevTools
      OUT     where the pictures go
-     THUMBS=1  small ones in the log too, as text (a log can be read where
-             the pictures can't be fetched)
+     THUMBS  this many pixels wide, in the log too, as text (a log can be
+             read where the pictures can't be fetched)
      FACTS=1 say what each one tells the page of the keyboard; fail nothing */
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -34,12 +34,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const poll = async (fn, ms = 20000, step = 250) => { const end = Date.now() + ms; for (;;) { let v = null; try { v = await fn(); } catch (e) { v = null; } if (v) return v; if (Date.now() > end) return null; await sleep(step); } };
 const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] });
 const sh = (cmd) => { try { return adb("shell", cmd); } catch (e) { return `${e.stdout || ""}${e.stderr || ""}`; } };
-const SMALL = "import sys,base64,io\nfrom PIL import Image\ni=Image.open(sys.argv[1]).convert('RGB')\ni=i.resize((432,round(i.height*432/i.width)))\nb=io.BytesIO()\ni.save(b,'JPEG',quality=62)\nsys.stdout.write(base64.b64encode(b.getvalue()).decode())";
+const SMALL = "import sys,base64,io\nfrom PIL import Image\ni=Image.open(sys.argv[1]).convert('RGB')\nw=int(sys.argv[2])\ni=i.resize((w,round(i.height*w/i.width)))\nb=io.BytesIO()\ni.save(b,'JPEG',quality=66)\nsys.stdout.write(base64.b64encode(b.getvalue()).decode())";
 const picture = (name) => {
   const file = join(OUT, `${name}.png`);
   try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 })); } catch (e) { console.log(`  (no picture ${name}: ${e.message})`); return; }
-  if (process.env.THUMBS !== "1") return;
-  try { const b = execFileSync("python3", ["-c", SMALL, file], { encoding: "utf8", maxBuffer: 1 << 24 }), parts = b.match(/.{1,3000}/g) || []; parts.forEach((t, i) => console.log(`THUMB ${name} ${i + 1}/${parts.length} ${t}`)); } catch (e) { console.log(`  (no small one of ${name}: ${String(e.message).split("\n")[0]})`); }
+  if (!Number(process.env.THUMBS)) return;
+  try { const b = execFileSync("python3", ["-c", SMALL, file, String(process.env.THUMBS)], { encoding: "utf8", maxBuffer: 1 << 24 }), parts = b.match(/.{1,3000}/g) || []; parts.forEach((t, i) => console.log(`THUMB ${name} ${i + 1}/${parts.length} ${t}`)); } catch (e) { console.log(`  (no small one of ${name}: ${String(e.message).split("\n")[0]})`); }
 };
 
 /* ------------------------------------------------ the site, for the phone */
@@ -148,15 +148,18 @@ const windows = () => { const w = sh("dumpsys window"), m = sh("dumpsys input_me
 // (Drawn, on a machine with no graphics, some time after the page has it so.)
 const drawn = async (page) => { await page.run(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))).catch(() => {}); await sleep(1500); };
 const told = (page, k = 20) => page.run((k) => window.__kbd.slice(-k), k);
-// Whether something on the page stands clear above Android's keyboard, in the screen's own pixels.
-async function clear(page, name, ids) {
+/* Whether something on the page stands clear above Android's keyboard, in
+   the screen's own pixels; in Chrome's full screen, above the bar of its own
+   it may lay over that too (saved passwords, cards, addresses: 48 px and a
+   shadow, not always there, and nothing says so but a press that misses). */
+async function clear(page, name, ids, spare = 0) {
   const kb = await poll(() => keyboard(), 6000, 400);
   if (!check(`${name}: the keyboard is up`, !!kb, windows())) return false;
   await sleep(1200);
   const now = keyboard() || kb;
   for (const id of ids) {
     const r = await page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return null; const b = e.getBoundingClientRect(), y = (window.__at || [0, 0])[1], v = window.visualViewport ? visualViewport.offsetTop : 0; return { top: Math.round((b.top - v + y) * devicePixelRatio), bottom: Math.round((b.bottom - v + y) * devicePixelRatio) }; }, id);
-    check(`...${id.replace(/^victory-keep-/, "")} in view above it`, !!r && r.top >= 0 && r.bottom <= now.top, `${JSON.stringify(r)}, the keyboard from ${now.top}`);
+    check(`...${id.replace(/^victory-keep-/, "")} in view above it`, !!r && r.top >= 0 && r.bottom <= now.top - spare * 2.75, `${JSON.stringify(r)}, the keyboard from ${now.top}${spare ? `, ${spare} px kept above it` : ""}`);
   }
   return true;
 }
@@ -181,7 +184,7 @@ async function scenario(tag, open, { full }) {
     await page.tap(b.x, b.y);
     if (!(await poll(() => has(page, "victory-keep-name"), 8000))) throw new Error(`Keep these rules, tapped: no field (${JSON.stringify(await page.run(() => window.__down))})`);
     if (!(await poll(() => keyboard(), 5000, 400))) { console.log("  (no keyboard as the field opened: a tap in it)", windows()); b = await middle(page, "victory-keep-name"); await page.tap(b.x, b.y); }
-    const up = await clear(page, "Keep these rules", ["victory-keep-name", "victory-keep-save"]);
+    const spare = full ? 52 : 0, up = await clear(page, "Keep these rules", ["victory-keep-name", "victory-keep-save"], spare);
     await drawn(page); picture(`${tag}-2-keyboard`);
     console.log("  keyboard up:", JSON.stringify(await place(page)));
     console.log("  Android's:", JSON.stringify(keyboard()), windows());
@@ -198,7 +201,7 @@ async function scenario(tag, open, { full }) {
     sh("input text Duel");
     await sleep(1200);
     check("what's typed is in the field", /Duel/.test((await value()) || ""), JSON.stringify(await value()));
-    await clear(page, "typed", ["victory-keep-name", "victory-keep-save"]);
+    await clear(page, "typed", ["victory-keep-name", "victory-keep-save"], spare);
     await drawn(page); picture(`${tag}-3-typed`);
     // The keyboard put away with Back, the field still chosen; then a tap in it again.
     const lifted = (await place(page)).card;
@@ -210,7 +213,7 @@ async function scenario(tag, open, { full }) {
     console.log("  put away:", JSON.stringify(down.card), "(was", JSON.stringify(lifted) + ")", windows());
     check("the keyboard put away: the card back in the middle", !!back, JSON.stringify(down));
     b = await middle(page, "victory-keep-name");
-    if (b) { await page.tap(b.x, b.y); await clear(page, "tapped again", ["victory-keep-name", "victory-keep-save"]); }
+    if (b) { await page.tap(b.x, b.y); await clear(page, "tapped again", ["victory-keep-name", "victory-keep-save"], spare); }
     b = await middle(page, "victory-keep-save");
     if (b) await page.tap(b.x, b.y);
     check("Save, tapped where it stands: kept", !!(await poll(() => has(page, "victory-kept"), 5000)), JSON.stringify(await page.run(() => window.__down)));
@@ -256,7 +259,7 @@ sh("settings put secure immersive_mode_confirmations confirmed"); // (its first 
 if (process.env.CUTOUT) sh(`cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.${process.env.CUTOUT}`);
 if (process.env.FONT_SCALE) sh(`settings put system font_scale ${process.env.FONT_SCALE}`);
 // ...and the recording's navigation bar, with its buttons (taller than the gestures' line).
-if (process.env.BUTTONS === "1") { sh("cmd overlay enable com.android.internal.systemui.navbar.threebutton"); await sleep(4000); console.log("  navigation:", sh("settings get secure navigation_mode").trim() === "0" ? "three buttons" : "gestures"); }
+if (process.env.BUTTONS === "1") { sh("cmd overlay enable com.android.internal.systemui.navbar.threebutton"); await sleep(4000); console.log("  navigation:", /\[x\] com\.android\.internal\.systemui\.navbar\.threebutton/.test(sh("cmd overlay list")) ? "three buttons" : "gestures"); }
 sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 0");
 sh("svc power stayon true"); sh("input keyevent 82");
 console.log("  screen", sh("wm size").trim().replace(/\n/g, ", "), sh("wm density").trim().replace(/\n/g, ", "), "| keyboard:", sh("settings get secure default_input_method").trim());

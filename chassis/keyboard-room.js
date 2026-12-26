@@ -17,9 +17,11 @@
    The game's nearly always in full screen, and there Chrome doesn't bring
    the field up, or not far enough (measured on CI's Android, Chrome 113,
    134 and 149: tests/android-keyboard.mjs): the page keeps its size, only
-   the visual viewport's shortened, and in 133 and after by too little,
-   the navigation bar's height left off (FOOT); nothing moves till
-   something's typed, and then to just under the keyboard's top. (Its
+   the visual viewport's shortened, and in 133 and after by too little:
+   the navigation bar's height is left off, and the bar of its own Chrome
+   may lay over the keyboard (saved passwords, cards, addresses) isn't
+   counted (FOOT); nothing moves till something's typed, and then to just
+   under the keyboard's top. (Its
    VirtualKeyboard says nothing at all in full screen in 134 and 149, so
    it isn't asked.) So where the keyboard begins is taken from whoever
    says (seen):
@@ -34,7 +36,7 @@
 export const KEYBOARD_EVENT = "el-cabeza:keyboard"; // detail { height }: CSS px of the page it covers, 0 when it's away
 const MARGIN = 12;       // between what's kept in view and the keyboard, or the screen's top
 const LEAST = 80;        // less than this isn't a keyboard (a browser's bar coming or going)
-const FOOT = 48;         // what Chrome leaves off its keyboard's height in full screen: the navigation bar's (24 with gestures, 48 with buttons)
+const FOOT = 104;        // what Chrome may leave off in full screen: the navigation bar (24 with gestures, 48 with buttons) and its own bar over the keyboard (48, and its shadow)
 const LATE_MS = 700;     // a finger in a field and no word of a keyboard by then: GUESS
 const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
 const PART_MAX = 360;    // a field and its buttons, together, are no taller than this
@@ -93,6 +95,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   let touched = -1e9;         // when a finger last pressed anything
   let app = 0;                // the app's word: how much of the page its keyboard covers
   let guess = false, late = 0, tick = 0, leaving = 0;
+  let scrolled = false;       // the card's own list moved by hand: left where it's put till there's more typed
   let tall = win.innerHeight, wide = win.innerWidth; // the page as it was before a keyboard
 
   const inFull = () => !!doc.fullscreenElement || !!(win.matchMedia && win.matchMedia("(display-mode: fullscreen)").matches);
@@ -102,8 +105,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const seen = () => {
     const ih = win.innerHeight, own = vv && Math.abs(vv.scale - 1) < 0.02; // (pinched larger, it isn't the keyboard that shortens it)
     let top = own ? Math.max(0, vv.offsetTop) : 0, bottom = own ? vv.offsetTop + vv.height : ih;
-    let up = win.innerWidth === wide && tall - Math.min(ih, own ? vv.height : ih) > LEAST;
-    if (up && own && ih - vv.height > LEAST && inFull()) bottom -= FOOT;
+    const short = !!own && ih - vv.height > LEAST; // (the view of it shortened, the page not)
+    let up = short || (win.innerWidth === wide && tall - ih > LEAST);
+    if (short && inFull()) bottom -= FOOT;
     if (app > LEAST) { bottom = Math.min(bottom, ih - app); up = true; }
     if (up) guess = false; // (someone does say: theirs from here on, its going away too)
     if (guess) { bottom = Math.round(ih * (ih > win.innerWidth ? GUESS.tall : GUESS.wide)); up = true; }
@@ -125,9 +129,10 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     win.clearTimeout(late); win.clearInterval(tick);
     late = 0; tick = 0;
   };
+  const there = () => { if (field && (!field.isConnected || doc.activeElement !== field)) letGo(); return !!field; };
   const place = () => {
-    if (!field) return;
-    if (!field.isConnected || doc.activeElement !== field) { letGo(); return; }
+    if (!there()) return;
+    scrolled = false;
     const see = seen();
     if (!see.up) { if (lift) slide(card, 0); return; }
     const z = card.currentCSSZoom || 1, by = slidBy(card) * z;
@@ -147,7 +152,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   // A finger in a field: whoever knows of the keyboard says so soon; in full screen perhaps no one does.
   const wait = () => {
     win.clearTimeout(late);
-    guess = false;
+    if (guess) return; // (a tap to move the cursor: it's still there)
     late = win.setTimeout(() => {
       if (!field || seen().up || !onTouch() || !inFull()) return;
       guess = true;
@@ -160,7 +165,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
       if (win.innerHeight > tall || win.innerWidth !== wide) { tall = win.innerHeight; wide = win.innerWidth; }
       field = el; card = cardOf(el); lift = 0;
       bringIn(field, card);
-      if (!tick) tick = win.setInterval(place, 250); // (a line come or gone on the card, the field taken away)
+      if (!tick) tick = win.setInterval(() => { if (there() && !scrolled) place(); }, 250); // (a line come or gone on the card, the field taken away)
     }
     if (win.performance.now() - touched < 1500) wait();
     place();
@@ -171,12 +176,14 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const onOut = () => { win.clearTimeout(leaving); leaving = win.setTimeout(() => { if (field && doc.activeElement !== field) letGo(); }, 120); };
   const onDown = (e) => { if (e.pointerType === "mouse") return; touched = win.performance.now(); if (field && e.target === field) wait(); };
   const onSize = () => { if (!field) { tall = win.innerHeight; wide = win.innerWidth; } place(); };
+  const onScroll = (e) => { if (card && e.target !== doc && card.contains(e.target)) scrolled = true; };
   const onApp = (e) => { app = Math.max(0, Number(e.detail && e.detail.height) || 0); place(); };
 
   doc.addEventListener("focusin", onIn);
   doc.addEventListener("focusout", onOut);
   doc.addEventListener("pointerdown", onDown, true);
   doc.addEventListener("input", place);
+  doc.addEventListener("scroll", onScroll, true);
   doc.addEventListener("fullscreenchange", onSize);
   win.addEventListener("resize", onSize);
   win.addEventListener(KEYBOARD_EVENT, onApp);
@@ -189,6 +196,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     doc.removeEventListener("focusout", onOut);
     doc.removeEventListener("pointerdown", onDown, true);
     doc.removeEventListener("input", place);
+    doc.removeEventListener("scroll", onScroll, true);
     doc.removeEventListener("fullscreenchange", onSize);
     win.removeEventListener("resize", onSize);
     win.removeEventListener(KEYBOARD_EVENT, onApp);

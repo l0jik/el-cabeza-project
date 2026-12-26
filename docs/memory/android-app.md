@@ -61,7 +61,10 @@ phone (an APK); the same project is the way to Google Play later.
   moment), drawn round a notch; the back gesture to the WebView's history
   first (a game under way keeps a step there, so Back asks before leaving
   it, as in a browser), else the usual Back (the app to the background);
-  window.ElCabezaApp.keepScreenOn(on) for the game. Its icon: the Horizon
+  window.ElCabezaApp.keepScreenOn(on) for the game; the on-screen
+  keyboard over the page, not the page squeezed above it, and the page told
+  how much it covers (2026-12-26, Android 11 on: nova-on-phones.md,
+  "What's being typed slides clear of the keyboard"). Its icon: the Horizon
   logo (assets/app/icon-*.png), the maskable one at 83% of an adaptive
   icon's foreground over #3F2D1E (the brown at its edge), so a launcher's
   mask doesn't cut the pieces off; the opening screen the title's dark

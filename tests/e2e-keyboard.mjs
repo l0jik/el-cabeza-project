@@ -9,7 +9,7 @@
    these rules) at its phone's size, with the keyboard told of in each way a
    phone may tell a page: by the browser's visual viewport (a tab), by the
    same in full screen, where Chrome's is short of the truth by the
-   navigation bar, not at all in full screen, by the Android app, and by the
+   navigation bar and a bar of its own, not at all in full screen, by the Android app, and by the
    page itself made shorter. Then the other places a name or
    a code is typed: the Lab's Save as preset, the corner menu's, the setup
    sheet's star, a pasted replay, an online game's code (the dock's and the
@@ -31,7 +31,7 @@ const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromi
 
 /* A phone, and its keyboard: window.__kb(px) says how much of the page it
    covers, the way `says` tells a page ("tab": the visual viewport; "full":
-   the same, less a navigation bar's 48, as Chrome's in full screen; "app":
+   the same, less two bars of 48, as Chrome's in full screen; "app":
    the Android app's word; "none": nothing says). */
 async function open(file, says, { viewport = PHONE, touch = true, bar = false } = {}) {
   const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1 });
@@ -49,7 +49,7 @@ async function open(file, says, { viewport = PHONE, touch = true, bar = false } 
     } catch (e) { /* none */ }
     let covers = 0;
     const view = new EventTarget();
-    Object.defineProperties(view, { height: { get: () => innerHeight - (says === "tab" ? covers : says === "full" && covers ? covers - 48 : 0) }, width: { get: () => innerWidth }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, pageTop: { get: () => 0 }, pageLeft: { get: () => 0 }, scale: { get: () => 1 } });
+    Object.defineProperties(view, { height: { get: () => innerHeight - (says === "tab" ? covers : says === "full" && covers ? covers - 96 : 0) }, width: { get: () => innerWidth }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, pageTop: { get: () => 0 }, pageLeft: { get: () => 0 }, scale: { get: () => 1 } });
     Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
     window.__kb = (px) => {
       covers = px;
@@ -106,7 +106,7 @@ async function ended(p) {
   }
   await p.waitForTimeout(700);
 }
-const WAYS = [["tab", "in a tab (the visual viewport shortened)"], ["full", "in full screen (Chrome's, short by the navigation bar)"], ["none", "in full screen, no one saying"], ["app", "in the Android app"], ["short", "the page itself made shorter"]];
+const WAYS = [["tab", "in a tab (the visual viewport shortened)"], ["full", "in full screen (Chrome's view, short by two bars)"], ["none", "in full screen, no one saying"], ["app", "in the Android app"], ["short", "the page itself made shorter"]];
 for (const [says, what] of WAYS) {
   console.log(`The end-of-game card, De Stijl, ${what}`);
   const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", says);
@@ -126,6 +126,13 @@ for (const [says, what] of WAYS) {
   await clear(p, "the keyboard up", "victory-keep-name", ["victory-keep-cancel", "victory-keep-save"]);
   await shot(p, `${says}-2-up`);
   const up = await box(p, "victory-placard");
+  if (says === "none") {
+    // (A tap to move the cursor: no word still, and the card doesn't go down and up again under the finger.)
+    await tap(p, "victory-keep-name");
+    const moved = [];
+    for (let i = 0; i < 10; i++) { await p.waitForTimeout(100); const b = await box(p, "victory-placard"); if (Math.abs(b.top - up.top) > 1) moved.push(b.top); }
+    check("another tap in it: the card stays put", !moved.length, JSON.stringify({ was: up.top, moved }));
+  }
   await p.locator(id("victory-keep-name")).fill("");
   await p.keyboard.type("Friday night");
   check("typed: it shows, and the card stays put", (await p.locator(id("victory-keep-name")).inputValue()) === "Friday night" && (await still(p, "victory-placard")) && JSON.stringify(await box(p, "victory-placard")) === JSON.stringify(up));
