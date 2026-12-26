@@ -14,15 +14,17 @@
    page: the board stays where it was behind it. Installed once, by the
    chassis (ElCabeza3D.jsx), for every world.
 
-   A browser moves a field into view itself only where it knows of the
-   keyboard, and the game is nearly always in full screen, where Android's
-   window keeps its size under it. So where the keyboard begins is taken
-   from whoever says (coveredFrom):
+   The game's nearly always in full screen, and there Chrome doesn't bring
+   the field up, or not far enough (measured on CI's Android, Chrome 113,
+   134 and 149: tests/android-keyboard.mjs): the page keeps its size, only
+   the visual viewport's shortened, and in 133 and after by too little,
+   the navigation bar's height left off (FOOT); nothing moves till
+   something's typed, and then to just under the keyboard's top. (Its
+   VirtualKeyboard says nothing at all in full screen in 134 and 149, so
+   it isn't asked.) So where the keyboard begins is taken from whoever
+   says (seen):
      - the Android app (MainActivity.java, KEYBOARD_EVENT);
-     - the browser's visual viewport, shortened by the keyboard (a tab in
-       Chrome, Safari);
-     - its VirtualKeyboard (Chrome, asked for in full screen, where the
-       visual viewport isn't shortened);
+     - the browser's visual viewport (Chrome, Safari; a tab's is exact);
      - the page itself made shorter (Firefox, an old Android's app).
    And in full screen with no word from any of them a moment after a finger
    chose the field, it's taken to cover the lower part of the screen, as a
@@ -32,6 +34,7 @@
 export const KEYBOARD_EVENT = "el-cabeza:keyboard"; // detail { height }: CSS px of the page it covers, 0 when it's away
 const MARGIN = 12;       // between what's kept in view and the keyboard, or the screen's top
 const LEAST = 80;        // less than this isn't a keyboard (a browser's bar coming or going)
+const FOOT = 48;         // what Chrome leaves off its keyboard's height in full screen: the navigation bar's (24 with gestures, 48 with buttons)
 const LATE_MS = 700;     // a finger in a field and no word of a keyboard by then: GUESS
 const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
 const PART_MAX = 360;    // a field and its buttons, together, are no taller than this
@@ -85,7 +88,7 @@ function slidBy(el) {
 
 export function watchKeyboard(win = typeof window !== "undefined" ? window : null) {
   if (!win || !win.document) return () => {};
-  const doc = win.document, vv = win.visualViewport || null, vk = (win.navigator && win.navigator.virtualKeyboard) || null;
+  const doc = win.document, vv = win.visualViewport || null;
   let field = null, card = null, lift = 0;
   let touched = -1e9;         // when a finger last pressed anything
   let app = 0;                // the app's word: how much of the page its keyboard covers
@@ -99,9 +102,8 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const seen = () => {
     const ih = win.innerHeight, own = vv && Math.abs(vv.scale - 1) < 0.02; // (pinched larger, it isn't the keyboard that shortens it)
     let top = own ? Math.max(0, vv.offsetTop) : 0, bottom = own ? vv.offsetTop + vv.height : ih;
-    let up = win.innerWidth === wide && tall - Math.min(ih, bottom - top) > LEAST;
-    const k = vk && vk.boundingRect;
-    if (k && k.height > LEAST) { bottom = Math.min(bottom, ih - k.height); up = true; }
+    let up = win.innerWidth === wide && tall - Math.min(ih, own ? vv.height : ih) > LEAST;
+    if (up && own && ih - vv.height > LEAST && inFull()) bottom -= FOOT;
     if (app > LEAST) { bottom = Math.min(bottom, ih - app); up = true; }
     if (up) guess = false; // (someone does say: theirs from here on, its going away too)
     if (guess) { bottom = Math.round(ih * (ih > win.innerWidth ? GUESS.tall : GUESS.wide)); up = true; }
@@ -170,19 +172,15 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const onDown = (e) => { if (e.pointerType === "mouse") return; touched = win.performance.now(); if (field && e.target === field) wait(); };
   const onSize = () => { if (!field) { tall = win.innerHeight; wide = win.innerWidth; } place(); };
   const onApp = (e) => { app = Math.max(0, Number(e.detail && e.detail.height) || 0); place(); };
-  // Chrome says where its keyboard is only to a page that asks to look after it itself; in a tab it's better left to Chrome.
-  const onFull = () => { if (vk) { try { vk.overlaysContent = inFull(); } catch (err) { /* not offered here */ } } onSize(); };
 
   doc.addEventListener("focusin", onIn);
   doc.addEventListener("focusout", onOut);
   doc.addEventListener("pointerdown", onDown, true);
   doc.addEventListener("input", place);
-  doc.addEventListener("fullscreenchange", onFull);
+  doc.addEventListener("fullscreenchange", onSize);
   win.addEventListener("resize", onSize);
   win.addEventListener(KEYBOARD_EVENT, onApp);
   if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
-  if (vk && vk.addEventListener) vk.addEventListener("geometrychange", place);
-  onFull();
   if (isTextField(doc.activeElement)) take(doc.activeElement);
   return () => {
     letGo();
@@ -191,10 +189,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     doc.removeEventListener("focusout", onOut);
     doc.removeEventListener("pointerdown", onDown, true);
     doc.removeEventListener("input", place);
-    doc.removeEventListener("fullscreenchange", onFull);
+    doc.removeEventListener("fullscreenchange", onSize);
     win.removeEventListener("resize", onSize);
     win.removeEventListener(KEYBOARD_EVENT, onApp);
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
-    if (vk && vk.removeEventListener) vk.removeEventListener("geometrychange", place);
   };
 }

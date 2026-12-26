@@ -204,32 +204,13 @@ async function scenario(tag, open, { full }) {
     const lifted = (await place(page)).card;
     sh("input keyevent 4");
     await poll(() => !keyboard(), 6000, 300);
-    await sleep(1500);
-    const down = await place(page);
+    // (Its glide, a frame or two a second on a machine with no graphics.)
+    const mid = (at) => !!at.card && Math.abs((at.card.top + at.card.bottom) / 2 - at.inner[1] / 2) < 4;
+    const back = await poll(async () => mid(await place(page)), 12000, 500), down = await place(page);
     console.log("  put away:", JSON.stringify(down.card), "(was", JSON.stringify(lifted) + ")", windows());
-    check("the keyboard put away: the card back in the middle", !!down.card && Math.abs((down.card.top + down.card.bottom) / 2 - down.inner[1] / 2) < 4, JSON.stringify(down));
+    check("the keyboard put away: the card back in the middle", !!back, JSON.stringify(down));
     b = await middle(page, "victory-keep-name");
     if (b) { await page.tap(b.x, b.y); await clear(page, "tapped again", ["victory-keep-name", "victory-keep-save"]); }
-    if (full) {
-      // What Chrome says of its keyboard in full screen left to itself, for the notes: nothing's failed on it.
-      await page.run(() => { document.activeElement && document.activeElement.blur(); if (navigator.virtualKeyboard) navigator.virtualKeyboard.overlaysContent = false; });
-      await poll(() => !keyboard(), 6000, 300);
-      await sleep(1200);
-      await page.run(() => window.__kbdSay("left to itself"));
-      b = await middle(page, "victory-keep-name");
-      await page.tap(b.x, b.y);
-      await poll(() => keyboard(), 6000, 300);
-      await sleep(2000);
-      await drawn(page); picture(`${tag}-5-left-to-itself`);
-      console.log("  left to itself:", JSON.stringify(await place(page)), "Android's:", JSON.stringify(keyboard()), "\n    " + (await told(page, 12)).join("\n    "));
-      await page.run(() => { document.activeElement && document.activeElement.blur(); if (navigator.virtualKeyboard) navigator.virtualKeyboard.overlaysContent = true; });
-      await poll(() => !keyboard(), 6000, 300);
-      await sleep(1200);
-      b = await middle(page, "victory-keep-name");
-      await page.tap(b.x, b.y);
-      await poll(() => keyboard(), 6000, 300);
-      await sleep(1500);
-    }
     b = await middle(page, "victory-keep-save");
     if (b) await page.tap(b.x, b.y);
     check("Save, tapped where it stands: kept", !!(await poll(() => has(page, "victory-kept"), 5000)), JSON.stringify(await page.run(() => window.__down)));
@@ -274,6 +255,8 @@ sh("settings put secure immersive_mode_confirmations confirmed"); // (its first 
 // ...with a camera in its screen, and the phone's words set large, as the recording's are.
 if (process.env.CUTOUT) sh(`cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.${process.env.CUTOUT}`);
 if (process.env.FONT_SCALE) sh(`settings put system font_scale ${process.env.FONT_SCALE}`);
+// ...and the recording's navigation bar, with its buttons (taller than the gestures' line).
+if (process.env.BUTTONS === "1") { sh("cmd overlay enable com.android.internal.systemui.navbar.threebutton"); await sleep(4000); console.log("  navigation:", sh("settings get secure navigation_mode").trim() === "0" ? "three buttons" : "gestures"); }
 sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 0");
 sh("svc power stayon true"); sh("input keyevent 82");
 console.log("  screen", sh("wm size").trim().replace(/\n/g, ", "), sh("wm density").trim().replace(/\n/g, ", "), "| keyboard:", sh("settings get secure default_input_method").trim());
