@@ -9,7 +9,7 @@
    corner menu's card, the setup sheet, the Lab's read-out, the replay and
    save sheets, an online game's code): while one's being typed in and a
    keyboard's up, the card it's on slides up just enough that the field, and
-   the buttons with it if there's room, stand clear above the keyboard; the
+   its own buttons if there's room, stand clear above the keyboard; the
    keyboard away or the field left, the card slides back. The card, not the
    page: the board stays where it was behind it. Installed once, by the
    chassis (ElCabeza3D.jsx), for every world.
@@ -34,7 +34,7 @@ const MARGIN = 12;       // between what's kept in view and the keyboard, or the
 const LEAST = 80;        // less than this isn't a keyboard (a browser's bar coming or going)
 const LATE_MS = 700;     // a finger in a field and no word of a keyboard by then: GUESS
 const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
-const PART_MAX = 240;    // a field's group (its label, its buttons) is no taller than this
+const PART_MAX = 360;    // a field and its buttons, together, are no taller than this
 const GLIDE = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 
 const TYPED = /^(?:text|search|url|tel|email|password|number|)$/;
@@ -56,14 +56,25 @@ export function cardOf(field) {
   }
   return under;
 }
-// What's to be seen of it: the field and what goes with it (its label, Cancel and Save), as far as that's one small group.
+// What's to be seen of it: the field and its own buttons (Cancel and Save, Join), the smallest thing with both; or, those far off, the field.
 export function partOf(field, card) {
-  let part = field;
   for (let el = field.parentElement; el && el !== card && card.contains(el); el = el.parentElement) {
     if (el.getBoundingClientRect().height > PART_MAX) break;
-    part = el;
+    if (el.querySelector("button")) return el;
   }
-  return part;
+  return field;
+}
+// On a card that scrolls: that much of it scrolled into the card's own view (never the field out at its top).
+function bringIn(field, card) {
+  const win = field.ownerDocument.defaultView, part = partOf(field, card);
+  for (let el = part.parentElement; el && card.contains(el); el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(win.getComputedStyle(el).overflowY)) continue;
+    const r = el.getBoundingClientRect(), p = part.getBoundingClientRect(), f = field.getBoundingClientRect();
+    let by = 0;
+    if (p.bottom + 6 > r.bottom) by = Math.min(p.bottom + 6 - r.bottom, f.top - r.top - 6);
+    else if (p.top - 6 < r.top) by = p.top - 6 - r.top;
+    if (by) el.scrollTop += by / (el.currentCSSZoom || 1);
+  }
 }
 // How far down (up: less than 0) something's been slid, mid-glide too.
 function slidBy(el) {
@@ -86,12 +97,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
 
   // What of the page can be seen: { top, bottom, up }; up: a keyboard has the rest.
   const seen = () => {
-    const ih = win.innerHeight;
-    let top = 0, bottom = ih, up = win.innerWidth === wide && tall - ih > LEAST;
-    if (vv && Math.abs(vv.scale - 1) < 0.02) {
-      const b = vv.offsetTop + vv.height;
-      if (ih - vv.height > LEAST) { top = Math.max(0, vv.offsetTop); bottom = Math.min(bottom, b); up = true; }
-    }
+    const ih = win.innerHeight, own = vv && Math.abs(vv.scale - 1) < 0.02; // (pinched larger, it isn't the keyboard that shortens it)
+    let top = own ? Math.max(0, vv.offsetTop) : 0, bottom = own ? vv.offsetTop + vv.height : ih;
+    let up = win.innerWidth === wide && tall - Math.min(ih, bottom - top) > LEAST;
     const k = vk && vk.boundingRect;
     if (k && k.height > LEAST) { bottom = Math.min(bottom, ih - k.height); up = true; }
     if (app > LEAST) { bottom = Math.min(bottom, ih - app); up = true; }
@@ -149,6 +157,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
       if (card && lift) slide(card, 0);
       if (win.innerHeight > tall || win.innerWidth !== wide) { tall = win.innerHeight; wide = win.innerWidth; }
       field = el; card = cardOf(el); lift = 0;
+      bringIn(field, card);
       if (!tick) tick = win.setInterval(place, 250); // (a line come or gone on the card, the field taken away)
     }
     if (win.performance.now() - touched < 1500) wait();

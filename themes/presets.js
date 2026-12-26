@@ -32,7 +32,9 @@ import { t as inWords, tr, language } from "../chassis/i18n.js";
 export const PRESETS_KEY = "el-cabeza:configurations";
 export const RECENT_KEY = "el-cabeza:recent-setups";
 export const RECENT_MAX = 5;
-export const NAME_MAX = 40;
+export const NAME_MAX = 60;
+// (A name filled in for them is no longer than this: room left to write more on the end of it.)
+const SUGGEST_MAX = 40;
 
 /* ------------------------------------------------------------ kept on this device */
 
@@ -302,9 +304,9 @@ export function suggestName(sel) {
   else if (s.random) parts.push(inWords("shuffled start"));
   // (Punto alone: the classic game but for it.)
   if (parts.length === 1 && !lawsOn.length && s.laws.punto) parts.push(tr("Punto"));
-  while (parts.length > 1 && parts.join(" · ").length > NAME_MAX) parts.pop();
+  while (parts.length > 1 && parts.join(" · ").length > SUGGEST_MAX) parts.pop();
   const name = parts.join(" · ");
-  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1).trimEnd()}…` : name;
+  return name.length > SUGGEST_MAX ? `${name.slice(0, SUGGEST_MAX - 1).trimEnd()}…` : name;
 }
 // The laws as the corner menu counts them (the two Split movements one).
 const lawCount = (s) => { const l = s.laws; return [l.slide, l.diagonalSlide, l.shoving, l.cantileverPivot, l.splitMovement || l.splitThree || l.threeActions, l.punto, l.closedCorners].filter(Boolean).length; };

@@ -18,7 +18,7 @@ import { ACTIVE_LAWS, BOARD_ROWS, BOARD_COLS } from "../engine/constants.js";
 import { PIECE_OPTIONS } from "../themes/rules-selections.js";
 import { shoveFromLaws, shoveChosen } from "./shove-settings.js";
 import { t } from "./i18n.js";
-import { withName } from "../themes/presets.js";
+import { withName, NAME_MAX } from "../themes/presets.js";
 
 /* ------------------------------------------------------------ the data */
 
@@ -104,7 +104,7 @@ function saveBlock(save, shout = false) {
     // (Its heading in capitals where the look's are: "LAWS", "BOARD".)
     const head = shout ? t("Save as preset").toUpperCase() : t("Save as preset");
     return `<section class="cm-sec cm-save" data-testid="corner-menu-save-form"><h4>${esc(head)}</h4>`
-      + `<input class="cm-name cm-save-name" type="text" maxlength="40" value="${esc(save.name || "")}" aria-label="${esc(t("Preset name"))}" enterkeyhint="done" autocomplete="off" spellcheck="false" data-testid="corner-menu-save-name">`
+      + `<input class="cm-name cm-save-name" type="text" maxlength="${NAME_MAX}" value="${esc(save.name || "")}" aria-label="${esc(t("Preset name"))}" enterkeyhint="done" autocomplete="off" spellcheck="false" data-testid="corner-menu-save-name">`
       + `<p class="cm-save-note${save.failed ? " bad" : ""}">${words(save.failed ? t("Couldn't save — this browser is blocking storage.") : t("These rules, pieces and board, kept on this device. They'll be in Saved presets when you next set up a game."))}</p>`
       + `<div class="cm-save-btns"><button type="button" class="go cm-extra cm-save-cancel" data-cm="save-cancel" data-testid="corner-menu-save-cancel">${esc(t("Cancel"))}</button>`
       + `<button type="button" class="go cm-extra cm-save-go" data-cm="save-go" data-testid="corner-menu-save-go">${esc(t("Save"))}</button></div></section>`;

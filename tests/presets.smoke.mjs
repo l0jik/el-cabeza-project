@@ -5,7 +5,7 @@
    names filled in for the player. */
 import {
   PRESETS_KEY, RECENT_KEY, RECENT_MAX, fromSphere, toSphere, rulesKey, sameRules, isStandardGame, selectionOfGame, setupOfGame,
-  readPresets, savePreset, removePreset, presetOf, readRecent, noteRecent, readyToUse, suggestName, describeSetup, whenLabel,
+  readPresets, savePreset, removePreset, presetOf, readRecent, noteRecent, readyToUse, suggestName, describeSetup, whenLabel, NAME_MAX,
 } from "../themes/presets.js";
 import { defaultSelections, standardSelections, normalizeSelections, toggleLaw, setAllLaws, fillSpots, lawsForEngine, mirrorCell } from "../themes/rules-selections.js";
 import { createInitialPieces } from "../engine/rules.js";
@@ -42,7 +42,10 @@ check("many piece changes: the count instead (5, +2 Codo, +2 Turrito, no Opa: 8)
 const long = setAllLaws(defaultSelections(), false);
 ["diagonalSlide", "cantileverPivot"].forEach((k) => toggleLaw(long, k));
 long.counts.codo = 1; long.rows = 14; long.cols = 15; long.missing = true; long.halfStart = true;
-check("a name never longer than 40", suggestName(long).length <= 40, suggestName(long));
+check("a name filled in never longer than 40", suggestName(long).length <= 40, suggestName(long));
+// (User: "the keyboard comes up but you can't type anything": a filled-in
+// name could be as long as a name may be, and nothing more went in.)
+check("...so there's always room to write 20 more on the end of it", NAME_MAX - 40 >= 20, String(NAME_MAX));
 
 /* ------------------------------------------------------------ the sphere's shape */
 
@@ -76,6 +79,9 @@ mem.set(PRESETS_KEY, JSON.stringify(old));
 const oldOne = readPresets().find((p) => p.name === "Sphere's own");
 check("one the sphere kept in its own shape reads the same", oldOne && sameRules(oldOne.sel, all));
 check("a blank name takes the one filled in", savePreset("  ", all).entry.name === "All rules · 12 × 12");
+const longest = "The one from the beach with the two black holes and no Opa!!";
+check("a name of 60 kept whole", longest.length === NAME_MAX && savePreset(`${longest} and more`, flaco).entry.name === longest, savePreset(longest, flaco).entry.name);
+removePreset(readPresets().find((p) => p.name === longest).id);
 
 /* ------------------------------------------------------------ recent */
 

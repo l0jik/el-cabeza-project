@@ -53,7 +53,7 @@ import { FitAlert } from "./fit-alert.js";
 import { shoveNow, allLawsOn, setAllLaws, HOLE_SETS_TEXT, HOLE_ANY_EXIT, PIVOT_EDGE, pivotEdgeOf, setPivotEdge, pivotEdgeChoice, BIG_ARMY, BIG_ARMY_NOTE, MAX_OF_A_KIND, HALF_START, startDepthFor, halfDepth, bandOf } from "./rules-selections.js";
 import { packHomeBand } from "../engine/anomaly.js";
 // (The Saved presets are every world's, kept in this shape and the sphere's.)
-import { readPresets, savePreset, removePreset, fromSphere, toSphere, suggestName } from "./presets.js";
+import { readPresets, savePreset, removePreset, fromSphere, toSphere, suggestName, NAME_MAX } from "./presets.js";
 import { SHOVE_SETTINGS, DEFAULT_SHOVE, shoveOf, shoveLaws, shoveSummary } from "../chassis/shove-settings.js";
 import { sideNamesFor, sideLabel, sideDotStyle } from "./side-names.js";
 
@@ -3264,7 +3264,7 @@ function renderConfigurationsBody(t) {
         id: "ec-config-name",
         "data-testid": "config-name",
         type: "text",
-        maxLength: 40,
+        maxLength: NAME_MAX,
         placeholder: suggested,
         "aria-label": "Configuration name",
         onKeyDown: (e) => { if (e.key === "Enter") save(); },

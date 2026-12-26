@@ -32,18 +32,18 @@ const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromi
    covers, the way `says` tells a page ("tab": the visual viewport; "full":
    the VirtualKeyboard, only once the page asks to look after it; "app": the
    Android app's word; "none": nothing says). */
-async function open(file, says, { viewport = PHONE, touch = true, laws = null } = {}) {
+async function open(file, says, { viewport = PHONE, touch = true, bar = false } = {}) {
   const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1 });
-  await ctx.addInitScript(({ says, laws }) => {
+  await ctx.addInitScript(({ says, bar }) => {
     window.__EC_TEST_HOOKS__ = true;
-    if (laws) window.__EC_LAWS__ = laws;
     try {
       if (!sessionStorage.getItem("seeded")) {
         sessionStorage.setItem("seeded", "1");
         Object.keys(localStorage).filter((k) => k.startsWith("el-cabeza:")).forEach((k) => localStorage.removeItem(k));
-        localStorage.setItem("el-cabeza:story", JSON.stringify({ owned: true, storeGone: true, ended: true }));
+        localStorage.setItem("el-cabeza:story", JSON.stringify(bar ? { owned: true } : { owned: true, storeGone: true, ended: true }));
         localStorage.setItem("el-cabeza:check-alert", "0");
         localStorage.setItem("el-cabeza:singularity-seen", "1");
+        if (bar) localStorage.setItem("el-cabeza:nova-layout", "bar"); // (Nova's phone bar, not its floating piece)
       }
     } catch (e) { /* none */ }
     let covers = 0;
@@ -64,7 +64,7 @@ async function open(file, says, { viewport = PHONE, touch = true, laws = null } 
       if (!k) { k = document.createElement("div"); k.id = "test-keyboard"; k.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#23272b;color:#9aa0a6;font:14px/3 system-ui;text-align:center;pointer-events:none"; k.textContent = "keyboard"; document.body.appendChild(k); }
       k.style.display = px ? "block" : "none"; k.style.height = `${px}px`;
     };
-  }, { says, laws });
+  }, { says, bar });
   const p = await ctx.newPage();
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
@@ -78,12 +78,14 @@ const still = async (p, t) => { let was = null; return poll(async () => { const 
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/keyboard-${name}.png` }); };
 const tap = async (p, t) => { const l = p.locator(id(t)).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.tap(); };
 const armed = (p) => poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 20000);
+// Really there to be seen, not scrolled out of its card's own view: what a finger at its middle would press.
+const seen = (p, t) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); }, id(t));
 // The field, whole and with its buttons, between the screen's top and the keyboard.
 async function clear(p, name, field, buttons = [], top = PHONE.height - KB) {
   await still(p, field);
   const f = await box(p, field);
-  check(`${name}: the field in view above the keyboard`, !!f && f.top >= 0 && f.bottom <= top, JSON.stringify({ field: f, keyboard: top }));
-  for (const b of buttons) { const r = await box(p, b); check(`...with its ${b.replace(/^.*-/, "")} button`, !!r && r.bottom <= top, JSON.stringify({ [b]: r, keyboard: top })); }
+  check(`${name}: the field in view above the keyboard`, !!f && f.top >= 0 && f.bottom <= top && (await seen(p, field)), JSON.stringify({ field: f, keyboard: top, seen: await seen(p, field) }));
+  for (const b of buttons) { const r = await box(p, b); check(`...with its ${b.replace(/^.*-/, "")} button`, !!r && r.top >= 0 && r.bottom <= top && (await seen(p, b)), JSON.stringify({ [b]: r, keyboard: top, seen: await seen(p, b) })); }
 }
 
 /* ------------------------------------------- the recording's screen */
@@ -248,21 +250,20 @@ console.log("A replay pasted, a save's code, an online game's code (Standard)");
 
 console.log("An online game's code on the phone's bar (Nova)");
 {
-  const { p, ctx, errs } = await open("el-cabeza-nova.html?switcher&relay=ws%3A%2F%2F127.0.0.1%3A9", "app");
-  const bar = await poll(async () => (await n(p, "shell-bar")) > 0, 30000);
-  if (bar) {
-    await p.waitForTimeout(1500);
-    await p.evaluate(() => { const b = document.querySelector('[data-testid="shell-bar"] [data-value="online"]'); if (b) b.click(); });
-    await poll(async () => (await n(p, "shell-online-join-view")) > 0, 4000);
-    await p.evaluate(() => { const b = document.querySelector('[data-testid="shell-online-join-view"]'); if (b) b.click(); });
-    if (check("its field", !!(await poll(async () => (await n(p, "shell-online-code-input")) > 0, 4000)))) {
-      await still(p, "shell-online-code-input");
-      await tap(p, "shell-online-code-input");
-      await p.evaluate((px) => window.__kb(px), KB);
-      await clear(p, "the keyboard up", "shell-online-code-input", ["shell-online-join"]);
-      await shot(p, "shell-online-code");
-    }
-  } else console.log("  (no phone bar on this page)");
+  const { p, ctx, errs } = await open("el-cabeza-nova.html?relay=ws%3A%2F%2F127.0.0.1%3A9", "app", { bar: true });
+  await poll(async () => (await n(p, "shell-bar")) > 0, 30000);
+  await p.evaluate(() => window.__DEN_LURE_SKIP__ && window.__DEN_LURE_SKIP__(-600000)).catch(() => {});
+  await p.waitForTimeout(1500);
+  const press = (sel) => poll(() => p.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel), 5000);
+  await press('[data-testid="shell-bar"] [data-value="online"], [data-testid="shell-opponent"] [data-value="online"]');
+  await press('[data-testid="shell-online-join-view"]');
+  if (check("its field", !!(await poll(async () => (await n(p, "shell-online-code-input")) > 0, 5000)))) {
+    await still(p, "shell-online-code-input");
+    await tap(p, "shell-online-code-input");
+    await p.evaluate((px) => window.__kb(px), KB);
+    await clear(p, "the keyboard up", "shell-online-code-input", ["shell-online-join"]);
+    await shot(p, "shell-online-code");
+  }
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }
