@@ -156,10 +156,15 @@ async function clear(page, name, ids, spare = 0) {
   const kb = await poll(() => keyboard(), 6000, 400);
   if (!check(`${name}: the keyboard is up`, !!kb, windows())) return false;
   await sleep(1200);
-  const now = keyboard() || kb;
+  // (Chrome says so in a step or two, and the slide follows: a second or more here, a machine with no graphics.)
   for (const id of ids) {
-    const r = await page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return null; const b = e.getBoundingClientRect(), y = (window.__at || [0, 0])[1], v = window.visualViewport ? visualViewport.offsetTop : 0; return { top: Math.round((b.top - v + y) * devicePixelRatio), bottom: Math.round((b.bottom - v + y) * devicePixelRatio) }; }, id);
-    check(`...${id.replace(/^victory-keep-/, "")} in view above it`, !!r && r.top >= 0 && r.bottom <= now.top - spare * 2.75, `${JSON.stringify(r)}, the keyboard from ${now.top}${spare ? `, ${spare} px kept above it` : ""}`);
+    let r = null, now = kb;
+    const ok = await poll(async () => {
+      now = keyboard() || kb;
+      r = await page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return null; const b = e.getBoundingClientRect(), y = (window.__at || [0, 0])[1], v = window.visualViewport ? visualViewport.offsetTop : 0; return { top: Math.round((b.top - v + y) * devicePixelRatio), bottom: Math.round((b.bottom - v + y) * devicePixelRatio) }; }, id);
+      return !!r && r.top >= 0 && r.bottom <= now.top - spare * 2.75;
+    }, 8000, 400);
+    check(`...${id.replace(/^victory-keep-/, "")} in view above it`, !!ok, `${JSON.stringify(r)}, the keyboard from ${now.top}${spare ? `, ${spare} px kept above it` : ""}`);
   }
   return true;
 }
