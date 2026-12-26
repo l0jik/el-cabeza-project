@@ -59,6 +59,9 @@ export const VANILLA_LAWS = {
   // (And Swing past the edge: a code from before it has none, and a
   // balanced piece's arm stays over the board, as it did.)
   pivotPastEdge: false,
+  // (And Closed corners: a code from before it has none, and a Cabeza
+  // steps between two pieces touching at their corners, as it did.)
+  closedCorners: false,
   // (And the setting's third choice, Stop past the edge, the same way. A
   // pasted log can't show it: its quarter turns read like any others, and
   // the standard start it replays from has no piece that could hang out.)

@@ -59,7 +59,9 @@ for (const theme of ["futuris", "standard"]) {
     await page.waitForTimeout(500);
   }
   const tiles = await page.locator('[data-testid^="rules-tile-"]').count();
-  check("MOVES has a tile for every move and law (19)", tiles === 19, String(tiles));
+  check("MOVES has a tile for every move and law (20)", tiles === 20, String(tiles));
+  // (Closed corners, the newest rule: its tile, its picture and its words.)
+  check("...Closed corners among them", (await page.locator('[data-testid="rules-tile-closedCorners"]').count()) === 1 && /between two pieces that touch at their corners/.test(await page.locator('[data-testid="rules-tile-closedCorners"]').textContent()));
   // Every move that tips a piece over an edge is shown from the side too;
   // a Cabeza step, a slide and the point dots aren't (nothing tips).
   const sides = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-testid^="rules-tile-"]')].map((t) => [t.dataset.testid.replace("rules-tile-", ""), [...t.querySelectorAll("svg text")].some((x) => x.textContent === "SIDE")])));

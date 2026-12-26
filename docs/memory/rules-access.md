@@ -261,3 +261,46 @@ one list in every world.
 - tests/e2e-presets.mjs: A and D in Cromo (the user's own game), C in
   Noir, the Lab, Futuris keeping the sphere's shape, nothing on the
   classic game, A on a foldable by touch.
+
+## Closed corners, a rule (2026-12-26)
+
+User: "Add rules toggle switch for Cabeza pieces allowed / not allowed to
+move diagonally between pieces touching at their corners."
+
+- The rule: ACTIVE_LAWS.closedCorners (engine/constants.js), off by
+  default: off, allowed, the game as it always was; on, not allowed.
+  engine/rules.js `closedCorner(pieces, piece, dr, dc)`: a Cabeza's
+  diagonal step crosses the corner where the two squares beside it meet;
+  with a piece on each (any two, either side's) the step isn't offered
+  (legalCabezaSteps), a step into a singularity there neither. A piece is
+  on a square when the Cabeza couldn't stand there for it (a cube at its
+  level: a Rayo's or an Arco's part held up over the square isn't). The
+  edge, a missing square and a singularity close nothing. One of the two
+  squares open: allowed. Only the Cabeza: another piece's diagonal slide
+  is left alone.
+- Named for what it does when on, as every rule is (off is the standard
+  game): "Closed corners", last under Rules in every menu
+  (themes/rules-selections.js LAW_OPTIONS: the gate sheets, the order
+  form, Lluvia's terminal draw from it; Futuris's sphere has its own
+  list, LAWS_ITEMS). All rules turns it on with the rest. A MOVES tile
+  with its picture (chassis/RulesCards.jsx: two pieces touching at one
+  corner, the Cabeza leaning at it, the X), "This game", the corner
+  menu's card, a game's summary, presets' names and counts, replay codes'
+  law list (a code from before it: off). Spanish "Esquinas cerradas",
+  Vietnamese "Góc khép kín".
+- The computer: its turns and the exact end-of-game check (endingLine)
+  go through legalMovesFor, so they follow it as they are; the
+  evaluation's own walk does too (engine/ai.js cabezaRouteCost and the
+  room to run, safeSteps: `blocked` is 1 for a piece, 2 for a missing
+  square, which closes nothing).
+- In play: the diagonal has no marker. A tap on that square with your
+  Cabeza chosen is a soft "no" and, with Why not on, its note: "Closed
+  corner", the two pieces named, the X on the square, the Cabeza still
+  chosen (engine/why-not.js whyNotCorner, chassis/why-not.js; before, a
+  tap on an unmarked square only put the piece down). A Cabeza the rule
+  leaves no move names "a closed corner" among what boxes it in.
+- Tests: tests/closed-corners.smoke.mjs (in test:engine: the rule, the
+  computer, the reasons, replay codes, the menus' choices),
+  tests/e2e-closed-corners.mjs (the Lab: on, off, Why not off, Spanish),
+  and one more rule in the menus' counts (e2e-gate, e2e-lluvia,
+  e2e-rules, e2e-singularity).

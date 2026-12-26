@@ -399,6 +399,13 @@ export let ACTIVE_LAWS = {
   // from any of the three other black holes on the board"). See
   // holeExits in rules.js.
   holeAnyExit: false,
+  // Closed Corners LAW (user: "Add rules toggle switch for Cabeza pieces
+  // allowed / not allowed to move diagonally between pieces touching at
+  // their corners"). Off (the default, the game as it always was), a
+  // Cabeza steps onto any open square beside it; on, not diagonally
+  // between two pieces, one on each of the two squares beside the step:
+  // they touch at the corner it would cross. See closedCorner in rules.js.
+  closedCorners: false,
 };
 
 export function setActiveLaws(partial) {

@@ -132,7 +132,7 @@ console.log("Cabeza Nova: the one menu");
     await all.click();
     const n = await p.locator(laws).count();
     const on = await p.$$eval(`${laws}[aria-checked="true"]`, (els) => els.map((e) => e.dataset.testid));
-    check(`...on: every rule, Split movement three pieces the one split (${on.length}/${n})`, n === 8 && on.length === 7 && !on.includes("gate-law-splitMovement") && (await all.getAttribute("aria-checked")) === "true");
+    check(`...on: every rule, Split movement three pieces the one split (${on.length}/${n})`, n === 9 && on.length === 8 && !on.includes("gate-law-splitMovement") && on.includes("gate-law-closedCorners") && (await all.getAttribute("aria-checked")) === "true");
     // (Shoving on its defaults: slides only and only opponents, user,
     // 2026-10-21: "Make the orange highlighted buttons the default, globally.")
     check("...Shoving on its defaults, slides only and only the opponent's pieces", (await p.locator('[data-testid="gate-shove-slides"][aria-pressed="true"]').count()) === 1 && (await p.locator('[data-testid="gate-shove-opponents"][aria-pressed="true"]').count()) === 1);
@@ -144,7 +144,7 @@ console.log("Cabeza Nova: the one menu");
     await p.locator('[data-testid="gate-law-slide"]').click();
     check("...one rule off by hand: All rules reads off", (await all.getAttribute("aria-checked")) === "false");
     await all.click();
-    check("...on again: back on", (await all.getAttribute("aria-checked")) === "true" && (await p.locator(`${laws}[aria-checked="true"]`).count()) === 7);
+    check("...on again: back on", (await all.getAttribute("aria-checked")) === "true" && (await p.locator(`${laws}[aria-checked="true"]`).count()) === 8);
     // Shoving's settings: which moves shove, and which pieces a shove
     // pushes, a slide's or a roll's (user: "all pieces or only opponents",
     // for slides only as well).
@@ -518,7 +518,7 @@ console.log("the store's order form: All rules, and its marked boxes");
   await all.click({ force: true });
   const n = await p.locator(laws).count();
   const on = await p.$$eval(`${laws}:checked`, (els) => els.map((e) => e.dataset.testid));
-  check(`...marked: every rule, Split movement three pieces the one split (${on.length}/${n})`, n === 8 && on.length === 7 && !on.includes("tienda-law-splitMovement-input") && (await all.isChecked()));
+  check(`...marked: every rule, Split movement three pieces the one split (${on.length}/${n})`, n === 9 && on.length === 8 && !on.includes("tienda-law-splitMovement-input") && on.includes("tienda-law-closedCorners-input") && (await all.isChecked()));
   await p.waitForTimeout(2200);
   const stay = await p.evaluate(() => { const r = document.querySelector('[data-testid="tienda-all-laws"]').getBoundingClientRect(), f = document.querySelector(".td-form-scroll").getBoundingClientRect(); return r.top >= f.top - 1 && r.bottom <= f.bottom + 1; });
   check("...it keeps you there, its note saying what pivoting needs", stay && /Cantilever pivot needs a Codo/.test(await p.locator('[data-testid="tienda-all-laws"]').textContent()));

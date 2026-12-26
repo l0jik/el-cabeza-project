@@ -788,6 +788,8 @@ if (state.activeCategory === "laws") {
     const on = LAW_KEYS.filter((k) => state.selections.laws[k]);
     check(`...on: every law, Split Movement three pieces the one split (${on.join(" ")})`, on.length === 6 && !state.selections.laws.splitMovement && state.selections.laws.splitThree && (await all.getAttribute("data-checked")) === "true");
     check("...Black Hole Squares, set with the board, left alone", !state.selections.laws.blackHoleSquares);
+    // (Closed Corners, the newest law: a row of its own, on with the rest.)
+    check("...Closed Corners on with them, its own row in LAWS", state.selections.laws.closedCorners === true && (await page.locator('[data-testid="law-closedCorners"]').count()) === 1);
     // (It keeps you in LAWS: no trip to MATTER for Pivot.)
     await page.waitForTimeout(2200);
     check("...and keeps you in LAWS", (await sphereState()).activeCategory === "laws");

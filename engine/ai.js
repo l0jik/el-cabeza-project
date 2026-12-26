@@ -857,6 +857,9 @@ const MOBILITY_VALUE = 1.5;
    square is free, and its walking is over for the turn, so it costs a
    whole turn's steps. A route through a hole can then be shorter than
    any on foot, and the side whose home it leads to sees it coming.
+   Closed Corners (ACTIVE_LAWS.closedCorners; rules.js closedCorner): no
+   diagonal step between two squares a piece stands on (`blocked` 1; a
+   missing square is 2 and closes nothing), into a hole there neither.
    (A route that ends a turn's walk early can't come out at or under a
    turn's steps unless it drops straight onto the goal row, so walksHome
    below stays exact about what a Cabeza can do this turn.) */
@@ -906,6 +909,7 @@ function cabezaRouteCost(cabeza, goalRow, blocked, attacked) {
     routeCounts = new Int32Array(ring);
   }
   const holes = routeHolesFor(rows, cols);
+  const corners = !!ACTIVE_LAWS.closedCorners;
   const dist = routeDist;
   dist.fill(0x7fff);
   routeCounts.fill(0);
@@ -933,6 +937,7 @@ function cabezaRouteCost(cabeza, goalRow, blocked, attacked) {
           if (!dr && !dc) continue;
           const nc = c + dc;
           if (nc < 0 || nc >= cols) continue;
+          if (corners && dr && dc && blocked[r * cols + nc] === 1 && blocked[nr * cols + c] === 1) continue;
           const ni = nr * cols + nc;
           if (holes && holes.isHole[ni]) {
             // Into the hole: out past a far one (either of two, with two
@@ -1036,7 +1041,8 @@ export function evaluatePosition(pieces, forPlayer, weights = DEFAULT_EVAL_WEIGH
       }
     }
   }
-  for (const m of MISSING_SQUARES) blocked[m.row * BOARD_COLS + m.col] = 1;
+  // (2, not a piece's 1: a missing square closes no corner. See cabezaRouteCost.)
+  for (const m of MISSING_SQUARES) blocked[m.row * BOARD_COLS + m.col] = 2;
 
   /* Threats over the whole turn. A turn is two action points (three with
      "3 Actions"), so the usual crush lines a block up first and brings it
@@ -1188,6 +1194,7 @@ export function evaluatePosition(pieces, forPlayer, weights = DEFAULT_EVAL_WEIGH
        next step could reach, safe ones only, and charging for each one
        short of three makes walking into that net cost something while
        there's still time to bring a block up or turn back. */
+    const corners = !!ACTIVE_LAWS.closedCorners;
     const safeSteps = (c) => {
       const foes = attackedBy[opponentOf(c.owner)];
       let safe = 0;
@@ -1196,6 +1203,8 @@ export function evaluatePosition(pieces, forPlayer, weights = DEFAULT_EVAL_WEIGH
           if (!dr && !dc) continue;
           const r = c.row + dr, col = c.col + dc;
           if (r < 0 || r >= BOARD_ROWS || col < 0 || col >= BOARD_COLS) continue;
+          // (Closed Corners: no step between two pieces touching at their corners.)
+          if (corners && dr && dc && blocked[c.row * BOARD_COLS + col] === 1 && blocked[r * BOARD_COLS + c.col] === 1) continue;
           const i = r * BOARD_COLS + col;
           if (!blocked[i] && !foes[i]) safe++;
         }

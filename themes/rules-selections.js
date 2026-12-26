@@ -92,6 +92,11 @@ export const LAW_OPTIONS = [
   // Japanese version of that they use in Go"; on by default in every
   // Cabeza Nova menu, the standard game never using it.)
   { key: "punto", name: "Punto (komi)", def: true, note: "The side that opens has one action fewer on the game's first turn, to blunt the first strike: one action with 2 a turn, two with 3. On by default unless you turn it off; the standard game has no handicap." },
+  // (User: "Add rules toggle switch for Cabeza pieces allowed / not allowed
+  // to move diagonally between pieces touching at their corners." Off,
+  // allowed, the game as it always was; on, not allowed. engine/rules.js
+  // closedCorner.)
+  { key: "closedCorners", name: "Closed corners", note: "A Cabeza can't step diagonally between two pieces that touch at their corners. Off, it can slip between them." },
 ];
 // The laws the menus list under Rules, and the one they set with the board.
 export const RULE_LAWS = LAW_OPTIONS.filter((l) => !l.board);

@@ -259,6 +259,7 @@ const NAMES = Object.fromEntries(PIECE_OPTIONS.map((p) => [p.key, p.name]));
 const LAW_SHORT = {
   slide: "Orthogonal slide", diagonalSlide: "Diagonal slide", shoving: "Shoving", cantileverPivot: "Cantilever pivot",
   threeActions: "3 actions per turn", splitMovement: "Split movement", splitThree: "Split movement", punto: "Punto",
+  closedCorners: "Closed corners",
 };
 const some = (n, key) => (n === 1 ? tr(NAMES[key]) : inWords("{n} {piece}", { n, piece: NAMES[key] }));
 // What its pieces are, against the classic five: "1×3 Block for Flaco".
@@ -306,7 +307,7 @@ export function suggestName(sel) {
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1).trimEnd()}…` : name;
 }
 // The laws as the corner menu counts them (the two Split movements one).
-const lawCount = (s) => { const l = s.laws; return [l.slide, l.diagonalSlide, l.shoving, l.cantileverPivot, l.splitMovement || l.splitThree || l.threeActions, l.punto].filter(Boolean).length; };
+const lawCount = (s) => { const l = s.laws; return [l.slide, l.diagonalSlide, l.shoving, l.cantileverPivot, l.splitMovement || l.splitThree || l.threeActions, l.punto, l.closedCorners].filter(Boolean).length; };
 /* The line under a name: "2 laws · 6 pieces · 10 × 10", as the corner
    menu's tab sums a game up; the classic game, "The classic game". */
 export function describeSetup(sel) {

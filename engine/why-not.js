@@ -17,7 +17,7 @@
    words are still true. */
 import {
   legalMovesFor, inBounds, placedOnBoard, stopPastEdge, rollBlock, evaluateBlockLanding,
-  overlapsMissingSquare, blackHoleVerdict, blackHoleAt,
+  overlapsMissingSquare, blackHoleVerdict, blackHoleAt, closedCorner,
 } from "./rules.js";
 import {
   ACTIVE_LAWS, BOARD_ROWS, BOARD_COLS, MISSING_SQUARES, OPENING_TURN,
@@ -146,15 +146,35 @@ function slideTrouble(pieces, piece, candidate, [dr, dc], diagonal, dir, entered
 }
 
 // A Cabeza's step (legalCabezaSteps): it never pushes, and never crushes.
+// The square's own trouble first (the edge, a missing square, a piece on
+// it); then Closed Corners, which refuses a step onto an open square (or
+// into a singularity) between two pieces touching at their corners: the X
+// on the square aimed at, the two pieces named; last a singularity's way
+// out.
 function stepTrouble(pieces, piece, dir) {
   const [dr, dc] = STEP_DIRS[dir];
   const candidate = { ...piece, row: piece.row + dr, col: piece.col + dc };
   const entered = enteredCells(piece, candidate);
   const where = whereTrouble(pieces, candidate, "step", dir, entered);
-  if (where !== undefined) return where;
-  const hits = pieces.filter((p) => p.id !== piece.id && piecesClash(candidate, p));
-  if (!hits.length) return null;
-  return { code: "inTheWay", kind: "step", dir, why: "cabeza", blockers: hits.map(brief), ...mark(hits.flatMap((q) => clashCells(candidate, q)), pieces) };
+  const intoHole = !!where && where.code === "holeExit";
+  if (where !== undefined && !intoHole) return where;
+  if (!intoHole) {
+    const hits = pieces.filter((p) => p.id !== piece.id && piecesClash(candidate, p));
+    if (hits.length) return { code: "inTheWay", kind: "step", dir, why: "cabeza", blockers: hits.map(brief), ...mark(hits.flatMap((q) => clashCells(candidate, q)), pieces) };
+  }
+  const pair = closedCorner(pieces, piece, dr, dc);
+  if (pair) return { code: "closedCorner", kind: "step", dir, blockers: [...new Set(pair)].map(brief), ...mark(entered, pieces) };
+  return intoHole ? where : null;
+}
+
+/* A Cabeza's step toward `dir` (a STEP_DIRS key) that Closed Corners
+   alone refuses, with `remaining` actions left: the reason, else null
+   (the step is allowed, there's no action left for it, or the square
+   itself can't be taken, which a tap on it never had a note for). */
+export function whyNotCorner(pieces, piece, dir, remaining = Infinity) {
+  if (!piece || piece.type !== "cabeza" || !STEP_DIRS[dir] || remaining < 1) return null;
+  const r = stepTrouble(pieces, piece, dir);
+  return r && r.code === "closedCorner" ? r : null;
 }
 
 // rollMove's (and rollShove's) checks, for a roll.

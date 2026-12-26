@@ -44,6 +44,7 @@ export const LAW_TEXT = {
   splitThree: { name: "Split Movement, 3 Pieces", text: "Your 3 actions can be shared between up to three pieces in one turn, one action each." },
   shoving: { name: "Shoving", text: "A piece rolling or sliding into pieces with fewer cubes than it, all together, pushes them along, for 1 extra action. A slide pushes them one square; a roll pushes them just past where it lands. Never diagonally, even with Diagonal Slide. Nothing may be behind them." },
   punto: { name: "Punto (komi)", text: "The side that opens has one action fewer on the game's first turn, to blunt the first strike: one action with 2 actions a turn, two with 3. Every turn after is whole." },
+  closedCorners: { name: "Closed Corners", text: "A Cabeza can't step diagonally between two pieces that touch at their corners." },
 };
 // The sentence Swing past the edge adds (ACTIVE_LAWS.pivotPastEdge, off
 // unless set; user: "make it a toggleable rules option. Off by default").
@@ -568,6 +569,23 @@ function tiles(C) {
       ),
     },
     {
+      // (User: "Add rules toggle switch for Cabeza pieces allowed / not
+      // allowed to move diagonally between pieces touching at their
+      // corners." Two pieces touching at one corner, the Cabeza's step
+      // between them refused: the X on the corner.)
+      key: "closedCorners", law: "closedCorners", title: "Closed corners", cost: null, text: LAW_TEXT.closedCorners.text + " If either square beside its path is open, it can.",
+      svg: (
+        <>
+          {grid(3, 3, 36, 6)}
+          <rect x="38" y="24" width="12" height="12" fill={ink} fillOpacity=".35" stroke={ink} strokeWidth="1.2" />
+          <rect x="54" y="40" width="12" height="12" fill={ink} fillOpacity=".35" stroke={ink} strokeWidth="1.2" />
+          <circle cx="60" cy="30" r="5" fill="none" stroke={glow} strokeOpacity=".45" strokeDasharray="2 2" />
+          <g className="ec-rc-nudge" style={vb}><circle cx="44" cy="46" r="5" fill={C.charcoal} /></g>
+          <g className="ec-rc-xflash" stroke={warn} strokeWidth="1.6" strokeLinecap="round"><path d="M49 35l6 6M55 35l-6 6" /></g>
+        </>
+      ),
+    },
+    {
       key: "missing", title: "Missing squares", cost: null, text: "A topology option: nothing can stand on a missing square, though an overhang may reach over one. A piece can't move onto it.",
       svg: (
         <>
@@ -620,6 +638,7 @@ const KEYFRAMES = `
 .ec-rc-anim .ec-rc-goal { animation: ecRcGoal 3.2s ease-in-out infinite; }
 .ec-rc-anim .ec-rc-slideT { animation: ecRcSlideT 3.2s ease-in-out infinite; }
 .ec-rc-anim .ec-rc-diag { animation: ecRcDiag 3.2s ease-in-out infinite; }
+.ec-rc-anim .ec-rc-nudge { animation: ecRcNudge 3.6s ease-in-out infinite; }
 .ec-rc-anim .ec-rc-pivot { animation: ecRcPivot 3.6s ease-in-out infinite; }
 .ec-rc-anim .ec-rc-dot0 { animation: ecRcDot 3s ease-in-out infinite; }
 .ec-rc-anim .ec-rc-dot1 { animation: ecRcDot 3s ease-in-out 0.25s infinite; }
@@ -632,6 +651,8 @@ const KEYFRAMES = `
 @keyframes ecRcSlideT { 0%,15% { transform: translate(0,0); opacity: 1 } 45%,80% { transform: translate(16px,0); opacity: 1 } 90% { transform: translate(16px,0); opacity: 0 } 91% { transform: translate(0,0); opacity: 0 } 100% { transform: translate(0,0); opacity: 1 } }
 @keyframes ecRcDiag { 0%,15% { transform: translate(0,0); opacity: 1 } 45%,80% { transform: translate(16px,-16px); opacity: 1 } 90% { opacity: 0; transform: translate(16px,-16px) } 91% { transform: translate(0,0); opacity: 0 } 100% { opacity: 1 } }
 @keyframes ecRcPivot { 0%,15% { transform: rotate(0) } 45%,80% { transform: rotate(90deg) } 100% { transform: rotate(0) } }
+/* (Closed corners: the Cabeza leans at the corner as the X flashes, ecRcX, and settles back.) */
+@keyframes ecRcNudge { 0%,28% { transform: translate(0,0) } 44%,62% { transform: translate(5px,-5px) } 76%,100% { transform: translate(0,0) } }
 @keyframes ecRcDot { 0%,10% { opacity: .15 } 25%,85% { opacity: .85 } 100% { opacity: .15 } }
 @keyframes ecRcTumbleM { 0%,15% { transform: translate(0,0) scaleX(1); opacity: 1 } 30% { transform: translate(9px,0) scaleX(.35) } 45%,80% { transform: translate(12px,0) scaleX(2.333); opacity: 1 } 90% { transform: translate(12px,0) scaleX(2.333); opacity: 0 } 91% { transform: translate(0,0) scaleX(1); opacity: 0 } 100% { transform: translate(0,0) scaleX(1); opacity: 1 } }
 @keyframes ecRcRotate { 0%,15% { transform: rotate(0); opacity: 1 } 45%,80% { transform: rotate(90deg); opacity: 1 } 90% { transform: rotate(90deg); opacity: 0 } 91% { transform: rotate(0); opacity: 0 } 100% { transform: rotate(0); opacity: 1 } }

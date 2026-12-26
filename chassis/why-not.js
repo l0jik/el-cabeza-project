@@ -79,6 +79,14 @@ function reasonWords(reason, { mover, sideName, past }) {
       return { title: t("A slide can't crush"), body: t("To crush {who}, roll a cube down onto it.", { who: whom(r.blockers) }) };
     case "diagonalPush":
       return { title: t("No pushing on a diagonal"), body: t("Pieces are only pushed straight along a row or a column.") };
+    // (Closed corners, a rule of this game: engine/rules.js closedCorner.)
+    case "closedCorner":
+      return {
+        title: t("Closed corner"),
+        body: r.blockers.length > 1
+          ? cap(t("{who} touch at their corners, and in this game a Cabeza can't step between them.", { who: whom(r.blockers) }))
+          : cap(t("{who} closes the corner, and in this game a Cabeza can't step through it.", { who: whom(r.blockers) })),
+      };
     case "noRoom": {
       const title = cap(t("Can't push {pushed}", { pushed: whom(r.pushed) }));
       const blocker = r.blocker ? who(r.blocker) : "";
@@ -112,6 +120,7 @@ function reasonWords(reason, { mover, sideName, past }) {
         else if (x.code === "missing") add("missing", t("a missing square"));
         else if (x.code === "holeTooBig" || x.code === "holeExit") add("hole", t("a singularity"));
         else if (x.code === "sweep") add("sweep", t("a piece in its way as it rolls over"));
+        else if (x.code === "closedCorner") add("corner", t("a closed corner"));
         for (const p of [...(x.blockers || []), ...(x.pushed || [])]) add(p.id, who(p));
         if (x.blocker) add(x.blocker.id, who(x.blocker));
       }

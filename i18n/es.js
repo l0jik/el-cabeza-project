@@ -2562,4 +2562,14 @@ export default {
   "The board alone: H, Esc or a four-finger tap brings the controls back": "El tablero solo: H, Esc o un toque con cuatro dedos traen los controles de vuelta",
   "H, Esc or a four-finger tap brings them back": "H, Esc o un toque con cuatro dedos los traen de vuelta",
   "In a game": "En una partida",
+  // Closed corners, a rule (themes/rules-selections.js LAW_OPTIONS), and its note (chassis/why-not.js).
+  "Closed corners": "Esquinas cerradas",
+  "Closed Corners": "Esquinas cerradas",
+  "A Cabeza can't step diagonally between two pieces that touch at their corners.": "La Cabeza no puede avanzar en diagonal entre dos piezas que se tocan por las esquinas.",
+  "Off, it can slip between them.": "Desactivada, puede colarse entre ellas.",
+  "If either square beside its path is open, it can.": "Si alguna de las dos casillas junto a su camino está libre, sí puede.",
+  "Closed corner": "Esquina cerrada",
+  "{who} touch at their corners, and in this game a Cabeza can't step between them.": "{who} se tocan por las esquinas, y en esta partida la Cabeza no puede pasar entre ellas.",
+  "{who} closes the corner, and in this game a Cabeza can't step through it.": "{who} cierra la esquina, y en esta partida la Cabeza no puede pasar por ahí.",
+  "a closed corner": "una esquina cerrada",
 };

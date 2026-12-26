@@ -672,9 +672,34 @@ const holeWaysAhead = (piece, dr, dc) => {
   return hole ? holeExits(hole).length : 0;
 };
 
+/* The Closed Corners LAW (ACTIVE_LAWS.closedCorners; user: "Add rules
+   toggle switch for Cabeza pieces allowed / not allowed to move diagonally
+   between pieces touching at their corners"). A Cabeza's diagonal step
+   toward (dr, dc) crosses the corner where the two squares beside it
+   meet; with a piece on each (any two, either side's: they touch at that
+   corner) the step is refused, a step into a singularity there too. A
+   piece is on a square when the Cabeza couldn't stand there for it (a
+   cube at its own level: an Arco's span overhead isn't). The edge, a
+   missing square and a singularity close nothing. Returns the two pieces,
+   or null: the law off, a straight step, or a corner left open. */
+export function closedCorner(pieces, piece, dr, dc) {
+  if (!ACTIVE_LAWS.closedCorners || dr === 0 || dc === 0) return null;
+  const on = (row, col) => {
+    const body = { ...piece, row, col };
+    for (const p of pieces) if (p.id !== piece.id && piecesClash(body, p)) return p;
+    return null;
+  };
+  const a = on(piece.row + dr, piece.col);
+  if (!a) return null;
+  const b = on(piece.row, piece.col + dc);
+  return b ? [a, b] : null;
+}
+
 export function legalCabezaSteps(pieces, piece) {
   const out = {};
   for (const [dir, [dr, dc]] of Object.entries(STEP_DIRS)) {
+    // (Closed Corners: not between two pieces touching at their corners.)
+    if (closedCorner(pieces, piece, dr, dc)) continue;
     const move = translatedCandidate(pieces, piece, dr, dc);
     if (move) {
       out[dir] = move.teleports

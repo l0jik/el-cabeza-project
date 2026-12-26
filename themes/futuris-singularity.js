@@ -586,6 +586,10 @@ const LAWS_ITEMS = [
   // (On by default: a game begun here is never the standard game.)
   { key: "punto", label: "Punto (Komi)", def: true, blurb: "The side that opens has one action fewer on the game's first turn, to blunt the first strike: one action with 2 a turn, two with 3. On by default unless you turn it off; the standard game has no handicap." },
   { key: "shoving", label: "Shoving", blurb: "Moving into pieces with fewer cubes, all together, pushes them along: a slide one square, a roll just past where it lands. Never diagonally, even with Diagonal Slide. Anything behind them blocks, unless set to push the line behind too. Costs 1 extra action. Choose whether rolls shove too, or only slides, whether a shove may push your own pieces, and whether pieces behind block or are pushed along (the whole line, as long as all of it together has fewer cubes than the piece pushing)." },
+  // (User: "Add rules toggle switch for Cabeza pieces allowed / not allowed
+  // to move diagonally between pieces touching at their corners": off,
+  // allowed; on, not. rules-selections.js LAW_OPTIONS.)
+  { key: "closedCorners", label: "Closed Corners", blurb: "A Cabeza can't step diagonally between two pieces that touch at their corners. Off, it can slip between them." },
 ];
 
 // The Shoving law's game-start settings (selections.shove), shown under

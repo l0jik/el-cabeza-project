@@ -2576,4 +2576,14 @@ export default {
   "The board alone: H, Esc or a four-finger tap brings the controls back": "Chỉ còn bàn cờ: H, Esc hoặc chạm bốn ngón tay để hiện lại điều khiển",
   "H, Esc or a four-finger tap brings them back": "H, Esc hoặc chạm bốn ngón tay để hiện lại",
   "In a game": "Trong ván cờ",
+  // Closed corners, a rule (themes/rules-selections.js LAW_OPTIONS), and its note (chassis/why-not.js).
+  "Closed corners": "Góc khép kín",
+  "Closed Corners": "Góc khép kín",
+  "A Cabeza can't step diagonally between two pieces that touch at their corners.": "Cabeza không thể bước chéo qua giữa hai quân chạm nhau ở góc.",
+  "Off, it can slip between them.": "Khi tắt, nó có thể lách qua giữa hai quân đó.",
+  "If either square beside its path is open, it can.": "Nếu một trong hai ô bên cạnh đường đi còn trống thì nó bước được.",
+  "Closed corner": "Góc khép kín",
+  "{who} touch at their corners, and in this game a Cabeza can't step between them.": "{who} chạm nhau ở góc, và trong ván này Cabeza không thể bước qua giữa chúng.",
+  "{who} closes the corner, and in this game a Cabeza can't step through it.": "{who} chặn kín góc, và trong ván này Cabeza không thể bước qua đó.",
+  "a closed corner": "một góc khép kín",
 };

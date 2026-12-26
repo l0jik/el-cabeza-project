@@ -22,7 +22,7 @@ import {
 } from "../engine/geometry.js";
 import { cubeCount, contactArea, rollDrop, pivotCellOf, pivotPiece, pivotArmPoint, maskAt, pressOffsets } from "../engine/shapes.js";
 import { buildSlidePath, dispose as disposeSlidePath } from "./slide-path.js";
-import { whyNotSlide, whyNoMove } from "../engine/why-not.js";
+import { whyNotSlide, whyNoMove, whyNotCorner } from "../engine/why-not.js";
 import { whyNotWords } from "./why-not.js";
 import {
   startSetOut, place as setOutPlace, putBack as setOutPutBack, turn as setOutTurn, setHalf as setOutSetHalf, turnsWhileSettingOut,
@@ -1809,8 +1809,8 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   // (Opened on one of the extras on purpose, an order form's "How it
   // works ›" or a law on the order slip, the card shows them all, so the
   // one asked for is there.)
-  const EXTRA_FOCUS = ["splitMovement", "splitThree", "slide", "diagonalSlide", "blackHoleSquares", "cantileverPivot", "threeActions", "shoving", "punto", "shoveRoll", "shelter", "missing"];
-  const standardGame = !["splitMovement", "slide", "diagonalSlide", "blackHoleSquares", "cantileverPivot", "threeActions", "shoving", "punto"].some((k) => ACTIVE_LAWS[k])
+  const EXTRA_FOCUS = ["splitMovement", "splitThree", "slide", "diagonalSlide", "blackHoleSquares", "cantileverPivot", "threeActions", "shoving", "punto", "closedCorners", "shoveRoll", "shelter", "missing"];
+  const standardGame = !["splitMovement", "slide", "diagonalSlide", "blackHoleSquares", "cantileverPivot", "threeActions", "shoving", "punto", "closedCorners"].some((k) => ACTIVE_LAWS[k])
     && pieces.every((p) => CLASSIC_TYPES.includes(p.type)) && !MISSING_SQUARES.length && !(blackHoles && blackHoles.length);
   const [focusMode, setFocusMode] = useState(false);
   const toggleFocus = () => setFocusMode((v) => !v);
@@ -10854,6 +10854,26 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       }
       const hit = pick(ev);
       const hitPiece = hit && hit.type === "piece" ? pieces.find((x) => x.id === hit.id) : null;
+      /* Closed corners (user: "Add rules toggle switch for Cabeza pieces
+         allowed / not allowed to move diagonally between pieces touching
+         at their corners"): your Cabeza is chosen and the tap landed on
+         the open square that rule alone keeps it from. A soft "no" and,
+         with Why not on, its note (the X on the square, the two pieces
+         named), the Cabeza still chosen, rather than the tap putting it
+         down without a word (engine/why-not.js whyNotCorner). */
+      if (!hit && selectedId && ACTIVE_LAWS.closedCorners) {
+        const cab = pieces.find((p) => p.id === selectedId);
+        const cell = cab && cab.type === "cabeza" && cab.owner === currentPlayer ? screenToBoardCell(ev) : null;
+        if (cell) {
+          const dr = Math.floor(cell.row) - cab.row, dc = Math.floor(cell.col) - cab.col;
+          const dir = Math.abs(dr) === 1 && Math.abs(dc) === 1 ? Object.keys(STEP_DIRS).find((k) => STEP_DIRS[k][0] === dr && STEP_DIRS[k][1] === dc) : null;
+          const reason = dir ? whyNotCorner(pieces, cab, dir, maxStepsFor(cab.type) - stepsUsed) : null;
+          if (reason) {
+            if (!whyNotRef.current.show(reason, cab) && audioRef.current.playBlocked) audioRef.current.playBlocked();
+            return;
+          }
+        }
+      }
       if (hit && hit.type === "ghost" && activePieceRef.current) {
         moveTapAtRef.current = performance.now();
         beginMove(activePieceRef.current, hit.dir);
@@ -12097,7 +12117,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       // session settings — cleared here for a plain game (both the engine
       // module state read by rules.js/the AI worker and the chassis's own
       // React copies).
-      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false, pivotPastEdge: false, pivotStopPastEdge: false });
+      setActiveLaws({ splitMovement: false, splitThree: false, slide: false, diagonalSlide: false, blackHoleSquares: false, cantileverPivot: false, threeActions: false, shoving: false, shoveOnRolls: true, shoveOwn: true, shoveChain: false, punto: false, holeAnyExit: false, pivotPastEdge: false, pivotStopPastEdge: false, closedCorners: false });
       setActiveBlackHoles([]);
       setBlackHoles([]);
       setActiveMissingSquares([]);
