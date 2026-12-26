@@ -136,6 +136,22 @@ jobs:
             el-cabeza.apk
             el-cabeza-app.json
           retention-days: 7
+      # A copy of it with its pages open to DevTools, for the keyboard check
+      # below to drive (never put on the site, and nothing waits on it).
+      - name: A copy to drive
+        continue-on-error: true
+        run: |
+          sed -i 's/"webContentsDebuggingEnabled": *false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json
+          grep webContentsDebuggingEnabled android/app/src/main/assets/capacitor.config.json
+          cd android
+          ./gradlew --no-daemon assembleRelease -PappVersionName=check -PappVersionCode=1
+          cp app/build/outputs/apk/release/app-release.apk ../el-cabeza-check.apk
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: apk-check
+          path: el-cabeza-check.apk
+          retention-days: 1
 
   # The APK on an Android emulator: installed, opened, given half a minute;
   # what the game's pages said (Capacitor/Console), what's on its screen,
@@ -205,6 +221,60 @@ jobs:
             app-screen.png
             ui.xml
             logcat.txt
+          retention-days: 7
+
+  # The on-screen keyboard over a name being typed (tests/android-keyboard.mjs;
+  # user: "the text box should slide up to where you can see what you're
+  # typing"): Chrome, in a tab and in full screen, and the app, on phones of
+  # the recording's size. It reports; it doesn't hold up the deploy.
+  android-keyboard:
+    needs: [build, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-check
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The phones there are
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-3[4-9].*x86_64" || true
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SITE: dist
+          APK: el-cabeza-check.apk
+          OUT: android-keyboard
+          FACTS: "1"
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node tests/android-keyboard.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-keyboard-${{ matrix.api }}
+          path: android-keyboard
           retention-days: 7
 
   # The site and, if it was built, the app beside it.
