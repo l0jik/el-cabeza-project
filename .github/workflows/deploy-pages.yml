@@ -6,6 +6,11 @@ on:
       - main
       - claude/artifact-code-update-u6amyw
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Build and check only: nothing put on the site"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -235,7 +240,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        # (An older Android with the Chrome it came with, and the newest two.)
+        api: ["34", "36.1", "37.2"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -253,23 +259,34 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: The phones there are
-        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-3[4-9].*x86_64" || true
-      - uses: reactivecircus/android-emulator-runner@v2
+      # (By hand: the emulator action takes whole API levels only.)
+      - name: A phone
+        env:
+          IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+        run: |
+          python3 -m pip install -q --break-system-packages pillow || true
+          BIN=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $BIN/sdkmanager --licenses > /dev/null 2>&1 || true
+          $BIN/sdkmanager --install "$IMAGE" emulator platform-tools > sdk.log 2>&1 || (tail -20 sdk.log; exit 1)
+          echo no | $BIN/avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 --force
+          CFG=$(ls -d ~/.android/avd/phone.avd ~/.config/.android/avd/phone.avd 2>/dev/null | head -1)/config.ini
+          printf 'hw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=no\ndisk.dataPartition.size=6G\n' >> "$CFG"
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics > emulator.log 2>&1 &
+          timeout 120 adb wait-for-device || (tail -30 emulator.log; exit 1)
+          for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          adb shell getprop sys.boot_completed
+          sleep 15
+      - name: The keyboard over a name being typed
         env:
           SITE: dist
           APK: el-cabeza-check.apk
           OUT: android-keyboard
-          FACTS: "1"
-        with:
-          api-level: ${{ matrix.api }}
-          arch: x86_64
-          target: google_apis
-          cores: 4
-          ram-size: 4096M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node tests/android-keyboard.mjs
+          THUMBS: "1"
+          CUTOUT: hole
+          FONT_SCALE: "1.5"
+        run: node tests/android-keyboard.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -280,7 +297,7 @@ jobs:
   # The site and, if it was built, the app beside it.
   pages:
     needs: [build, android]
-    if: ${{ always() && needs.build.result == 'success' }}
+    if: ${{ always() && needs.build.result == 'success' && !inputs.check_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

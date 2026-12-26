@@ -6,15 +6,20 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.core.content.pm.PackageInfoCompat;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import java.util.List;
 
 /* The game as an app on a phone (user: "create the app version to have on this phone."): the game's own pages,
    bundled (tools/app_www.mjs), in Capacitor's WebView.
@@ -28,12 +33,18 @@ import com.getcapacitor.BridgeActivity;
      background as any app does.
    - The screen kept on while the game asks it to (its Screen Wake Lock, which Android's WebView doesn't offer):
      window.ElCabezaApp.keepScreenOn(true / false), from chassis/in-app.js.
+   - The on-screen keyboard over the page, not the page squeezed above it (the board made small again under a
+     name being typed, a phone's layout turned to its side's), and the page told how much it covers
+     ("el-cabeza:keyboard"): what's being typed in slides up clear of it (user: "the text box should slide up to
+     where you can see what you're typing"; chassis/keyboard-room.js). Before Android 11, which doesn't say
+     where its keyboard is unless the page makes room, the page is made shorter as before.
    - For the title screen's update note (user: "yes, add the update available note"; apps/title-screen.js):
      window.ElCabezaApp.versionCode(), this app's own version (CI's run number), to set beside the newest one on
      the site, and window.ElCabezaApp.openInBrowser(url), the newer APK's download in the phone's browser. */
 public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "ElCabeza";
+    private int keyboardCovers = 0; // in the screen's pixels, as the page was last told
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -49,6 +60,7 @@ public class MainActivity extends BridgeActivity {
         hideBars();
         WebView web = getBridge() != null ? getBridge().getWebView() : null;
         if (web != null) web.addJavascriptInterface(new AppScreen(), "ElCabezaApp");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) watchKeyboard();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -75,6 +87,44 @@ public class MainActivity extends BridgeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideBars();
+    }
+
+    private void watchKeyboard() {
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        View decor = getWindow().getDecorView();
+        // (Its start says where it will stand, so the two slide up together; its end, that it's there. And at any
+        // layout, for a keyboard that comes or goes, or changes its height, with no animation.)
+        ViewCompat.setWindowInsetsAnimationCallback(decor, new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            @NonNull
+            @Override
+            public WindowInsetsAnimationCompat.BoundsCompat onStart(@NonNull WindowInsetsAnimationCompat animation, @NonNull WindowInsetsAnimationCompat.BoundsCompat bounds) {
+                tellKeyboard();
+                return bounds;
+            }
+
+            @NonNull
+            @Override
+            public WindowInsetsCompat onProgress(@NonNull WindowInsetsCompat insets, @NonNull List<WindowInsetsAnimationCompat> running) {
+                return insets;
+            }
+
+            @Override
+            public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
+                tellKeyboard();
+            }
+        });
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(this::tellKeyboard);
+    }
+
+    // The page told how much of it the keyboard covers (0 when it's away), when that's changed.
+    private void tellKeyboard() {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(getWindow().getDecorView());
+        WebView web = getBridge() != null ? getBridge().getWebView() : null;
+        if (insets == null || web == null) return;
+        int covers = insets.isVisible(WindowInsetsCompat.Type.ime()) ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+        if (covers == keyboardCovers) return;
+        keyboardCovers = covers;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('el-cabeza:keyboard', { detail: { height: " + covers + " / (window.devicePixelRatio || 1) } }))", null);
     }
 
     private void hideBars() {

@@ -1,0 +1,191 @@
+/* Room above the on-screen keyboard (user, with a phone's screen recording:
+   "When renaming a preset or a ruleset and you click in the text field on a
+   slab phone, the keyboard comes up but you can't type anything and you
+   can't see anything because the keyboard is covering the text box. So, in
+   these sorts of situations, the text box should slide up to where you can
+   see what you're typing.").
+
+   Every text field in the game, whatever it's on (the end-of-game card, the
+   corner menu's card, the setup sheet, the Lab's read-out, the replay and
+   save sheets, an online game's code): while one's being typed in and a
+   keyboard's up, the card it's on slides up just enough that the field, and
+   the buttons with it if there's room, stand clear above the keyboard; the
+   keyboard away or the field left, the card slides back. The card, not the
+   page: the board stays where it was behind it. Installed once, by the
+   chassis (ElCabeza3D.jsx), for every world.
+
+   A browser moves a field into view itself only where it knows of the
+   keyboard, and the game is nearly always in full screen, where Android's
+   window keeps its size under it. So where the keyboard begins is taken
+   from whoever says (coveredFrom):
+     - the Android app (MainActivity.java, KEYBOARD_EVENT);
+     - the browser's visual viewport, shortened by the keyboard (a tab in
+       Chrome, Safari);
+     - its VirtualKeyboard (Chrome, asked for in full screen, where the
+       visual viewport isn't shortened);
+     - the page itself made shorter (Firefox, an old Android's app).
+   And in full screen with no word from any of them a moment after a finger
+   chose the field, it's taken to cover the lower part of the screen, as a
+   phone's does (GUESS): a card higher than it need be, but never a field
+   that can't be seen. */
+
+export const KEYBOARD_EVENT = "el-cabeza:keyboard"; // detail { height }: CSS px of the page it covers, 0 when it's away
+const MARGIN = 12;       // between what's kept in view and the keyboard, or the screen's top
+const LEAST = 80;        // less than this isn't a keyboard (a browser's bar coming or going)
+const LATE_MS = 700;     // a finger in a field and no word of a keyboard by then: GUESS
+const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
+const PART_MAX = 240;    // a field's group (its label, its buttons) is no taller than this
+const GLIDE = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+
+const TYPED = /^(?:text|search|url|tel|email|password|number|)$/;
+export const isTextField = (el) => !!el && el.nodeType === 1 && !el.readOnly && !el.disabled
+  && (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TYPED.test(el.type || "")));
+
+/* What slides: the thing pinned to the screen that the field's on; a sheet
+   over a backdrop, the sheet, not the backdrop. */
+export function cardOf(field) {
+  const doc = field.ownerDocument, win = doc.defaultView;
+  let el = field, under = field;
+  while (el && el !== doc.body && el !== doc.documentElement) {
+    if (win.getComputedStyle(el).position === "fixed") {
+      const r = el.getBoundingClientRect(), covers = r.width >= win.innerWidth - 2 && r.height >= win.innerHeight - 2;
+      return covers ? under : el;
+    }
+    under = el;
+    el = el.parentElement;
+  }
+  return under;
+}
+// What's to be seen of it: the field and what goes with it (its label, Cancel and Save), as far as that's one small group.
+export function partOf(field, card) {
+  let part = field;
+  for (let el = field.parentElement; el && el !== card && card.contains(el); el = el.parentElement) {
+    if (el.getBoundingClientRect().height > PART_MAX) break;
+    part = el;
+  }
+  return part;
+}
+// How far down (up: less than 0) something's been slid, mid-glide too.
+function slidBy(el) {
+  const t = el.ownerDocument.defaultView.getComputedStyle(el).translate;
+  if (!t || t === "none") return 0;
+  return parseFloat(t.split(" ")[1]) || 0;
+}
+
+export function watchKeyboard(win = typeof window !== "undefined" ? window : null) {
+  if (!win || !win.document) return () => {};
+  const doc = win.document, vv = win.visualViewport || null, vk = (win.navigator && win.navigator.virtualKeyboard) || null;
+  let field = null, card = null, lift = 0;
+  let touched = -1e9;         // when a finger last pressed anything
+  let app = 0;                // the app's word: how much of the page its keyboard covers
+  let guess = false, late = 0, tick = 0, leaving = 0;
+  let tall = win.innerHeight, wide = win.innerWidth; // the page as it was before a keyboard
+
+  const inFull = () => !!doc.fullscreenElement || !!(win.matchMedia && win.matchMedia("(display-mode: fullscreen)").matches);
+  const onTouch = () => !!(win.matchMedia && win.matchMedia("(pointer: coarse)").matches);
+
+  // What of the page can be seen: { top, bottom, up }; up: a keyboard has the rest.
+  const seen = () => {
+    const ih = win.innerHeight;
+    let top = 0, bottom = ih, up = win.innerWidth === wide && tall - ih > LEAST;
+    if (vv && Math.abs(vv.scale - 1) < 0.02) {
+      const b = vv.offsetTop + vv.height;
+      if (ih - vv.height > LEAST) { top = Math.max(0, vv.offsetTop); bottom = Math.min(bottom, b); up = true; }
+    }
+    const k = vk && vk.boundingRect;
+    if (k && k.height > LEAST) { bottom = Math.min(bottom, ih - k.height); up = true; }
+    if (app > LEAST) { bottom = Math.min(bottom, ih - app); up = true; }
+    if (up) guess = false; // (someone does say: theirs from here on, its going away too)
+    if (guess) { bottom = Math.round(ih * (ih > win.innerWidth ? GUESS.tall : GUESS.wide)); up = true; }
+    return { top, bottom, up };
+  };
+
+  const slide = (el, to) => {
+    const from = slidBy(el);
+    const z = el.currentCSSZoom || 1; // (the Lab's read-out is drawn larger by zoom)
+    el.style.translate = to ? `0px ${-to / z}px` : "";
+    lift = to;
+    if (Math.abs(from * z + to) < 1 || !el.animate) return;
+    if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ translate: `0px ${from}px` }, { translate: `0px ${-to / z}px` }], GLIDE);
+  };
+  const letGo = () => {
+    if (card && card.isConnected && lift) slide(card, 0);
+    field = null; card = null; lift = 0; guess = false;
+    win.clearTimeout(late); win.clearInterval(tick);
+    late = 0; tick = 0;
+  };
+  const place = () => {
+    if (!field) return;
+    if (!field.isConnected || doc.activeElement !== field) { letGo(); return; }
+    const see = seen();
+    if (!see.up) { if (lift) slide(card, 0); return; }
+    const z = card.currentCSSZoom || 1, by = slidBy(card) * z;
+    const f = field.getBoundingClientRect(), p = partOf(field, card).getBoundingClientRect();
+    // (Clear already, with what it's slid by, a keyboard still up: let be. A
+    // browser that brings the field into view itself does it by moving its
+    // own view of the page a moment after, and the two would pull about.)
+    if (lift && Math.abs(by + lift) < 1 && p.top >= see.top && p.bottom <= see.bottom - 2) return;
+    // All of the group if there's room for it; if not, the field.
+    let to = p.bottom - by + MARGIN - see.bottom;
+    to = Math.min(to, f.top - by - see.top - MARGIN);
+    to = Math.max(0, to, Math.min(f.bottom - by + 4 - see.bottom, f.top - by - see.top));
+    to = Math.round(to);
+    if (Math.abs(to - lift) >= 1) slide(card, to);
+  };
+
+  // A finger in a field: whoever knows of the keyboard says so soon; in full screen perhaps no one does.
+  const wait = () => {
+    win.clearTimeout(late);
+    guess = false;
+    late = win.setTimeout(() => {
+      if (!field || seen().up || !onTouch() || !inFull()) return;
+      guess = true;
+      place();
+    }, LATE_MS);
+  };
+  const take = (el) => {
+    if (el !== field) {
+      if (card && lift) slide(card, 0);
+      if (win.innerHeight > tall || win.innerWidth !== wide) { tall = win.innerHeight; wide = win.innerWidth; }
+      field = el; card = cardOf(el); lift = 0;
+      if (!tick) tick = win.setInterval(place, 250); // (a line come or gone on the card, the field taken away)
+    }
+    if (win.performance.now() - touched < 1500) wait();
+    place();
+  };
+
+  const onIn = (e) => { win.clearTimeout(leaving); if (isTextField(e.target)) take(e.target); else if (field) letGo(); };
+  // (A press on Save takes the cursor out of the field first: a moment, for the press to land where it was made.)
+  const onOut = () => { win.clearTimeout(leaving); leaving = win.setTimeout(() => { if (field && doc.activeElement !== field) letGo(); }, 120); };
+  const onDown = (e) => { if (e.pointerType === "mouse") return; touched = win.performance.now(); if (field && e.target === field) wait(); };
+  const onSize = () => { if (!field) { tall = win.innerHeight; wide = win.innerWidth; } place(); };
+  const onApp = (e) => { app = Math.max(0, Number(e.detail && e.detail.height) || 0); place(); };
+  // Chrome says where its keyboard is only to a page that asks to look after it itself; in a tab it's better left to Chrome.
+  const onFull = () => { if (vk) { try { vk.overlaysContent = inFull(); } catch (err) { /* not offered here */ } } onSize(); };
+
+  doc.addEventListener("focusin", onIn);
+  doc.addEventListener("focusout", onOut);
+  doc.addEventListener("pointerdown", onDown, true);
+  doc.addEventListener("input", place);
+  doc.addEventListener("fullscreenchange", onFull);
+  win.addEventListener("resize", onSize);
+  win.addEventListener(KEYBOARD_EVENT, onApp);
+  if (vv) { vv.addEventListener("resize", place); vv.addEventListener("scroll", place); }
+  if (vk && vk.addEventListener) vk.addEventListener("geometrychange", place);
+  onFull();
+  if (isTextField(doc.activeElement)) take(doc.activeElement);
+  return () => {
+    letGo();
+    win.clearTimeout(leaving);
+    doc.removeEventListener("focusin", onIn);
+    doc.removeEventListener("focusout", onOut);
+    doc.removeEventListener("pointerdown", onDown, true);
+    doc.removeEventListener("input", place);
+    doc.removeEventListener("fullscreenchange", onFull);
+    win.removeEventListener("resize", onSize);
+    win.removeEventListener(KEYBOARD_EVENT, onApp);
+    if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
+    if (vk && vk.removeEventListener) vk.removeEventListener("geometrychange", place);
+  };
+}

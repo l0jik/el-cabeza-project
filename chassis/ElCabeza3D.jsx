@@ -47,6 +47,7 @@ import NowPlaying from "./NowPlaying.jsx";
 import CornerMenu from "./CornerMenu.jsx";
 import KeepRules from "./KeepRules.jsx";
 import { useIdleFade, IDLE_UI_CSS, hideControls } from "./idle-fade.js";
+import { watchKeyboard } from "./keyboard-room.js";
 import { gameRules } from "./corner-menu.js";
 import { RealityGate, storyOver, rulesOpen, gateStage, GATE_EVENT, openRealityGate, lookParts } from "../themes/reality-gate.js";
 import { modelViews, FUTURIS_SHOWCASE } from "../themes/piece-showcase.js";
@@ -3889,6 +3890,10 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      the menu's Hide controls (controlsHideable). */
   const controlsHideable = isPlaying && !awaitingBegin && !replaying && !tourStep && !noGame && !(setupExtras && setupExtras.singularityPhase && setupExtras.singularityPhase !== "idle");
   useIdleFade(controlsHideable);
+  /* A name or a code being typed on a phone: what it's on slides up clear
+     of the keyboard (user: "the text box should slide up to where you can
+     see what you're typing"; chassis/keyboard-room.js). */
+  useEffect(() => watchKeyboard(), []);
   // (The menu's Hide controls: the panel put away, the controls with it,
   // and the way back said.)
   const hideControlsNow = () => { if (dockView === "panel") setDockView("corner"); hideControls({ say: true }); };
@@ -12937,19 +12942,26 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
            multi-second hold-to-transition in the unified app) landing
            on ordinary text anywhere on the page must never trigger the
            browser's native word-select or, on iOS, its press-and-hold
-           copy/lookup callout menu instead. No <input> or other real
-           text-entry element exists anywhere in this app, so there's
-           nothing this could break by being unconditional. A global
-           rule here covers the whole document regardless of which
-           component's <style> tag defines it — themes' own stylesheets
-           and the unified app's overlay elements don't need their own
-           copies, though a couple already had one for other reasons. */
+           copy/lookup callout menu instead. A global rule here covers
+           the whole document regardless of which component's <style>
+           tag defines it — themes' own stylesheets and the unified
+           app's overlay elements don't need their own copies, though a
+           couple already had one for other reasons. But for what's
+           typed in (a preset's name, a code, a pasted move log): there
+           a word's to be picked and written over, and an iPhone takes
+           no typing at all in a field that can't be selected. */
         * {
           -webkit-user-select: none;
           -moz-user-select: none;
           -ms-user-select: none;
           user-select: none;
           -webkit-touch-callout: none;
+        }
+        input, textarea, [contenteditable] {
+          -webkit-user-select: text;
+          -moz-user-select: text;
+          user-select: text;
+          -webkit-touch-callout: default;
         }
         .ec-btn:focus-visible { outline: 2px solid ${COLORS.slate}; outline-offset: 2px; }
         .ec-btn { transition: background-color 0.15s ease, color 0.15s ease; }
