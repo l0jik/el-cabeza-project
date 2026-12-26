@@ -42,8 +42,8 @@ async function open(file, says, { viewport = PHONE, touch = true, bar = false } 
         Object.keys(localStorage).filter((k) => k.startsWith("el-cabeza:")).forEach((k) => localStorage.removeItem(k));
         localStorage.setItem("el-cabeza:story", JSON.stringify(bar ? { owned: true } : { owned: true, storeGone: true, ended: true }));
         localStorage.setItem("el-cabeza:check-alert", "0");
-        localStorage.setItem("el-cabeza:singularity-seen", "1");
-        if (bar) localStorage.setItem("el-cabeza:nova-layout", "bar"); // (Nova's phone bar, not its floating piece)
+        // (At home in Nova, its phone bar chosen, not its floating piece.)
+        if (bar) localStorage.setItem("el-cabeza:nova-layout", "bar"); else localStorage.setItem("el-cabeza:singularity-seen", "1");
       }
     } catch (e) { /* none */ }
     let covers = 0;
@@ -254,9 +254,10 @@ console.log("An online game's code on the phone's bar (Nova)");
   await poll(async () => (await n(p, "shell-bar")) > 0, 30000);
   await p.evaluate(() => window.__DEN_LURE_SKIP__ && window.__DEN_LURE_SKIP__(-600000)).catch(() => {});
   await p.waitForTimeout(1500);
-  const press = (sel) => poll(() => p.evaluate((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel), 5000);
-  await press('[data-testid="shell-bar"] [data-value="online"], [data-testid="shell-opponent"] [data-value="online"]');
-  await press('[data-testid="shell-online-join-view"]');
+  // (Pressed till what it brings is there: the bar's switches wait a moment as the page opens.)
+  const press = (sel, brings) => poll(async () => { await p.evaluate((s) => { const b = document.querySelector(s); if (b && !b.disabled) b.click(); }, sel); await p.waitForTimeout(400); return (await n(p, brings)) > 0; }, 15000, 400);
+  await press('[data-testid="shell-opponent"] [data-value="online"]', "shell-online-join-view");
+  await press('[data-testid="shell-online-join-view"]', "shell-online-code-input");
   if (check("its field", !!(await poll(async () => (await n(p, "shell-online-code-input")) > 0, 5000)))) {
     await still(p, "shell-online-code-input");
     await tap(p, "shell-online-code-input");

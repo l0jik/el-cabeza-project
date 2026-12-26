@@ -40,6 +40,7 @@ import http from "http";
 import { execFileSync } from "child_process";
 import { readFileSync, readdirSync, existsSync, statSync } from "fs";
 import { LAB_SPECS } from "../themes/lab/specs.js";
+import { KEYBOARD_EVENT } from "../chassis/keyboard-room.js";
 import { openDockPanel } from "./dock-helpers.mjs";
 
 const ROOT = "/home/user/el-cabeza-project/";
@@ -79,6 +80,8 @@ const cap = JSON.parse(readFileSync(ROOT + "capacitor.config.json", "utf8"));
 check("Capacitor's config: these files, the app's user agent, the bars hidden", cap.webDir === "app-www" && cap.android && cap.android.appendUserAgent === "ElCabezaApp" && cap.plugins && cap.plugins.SystemBars && cap.plugins.SystemBars.hidden === true);
 const act = readFileSync(ROOT + "android/app/src/main/java/io/github/l0jik/elcabeza/MainActivity.java", "utf8");
 check("the app's activity: full screen, Back into the game, the screen kept on for it", /systemBars\(\)/.test(act) && /canGoBack\(\)/.test(act) && /addJavascriptInterface\(.*, "ElCabezaApp"\)/.test(act) && /FLAG_KEEP_SCREEN_ON/.test(act));
+// (On a real Android: android-keyboard.mjs.)
+check("...its keyboard over the page, the page told how much it covers", /SOFT_INPUT_ADJUST_NOTHING/.test(act) && act.includes(`'${KEYBOARD_EVENT}'`) && /Type\.ime\(\)/.test(act));
 
 // Served as the app serves them: from app-www/, at the root.
 const TYPES = { html: "text/html", js: "text/javascript", json: "application/json", webmanifest: "application/manifest+json", css: "text/css", png: "image/png", jpg: "image/jpeg", webp: "image/webp", woff2: "font/woff2", opus: "audio/ogg", mp3: "audio/mpeg", webm: "video/webm", mp4: "video/mp4" };

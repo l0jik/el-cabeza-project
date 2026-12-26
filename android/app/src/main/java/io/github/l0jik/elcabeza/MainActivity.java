@@ -116,12 +116,19 @@ public class MainActivity extends BridgeActivity {
         decor.getViewTreeObserver().addOnGlobalLayoutListener(this::tellKeyboard);
     }
 
-    // The page told how much of it the keyboard covers (0 when it's away), when that's changed.
+    // The page told how much of it the keyboard covers, from the page's own foot up (which may stand a little above
+    // the screen's, the navigation bar there with the keyboard), 0 when it's away; when that's changed.
     private void tellKeyboard() {
-        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(getWindow().getDecorView());
+        View decor = getWindow().getDecorView();
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(decor);
         WebView web = getBridge() != null ? getBridge().getWebView() : null;
         if (insets == null || web == null) return;
-        int covers = insets.isVisible(WindowInsetsCompat.Type.ime()) ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+        int covers = 0;
+        if (insets.isVisible(WindowInsetsCompat.Type.ime())) {
+            int[] at = new int[2];
+            web.getLocationInWindow(at);
+            covers = Math.max(0, at[1] + web.getHeight() - (decor.getHeight() - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom));
+        }
         if (covers == keyboardCovers) return;
         keyboardCovers = covers;
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('el-cabeza:keyboard', { detail: { height: " + covers + " / (window.devicePixelRatio || 1) } }))", null);

@@ -35,6 +35,7 @@ import { chromium } from "playwright";
 import path from "path";
 import { fileURLToPath } from "url";
 import { openDockPanel, waitForDockCorner, reopenDockPanelFromCorner } from "./dock-helpers.mjs";
+import { clearOfKeyboard } from "./keyboard-helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(__dirname, "..", "dist", "el-cabeza-futuris.html");
@@ -1253,6 +1254,9 @@ check("tapping it opens the CONFIGURATIONS panel",
   (await page.locator('[data-testid="category-overlay"]').getAttribute("data-category").catch(() => null)) === "configurations");
 check("it starts empty", (await page.locator('[data-testid="config-empty"]').count()) > 0);
 const savedSel = (await sphereState()).selections;
+const presetKb = await clearOfKeyboard(page, "config-name", "config-save");
+check("a preset's name being typed stands clear of a phone's keyboard, Save current with it", presetKb.ok, presetKb.detail);
+check("...and the panel goes back once the keyboard's away", presetKb.back, presetKb.detail);
 await page.locator('[data-testid="config-name"]').fill("Test Setup");
 await page.locator('[data-testid="config-save"]').click();
 await page.waitForTimeout(200);

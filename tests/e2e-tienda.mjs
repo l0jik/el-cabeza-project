@@ -37,6 +37,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { openDockPanel } from "./dock-helpers.mjs";
+import { clearOfKeyboard } from "./keyboard-helpers.mjs";
 
 const SHOTS = process.env.TIENDA_SHOTS || null;
 // Served over HTTP, as GitHub Pages serves it, so the store's tape (a
@@ -589,6 +590,9 @@ for (const size of [SIZES[2], SIZES[7]]) {
   await page.locator('[data-testid="tienda-random"]').scrollIntoViewIfNeeded();
   await press('[data-testid="tienda-random"]');
   check("...ticked", await shuffleBox.isChecked());
+  const kb = await clearOfKeyboard(page, "tienda-copy-name", "tienda-copy-save");
+  check("a name being written on it stands clear of a phone's keyboard, File a copy with it", kb.ok, kb.detail);
+  check("...and the form goes back once the keyboard's away", kb.back, kb.detail);
   await page.locator('[data-testid="tienda-copy-name"]').fill("Test order");
   await press('[data-testid="tienda-copy-save"]');
   const copyId = await page.evaluate(() => { const c = document.querySelector('[data-testid^="tienda-copy-c"]'); return c && c.dataset.testid.replace("tienda-copy-", ""); });

@@ -43,7 +43,7 @@ const picture = (name) => {
 };
 
 /* ------------------------------------------------ the site, for the phone */
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".opus": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".txt": "text/plain", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".opus": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm", ".webmanifest": "application/manifest+json" };
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
   const file = join(SITE, path);
@@ -72,8 +72,8 @@ async function connect(port, match = () => true) {
   };
   // A finger on the glass, at a place on the page: where the page begins on the screen is read off the last touch.
   const tap = async (x, y) => {
-    const o = (await run(() => ({ at: window.__at || [0, 0], dpr: devicePixelRatio })));
-    sh(`input tap ${Math.round((x + o.at[0]) * o.dpr)} ${Math.round((y + o.at[1]) * o.dpr)}`);
+    const o = (await run(() => ({ at: window.__at || [0, 0], dpr: devicePixelRatio, pan: window.visualViewport ? visualViewport.offsetTop : 0 })));
+    sh(`input tap ${Math.round((x + o.at[0]) * o.dpr)} ${Math.round((y - o.pan + o.at[1]) * o.dpr)}`);
     await sleep(150);
   };
   return { send, run, tap, close: () => ws.close() };
@@ -93,7 +93,7 @@ const BEFORE = `(() => {
     localStorage.removeItem("el-cabeza:configurations");
     if (window.__tabOnly) localStorage.setItem("elcabeza-device:no-auto-fullscreen", "1"); else localStorage.removeItem("elcabeza-device:no-auto-fullscreen");
   } catch (e) {}
-  addEventListener("pointerdown", (e) => { window.__at = [e.screenX - e.clientX, e.screenY - e.clientY]; window.__down = [Math.round(e.clientX), Math.round(e.clientY), (e.target.getAttribute && e.target.getAttribute("data-testid")) || e.target.tagName]; }, true);
+  addEventListener("pointerdown", (e) => { window.__at = [e.screenX - e.clientX, e.screenY - (e.clientY - (window.visualViewport ? visualViewport.offsetTop : 0))]; window.__down = [Math.round(e.clientX), Math.round(e.clientY), (e.target.getAttribute && e.target.getAttribute("data-testid")) || e.target.tagName]; }, true);
   const t0 = performance.now(), log = (window.__kbd = []);
   const say = (what) => { const v = window.visualViewport, k = navigator.virtualKeyboard; log.push([Math.round(performance.now() - t0), what, innerHeight, v ? Math.round(v.height) : null, v ? Math.round(v.offsetTop) : null, k ? Math.round(k.boundingRect.height) : null].join(" ")); };
   addEventListener("resize", () => say("resize"));
@@ -145,6 +145,8 @@ async function endedGame(page, url, { tabOnly = false } = {}) {
   await sleep(1500);
 }
 const windows = () => { const w = sh("dumpsys window"), m = sh("dumpsys input_method"); return [(w.match(/mCurrentFocus=[^\n]*/) || [""])[0], ...(m.match(/mInputShown=\w+|mImeWindowVis=\S+/g) || []).slice(0, 2)].join(" "); };
+// (Drawn, on a machine with no graphics, some time after the page has it so.)
+const drawn = async (page) => { await page.run(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))).catch(() => {}); await sleep(1500); };
 const told = (page, k = 20) => page.run((k) => window.__kbd.slice(-k), k);
 // Whether something on the page stands clear above Android's keyboard, in the screen's own pixels.
 async function clear(page, name, ids) {
@@ -154,7 +156,7 @@ async function clear(page, name, ids) {
   const now = keyboard() || kb;
   for (const id of ids) {
     const r = await page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return null; const b = e.getBoundingClientRect(), y = (window.__at || [0, 0])[1], v = window.visualViewport ? visualViewport.offsetTop : 0; return { top: Math.round((b.top - v + y) * devicePixelRatio), bottom: Math.round((b.bottom - v + y) * devicePixelRatio) }; }, id);
-    check(`...${id.replace(/^victory-keep-/, "")} above it`, !!r && r.top >= 0 && r.bottom <= now.top, `${JSON.stringify(r)}, the keyboard from ${now.top}`);
+    check(`...${id.replace(/^victory-keep-/, "")} in view above it`, !!r && r.top >= 0 && r.bottom <= now.top, `${JSON.stringify(r)}, the keyboard from ${now.top}`);
   }
   return true;
 }
@@ -172,7 +174,7 @@ async function scenario(tag, open, { full }) {
     await sleep(2500);
     await page.tap(x, top); // (and where the page is on the screen now)
     await sleep(600);
-    picture(`${tag}-1-card`);
+    await drawn(page); picture(`${tag}-1-card`);
     console.log("  the card up:", JSON.stringify(await place(page)), "the page's place", JSON.stringify(await page.run(() => [window.__at, window.__down])), windows());
     await page.run(() => window.__kbdSay("tap"));
     let b = await middle(page, "victory-keep-rules");
@@ -180,7 +182,7 @@ async function scenario(tag, open, { full }) {
     if (!(await poll(() => has(page, "victory-keep-name"), 8000))) throw new Error(`Keep these rules, tapped: no field (${JSON.stringify(await page.run(() => window.__down))})`);
     if (!(await poll(() => keyboard(), 5000, 400))) { console.log("  (no keyboard as the field opened: a tap in it)", windows()); b = await middle(page, "victory-keep-name"); await page.tap(b.x, b.y); }
     const up = await clear(page, "Keep these rules", ["victory-keep-name", "victory-keep-save"]);
-    picture(`${tag}-2-keyboard`);
+    await drawn(page); picture(`${tag}-2-keyboard`);
     console.log("  keyboard up:", JSON.stringify(await place(page)));
     console.log("  Android's:", JSON.stringify(keyboard()), windows());
     console.log("  what the page was told [ms, what, innerHeight, visual viewport's height, its top, keyboard's height]:\n    " + (await told(page)).join("\n    "));
@@ -197,7 +199,7 @@ async function scenario(tag, open, { full }) {
     await sleep(1200);
     check("what's typed is in the field", /Duel/.test((await value()) || ""), JSON.stringify(await value()));
     await clear(page, "typed", ["victory-keep-name", "victory-keep-save"]);
-    picture(`${tag}-3-typed`);
+    await drawn(page); picture(`${tag}-3-typed`);
     // The keyboard put away with Back, the field still chosen; then a tap in it again.
     const lifted = (await place(page)).card;
     sh("input keyevent 4");
@@ -218,7 +220,7 @@ async function scenario(tag, open, { full }) {
       await page.tap(b.x, b.y);
       await poll(() => keyboard(), 6000, 300);
       await sleep(2000);
-      picture(`${tag}-5-left-to-itself`);
+      await drawn(page); picture(`${tag}-5-left-to-itself`);
       console.log("  left to itself:", JSON.stringify(await place(page)), "Android's:", JSON.stringify(keyboard()), "\n    " + (await told(page, 12)).join("\n    "));
       await page.run(() => { document.activeElement && document.activeElement.blur(); if (navigator.virtualKeyboard) navigator.virtualKeyboard.overlaysContent = true; });
       await poll(() => !keyboard(), 6000, 300);
@@ -232,7 +234,7 @@ async function scenario(tag, open, { full }) {
     if (b) await page.tap(b.x, b.y);
     check("Save, tapped where it stands: kept", !!(await poll(() => has(page, "victory-kept"), 5000)), JSON.stringify(await page.run(() => window.__down)));
     await sleep(1200);
-    picture(`${tag}-4-kept`);
+    await drawn(page); picture(`${tag}-4-kept`);
   } catch (e) {
     check(`${tag} ran`, false, `${e.message} ${windows()}`);
     picture(`${tag}-failed`);

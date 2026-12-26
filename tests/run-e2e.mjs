@@ -11,8 +11,9 @@
      node tests/run-e2e.mjs story den       only tests whose names contain "story" or "den"
      node tests/run-e2e.mjs --shard 1/2     every second test, from the first (2/2: the rest)
 
-   Not here, on purpose: ai-sim.mjs (a simulator; minutes per run) and
-   e2e-screenshot.mjs (a tool that saves screenshots). */
+   Not here, on purpose: ai-sim.mjs (a simulator; minutes per run),
+   e2e-screenshot.mjs (a tool that saves screenshots) and
+   android-keyboard.mjs (on an Android emulator: deploy-pages.yml). */
 import { spawn } from "node:child_process";
 
 // [script, ...args], in the order they've always run.
@@ -132,6 +133,8 @@ const E2E = [
   ["e2e-replay-last.mjs"],
   // Closed corners, a rule: a Cabeza kept from stepping diagonally between two pieces touching at their corners; a tap on that square says why; off, it steps there as ever; Spanish.
   ["e2e-closed-corners.mjs"],
+  // A name or a code being typed on a phone slides clear of its keyboard.
+  ["e2e-keyboard.mjs"],
 ];
 
 const label = ([f, ...a]) => [f.replace(/\.mjs$/, ""), ...a].join(" ");
@@ -160,7 +163,7 @@ const SECS = {
   "e2e-menu-tips worlds": 456, "e2e-menu-tips more": 164, "e2e-leave": 111, "e2e-glass-layers": 17, "e2e-see-lens": 44, "e2e-store-records": 4,
   "e2e-cromo": 36, "e2e-cromo-sound": 60, "e2e-you-win": 45, "e2e-arrow-lab": 75, "e2e-hidden-marker": 56, "e2e-floor-seams": 13, "e2e-undo-move": 51, "e2e-singularity-stall": 16,
   "e2e-why-not": 233, "e2e-change-rules": 233, "e2e-presets": 160, "e2e-piece-card-place": 51, "e2e-zoom-pan": 109, "e2e-picture-out": 64, "e2e-scene-aside": 74, "e2e-way-in": 58,
-  "e2e-board-repaint": 45, "e2e-replay-last": 80, "e2e-closed-corners": 70,
+  "e2e-board-repaint": 45, "e2e-replay-last": 80, "e2e-closed-corners": 70, "e2e-keyboard": 170,
 };
 const SECS_ELSE = 90;
 const secsOf = (t) => SECS[label(t)] ?? SECS_ELSE;
