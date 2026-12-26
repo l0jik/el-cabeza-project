@@ -436,8 +436,137 @@ Think time in these games: Medium 1.30 s a turn against Easy and 1.36 s
 against Hard (1.67 s and 1.83 s in the confirmation), slowest 2.4 s (42 s
 there); Easy 0.53 s (slowest 1.2 s); Hard 5.15 s (slowest 5.9 s). Games
 against Hard: median 519 turns and 31 minutes, the longest 1,690 turns
-and 106 minutes. Not retuned: reported to the user with a proposal
-(Medium weighing fewer turns at its one-turn search on big boards, the
-standard game untouched), waiting on an answer. The comment on
-AI_DIFFICULTY.medium's verifyGraceMs gives the ladder before the faster
-listing.
+and 106 minutes. Retuned since: "Medium's one-turn limit on big boards"
+below. The comment on AI_DIFFICULTY.medium's verifyGraceMs gives the
+ladder before the faster listing.
+
+### Medium's one-turn limit on big boards (2026-12-26)
+
+User: "Yes, retune Medium on big boards as you suggest." (to "Should I
+retune Medium on big boards to sit halfway between Easy and Hard again?";
+the suggestion: "Medium would weigh fewer moves on big boards, but only
+where it can't look past its own move anyway. That leaves the standard
+game, Easy and Hard untouched."). The faster listing had left Medium
+four-fifths of the way from Easy to Hard on 19 x 19 full stretch (24 of 24
+against Easy, 7 of 24 against Hard; above).
+
+What changed (engine/ai.js):
+
+- `oneTurnScoreMs`, 150 on AI_DIFFICULTY.medium (Easy and Hard have none).
+  minimaxSearch's first look at the root (one turn deep) scores the turns
+  piece by piece in rotation and reads the time every 32 turns. Once
+  `oneTurnScoreMs` has passed since the scoring began, and never before
+  `oneTurnScoreFloor` (the search's start plus Easy's whole time, 0.45 s),
+  it looks once at the pace so far. If the turns left would not be done by
+  the level's deadline, the scoring ends there (`cutAt`) just as if the
+  time had run out: the rest go unscored onto the reply check's list. If
+  they would be done, nothing is cut (the question is asked once), so a
+  board where the first look finishes plays exactly as before.
+- searchBestTurn: after a cut nothing deeper is searched (it couldn't
+  finish), and checkOneTurnChoice's clock starts at the cut, not at the
+  level's deadline: its 0.8 s (`verifyGraceMs`) runs from there.
+- lastSearchInfo gains `scored` (turns scored at the first look) and
+  `scoreCut`.
+- Nothing else needed wiring: the level's settings reach the search whole
+  (chassis/ElCabeza3D.jsx passes `{ ...AI_DIFFICULTY[aiDifficulty],
+  openingTurn }`). The legacy copies (el_cabeza_3d.jsx,
+  el-cabeza-futuris-3d.html) are untouched, as with the changes before.
+
+Measured (scratchpad retune/: the study's setup and game loop, 19 x 19
+full stretch, sides swapped, four games at once on four cores; match4.mjs,
+tally3.mjs; the engine at 9830220 plus the change, the only commit since
+being Closed corners, off in these games; "m150" is Medium with the
+limit):
+
+- Against Easy: 39 of 40, then 75 of 80 in recorded games: 114 of 120
+  (95%; 95%: 89.5% to 97.7%). Before the limit 24 of 24.
+- Against Hard: 2 of 12, then 1 of 40 in recorded games: 3 of 52 (5.8%;
+  2.0% to 15.6%). Before the limit 7 of 24 (29%). So the limit weakens
+  Medium against Hard (Fisher's exact test, p = 0.009) and not clearly
+  against Easy (p = 0.6).
+- Against the Medium before: 9 of 16 (56%; 33% to 77%), at 0.66 s a turn
+  against 1.35 s.
+- Turns scored at the first look (median): 96, as Easy (96 and 128 in its
+  games against it), where the Medium before scored 320 and Hard about
+  1,000.
+  The scoring was cut on 98-99% of m150's turns. Its think time 0.59 s to
+  0.68 s a turn (Easy 0.51 s to 0.55 s, Hard 4.8 s to 5.0 s), slowest
+  turn 3.0 s.
+- Where that puts it, from the two win rates alone (the method above):
+  52% of the way from Easy to Hard (a rough 95% band, 39% to 64%); the
+  Medium before 82%, the first tuning's confirmation 61%.
+- Halfway is now about 95% against Easy and 6% against Hard, not the 83%
+  and 17% shown to the user with the proposal. Those came from the
+  study's scale (Easy +850, Hard +1,398: 548 apart, 274 each side). The
+  levels measured directly are further apart: about 500 Elo from Easy to
+  m150 and about 460 from m150 to Hard. No single rating on the study's
+  scale holds both results, so the scale isn't used for it.
+- Other settings: 250 ms 40 of 40 against Easy, 350 ms 14 of 14 (stopped
+  early); neither played against Hard. Nothing under 150 ms was tried: it
+  already leaves Medium about the scoring time Easy has after its own
+  listing (0.45 s less about 0.3 s), and the two rates came out alike.
+
+The reply check, recorded (patch2.mjs's build writes an event for each
+check that didn't end on its first turn; cf.mjs, cf2.mjs, look5.mjs):
+
+- Against Easy (80 games): the check ran on 8,744 turns and the
+  best-scoring turn held at once on 99%. In 24 of the 75 wins a deeper
+  check saved the game at least once (up to 114 turns tried before one
+  held). Each of the 5 losses has exactly one turn where none was found.
+- Against Hard (40 games): 7,663 turns, 71 ms a check on average. The
+  best-scoring turn held at once on 7,399 (97%), it took more on 225,
+  and none was found on 39: Medium's last turn of each lost game, always
+  with a threat already standing. On 26 of those the 0.8 s ran out (after
+  9 to 3,394 turns tried); on 13 the whole list was gone through and no
+  turn held. ("Usually it checks one turn; at most 49" above was a
+  quarter-speed measurement of games against the old Medium.)
+- A cap on the turns the check tries (after N that fail, play the
+  best-scoring) was the other lever looked at. Its effect on the same
+  games is exact: a capped check plays as the uncapped one did until the
+  first turn where it would stop short, and there it plays a turn known
+  to leave a game-ending reply, which every level takes. Against Easy,
+  wins of 80 by cap: 1: 51; 2: 56; 3: 60; 5 to 12: 61; 16: 62; 20: 64;
+  24: 66; 28: 67; 32, 36: 68; 40, 44: 69; 48, 56: 70; 64: 71; 80, 100:
+  74; none: 75. Against Hard every cap gives the same 1 of 40 (the game
+  won never needed a second try). So a cap only moves Medium towards
+  Easy, and with none it already stands halfway: not added. (The rule set
+  beforehand: the cap that makes the two rates most alike; no cap if
+  Medium won 2 or fewer of the 40 against Hard.)
+
+Checked on a copy of exactly what went in (scratchpad retune/after.sh):
+
+- tests/ai-net.smoke.mjs, section 7: the reported 14 x 13 game's 29th
+  turn (2,576 turns for Dark) under a counting clock, so "in time" is the
+  same on any machine. Without the limit the time itself cuts the scoring
+  short; with it the scoring stops sooner and a legal turn is played
+  sooner, one turn deep; where every turn can be scored in the time
+  nothing is cut; it never stops before Easy's whole time; Medium has it,
+  Easy and Hard don't.
+- The same player with the limit off (equiv3.mjs): every saved position
+  of the standard game (66) and of 10 x 10 with every law (92) and every
+  fourth on 19 x 19 full stretch (28), each level, a counting clock and
+  the same random numbers. 558 searches against HEAD, 0 different; 558
+  against the copy the games were played on, 0 different, so HEAD (Closed
+  corners in, off) plays as that copy did.
+- In real time with Medium's own settings (probe3.mjs, the same positions,
+  all 112 on 19 x 19). The standard game: no cut in 66 positions, every
+  turn scored, depth 3.4. 10 x 10 with every law: no cut in 92; the first
+  look finishes (972 turns, median) and the search stays one turn deep in
+  86, as before; in 6 the listing alone takes the 1.2 s, with the limit
+  or without. 19 x 19: cut in 103 of 112 (in the other 9 the listing took
+  the time), 64 turns scored (median) against 256 without the limit,
+  0.82 s a turn against 1.33 s.
+- npm run test:engine, the build, e2e-ai-worker, e2e-ai-split,
+  e2e-split-three, e2e-check-alert.
+
+Not measured:
+
+- Boards in between. The limit applies wherever Medium's first look can't
+  finish in its time, whatever the board. On this machine 10 x 10 with
+  every law finishes; on a phone a quarter as fast it may not, and Medium
+  would then score fewer turns there than before. Only 19 x 19 full
+  stretch was played.
+- Slow devices on 19 x 19: where the listing alone takes the level's time
+  the deadline ends the scoring at the first time check (32 turns), with
+  the limit or without, so nothing changes there.
+- Closed corners on: it isn't part of the study's "every law".

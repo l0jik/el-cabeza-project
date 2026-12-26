@@ -16,10 +16,15 @@
    - the look one turn further sees a walk home coming: a reply that
      brings the other Cabeza within a turn of its goal row with nothing
      able to stop it is a net (user: "Teach Hard to see the walk-home
-     coming"), and one still two turns out is not. */
+     coming"), and one still two turns out is not;
+   - Medium's one-turn limit (oneTurnScoreMs; user: "Yes, retune Medium on
+     big boards as you suggest"): where the first look can't score every
+     turn in the time, the scoring stops early and the turn is played
+     sooner; where it can, nothing is cut; and it never stops before
+     Easy's whole time. */
 import { setBoardDimensions, setActiveLaws, setBlackHoles, setMissingSquares, setOpeningTurn, maxStepsFor, moveCost, GOAL_ROW } from "../engine/constants.js";
 import { legalMovesFor, applyShoves } from "../engine/rules.js";
-import { generateTurns, endingLine, cabezaInDanger, cabezaThreats, evaluatePosition, _netCheck } from "../engine/ai.js";
+import { generateTurns, endingLine, cabezaInDanger, cabezaThreats, evaluatePosition, _netCheck, findBestAiTurn, lastSearchInfo, AI_DIFFICULTY } from "../engine/ai.js";
 import { decodeReplay, VANILLA_LAWS } from "../engine/replay.js";
 
 let failures = 0;
@@ -163,6 +168,43 @@ function after(board, tu) {
   check("a reply that brings it within a turn of home, unanswerable, is a net", _netCheck.opponentNet(copy(near), "dark", performance.now() + 60000) === true);
   const far = near.map((p) => (p.id === "light-cabeza" ? { ...p, row: 7 } : { ...p }));
   check("...and seven rows out, two turns away still, it isn't", _netCheck.opponentNet(copy(far), "dark", performance.now() + 60000) === false);
+}
+
+// 7. Medium's one-turn limit. The 29th turn again: 2,576 turns for Dark.
+// A counting clock (each read of the time moves it on by a fixed step)
+// says what fits "in time", the same on any machine: at 20 ms a read the
+// first look can't score them all in Medium's 1.2 s (a read every 32
+// turns: 1.6 s), at 2 ms it can. One turn deep only (maxDepth 1), no
+// noise.
+{
+  setup();
+  const pos = positions[56];
+  const all = generateTurns(copy(pos.pieces), "dark");
+  const keyOf = (tu) => (tu.steps ? tu.steps.map((st) => `${st.pieceId || st.piece.id}:${st.dir}`).join(",") : `${tu.pieceId || tu.piece.id}:${tu.dirs.join(">")}`);
+  const legal = new Set(all.map(keyOf));
+  const realNow = performance.now;
+  const think = async (config, step) => {
+    let clock = 0;
+    performance.now = () => (clock += step);
+    try {
+      const turn = await findBestAiTurn(copy(pos.pieces), "dark", { ...AI_DIFFICULTY.medium, maxDepth: 1, jitter: 0, openingJitter: 0, ...config }, 0, 56);
+      return { turn, scored: lastSearchInfo.scored, cut: lastSearchInfo.scoreCut, depth: lastSearchInfo.depth, clock };
+    } finally {
+      performance.now = realNow;
+    }
+  };
+  const off = await think({ oneTurnScoreMs: 0 }, 20);
+  const on = await think({ oneTurnScoreMs: 600 }, 20);
+  check("without the limit the time itself cuts the scoring short", !off.cut && off.scored >= 32 && off.scored < all.length, `${off.scored} of ${all.length}`);
+  check("with it the scoring stops sooner", on.cut && on.scored >= 32 && on.scored < off.scored, `${on.scored} against ${off.scored}`);
+  check("...a legal turn is still played, one turn deep", !!on.turn && legal.has(keyOf(on.turn)) && on.depth === 1);
+  check("...and sooner (the reply check's clock starts at the cut)", on.clock < off.clock, `${on.clock} against ${off.clock}`);
+  const fits = await think({ oneTurnScoreMs: 600 }, 2);
+  check("where every turn can be scored in the time, nothing is cut", !fits.cut && fits.scored === all.length, `${fits.scored} of ${all.length}`);
+  const tiny = await think({ oneTurnScoreMs: 1 }, 20);
+  const easyTime = await think({ oneTurnScoreMs: 0, timeBudgetMs: AI_DIFFICULTY.easy.timeBudgetMs }, 20);
+  check("it never stops before Easy's whole time", tiny.cut && tiny.scored >= easyTime.scored - 32 && tiny.scored < on.scored, `${tiny.scored} against ${easyTime.scored} in Easy's time, ${on.scored} at 600 ms`);
+  check("Medium has the limit; Easy and Hard don't", AI_DIFFICULTY.medium.oneTurnScoreMs > 0 && !AI_DIFFICULTY.easy.oneTurnScoreMs && !AI_DIFFICULTY.hard.oneTurnScoreMs);
 }
 
 console.log(failures ? `\nAI NET CHECKS FAILED (${failures})` : "\nAI NET CHECKS PASSED");

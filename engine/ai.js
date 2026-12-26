@@ -1392,6 +1392,24 @@ export function minimaxSearch(pieces, player, aiPlayer, depth, alpha, beta, dead
   const capRoot = ply === 0 && depth === 1;
   const scoredTurns = new Array(turns.length);
   let outOfTime = false;
+  /* A level can end that scoring sooner (`oneTurnScoreMs`, Medium's: see
+     AI_DIFFICULTY): where the turns can't all be scored in its time, so
+     the search stays one turn deep whatever it does, it scores for that
+     long and no longer (and never stops before `oneTurnScoreFloor`,
+     Easy's whole time into the turn), then goes on as if its time had
+     ended there (`cutAt`: the reply check's clock starts from it). Looked
+     at once, at the first time check past that point: if the turns left
+     would be done within the level's time at the pace so far, nothing is
+     cut, so a board where the first look finishes plays exactly as
+     before. */
+  let scoreUntil = 0;
+  let scoreFrom = 0;
+  let cutAt = 0;
+  let scoredCount = turns.length;
+  if (capRoot && weights.oneTurnScoreMs) {
+    scoreFrom = performance.now();
+    scoreUntil = Math.max(scoreFrom + weights.oneTurnScoreMs, weights.oneTurnScoreFloor || 0);
+  }
   const scoreAt = (i, unscored) => {
     const t = turns[i];
     const terminal = !!t.endsGame;
@@ -1430,11 +1448,26 @@ export function minimaxSearch(pieces, player, aiPlayer, depth, alpha, beta, dead
       for (const q of queues) {
         if (round >= q.length) continue;
         const i = q[round];
-        if (!outOfTime && n > 0 && (n & 31) === 0 && performance.now() > deadline) outOfTime = true;
+        if (!outOfTime && n > 0 && (n & 31) === 0) {
+          const now = performance.now();
+          if (now > deadline) outOfTime = true;
+          else if (scoreUntil && now >= scoreUntil) {
+            scoreUntil = 0;
+            if (now + ((turns.length - n) * (now - scoreFrom)) / n > deadline) {
+              outOfTime = true;
+              cutAt = now;
+            }
+          }
+          if (outOfTime) scoredCount = n;
+        }
         scoreAt(i, outOfTime && !turns[i].endsGame);
         n++;
       }
     }
+  }
+  if (capRoot) {
+    lastSearchInfo.scored = scoredCount;
+    lastSearchInfo.scoreCut = cutAt > 0;
   }
   scoredTurns.sort((a, b) => {
     if (a.terminal !== b.terminal) return a.terminal ? -1 : 1;
@@ -1695,7 +1728,7 @@ export function minimaxSearch(pieces, player, aiPlayer, depth, alpha, beta, dead
     if (timedOut) break;
   }
 
-  return { score: bestScore, turn: bestTurn, timedOut, width: turns.length, rootScores, settledTurn: firstSettled ? settledTurn : null };
+  return { score: bestScore, turn: bestTurn, timedOut, width: turns.length, rootScores, settledTurn: firstSettled ? settledTurn : null, cutAt };
 }
 
 /* When the search ends one turn deep (Split Movement, 3 Actions: nothing
@@ -2095,7 +2128,7 @@ function yieldToEventLoop() {
 /* The deepest search depth the last findBestAiTurn call fully completed,
    and whether the depth after it, unfinished, changed the choice — for
    tests and the AI simulator (tests/ai-sim.mjs). */
-export const lastSearchInfo = { depth: 0, depthMs: [], partial: false, verified: 0, netted: 0 };
+export const lastSearchInfo = { depth: 0, depthMs: [], partial: false, verified: 0, netted: 0, scored: 0, scoreCut: false };
 
 
 /* The search itself (findBestAiTurn below wraps it). `openingTurn`: which
@@ -2128,6 +2161,7 @@ async function searchBestTurn(
     netGraceMs = 0,
     netMax = 3,
     threatBonus = 25,
+    oneTurnScoreMs = 0,
     openingTurn = -1,
   },
   cabezaStreak = 0,
@@ -2135,7 +2169,8 @@ async function searchBestTurn(
   pieceStreaks = null,
   recentPlaces = null
 ) {
-  const deadline = performance.now() + timeBudgetMs;
+  const startedAt = performance.now();
+  const deadline = startedAt + timeBudgetMs;
   /* Openings get extra noise on top of the baseline. The opening is
      where determinism was most glaring — every other position has
      already diverged by whatever the human did, but turn one is
@@ -2156,7 +2191,10 @@ async function searchBestTurn(
       : null;
   // `beam` rides along with the evaluation weights since both thread
   // through every ply of the search (see minimaxSearch).
-  const weights = { blockAdvance, turritoBonus, wall, centrality, cabezaSafety, beam, verifyReplies, forcedCrush, verifyGraceMs, netGuard, netGraceMs, netMax, threatBonus };
+  // The one-turn scoring limit rides along the same way (minimaxSearch's
+  // first look at the root): never shorter than Easy's whole time.
+  const oneTurnScoreFloor = oneTurnScoreMs ? startedAt + AI_DIFFICULTY.easy.timeBudgetMs : 0;
+  const weights = { blockAdvance, turritoBonus, wall, centrality, cabezaSafety, beam, verifyReplies, forcedCrush, verifyGraceMs, netGuard, netGraceMs, netMax, threatBonus, oneTurnScoreMs, oneTurnScoreFloor };
   /* The ONLY pieces-array allocation in the whole search: everything
      below (generateTurns, minimaxSearch, their move-ordering pass) now
      mutates this one cloned array/objects in place via applyMove/
@@ -2170,10 +2208,13 @@ async function searchBestTurn(
   const history = Object.create(null);
   let best = null;
   let oneTurn = null; // depth 1's scored root turns, for checkOneTurnChoice
+  let oneTurnDeadline = deadline; // ...and when its time ended (sooner where the scoring was cut short)
 
   lastSearchInfo.depth = 0;
   lastSearchInfo.depthMs = [];
   lastSearchInfo.partial = false;
+  lastSearchInfo.scored = 0;
+  lastSearchInfo.scoreCut = false;
   for (let depth = 1; depth <= maxDepth; depth++) {
     if (performance.now() > deadline) break;
     if (depth > 1) await yieldToEventLoop(); // let a frame render between depths — see the function comment above
@@ -2196,6 +2237,7 @@ async function searchBestTurn(
     }
     if (result.turn) best = result.turn;
     if (depth === 1) oneTurn = result.rootScores;
+    if (depth === 1 && result.cutAt) oneTurnDeadline = result.cutAt;
     lastSearchInfo.depth = depth;
     if (Math.abs(result.score) >= AI_WIN_SCORE) break; // forced win/loss found — deeper search can't change that
     /* Stop early when the next depth can't finish: an unfinished depth is
@@ -2224,10 +2266,12 @@ async function searchBestTurn(
       const kept = beam ? Math.min(result.width, beam * 3) : result.width;
       if (0.35 * kept * depthMs > left) break;
     }
+    // A first look cut short (oneTurnScoreMs) left turns unscored: nothing deeper is searched over them.
+    if (result.cutAt) break;
   }
 
   if (lastSearchInfo.depth === 1 && oneTurn) {
-    const checked = checkOneTurnChoice(working, aiPlayer, oneTurn, deadline, weights);
+    const checked = checkOneTurnChoice(working, aiPlayer, oneTurn, oneTurnDeadline, weights);
     if (checked) best = checked.turn;
   }
 
@@ -2423,6 +2467,25 @@ export const AI_DIFFICULTY = {
        (netGraceMs 1200, netMax 2, jitter 1.0), 9 of 15 against the old
        Medium at 2.9 s a turn. See checkOneTurnChoice. */
     verifyGraceMs: 800,
+    /* Big boards again (user: "Yes, retune Medium on big boards as you
+       suggest"): where the turns can't all be scored in its time, so its
+       search stays one turn deep whatever it does, it scores them for
+       0.15 s and no longer (never stopping before Easy's whole 0.45 s
+       into the turn), then goes to the reply check above. Where the
+       first look finishes in its time nothing is cut, so the standard
+       game is unmoved (see minimaxSearch's first look at the root). The
+       faster turn listing had left Medium near Hard on 19 x 19 with
+       every law on: it scored about 320 turns in its time, and won 24 of
+       24 against Easy and 7 of 24 against Hard. With this it scores
+       about 100 there, as Easy does (Hard about 1,000), and won 114 of
+       120 against Easy, 3 of 52 against Hard and 9 of 16 against the
+       Medium before, at 0.66 s a turn against 1.35: it beats Easy about
+       as often as Hard beats it, which is halfway. Tried on top and not
+       needed: a cap on how many turns the reply check tries. In 80
+       recorded games against Easy a cap put Medium anywhere from 64% to
+       94%; in 40 against Hard no cap changed a game, as each loss there
+       ended on a threat that no turn the check tried could answer. */
+    oneTurnScoreMs: 150,
     blockAdvance: 0.8,
     /* Was 0.9: an extra reward for advancing the Turrito specifically,
        from before the MATTER pieces existed. With 3 actions it made the
