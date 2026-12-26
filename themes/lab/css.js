@@ -82,10 +82,14 @@ function chromeCss(spec) {
 }
 
 /* The HUD's shared skeleton: where it sits and how it collapses on a
-   small screen. Each direction then sets its own composition. */
+   small screen. Each direction then sets its own composition. (Below the
+   Lab's bar, which stands clear of a camera in the screen, so it's that
+   much lower too: the bar was over its first row there once a game had
+   ended; seen in the user's recording of De Stijl on a phone, "Yes" to
+   moving it down.) */
 const HUD_BASE = `
   .lab-hud { position: fixed; z-index: 11; pointer-events: none; box-sizing: border-box;
-    left: calc(20px + env(safe-area-inset-left)); top: 76px; width: clamp(200px, 21vw, 290px);
+    left: calc(20px + env(safe-area-inset-left)); top: calc(76px + env(safe-area-inset-top)); width: clamp(200px, 21vw, 290px);
     color: var(--text-primary); font-family: var(--font-body); font-variant-numeric: tabular-nums;
     transition: opacity var(--transition-speed) var(--ease); }
   .lab-hud * { box-sizing: border-box; }
@@ -191,7 +195,7 @@ const HUD_BASE = `
   }
   /* Compact: a phone, or any screen without room beside the board. */
   @media (max-aspect-ratio: 3/2), (max-width: 899px) {
-    .lab-hud { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 58px; width: auto; }
+    .lab-hud { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); width: auto; }
     .lab-hud .lab-log, .lab-hud .lab-note { display: none !important; }
     /* One row when it fits; a stat that doesn't drops to the next line
        rather than running off the card (user: Brutalism's time ran past

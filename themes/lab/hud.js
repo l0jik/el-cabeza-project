@@ -341,7 +341,10 @@ export function LabHud({ spec, x, look = null }) {
         const r = el.getBoundingClientRect();
         const bar = document.querySelector('[data-testid="lab-bar"]');
         const b = bar ? bar.getBoundingClientRect() : null;
-        const X = 12, Y = (b && b.height ? b.bottom : 10) + 8;
+        // (Under the bar, its left edge the bar's: clear, as the bar is, of a
+        // camera in the screen, at the top or, the phone on its side, at the
+        // left, where the turn's number was in the camera's strip.)
+        const there = b && b.height, X = there ? b.left : 12, Y = (there ? b.bottom : 10) + 8;
         next = { t: `${Math.round(X - r.left)}px ${Math.round(Y - r.top)}px`, s: String(k) };
       }
       el.style.translate = cur.t; el.style.scale = cur.s;

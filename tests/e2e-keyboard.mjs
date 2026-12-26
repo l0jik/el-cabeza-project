@@ -17,10 +17,16 @@
    e2e-tienda and e2e-singularity; a real keyboard, on CI's Android:
    android-keyboard.mjs.) Screenshots in EC_SHOTS if set.
 
-   node tests/e2e-keyboard.mjs */
+   node tests/e2e-keyboard.mjs
+   node tests/e2e-keyboard.mjs tab full    only the parts named: tab, full,
+                                           none, app, short, corner, sheets,
+                                           bar, mouse */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 
+const PARTS = ["tab", "full", "none", "app", "short", "corner", "sheets", "bar", "mouse"];
+const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
+if (want.some((w) => !PARTS.includes(w))) { console.error(`the parts: ${PARTS.join(", ")}`); process.exit(2); }
 let fails = 0;
 const check = (name, ok, extra = "") => { console.log(`  ${ok ? "ok  " : "FAIL"} ${name}${!ok && extra ? "  " + extra : ""}`); if (!ok) fails++; return ok; };
 const poll = async (fn, ms = 20000, step = 150) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, step)); } };
@@ -107,7 +113,7 @@ async function ended(p) {
   await p.waitForTimeout(700);
 }
 const WAYS = [["tab", "in a tab (the visual viewport shortened)"], ["full", "in full screen (Chrome's view, short by two bars)"], ["none", "in full screen, no one saying"], ["app", "in the Android app"], ["short", "the page itself made shorter"]];
-for (const [says, what] of WAYS) {
+for (const [says, what] of WAYS.filter(([w]) => on(w))) {
   console.log(`The end-of-game card, De Stijl, ${what}`);
   const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", says);
   await begun(p);
@@ -165,20 +171,27 @@ for (const [says, what] of WAYS) {
     await tap(p, "lab-save-preset");
     await poll(async () => (await n(p, "lab-save-name")) > 0, 3000);
     await still(p, "lab-save-name");
+    const shiftOf = () => p.evaluate(() => document.querySelector('[data-testid="lab-hud"]').style.translate);
+    const hud = await box(p, "lab-hud"), shift = await shiftOf();
+    check("(the read-out has a shift of its own, putting it in its corner)", /px/.test(shift), shift);
     await p.evaluate((px) => window.__kb(px), KB);
     await clear(p, "the keyboard up", "lab-save-name", ["lab-save-cancel", "lab-save-go"]);
     await shot(p, "lab-save");
+    // (The screen changing puts it back in its corner meanwhile: slid clear again.)
+    await p.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await p.waitForTimeout(600);
+    await clear(p, "...put back in its corner by itself, and slid clear again", "lab-save-name", ["lab-save-go"]);
     await p.evaluate(() => { window.__kb(0); document.activeElement.blur(); });
     await still(p, "lab-hud");
-    check("left: the read-out back where it was", !(await p.evaluate(() => document.querySelector('[data-testid="lab-hud"]').style.translate)));
+    check("left: the read-out back where it was, its own shift with it", (await shiftOf()) === shift && Math.abs((await box(p, "lab-hud")).top - hud.top) <= 1, JSON.stringify({ hud, now: await box(p, "lab-hud"), shift, is: await shiftOf() }));
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   }
   await ctx.close();
 }
 
 /* ------------------------------------------------- the other places */
-console.log("The corner menu's Save as preset, and the setup sheet's star (Cromo)");
-{
+if (on("corner")) {
+  console.log("The corner menu's Save as preset, and the setup sheet's star (Cromo)");
   const { p, ctx, errs } = await open("el-cabeza-cromo.html", "app");
   await begun(p);
   for (let i = 0; i < 4 && !(await n(p, "corner-menu-card")); i++) { await tap(p, "corner-menu-tab"); await p.waitForTimeout(500); }
@@ -213,8 +226,8 @@ console.log("The corner menu's Save as preset, and the setup sheet's star (Cromo
   await ctx.close();
 }
 
-console.log("A replay pasted, a save's code, an online game's code (Standard)");
-{
+if (on("sheets")) {
+  console.log("A replay pasted, a save's code, an online game's code (Standard)");
   const { p, ctx, errs } = await open("el-cabeza-standard.html?relay=ws%3A%2F%2F127.0.0.1%3A9", "app");
   await poll(() => p.evaluate(() => !!window.__EC_TEST_SET_PIECES__), 30000);
   await p.waitForTimeout(1200);
@@ -251,8 +264,8 @@ console.log("A replay pasted, a save's code, an online game's code (Standard)");
   await ctx.close();
 }
 
-console.log("An online game's code on the phone's bar (Nova)");
-{
+if (on("bar")) {
+  console.log("An online game's code on the phone's bar (Nova)");
   const { p, ctx, errs } = await open("el-cabeza-nova.html?relay=ws%3A%2F%2F127.0.0.1%3A9", "app", { bar: true });
   await poll(async () => (await n(p, "shell-bar")) > 0, 30000);
   await p.evaluate(() => window.__DEN_LURE_SKIP__ && window.__DEN_LURE_SKIP__(-600000)).catch(() => {});
@@ -272,8 +285,8 @@ console.log("An online game's code on the phone's bar (Nova)");
   await ctx.close();
 }
 
-console.log("On a computer, with a mouse: nothing slides");
-{
+if (on("mouse")) {
+  console.log("On a computer, with a mouse: nothing slides");
   const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", "none", { viewport: { width: 1280, height: 800 }, touch: false });
   await poll(async () => (await n(p, "reality-gate")) > 0, 30000);
   if (!(await n(p, "gate-sheet"))) { await poll(async () => (await n(p, "gate-nova")) > 0, 6000); await p.locator(id("gate-nova")).click(); }

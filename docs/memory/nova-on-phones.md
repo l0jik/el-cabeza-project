@@ -706,7 +706,11 @@ What changed:
   thing pinned to the screen, or the sheet inside it when that covers the
   whole screen (a backdrop); the board behind stays put. On a card that
   scrolls (the Lab's rules list) the field and its buttons are scrolled
-  into its view first.
+  into its view first. A card that puts itself in its place by a
+  `translate` of its own (the Lab's read-out, in its corner) keeps it: the
+  slide goes on top, and only the slide comes off after (shiftOf, same;
+  the first version wiped it, and the read-out was left a little out of its
+  corner).
 - Where the keyboard begins (seen): the app's word; the visual viewport,
   less FOOT (104, both bars) in full screen; the page made shorter. In full screen with
   no word 700 ms after a finger chose the field: taken to begin at 46% of
@@ -745,7 +749,7 @@ shut to this machine). The deploy workflow run by hand with check_only does
 all this and puts nothing on the site:
 `gh api -X POST repos/l0jik/el-cabeza-project/actions/workflows/deploy-pages.yml/dispatches -f ref=<branch> -F 'inputs[check_only]=true'`.
 
-Seen in the recording and on the emulator, not asked for: with a camera in
-the screen, the Lab's bar (03, the arrows) comes down below it
-(env(safe-area-inset-top)) but its read-out doesn't (.lab-hud top: 58px),
-so the bar covers the read-out's first row. Offered to the user.
+Seen in the recording and on the emulator: with a camera in the screen,
+the Lab's bar (03, the arrows) came down below it and its read-out didn't,
+so the bar covered the read-out's first row. Offered to the user, "Yes",
+done the same day: theme-lab.md "Clear of a camera in the screen".

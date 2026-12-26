@@ -209,6 +209,23 @@ past the foot. tests/e2e-lab.mjs (phone: brought up, about a third
 larger; then 880x914, De Stijl: 1.7, across the read-out, the numbers
 larger, all on the screen).
 
+Clear of a camera in the screen (2026-12-26; seen in the user's recording
+of De Stijl on a phone in full screen, a game over: 03 and the arrows
+over the read-out's first row, the turn's number under them; asked "Want
+me to move the Lab's read-out down below those buttons on those
+phones?", user: "Yes"). The Lab's bar comes down below a camera
+(env(safe-area-inset-top), 58 px there), and the read-out, set up and
+with a game over, didn't: HUD_BASE's two `top`s now add it, 76 px on a
+wide screen and 58 on a small one. In play it was clear already, placed
+off the bar's own foot (hud.js place). But there it went to 12 px from
+the left whatever the camera did, so with the phone on its side the
+turn's number was in the camera's strip: it lines up with the bar's left
+edge now. The same place as before on a screen with no camera in it.
+tests/e2e-lab.mjs, the part "camera" (Chromium told of a camera:
+Emulation.setSafeAreaInsetsOverride): in play, brought up, on its side,
+and a game over in all nine; then no camera, 58 px as ever. The test
+runs by parts now (`node tests/e2e-lab.mjs phone camera`).
+
 The pieces, a picture for every one (2026-11-20; user, De Stijl's list
 brought up on the phone, each count at the far end of a wide column:
 "Need to possibly bring the piece amounts closer to the piece itself.

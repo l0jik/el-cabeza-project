@@ -81,8 +81,13 @@ function bringIn(field, card) {
     if (by) el.scrollTop += by / (el.currentCSSZoom || 1);
   }
 }
-// How far down (up: less than 0) something's been slid, mid-glide too.
-function slidBy(el) {
+// A shift of its own that a card may have (the Lab's read-out puts itself in its corner by one): the slide goes on top of it.
+function shiftOf(el) {
+  const [x, y] = (el.style.translate || "").split(" ");
+  return { was: el.style.translate, x: x || "0px", y: parseFloat(y) || 0 };
+}
+// How far down it stands by its translate, mid-glide too.
+function downBy(el) {
   const t = el.ownerDocument.defaultView.getComputedStyle(el).translate;
   if (!t || t === "none") return 0;
   return parseFloat(t.split(" ")[1]) || 0;
@@ -92,6 +97,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   if (!win || !win.document) return () => {};
   const doc = win.document, vv = win.visualViewport || null;
   let field = null, card = null, lift = 0;
+  let own = null, put = "";   // the card's own shift, and what the slide last set
   let touched = -1e9;         // when a finger last pressed anything
   let app = 0;                // the app's word: how much of the page its keyboard covers
   let guess = false, late = 0, tick = 0, leaving = 0;
@@ -103,9 +109,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
 
   // What of the page can be seen: { top, bottom, up }; up: a keyboard has the rest.
   const seen = () => {
-    const ih = win.innerHeight, own = vv && Math.abs(vv.scale - 1) < 0.02; // (pinched larger, it isn't the keyboard that shortens it)
-    let top = own ? Math.max(0, vv.offsetTop) : 0, bottom = own ? vv.offsetTop + vv.height : ih;
-    const short = !!own && ih - vv.height > LEAST; // (the view of it shortened, the page not)
+    const ih = win.innerHeight, plain = vv && Math.abs(vv.scale - 1) < 0.02; // (pinched larger, it isn't the keyboard that shortens it)
+    let top = plain ? Math.max(0, vv.offsetTop) : 0, bottom = plain ? vv.offsetTop + vv.height : ih;
+    const short = !!plain && ih - vv.height > LEAST; // (the view of it shortened, the page not)
     let up = short || (win.innerWidth === wide && tall - ih > LEAST);
     if (short && inFull()) bottom -= FOOT;
     if (app > LEAST) { bottom = Math.min(bottom, ih - app); up = true; }
@@ -114,17 +120,20 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     return { top, bottom, up };
   };
 
-  const slide = (el, to) => {
-    const from = slidBy(el);
-    const z = el.currentCSSZoom || 1; // (the Lab's read-out is drawn larger by zoom)
-    el.style.translate = to ? `0px ${-to / z}px` : "";
+  // Set by the card itself since (put back in its corner as the screen changed): that's its own now, and it's not slid.
+  const same = () => { if (card.style.translate !== put) { own = shiftOf(card); put = card.style.translate; lift = 0; } };
+  const slide = (to) => {
+    const z = card.currentCSSZoom || 1, from = downBy(card), at = own.y - to / z; // (drawn larger by zoom, as the Lab's rules are)
+    card.style.translate = to ? `${own.x} ${at}px` : own.was;
+    put = card.style.translate;
     lift = to;
-    if (Math.abs(from * z + to) < 1 || !el.animate) return;
+    if (Math.abs(from - at) * z < 1 || !card.animate) return;
     if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.animate([{ translate: `0px ${from}px` }, { translate: `0px ${-to / z}px` }], GLIDE);
+    card.animate([{ translate: `${own.x} ${from}px` }, { translate: `${own.x} ${at}px` }], GLIDE);
   };
+  const back = () => { if (card && card.isConnected) { same(); if (lift) slide(0); } };
   const letGo = () => {
-    if (card && card.isConnected && lift) slide(card, 0);
+    back();
     field = null; card = null; lift = 0; guess = false;
     win.clearTimeout(late); win.clearInterval(tick);
     late = 0; tick = 0;
@@ -134,8 +143,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     if (!there()) return;
     scrolled = false;
     const see = seen();
-    if (!see.up) { if (lift) slide(card, 0); return; }
-    const z = card.currentCSSZoom || 1, by = slidBy(card) * z;
+    if (!see.up) { back(); return; }
+    same();
+    const z = card.currentCSSZoom || 1, by = (downBy(card) - own.y) * z;
     const f = field.getBoundingClientRect(), p = partOf(field, card).getBoundingClientRect();
     // (Clear already, with what it's slid by, a keyboard still up: let be. A
     // browser that brings the field into view itself does it by moving its
@@ -146,7 +156,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     to = Math.min(to, f.top - by - see.top - MARGIN);
     to = Math.max(0, to, Math.min(f.bottom - by + 4 - see.bottom, f.top - by - see.top));
     to = Math.round(to);
-    if (Math.abs(to - lift) >= 1) slide(card, to);
+    if (Math.abs(to - lift) >= 1) slide(to);
   };
 
   // A finger in a field: whoever knows of the keyboard says so soon; in full screen perhaps no one does.
@@ -161,9 +171,10 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   };
   const take = (el) => {
     if (el !== field) {
-      if (card && lift) slide(card, 0);
+      back();
       if (win.innerHeight > tall || win.innerWidth !== wide) { tall = win.innerHeight; wide = win.innerWidth; }
       field = el; card = cardOf(el); lift = 0;
+      own = shiftOf(card); put = card.style.translate;
       bringIn(field, card);
       if (!tick) tick = win.setInterval(() => { if (there() && !scrolled) place(); }, 250); // (a line come or gone on the card, the field taken away)
     }

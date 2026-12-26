@@ -14,14 +14,24 @@
      reset presentation, return to game, Escape and an outside press;
    - sound starts only after a gesture and its voices are released;
    - a phone-sized screen gets the compact HUD with no sideways scroll;
+   - on a phone with a camera in its screen, the read-out's below the
+     Lab's buttons and out of the camera's strip, a game over too;
    - the rules' pieces, a picture for every one on the board, in each
      direction's own pieces and the side that reads on its page; five Opas
      five pictures, onto a second line where they run out of room, the
-     list scrolled to the last. */
+     list scrolled to the last.
+
+   node tests/e2e-lab.mjs
+   node tests/e2e-lab.mjs phone camera    only the parts named: desktop,
+                                          phone, camera, opas, oldlink,
+                                          readout, card */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 import { LAB_SPECS } from "../themes/lab/specs.js";
 
+const PARTS = ["desktop", "phone", "camera", "opas", "oldlink", "readout", "card"];
+const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
+if (want.some((w) => !PARTS.includes(w))) { console.error(`the parts: ${PARTS.join(", ")}`); process.exit(2); }
 const browser = await chromium.launch({
   executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
   args: ["--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--use-gl=swiftshader", "--autoplay-policy=no-user-gesture-required"],
@@ -120,7 +130,7 @@ const lumOfHex = (hex) => { const n = parseInt(String(hex).replace("#", ""), 16)
 const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 
 // ------------------------------------------------------------------ desktop
-{
+if (on("desktop")) {
   console.log("[desktop]");
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
@@ -311,7 +321,7 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 // ------------------------------------------------------------------ phone
-{
+if (on("phone")) {
   console.log("[phone]");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -387,6 +397,78 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   await context.close();
 }
 
+// ------------------------------------- a phone with a camera in its screen
+// (The user's, in a recording of De Stijl's in full screen: 58 px of camera
+// at the top. A game over, the Lab's buttons lay over the read-out's first
+// row, the turn's number under them; moved down there, user: "Yes".) In play,
+// brought up and, in every direction, a game over: the read-out's below the
+// buttons. On its side, the camera at the left, it's out of the camera's
+// strip, its edge the buttons'. No camera: where it was.
+if (on("camera")) {
+  console.log("[a phone with a camera in its screen]");
+  const CAM = 58;
+  const context = await browser.newContext({ viewport: { width: 393, height: 860 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30000);
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  const cdp = await context.newCDPSession(page);
+  const camera = (top, left) => cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, left, leftMax: left } });
+  await camera(CAM, 0);
+  await openLab(page, "destijl");
+  await openDockPanel(page);
+  await page.locator("button", { hasText: /Begin Game|Try a Demo Game/ }).first().click();
+  const look = () => page.evaluate(() => {
+    const el = document.querySelector('[data-testid="lab-hud"]'), h = el.getBoundingClientRect(), b = document.querySelector('[data-testid="lab-bar"]').getBoundingClientRect();
+    return { c: el.dataset.compact, x: Math.round(h.left), y: Math.round(h.top), barX: Math.round(b.left), barTop: Math.round(b.top), barBottom: Math.round(b.bottom), gliding: el.getAnimations().some((a) => a instanceof CSSTransition) };
+  });
+  // Where it comes to rest, put down ("small"), brought up ("open") or out of the corner ("no"): three looks the same.
+  const resting = async (c) => {
+    let was = "", same = 0;
+    await poll(async () => { const now = await look(), is = JSON.stringify(now); same = now.c === c && !now.gliding && is === was ? same + 1 : 0; was = is; return same >= 2; }, 15000, 350);
+    return JSON.parse(was);
+  };
+  const below = (r, c) => r.c === c && r.barTop >= CAM && r.y >= r.barBottom + 4 && r.y <= r.barBottom + 20;
+  const tapIt = () => page.tap('[data-testid="lab-hud"]', { position: { x: 8, y: 8 } });
+  const small = await resting("small");
+  check(`in play: the read-out below the Lab's buttons, the camera's ${CAM} px above both`, below(small, "small"), JSON.stringify(small));
+  await tapIt();
+  const up = await resting("open");
+  check("...brought up too", below(up, "open"), JSON.stringify(up));
+  await tapIt();
+  await resting("small");
+  await camera(0, CAM);
+  await page.setViewportSize({ width: 860, height: 393 });
+  const side = await resting("small");
+  check("on its side, the camera at the left: out of its strip, its left edge the buttons'", side.c === "small" && side.barX >= CAM && Math.abs(side.x - side.barX) <= 1 && side.y >= side.barBottom + 4, JSON.stringify(side));
+  await camera(CAM, 0);
+  await page.setViewportSize({ width: 393, height: 860 });
+  // The game won: the side to move's Cabeza steps onto the far edge.
+  const dark = (await page.evaluate(() => document.querySelector('[data-testid="lab-hud"]').dataset.player)) === "dark";
+  const one = (id, type, owner, row, col) => ({ id, type, owner, row, col, w: 1, h: 1, z: 1 });
+  await page.evaluate((l) => window.__EC_TEST_SET_PIECES__(l), [one("dark-cabeza", "cabeza", "dark", dark ? 8 : 4, 4), one("dark-turrito", "turrito", "dark", 0, 0), one("light-cabeza", "cabeza", "light", dark ? 5 : 1, 6), one("light-turrito", "turrito", "light", 9, 9)]);
+  await page.waitForTimeout(500);
+  const won = () => page.evaluate(() => document.querySelector('[data-testid="lab-hud"]').dataset.status === "finished");
+  for (let i = 0; i < 6 && !(await won()); i++) { await page.evaluate(([id, d]) => window.__EC_TEST_MOVE__(id, d), dark ? ["dark-cabeza", "S"] : ["light-cabeza", "N"]); await poll(won, 3000); }
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Escape");
+  const under = [];
+  const ids = await page.evaluate(() => window.__LAB__.ids);
+  for (const id of [...ids.filter((x) => x !== "destijl"), "destijl"]) {
+    await poll(() => page.evaluate(() => !window.__LAB__.busy()), 20000);
+    await page.evaluate((x) => window.__LAB__.switchTo(x), id);
+    await waitSwitched(page, id);
+    const over = await resting("no");
+    if (!below(over, "no")) under.push(`${id} ${JSON.stringify(over)}`);
+  }
+  check(`the game over: below them in every direction (${ids.length})`, (await won()) && ids.length === 9 && under.length === 0, under.join("; "));
+  await camera(0, 0);
+  const plain = await resting("no");
+  check("...and with no camera in the screen, where it was", plain.barTop === 10 && plain.y === 58, JSON.stringify(plain));
+  check("no page errors", errs.length === 0, errs.slice(0, 4).join(" | "));
+  await context.close();
+}
+
 // Five Opas a side (user: "So I assume if I chose 5 Opas, it'll have a 5
 // thumbnails of Opas. Will that work? I guess you could always scroll just
 // to see if there's like a bunch that didn't fit on the screen"; then
@@ -399,7 +481,7 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 // its row and the list; the Opa's five and "×5"; where there are two
 // columns, the Opas on a line of their own, across both; the last of them
 // reached, scrolled to where they are.
-{
+if (on("opas")) {
   console.log("\nfive Opas a side: five pictures of the Opa, on one line, on every screen");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
@@ -470,7 +552,7 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 // ------------------------------------------------- Elementarism, deleted
-{
+if (on("oldlink")) {
   // (User: "Completely remove the Elementarism theme. Delete it." A link
   // to it, or the choice saved from before, opens the first direction.)
   console.log("[an old link to Elementarism]");
@@ -495,7 +577,7 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 // direction the rules above the moves, their words a quarter larger (13px
 // to about 16 on the screen), the read-out within the screen, scrolling to
 // the moves where it must.
-{
+if (on("readout")) {
   console.log("\nthe read-out on a Chromebook's screen: the rules above the moves, larger, on the screen");
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await context.newPage();
@@ -588,7 +670,7 @@ const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 // direction's number, name and description on the screen, 8px clear of its
 // edges, the long ones wrapped; in Spanish too, translated (the tables know
 // the whole line; the card shows its first half, which was left English).
-for (const lang of ["", "es"]) {
+for (const lang of on("card") ? ["", "es"] : []) {
   console.log(`\nthe switch card on a phone${lang ? ", in Spanish" : ""}: every direction's on the screen`);
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
