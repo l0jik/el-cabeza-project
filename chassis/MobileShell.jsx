@@ -825,7 +825,7 @@ function MenuSheet({ ctl, t, open, onClose, landscape, safe }) {
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 4px 14px 8px" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ font: `600 22px/1.1 ${t.display}`, color: t.ink, letterSpacing: "0.01em" }}>El Cabeza</div>
+              <div style={{ font: `600 22px/1.1 ${t.display}`, color: t.ink, letterSpacing: "0.01em" }} data-testid="shell-menu-title">{ctl.gameName || "El Cabeza"}</div>
               <div style={{ font: `500 11px/1.4 ${t.mono}`, letterSpacing: "0.1em", textTransform: "uppercase", color: t.muted, marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {ctl.playersLine}
               </div>

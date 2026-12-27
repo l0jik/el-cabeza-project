@@ -107,8 +107,16 @@ export function rulesKey(sel) {
   return JSON.stringify(e);
 }
 export const sameRules = (a, b) => rulesKey(a) === rulesKey(b);
-const STANDARD_KEY = () => rulesKey(standardSelections());
-export const isStandardGame = (sel) => rulesKey(sel) === STANDARD_KEY();
+let standardKey = "";
+export const isStandardGame = (sel) => rulesKey(sel) === (standardKey || (standardKey = rulesKey(standardSelections())));
+/* What the game's called by the rules it's played with (user, the title
+   ringed in the corner of De Stijl on a phone: "If it's standard rules, it
+   should say El Cabeza. If there are *any* non-standard rules or pieces
+   being used, then it should say Cabeza Nova."). Standard: no law on (not
+   Punto either), the five pieces, 10 x 10, no square cut out, no
+   singularity, no shuffled start. Pieces set out by hand are El Cabeza's
+   too, whose own button offers it. */
+export const gameTitle = (sel) => (isStandardGame(sel) ? "El Cabeza" : "Cabeza Nova");
 
 /* ------------------------------------------------------------ the game being played */
 
@@ -280,21 +288,21 @@ function piecesPart(s) {
   return changes.join(", ");
 }
 /* A name for a set of choices, said the way a player would (filled in
-   for them to keep or change): "El Cabeza"; "El Cabeza · 1×3 Block for
+   for them to keep or change): "El Cabeza"; "Cabeza Nova · 1×3 Block for
    Flaco"; "Shoving, Split movement · 12 × 12"; "All rules". (The game
    named only as El Cabeza or Cabeza Nova, user: "The game name is "El
    Cabeza" and the new version is "Cabeza Nova". Refer to them both only
-   by these names.") */
+   by these names."; and by the rules, as the title is: gameTitle.) */
 export function suggestName(sel) {
   const s = normalizeSelections(sel);
-  if (isStandardGame(s)) return inWords("El Cabeza");
+  if (isStandardGame(s)) return gameTitle(s);
   const lawsOn = RULE_LAWS.filter((l) => s.laws[l.key] && l.key !== "punto" && !(l.key === "threeActions" && s.laws.splitThree));
   const parts = [];
   if (allLawsOn(s)) parts.push(inWords("All rules"));
   else if (lawsOn.length) {
     const named = lawsOn.slice(0, 2).map((l) => tr(LAW_SHORT[l.key] || l.name)).join(", ");
     parts.push(lawsOn.length > 2 ? `${named} +${lawsOn.length - 2}` : named);
-  } else parts.push(inWords("El Cabeza"));
+  } else parts.push(gameTitle(s));
   const pcs = piecesPart(s);
   if (pcs) parts.push(pcs);
   if (s.rows !== DEFAULT_BOARD_DIM || s.cols !== DEFAULT_BOARD_DIM) parts.push(boardLabel(s));

@@ -234,6 +234,10 @@ const HUD_BASE = `
        bar's own row, at the right: small, its words on two lines if the
        row is narrow, never over the bar or the read-out. */
     :root { --ec-shell-top: calc(52px + env(safe-area-inset-top)); }
+    /* Before a game the title, large at the top, stands below the bar too
+       (on an upright phone; the bar lay over it where a camera in the
+       screen brings the bar down, as it did over the read-out). */
+    @media (orientation: portrait) { [data-masthead="setup"] { top: max(6vh, var(--ec-shell-top)) !important; } }
     [data-testid="check-alert-recall"] {
       top: calc(10px + env(safe-area-inset-top)) !important; left: auto !important; right: calc(12px + env(safe-area-inset-right)) !important;
       transform: none !important; animation: none !important; min-height: 36px !important;

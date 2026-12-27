@@ -659,6 +659,7 @@ export default {
   "PIECE SCHEDULE": "CUADRO DE PIEZAS",
   "revised from the standard set": "modificado respecto del juego estándar",
   "EL CABEZA — GAME SPECIFICATION": "EL CABEZA — ESPECIFICACIÓN DEL JUEGO",
+  "CABEZA NOVA — GAME SPECIFICATION": "CABEZA NOVA — ESPECIFICACIÓN DEL JUEGO",
   "SCALE 1:1": "ESCALA 1:1",
   "Mission rules": "Reglas de la misión",
   "MISSION PARAMETERS": "PARÁMETROS DE LA MISIÓN",

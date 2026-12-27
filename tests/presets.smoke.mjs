@@ -5,9 +5,9 @@
    names filled in for the player. */
 import {
   PRESETS_KEY, RECENT_KEY, RECENT_MAX, fromSphere, toSphere, rulesKey, sameRules, isStandardGame, selectionOfGame, setupOfGame,
-  readPresets, savePreset, removePreset, presetOf, readRecent, noteRecent, readyToUse, suggestName, describeSetup, whenLabel, NAME_MAX,
+  readPresets, savePreset, removePreset, presetOf, readRecent, noteRecent, readyToUse, suggestName, describeSetup, whenLabel, NAME_MAX, gameTitle,
 } from "../themes/presets.js";
-import { defaultSelections, standardSelections, normalizeSelections, toggleLaw, setAllLaws, fillSpots, lawsForEngine, mirrorCell } from "../themes/rules-selections.js";
+import { defaultSelections, standardSelections, normalizeSelections, toggleLaw, setAllLaws, fillSpots, lawsForEngine, mirrorCell, LAW_OPTIONS, PIECE_OPTIONS } from "../themes/rules-selections.js";
 import { createInitialPieces } from "../engine/rules.js";
 
 let failures = 0;
@@ -23,14 +23,29 @@ const std = standardSelections();
 check("the standard game is the standard game", isStandardGame(std));
 check("...named El Cabeza", suggestName(std) === "El Cabeza", suggestName(std));
 check("...and said to be the classic game", describeSetup(std) === "The classic game", describeSetup(std));
+// The title's words, by the rules (user: "If it's standard rules, it should say El Cabeza. If there are *any* non-standard rules or pieces being used, then it should say Cabeza Nova.").
+check("the title of the standard game: El Cabeza", gameTitle(std) === "El Cabeza");
+{
+  const one = (f) => { const s = standardSelections(); f(s); return normalizeSelections(s); };
+  const others = [
+    ...LAW_OPTIONS.map((l) => [l.name, one((s) => { s.laws[l.key] = true; })]),
+    ...PIECE_OPTIONS.filter((p) => p.key !== "cabeza").map((p) => [`one more ${p.name}`, one((s) => { s.counts[p.key] += 1; })]),
+    ["two Cabezas", one((s) => { s.counts.cabeza = 2; })], ["no Opa", one((s) => { s.counts.opa = 0; })],
+    ["9 x 10", one((s) => { s.rows = 9; })], ["10 x 12", one((s) => { s.cols = 12; })],
+    ["missing squares", one((s) => { s.missing = true; })], ["a shuffled start", one((s) => { s.random = true; })], ["anywhere in your half", one((s) => { s.halfStart = true; })],
+  ];
+  const wrong = others.filter(([, s]) => gameTitle(s) !== "Cabeza Nova").map(([n]) => n);
+  check(`...any one thing not standard, each law, piece, board and start on its own: Cabeza Nova (${others.length})`, others.length > 25 && wrong.length === 0, wrong.join(", "));
+  check("...a setting of a rule that's off changes nothing: El Cabeza", gameTitle(one((s) => { s.shove = { onRolls: true, own: true, chain: true }; s.pivotPastEdge = true; s.holeSets = 2; })) === "El Cabeza");
+}
 // The user's own: "perfectly regular standard rules, except I switched up to Flacco for 1x3".
 const flaco = standardSelections();
 flaco.counts.flaco = 0; flaco.counts.block1x3 = 1;
-check("a 1×3 Block for the Flaco: \"El Cabeza · 1×3 Block for Flaco\"", suggestName(flaco) === "El Cabeza · 1×3 Block for Flaco", suggestName(flaco));
+check("a 1×3 Block for the Flaco: \"Cabeza Nova · 1×3 Block for Flaco\"", suggestName(flaco) === "Cabeza Nova · 1×3 Block for Flaco", suggestName(flaco));
 check("...its line: No laws · 5 pieces · 10 × 10", describeSetup(flaco) === "No laws · 5 pieces · 10 × 10", describeSetup(flaco));
 const flacoPunto = normalizeSelections({ ...flaco, laws: { ...flaco.laws, punto: true } });
-check("...the same with Punto on (Cabeza Nova's default)", suggestName(flacoPunto) === "El Cabeza · 1×3 Block for Flaco", suggestName(flacoPunto));
-check("Cabeza Nova's starting choices: \"El Cabeza · Punto\"", suggestName(defaultSelections()) === "El Cabeza · Punto", suggestName(defaultSelections()));
+check("...the same with Punto on (Cabeza Nova's default)", suggestName(flacoPunto) === "Cabeza Nova · 1×3 Block for Flaco", suggestName(flacoPunto));
+check("Cabeza Nova's starting choices: \"Cabeza Nova · Punto\"", suggestName(defaultSelections()) === "Cabeza Nova · Punto", suggestName(defaultSelections()));
 const all = setAllLaws(defaultSelections(), true);
 all.rows = 12; all.cols = 12;
 check("every rule on a 12 × 12 board: \"All rules · 12 × 12\"", suggestName(all) === "All rules · 12 × 12", suggestName(all));
@@ -38,7 +53,7 @@ const two = toggleLaw(toggleLaw(standardSelections(), "shoving"), "splitMovement
 check("two laws named: \"Orthogonal slide, Shoving +1\" (Shoving on Slides only brings Orthogonal slide)", suggestName(two) === "Orthogonal slide, Shoving +1", suggestName(two));
 const many = standardSelections();
 many.counts.codo = 2; many.counts.opa = 0; many.counts.turrito = 3;
-check("many piece changes: the count instead (5, +2 Codo, +2 Turrito, no Opa: 8)", suggestName(many) === "El Cabeza · 8 pieces", suggestName(many));
+check("many piece changes: the count instead (5, +2 Codo, +2 Turrito, no Opa: 8)", suggestName(many) === "Cabeza Nova · 8 pieces", suggestName(many));
 const long = setAllLaws(defaultSelections(), false);
 ["diagonalSlide", "cantileverPivot"].forEach((k) => toggleLaw(long, k));
 long.counts.codo = 1; long.rows = 14; long.cols = 15; long.missing = true; long.halfStart = true;
@@ -107,7 +122,7 @@ const plain = selectionOfGame({ laws: {}, pieces, missing: [], holes: [], rows: 
 check("the plain game read off the board is the standard game", isStandardGame(plain), rulesKey(plain).slice(0, 160));
 const swapped = pieces.filter((p) => p.type !== "flaco");
 const read1x3 = selectionOfGame({ laws: { punto: true }, pieces: [...swapped, { id: "b1", type: "block1x3", owner: "light" }, { id: "b2", type: "block1x3", owner: "dark" }], rows: 10, cols: 10 });
-check("a 1×3 Block for the Flaco read off the board", read1x3.counts.flaco === 0 && read1x3.counts.block1x3 === 1 && read1x3.laws.punto && suggestName(read1x3) === "El Cabeza · 1×3 Block for Flaco", suggestName(read1x3));
+check("a 1×3 Block for the Flaco read off the board", read1x3.counts.flaco === 0 && read1x3.counts.block1x3 === 1 && read1x3.laws.punto && suggestName(read1x3) === "Cabeza Nova · 1×3 Block for Flaco", suggestName(read1x3));
 const taken = selectionOfGame({ laws: {}, pieces: pieces.filter((p) => !(p.type === "opa" && p.owner === "dark")), rows: 10, cols: 10 });
 check("a piece one side lost still counts (the most either side has)", taken.counts.opa === 1);
 const cut = [{ row: 4, col: 3 }, mirrorCell(4, 3, 10, 10), { row: 5, col: 1 }, mirrorCell(5, 1, 10, 10)];

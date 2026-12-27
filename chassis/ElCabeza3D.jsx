@@ -54,7 +54,7 @@ import { modelViews, FUTURIS_SHOWCASE } from "../themes/piece-showcase.js";
 import { saveLastWorld } from "../themes/realities.js";
 import { sideNamesOf, sideLabel, SIDE_NAMES as WORLD_SIDE_NAMES, DEFAULT_SIDE_NAMES } from "../themes/side-names.js";
 import { RULE_LAWS, HOLES_LAW } from "../themes/rules-selections.js";
-import { setupOfGame, noteRecent } from "../themes/presets.js";
+import { setupOfGame, noteRecent, gameTitle } from "../themes/presets.js";
 import { gameRecord, encodeReplay, checkReplay, readPastedLog, VANILLA_LAWS } from "../engine/replay.js";
 import { quality, createGovernor } from "./device-fit.js";
 import { createShadowWatch } from "./shadow-watch.js";
@@ -3283,6 +3283,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      badge's with the screen. The size in px, or null for its own. (The
      phone bar's title sits at the bar's left end, its own place.) */
   const [mastheadFit, setMastheadFit] = useState(null);
+  const mastheadCheckRef = useRef(null); // (measures it now: the name changed)
   useEffect(() => {
     if (mastheadPhase !== "relocated" || shell) { setMastheadFit(null); return undefined; }
     const check = () => {
@@ -3302,11 +3303,12 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       setMastheadFit(meet ? Math.max(8, Math.floor(((own * room) / wide) * 10) / 10) : null);
     };
     check();
+    mastheadCheckRef.current = check;
     // (Again as the tab comes, changes, or the screen or the faces do.)
     const iv = setInterval(check, 1000);
     window.addEventListener("resize", check);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(check).catch(() => {});
-    return () => { clearInterval(iv); window.removeEventListener("resize", check); };
+    return () => { clearInterval(iv); window.removeEventListener("resize", check); mastheadCheckRef.current = null; };
   }, [mastheadPhase, shell]);
 
   /* Pre-game framing: while awaiting Begin Game, the camera itself
@@ -3674,9 +3676,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      for when wanted (the corner card's Save as preset, the end-of-game
      card's Keep these rules, the Lab's Rules line), not every render. */
   const setupNowRef = useRef(null);
-  setupNowRef.current = () => {
+  setupNowRef.current = (from = startPieces) => {
     const t = three.current;
-    return setupOfGame({ laws: ACTIVE_LAWS, pieces: startPieces, missing: missingSquares, holes: blackHoles, rows: BOARD_ROWS, cols: BOARD_COLS }, t && t.singularityGameActive ? t.customSetup : null);
+    return setupOfGame({ laws: ACTIVE_LAWS, pieces: from, missing: missingSquares, holes: blackHoles, rows: BOARD_ROWS, cols: BOARD_COLS }, t && t.singularityGameActive ? t.customSetup : null);
   };
   const setupNow = useCallback(() => setupNowRef.current(), []);
   // Where they may be kept: where the rules can be chosen (the two
@@ -4419,6 +4421,17 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   const [setOut, setSetOut] = useState(null);
   const setOutRef = useRef(null);
   setOutRef.current = setOut;
+  /* The game's name wherever it heads something, by the rules it's played
+     with (user, the masthead's badge ringed: "If it's standard rules, it
+     should say El Cabeza. If there are *any* non-standard rules or pieces
+     being used, then it should say Cabeza Nova."; themes/presets.js
+     gameTitle): the masthead, the rules card, the phone's menu, Plano's
+     corner card. (Setting out by hand, a piece waiting off the board is
+     still in the game: the pieces as they were before.) */
+  const gameName = gameTitle(setupNowRef.current(setOut ? setOut.before : startPieces));
+  rulesNow.title = gameName;
+  // (The badge measured again beside the corner menu's tab: mastheadFit.)
+  useLayoutEffect(() => { if (mastheadCheckRef.current) mastheadCheckRef.current(); }, [gameName]);
 
   /* The menu lab (?menulab; user: "Create 10 versions fully functional in
      a lab outside of the chat"): loaded when asked for, it takes the
@@ -13025,7 +13038,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
          switching between them animate instead of jumping. */}
       <div
         ref={titleWrapRef}
-        data-masthead=""
+        data-masthead={mastheadPhase}
         className={mastheadPhase === "relocated" ? "ec-masthead-relocated" : undefined}
         style={{ ...(
           mastheadPhase === "relocated"
@@ -13196,7 +13209,9 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
             whiteSpace: "nowrap",
           }}
         >
-          <span ref={titleRef} className="ec-title">EL CABEZA</span>
+          {/* (By the rules it's played with: gameName. A world with its own
+              lettering draws the one data-name says: Parrish.) */}
+          <span ref={titleRef} className="ec-title" data-name={gameName}>{gameName.toUpperCase()}</span>
         </h1>
         <button
           className="ec-btn"
@@ -15883,6 +15898,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
             // (Hide controls in the menu's View, in a game being played.)
             onHideControls: controlsHideable ? hideControlsNow : null,
             // Menu
+            gameName,
             playersLine: ["dark", "light"]
               .map((side) => t("{side}: {who}", { side: sideName(side), who: aiPlayer === side ? t("AI ({level})", { level: AI_DIFFICULTY[aiDifficulty].label }) : aiPlayer ? "You" : online ? (side === online.mySide ? "You" : "Online") : "Human" }))
               .join("  \u00b7  "),
@@ -16558,7 +16574,7 @@ html.ec-den-phone :is([data-testid="room-view-corner"], [data-testid="focus-corn
                 }}
               >
                 {/* (A world may draw its own lettering here: .ec-rules-title.) */}
-                <span className="ec-rules-title">EL CABEZA</span>
+                <span className="ec-rules-title" data-name={gameName}>{gameName.toUpperCase()}</span>
               </h2>
               <div
                 style={{

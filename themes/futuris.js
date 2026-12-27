@@ -1727,10 +1727,10 @@ export function mountAmbientEffects(refs, helpers) {
      (".ec-letter") so per-letter effects — the existing phosphor-flash
      dim/undim in fireLetter below, and the new raster-tear effect —
      have individual elements to grab, instead of one plain text node.
-     Runs once, synchronously, at mount: titleRef always holds exactly
-     the static "EL CABEZA" text at that point, so there's no reactive
-     content to preserve or resync later. */
-  (function splitTitleIntoLetters() {
+     At mount, and again whenever the chassis writes the title's words
+     (El Cabeza, Cabeza Nova: by the rules played), which leaves one plain
+     text node in the letters' place. */
+  function splitTitleIntoLetters() {
     const el = titleRef.current;
     if (!el || el.querySelector(".ec-letter")) return;
     const text = el.textContent;
@@ -1749,7 +1749,10 @@ export function mountAmbientEffects(refs, helpers) {
       span.textContent = ch;
       el.appendChild(span);
     }
-  })();
+  }
+  splitTitleIntoLetters();
+  const titleWords = typeof MutationObserver !== "undefined" && titleRef.current ? new MutationObserver(splitTitleIntoLetters) : null;
+  if (titleWords) titleWords.observe(titleRef.current, { childList: true });
 
   const FLICKER_CLASSES = ["ec-title-flicker", "ec-title-flicker-b", "ec-title-flicker-c"];
   let flickerTimer, letterTimer, sparkTimer, haloTimer, vhsTimer, rareTimer, jitterTimer, mastheadJitterTimer, letterTearTimer, verticalHoldTimer;
@@ -2401,6 +2404,7 @@ export function mountAmbientEffects(refs, helpers) {
     },
 
     dispose() {
+      if (titleWords) titleWords.disconnect();
       clearTimeout(flickerTimer);
       clearTimeout(letterTimer);
       clearTimeout(sparkTimer);

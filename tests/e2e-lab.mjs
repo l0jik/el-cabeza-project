@@ -416,6 +416,17 @@ if (on("camera")) {
   const camera = (top, left) => cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, topMax: top, left, leftMax: left } });
   await camera(CAM, 0);
   await openLab(page, "destijl");
+  // Before a game, the title large at the top: the buttons lay over it too.
+  const big = () => page.evaluate(() => { const t = document.querySelector(".ec-title").getBoundingClientRect(), b = document.querySelector('[data-testid="lab-bar"]').getBoundingClientRect(); return { top: Math.round(t.top), bottom: Math.round(t.bottom), barTop: Math.round(b.top), barBottom: Math.round(b.bottom) }; });
+  const under = [], ids = await page.evaluate(() => window.__LAB__.ids);
+  for (const id of [...ids.filter((x) => x !== "destijl"), "destijl"]) {
+    await poll(() => page.evaluate(() => !window.__LAB__.busy()), 20000);
+    await page.evaluate((x) => window.__LAB__.switchTo(x), id);
+    await waitSwitched(page, id);
+    const t = await big();
+    if (t.barTop < CAM || t.top < t.barBottom - 1) under.push(`${id} ${JSON.stringify(t)}`);
+  }
+  check(`before a game: the title below the Lab's buttons in every direction (${ids.length})`, ids.length === 9 && under.length === 0, under.join("; "));
   await openDockPanel(page);
   await page.locator("button", { hasText: /Begin Game|Try a Demo Game/ }).first().click();
   const look = () => page.evaluate(() => {
@@ -452,16 +463,15 @@ if (on("camera")) {
   for (let i = 0; i < 6 && !(await won()); i++) { await page.evaluate(([id, d]) => window.__EC_TEST_MOVE__(id, d), dark ? ["dark-cabeza", "S"] : ["light-cabeza", "N"]); await poll(won, 3000); }
   await page.waitForTimeout(600);
   await page.keyboard.press("Escape");
-  const under = [];
-  const ids = await page.evaluate(() => window.__LAB__.ids);
+  const covered = [];
   for (const id of [...ids.filter((x) => x !== "destijl"), "destijl"]) {
     await poll(() => page.evaluate(() => !window.__LAB__.busy()), 20000);
     await page.evaluate((x) => window.__LAB__.switchTo(x), id);
     await waitSwitched(page, id);
     const over = await resting("no");
-    if (!below(over, "no")) under.push(`${id} ${JSON.stringify(over)}`);
+    if (!below(over, "no")) covered.push(`${id} ${JSON.stringify(over)}`);
   }
-  check(`the game over: below them in every direction (${ids.length})`, (await won()) && ids.length === 9 && under.length === 0, under.join("; "));
+  check(`the game over: below them in every direction (${ids.length})`, (await won()) && covered.length === 0, covered.join("; "));
   await camera(0, 0);
   const plain = await resting("no");
   check("...and with no camera in the screen, where it was", plain.barTop === 10 && plain.y === 58, JSON.stringify(plain));

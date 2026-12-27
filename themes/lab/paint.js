@@ -52,6 +52,17 @@ export function repaintWhenFontsReady(spec) {
   });
 }
 
+/* The game's name as two of the pages have it set (Swiss's, New
+   Typography's): El Cabeza or Cabeza Nova by the rules played, as the
+   title in the corner says (user; the chassis's gameName, told by the
+   read-out: hud.js). A change repaints those pages. */
+let named = "El Cabeza";
+export function nameThePage(name) {
+  if (!name || name === named) return;
+  named = name;
+  REPAINT.forEach((t) => { if (t.__named) { t.__repaint(); t.needsUpdate = true; } });
+}
+
 /* A small tile of grain, used as a repeating pattern: cheap to make
    once, cheap to paint with. kind picks the character of the grain. */
 const TILES = new Map();
@@ -449,6 +460,7 @@ export function paintGroundSheet(spec, kind, S) {
   paint();
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 8;
+  tex.__named = kind === "typeSheet" || kind === "sheet";
   return track(tex, paint);
 }
 function drawGroundSheet(spec, kind, S, g, N) {
@@ -467,8 +479,14 @@ function drawGroundSheet(spec, kind, S, g, N) {
     g.fillStyle = col.accentPrimary; g.fillRect(X(RX), Z(-HZ), u(0.35), u(SLAB_Z));
     g.save(); g.translate(X(RX + 0.6), Z(HZ)); g.rotate(-Math.PI / 2);
     g.fillStyle = col.textPrimary; g.textAlign = "left"; g.textBaseline = "top";
-    g.font = `900 ${Math.round(u(2.2))}px 'Archivo', 'Helvetica Neue', Arial, sans-serif`;
-    g.fillText("EL CABEZA", 0, 0);
+    // (Cabeza Nova as long as the bar beside it, so a little smaller, in the
+    // middle of its room: at El Cabeza's size it ran up into the title in
+    // the corner.)
+    const face = (size) => `900 ${Math.round(u(size))}px 'Archivo', 'Helvetica Neue', Arial, sans-serif`;
+    g.font = face(2.2);
+    const size = named === "El Cabeza" ? 2.2 : Math.min(2.2, (2.2 * u(SLAB_Z)) / g.measureText(named.toUpperCase()).width);
+    g.font = face(size);
+    g.fillText(named.toUpperCase(), 0, u((2.2 - size) / 2));
     g.font = `600 ${Math.round(u(0.36))}px 'Archivo', Arial, sans-serif`;
     g.fillText("A GAME OF UNPARALLELED INTENTION", u(0.05), u(2.35));
     g.fillText("TWO PLAYERS · ONE BOARD · NO CHANCE", u(0.05), u(2.85));
@@ -516,7 +534,7 @@ function drawGroundSheet(spec, kind, S, g, N) {
     g.fillStyle = col.accentPrimary; g.fillRect(X(RX), Z(-HZ), u(1.6), u(1.6));
     g.fillStyle = "#000"; g.textAlign = "left"; g.textBaseline = "top";
     g.font = `800 ${Math.round(u(0.95))}px 'Helvetica Neue', Helvetica, 'Inter Tight', Arial, sans-serif`;
-    g.fillText("El", X(RX), Z(-HZ + 2.2)); g.fillText("Cabeza", X(RX), Z(-HZ + 3.1));
+    named.split(" ").forEach((w, i) => g.fillText(w, X(RX), Z(-HZ + 2.2 + i * 0.9)));
     g.font = `500 ${Math.round(u(0.26))}px 'Helvetica Neue', Helvetica, 'Inter Tight', Arial, sans-serif`;
     ["Spielbrett · Plateau · Board", "10 × 10 Felder · cases · squares", "2 Spieler · joueurs · players"].forEach((l, i) => g.fillText(l, X(RX), Z(-HZ + 4.6 + i * 0.42)));
     g.fillRect(X(RX), Z(-HZ + 4.35), u(3.2), 2);

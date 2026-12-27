@@ -224,7 +224,18 @@ edge now. The same place as before on a screen with no camera in it.
 tests/e2e-lab.mjs, the part "camera" (Chromium told of a camera:
 Emulation.setSafeAreaInsetsOverride): in play, brought up, on its side,
 and a game over in all nine; then no camera, 58 px as ever. The test
-runs by parts now (`node tests/e2e-lab.mjs phone camera`).
+runs by parts now (`node tests/e2e-lab.mjs phone camera`). The title
+before a game, large at the top, the same: under the bar's buttons there,
+it now stands below them on an upright phone (css.js,
+`[data-masthead="setup"]`: the chassis says the title's phase, "setup",
+"fading" or "relocated"; 6vh as before where that's lower).
+
+The game's name on the page (2026-12-26): Swiss's page and New
+Typography's have it set large beside the board, El Cabeza or Cabeza Nova
+as the title says (rules-access.md, The title says which game it is;
+paint.js nameThePage). New Typography's Cabeza Nova is as long as the red
+bar beside it, a little smaller than El Cabeza, which at that size ran up
+into the title in the corner.
 
 The pieces, a picture for every one (2026-11-20; user, De Stijl's list
 brought up on the phone, each count at the far end of a wide column:

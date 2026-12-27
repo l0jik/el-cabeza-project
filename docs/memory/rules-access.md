@@ -30,6 +30,46 @@ Only where the rules are open (below); before that a world plays the
 standard game alone (the user's own answer then: "only after the
 story").
 
+## The title says which game it is (2026-12-26)
+
+User, the badge at the top right of the Lab's De Stijl ringed on a phone
+(a game with Punto on, titled EL CABEZA): "The thing that I have circled
+in red in the upper right corner of this image, depending on whether the
+standard rules are being used or non-standard rules. If it's standard
+rules, it should say El Cabeza. If there are *any* non-standard rules or
+pieces being used, then it should say Cabeza Nova."
+
+- The rule: themes/presets.js gameTitle(sel), by isStandardGame: no law on
+  (Punto is one), the five pieces, one of each, 10 x 10, no square cut
+  out, no singularity, no shuffled start nor Anywhere in your half. A
+  setting of a rule that's off changes nothing. Pieces set out by hand
+  (Manual) are El Cabeza's still: its own button offers it. Cabeza Nova's
+  menu played with everything standard is El Cabeza.
+- The chassis's gameName (ElCabeza3D.jsx), from setupNow each render (the
+  game on the board, however it began: a menu, a preset, a replay, an
+  online game, a New Game of the same rules), in every world: the
+  masthead (.ec-title, data-name), the rules card's heading
+  (.ec-rules-title), the phone menu's heading (MobileShell, ctl.gameName),
+  Plano's corner card's foot (rules.title). Setting out by hand, a piece
+  waiting off the board still counts (setOut.before).
+- What followed from it: Futuris's one span a letter is made again when
+  the words change (futuris.js splitTitleIntoLetters, a MutationObserver);
+  the corner badge's fit beside the corner menu's tab is measured again
+  (mastheadCheckRef); the name painted on two of the Lab's pages, Swiss's
+  and New Typography's, is painted again (lab/paint.js nameThePage, told
+  by the read-out). Corporate Swiss's "EL CABEZA INFORMATION SYSTEMS" and
+  its unit's plate are the maker's name, left; so are the boxes, signs and
+  posters in the scenery.
+- The names filled in for presets by the same rule: "Cabeza Nova · 1×3
+  Block for Flaco", "Cabeza Nova · Punto" (they said El Cabeza). A name
+  already kept stays as it was kept.
+- The Parrish world's title is the user's own lettering of "el cabeza", a
+  picture (assets/parrish/title-mask.webp, "change the presentation, not
+  the lettering"), so it says that in both games till the user has chosen
+  what to do for "Cabeza Nova": asked, with a draft.
+- Tests: tests/presets.smoke.mjs (each law, piece, board and start on its
+  own), tests/e2e-game-title.mjs.
+
 ## Where the rules are open: rulesOpen(gate)
 
 - After the story: storyOver() (localStorage el-cabeza:story .ended, or a
@@ -206,8 +246,9 @@ one list in every world.
   else read off the board (selectionOfGame: ACTIVE_LAWS, each kind the
   most either side had at the first turn, the squares just where they
   are, as placed by hand). The chassis's setupNow (ElCabeza3D.jsx).
-- Names filled in (suggestName): "El Cabeza"; "El Cabeza · 1×3 Block
-  for Flaco" (no laws but Punto; one kind swapped for another); two laws
+- Names filled in (suggestName): "El Cabeza"; "Cabeza Nova · 1×3 Block
+  for Flaco" (no laws but Punto; one kind swapped for another; "El
+  Cabeza · ..." till 2026-12-26: The title says which game it is); two laws
   named and "+n" more, or "All rules"; three or more piece changes as the
   count a side; the board's size, missing squares, singularities, a
   shuffled or half start; 40 characters at most. The line under one

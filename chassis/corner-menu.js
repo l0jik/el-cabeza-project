@@ -450,7 +450,7 @@ export const LOOKS = {
       // (The revision triangle's note, as a drawing's revisions have.)
       piecesExtra: (r) => (r.pieces.some((p) => p.count !== p.std) ? `<span class="dim"><i class="rev">1</i>revised from the standard set</span>` : ""),
       boardExtra: plan,
-      foot: () => `<div class="tb"><span>EL CABEZA — GAME SPECIFICATION</span><span>SCALE 1:1</span><span>REV. A</span>${rulesLink("RULES ›")}</div>`,
+      foot: (r) => `<div class="tb"><span>${r.title === "Cabeza Nova" ? "CABEZA NOVA — GAME SPECIFICATION" : "EL CABEZA — GAME SPECIFICATION"}</span><span>SCALE 1:1</span><span>REV. A</span>${rulesLink("RULES ›")}</div>`,
     },
     css: `
     .cm-plano { --ink:#EEF6FF; --mut:#A9C6EC; --bg:#1D4C8A; color: var(--ink); }

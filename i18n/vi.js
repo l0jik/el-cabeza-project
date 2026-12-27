@@ -669,6 +669,7 @@ export default {
   "PIECE SCHEDULE": "BẢNG KÊ QUÂN",
   "revised from the standard set": "đã sửa so với bộ tiêu chuẩn",
   "EL CABEZA — GAME SPECIFICATION": "EL CABEZA — QUY CÁCH TRÒ CHƠI",
+  "CABEZA NOVA — GAME SPECIFICATION": "CABEZA NOVA — QUY CÁCH TRÒ CHƠI",
   "SCALE 1:1": "TỶ LỆ 1:1",
   "Mission rules": "Luật nhiệm vụ",
   "MISSION PARAMETERS": "THÔNG SỐ NHIỆM VỤ",

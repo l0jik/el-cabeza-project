@@ -37,6 +37,7 @@ import { t as inWords } from "../../chassis/i18n.js";
 import { sideNamesFor } from "../side-names.js";
 import { isoPictures, isoPicturesCached } from "../reality-gate.js";
 import { savePreset, presetOf, suggestName, withName, NAME_MAX } from "../presets.js";
+import { nameThePage } from "./paint.js";
 
 const h = createElement;
 
@@ -292,6 +293,9 @@ export function LabHud({ spec, x, look = null }) {
     const id = setInterval(() => setNow((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, []);
+  // The game's name on the page the board's on, where there's one (paint.js).
+  const title = game && game.rules ? game.rules.title : null;
+  React.useEffect(() => { nameThePage(title); }, [title]);
 
   // A turn changing and a piece being taken are the two moments the
   // read-out marks with motion and (for the turn) sound.
