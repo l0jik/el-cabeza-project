@@ -451,12 +451,12 @@ export function LabHud({ spec, x, look = null }) {
     if (!el || typeof window === "undefined") return;
     const big = window.matchMedia && window.matchMedia(BIG_SCREEN).matches;
     const was = el.style.maxHeight;
-    el.style.maxHeight = ""; el.style.overflowY = "";
+    el.style.maxHeight = ""; el.style.overflow = "";
     if (!(compact && open && (big || el.dataset.whole === "true"))) { if (was) el.scrollTop = 0; return; }
     const bar = document.querySelector('[data-testid="lab-bar"]');
     const b = bar ? bar.getBoundingClientRect() : null;
     const room = Math.max(160, Math.round(window.innerHeight - (b && b.height ? b.bottom : 10) - 8 - 12));
-    if (el.scrollHeight > room) { el.style.maxHeight = `${room}px`; el.style.overflowY = "auto"; el.style.overscrollBehavior = "contain"; el.style.scrollbarWidth = "thin"; }
+    if (el.scrollHeight > room) { el.style.maxHeight = `${room}px`; el.style.overflow = "hidden auto"; el.style.overscrollBehavior = "contain"; el.style.scrollbarWidth = "thin"; }
   });
 
   if (!game) return null;

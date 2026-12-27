@@ -50,7 +50,8 @@ const LATE_MS = 700;     // a finger in a field and no word of a keyboard by the
 const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
 const PART_MAX = 360;    // a field and its buttons, together, are no taller than this
 const GLIDE = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
-const CLICK_MS = 400;    // from a finger's lifting to its click, at the most (no more than a few ms, as a rule)
+const CLICK_MS = 700;    // the card let be for its click, once a finger's lifted (a few ms, as a rule; half a second seen)
+const AIM_MS = 200;      // a finger landing this soon after the card slid was on its way to where things stood
 const PRESSES = 'button, a[href], label, input, textarea, [role="button"], [role="switch"]';
 
 const TYPED = /^(?:text|search|url|tel|email|password|number|)$/;
@@ -141,7 +142,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     card.style.translate = to ? `${own.x} ${at}px` : own.was;
     put = card.style.translate;
     lift = to;
-    spots = null; slid = win.performance.now();
+    slid = win.performance.now();
     if (Math.abs(from - at) * z < 1 || !card.animate) return;
     if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     card.animate([{ translate: `${own.x} ${from}px` }, { translate: `${own.x} ${at}px` }], GLIDE);
@@ -202,10 +203,14 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const onIn = (e) => { win.clearTimeout(leaving); if (isTextField(e.target)) take(e.target); else if (field) letGo(); };
   // (A press on Save takes the cursor out of the field first: a moment, for the press to land where it was made.)
   const onOut = () => { win.clearTimeout(leaving); leaving = win.setTimeout(() => { if (field && doc.activeElement !== field) letGo(); }, 120); };
-  // What can be pressed on the card and where it stands, at rest: { top, all }.
+  // What can be pressed on the card and where it stands, at rest: { at (when), top, all }.
   const note = () => {
-    if (!card || win.performance.now() - slid < GLIDE.duration + 40) return;
-    spots = { top: card.getBoundingClientRect().top, all: [...card.querySelectorAll(PRESSES)].map((el) => ({ el, r: el.getBoundingClientRect() })) };
+    const now = win.performance.now();
+    if (!card || now - slid < GLIDE.duration + 40) return;
+    const top = card.getBoundingClientRect().top;
+    // (Moved, and not by the slide: where things stood is kept a look longer, for a finger on its way.)
+    if (spots && spots.at > slid && !spots.old && Math.abs(top - spots.top) > 3) { spots.old = true; return; }
+    spots = { at: now, top, all: [...card.querySelectorAll(PRESSES)].map((el) => ({ el, r: el.getBoundingClientRect() })) };
   };
   const pressOn = (el, on) => { const b = el && el.closest ? el.closest(PRESSES) : null; return b && on.contains(b) ? b : null; };
   const onDown = (e) => {
@@ -215,12 +220,12 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     touched = now;
     if (field && e.target === field) wait();
     if (!there()) return;
-    // Moved since it was last looked at, and not by the slide: the finger's on what stood there.
-    const moved = !!spots && Math.abs(card.getBoundingClientRect().top - spots.top) > 3;
+    // Moved since it was last looked at, by the page, or by the slide this moment: the finger's on what stood there.
+    const top = card.getBoundingClientRect().top, moved = !!spots && Math.abs(top - spots.top) > 3 && (spots.at > slid || now - slid < AIM_MS);
     const was = moved ? spots.all.find(({ r }) => e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) : null;
     const el = moved ? (was ? was.el : null) : pressOn(e.target, card);
     if (!el && !card.contains(e.target)) return;
-    press = { el, moved, at: now, on: card, top: card.getBoundingClientRect().top };
+    press = { el, moved, at: now, on: card, top };
     holding = now;
     if (moved && el && !card.contains(e.target)) e.stopImmediatePropagation(); // (no press outside the card, which would put it away)
   };
@@ -228,9 +233,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const onCancel = () => { holding = -1e9; press = null; };
   const onClick = (e) => {
     const p = press;
-    if (!p || !e.isTrusted) return;
+    if (!p || !e.isTrusted || !e.detail) return; // (none of a finger's: passed on by this, or a key's)
     press = null; calm = 0;
-    if (win.performance.now() - p.at > 1500 || !p.on.isConnected || (p.el && (!p.el.isConnected || p.el.contains(e.target)))) return;
+    if (win.performance.now() - p.at > 5000 || !p.on.isConnected || (p.el && (!p.el.isConnected || p.el.contains(e.target)))) return;
     if (!p.moved && Math.abs(p.on.getBoundingClientRect().top - p.top) < 3) return; // (nothing's moved: as the browser has it)
     if (!p.el && !pressOn(e.target, p.on)) return; // (on nothing, and on nothing still)
     e.preventDefault(); e.stopImmediatePropagation();

@@ -348,6 +348,13 @@ if (on("press")) {
     const cdp = await ctx.newCDPSession(p), touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
     await begun(p);
     await ended(p);
+    // (The page's clock, and what it does by it, can be held from the card's moving to the finger's landing: a few milliseconds on a phone, half a second on a busy machine.)
+    await p.evaluate(() => {
+      const every = window.setInterval.bind(window), now = performance.now.bind(performance);
+      window.__held = null;
+      window.setInterval = (f, ms, ...a) => every(() => { if (window.__held === null) f(...a); }, ms);
+      performance.now = () => (window.__held === null ? now() : window.__held);
+    });
     await tap(p, "victory-keep-rules");
     await poll(async () => (await n(p, "victory-keep-name")) > 0, 3000);
     await p.evaluate((px) => window.__kb(px), KB);
@@ -364,7 +371,20 @@ if (on("press")) {
   await Promise.all([
     one("the page made shorter between the finger's touch and its lifting", async ({ at, touch, shorter }) => { await touch("touchStart", at); await shorter(); await new Promise((r) => setTimeout(r, 90)); await touch("touchEnd"); }, true),
     // (The card's own margin: moved, and nothing says so.)
-    one("the card moved just before the finger came", async ({ p, at, touch }) => { await p.evaluate((s) => { document.querySelector(s).style.marginTop = "-72px"; }, id("victory-placard")); await touch("touchStart", at); await touch("touchEnd"); }, true),
+    one("the card moved just before the finger came", async ({ p, at, touch }) => {
+      await p.evaluate((s) => { window.__held = performance.now(); document.querySelector(s).style.marginTop = "-72px"; }, id("victory-placard"));
+      await touch("touchStart", at);
+      await touch("touchEnd");
+      await p.evaluate(() => { window.__held = null; });
+    }, true),
+    // (The keyboard come a little higher, and the card slides up from it: the finger was on its way to where Save stood.)
+    one("the card slid just before the finger came", async ({ p, at, touch }) => {
+      await p.evaluate((px) => { window.__held = performance.now(); window.__kb(px); }, KB + 72);
+      await p.waitForTimeout(150);
+      await touch("touchStart", at);
+      await touch("touchEnd");
+      await p.evaluate(() => { window.__held = null; });
+    }, true),
     one("a finger on the card's own ground beside it, the page made shorter", async ({ at, touch, shorter }) => { await touch("touchStart", { x: at.x, y: at.y + 32 }); await shorter(); await touch("touchEnd"); }, false),
   ]);
 }

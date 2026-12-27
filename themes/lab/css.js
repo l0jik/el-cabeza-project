@@ -194,7 +194,7 @@ const HUD_BASE = `
      text is too small & difficult to read"): each look's own type and
      spacing all scaled together (zoom), the read-out's width kept, its
      lines rewrapped. (Not on a phone: there the moves are put away and
-     the rules lie over the board, NARROW_RULES.) */
+     the rules lie over the board, narrowRules.) */
   @media (min-width: 900px) and (min-aspect-ratio: 1501/1000) {
     .lab-hud .lab-rules, .lab-hud .lab-log { zoom: 1.25; }
   }
@@ -282,8 +282,16 @@ const FLOATS = new Set(["swiss", "monolith", "brutalist", "newTypography", "neoB
 
 /* (On a phone, the two narrow read-outs, a column beside the turn number:
    the rules, brought up, are wider than the column, so they don't wrap a
-   word a line.) */
-const NARROW_RULES = `@media (max-aspect-ratio: 3/2), (max-width: 899px) { .lab-hud .lab-rules[data-open="true"] { width: min(300px, calc(100vw - 24px)); } }`;
+   word a line. All of it scrolling as one, a phone on its side (hud.js,
+   data-whole), it would cut them off at the column: it's as wide as they
+   are then, zoom and all, and what's above them keeps to its column.) */
+const narrowRules = (column) => `
+  @media (max-aspect-ratio: 3/2), (max-width: 899px) {
+    .lab-hud .lab-rules[data-open="true"] { width: min(300px, calc(100vw - 24px)); }
+    .lab-hud[data-compact="open"][data-whole="true"] { --lab-over: calc(min(300px, 100vw - 24px) * var(--lab-rules-zoom, 1.3) - ${column}); width: calc(${column} + var(--lab-over)); padding-right: calc(92px + var(--lab-over)); }
+    .lab-hud[data-compact="open"][data-whole="true"] .lab-big { right: var(--lab-over) !important; }
+  }
+  @media (min-width: 600px) and (min-height: 600px) { .lab-hud { --lab-rules-zoom: 1.7; } }`;
 
 const HUD = {
   swiss: `
@@ -390,7 +398,7 @@ const HUD = {
   .lab-hud .lab-log li:first-child .n { color: var(--accent-primary); }
   .lab-hud .lab-over { font-weight: 900; font-stretch: 62%; font-size: 64px; line-height: 0.85; letter-spacing: -0.04em; border-top: 8px solid var(--accent-primary); padding-top: 8px; margin-top: 10px; }
   @media (max-aspect-ratio: 3/2), (max-width: 899px) { .lab-hud .lab-big { font-size: 64px; position: absolute; right: 0; top: 0; } .lab-hud .lab-big small { display: none; } .lab-hud .lab-turn { font-size: 13px; margin: 6px 0 6px; } .lab-hud .lab-stats { gap: 4px 18px; } .lab-hud .lab-stats dd { font-size: 16px; } }
-  ${NARROW_RULES}
+  ${narrowRules("clamp(220px, 23vw, 320px)")}
   `,
   corporateSwiss: `
   .lab-hud { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -457,7 +465,7 @@ const HUD = {
   .lab-hud .lab-over { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.2em; margin-top: 26px; }
   .lab-hud .lab-turn { animation-duration: 600ms; }
   @media (max-aspect-ratio: 3/2), (max-width: 899px) { .lab-hud .lab-big { font-size: 22px; position: absolute; right: 0; top: 0; margin: 0; } .lab-hud .lab-big small { display: none; } .lab-hud .lab-turn { margin-bottom: 8px; } .lab-hud .lab-id { display: none; } }
-  ${NARROW_RULES}
+  ${narrowRules("200px")}
   `,
   ultimateFusion: `
   .lab-hud { background: #1F1F1F; border: 3px solid #EAE6DF; box-shadow: 6px 6px 0 #0A0A0A; padding: 0; width: clamp(220px, 22vw, 300px);

@@ -746,6 +746,23 @@ What changed:
   Needs the new APK; the website's fix doesn't.
 - Text fields can be selected and typed in everywhere (ElCabeza3D's CSS:
   input, textarea, [contenteditable]).
+- A press is the button's the finger was on (2026-12-27; CI's Android 16
+  emulator, Chrome 134, the same round eighteen times over, run
+  52046325473: from the third on, Save tapped and nothing kept, 15 times;
+  none on Android 14 or 17). In full screen, the keyboard up for the second
+  time, that Chrome makes the page 72 px shorter (859 to 787: its two bars,
+  which don't show; a pale strip at the screen's foot instead) as a finger
+  lands. The card, in the page's middle, was 36 px higher when the click
+  came, half a second on there, and it fell below Save; once the page had
+  shrunk before it heard of the finger at all. Now the card isn't slid from
+  under a finger nor before its click, and if it's moved all the same the
+  click is handed to the button the finger came down on, or, moved (by the
+  page, or by the slide, AIM_MS) just before it came, to the one that stood
+  there when last looked at (every quarter second, note). A finger on no
+  button presses none. With it, six rounds of six on that emulator (run
+  52051644171), where four of the six before had kept nothing. The log's own
+  words for it: android-keyboard.mjs prints every press and where the card
+  stood, if Save comes to nothing.
 - A preset's name can be 60 characters (themes/presets.js NAME_MAX); one
   filled in for them is still 40 at most.
 
@@ -757,7 +774,8 @@ nothing.
 
 Tests: tests/e2e-keyboard.mjs (a phone the recording's size, its keyboard
 told of in each of those ways; eight of the ten fields; nothing slides on a
-computer), e2e-tienda and e2e-singularity for their own (keyboard-helpers.mjs),
+computer; "press", the page made shorter under a finger on Save; "stay", a
+name typed slowly in the Lab's read-out), e2e-tienda and e2e-singularity for their own (keyboard-helpers.mjs),
 presets.smoke, e2e-app (the activity). And tests/android-keyboard.mjs on
 CI's emulators (deploy-pages.yml, android-keyboard; it reports, it holds
 nothing up): Android 14, 16 and 17 with Chrome 113, 134 and 149, Gboard, a

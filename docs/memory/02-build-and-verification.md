@@ -203,3 +203,14 @@ and emulator 37.3.10, the same app content passing and not; no
 out-of-memory kill). The phone's log is now kept from the app's start
 (logcat.txt, uploaded beside the screenshot) and, when the emulator's
 gone, its last lines and the kernel's are printed, for the cause.
+(Again 2026-12-27, run 52046325473, the same emulator: the phone's log
+stops in the middle of Android's own chatter, 40 s in, with nothing of the
+app's in its last sixty lines, and no out-of-memory kill in the kernel's;
+the emulator's own process went. Passed the run before and the run after.)
+
+And Chrome itself, inside the phone: on Android 14 (run 52044968366,
+android-keyboard) it had quit as the Lab opened in full screen, and the
+check waited two minutes at the home screen without a word why. It says at
+once now, with Android's reasons for the last processes to go, its crash
+log and the end of the phone's log (whyGone). Not seen again in the
+twenty-four full-screen rounds run after it to find out.

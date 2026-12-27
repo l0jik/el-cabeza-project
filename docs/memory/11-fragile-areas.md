@@ -76,6 +76,13 @@
   again for each new try. The den, the Singularity's sphere, the setup
   sheet's piece viewer and the title's corner were read the same way, and
   use it too, though none of those had failed yet.
+- A test that sets a scrollTop, or calls an element's click(), says nothing
+  of whether a player can: e2e-lab set the read-out's "as the wheel would",
+  and the wheel had never moved it (theme-lab.md, 2026-12-27). Turn the
+  wheel (page.mouse.wheel), draw a finger (CDP Input.dispatchTouchEvent;
+  synthesizeScrollGesture moved nothing here), press by place. And
+  `overscroll-behavior: contain` on a list with nothing to scroll still
+  stops a wheel or a finger over it from scrolling what it's in.
 - Don't count repeated CSS-animation moments (a shake, a pulse) by their
   `animationstart` events: under load the event can come seconds late,
   and an animation restarted before its start event fires starts just

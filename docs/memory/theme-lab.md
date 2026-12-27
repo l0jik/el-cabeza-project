@@ -170,7 +170,8 @@ currently is, and then if you tap on it, then you can expand it out.
 It's just taking up too much screen real estate at this point."). In
 play the read-out was already put down, half size under the bar
 (hud.js data-compact "small", scale 0.5; a tap, or the mouse over it,
-brings it up full size, "open", down again by itself after 12 s); half
+brings it up full size, "open", down again by itself after 12 s, but
+never from under a name being typed in it: below, 2026-12-27); half
 again by scale alone would be unreadable, so put down it now shows less:
 whose move it is and the turn's number only, as wide as they are, a
 small down-arrow after the words saying there's more (css.js HUD_BASE:
@@ -653,3 +654,43 @@ blocks, themselves need to be rough-hewn, not perfect looking."
   it leaves the picture), shot once the rock is all built
   (tools/channel_shots.mjs `ready`).
 
+## The read-out brought up: a name typed in it, and its rules' foot (2026-12-27)
+
+Found by CI's browser tests (run 52044968362, slow enough to be caught by
+it) and by looking further at what that showed; nobody had said so.
+
+- It took a name with it. Brought up by a tap it folds away after twelve
+  seconds with no press on it, and by the mouse as the mouse goes off it.
+  Save as preset's name is typed in it, and the on-screen keyboard's keys
+  are no press of the page's: "Friday" typed at a letter every two seconds,
+  and the field, the name and the read-out were gone. Now never while
+  something's being typed in it (hud.js, typingIn): the twelve seconds
+  (UP_S) begin once the cursor's out of the field, or the board's been
+  pressed with the cursor still in it; the mouse gone off it meanwhile,
+  four (SAID_S), long enough to read that it's saved.
+- It lay under the corner buttons (z 11, theirs 12): on a laptop or a
+  phone, a press on the middle of Save as preset was one on Other
+  realities. Brought up it's over them (13, css.js); put down it's clear of
+  them.
+- The wheel turned over its rules moved nothing on a laptop, in every
+  direction, though the read-out was up to 580 px longer than the screen:
+  the rules' list has overscroll-behavior: contain (so a phone's scroll
+  stops at it), and a scroller with nothing to scroll of its own still
+  keeps the wheel, or a finger, from what it's in. e2e-lab had set the
+  read-out's scrollTop "as the wheel would". Where the read-out scrolls as
+  one the list is no scroller now (overflow visible).
+- A phone on its side, in New Typography, Minimal Mono and De Stijl: the
+  numbers take most of the height, the list was given its least (140 px)
+  all the same, and Change rules and Save as preset, at its foot, were off
+  the screen. With less than that to give, the whole read-out scrolls as
+  one there too (data-whole). New Typography and Minimal Mono keep a narrow
+  column with the rules laid wider over the board, and a scroller cuts off
+  what's wider than itself: scrolling as one, theirs is as wide as the
+  rules and what's above them keeps its column (css.js narrowRules).
+
+Looked at once in all nine directions, every rule on, on a phone (393 x
+860, and on its side), a tablet (768 x 1024), a Chromebook (1280 x 720), a
+laptop (1366 x 768) and a desktop (1920 x 1080): both links on the screen
+and every part of each its own to press. Tests: e2e-lab "foot" (a laptop's
+wheel, a finger on a phone on its side, two directions each) and "readout"
+(the wheel, all nine); e2e-keyboard "stay".

@@ -777,7 +777,7 @@ if (on("foot")) {
       await page.waitForTimeout(200);
     };
     await is("small");
-    const shut = [], stuck = [], took = [];
+    const shut = [], stuck = [], took = [], cut = [];
     for (const id of ids) {
       if ((await labId(page)) !== id) { await page.evaluate((x) => window.__LAB__.switchTo(x), id); await waitSwitched(page, id); await is("small"); }
       if (!(await bring("open"))) { shut.push(id); continue; }
@@ -785,9 +785,12 @@ if (on("foot")) {
       for (; k < 14 && !(await linksFree(page)); k++) await further();
       if (!(await linksFree(page))) stuck.push(id);
       took.push(k);
+      // (Scrolling as one, it cuts off at its side what's wider than itself: the rules were, in the two narrow directions.)
+      if (await page.evaluate(() => { const h = document.querySelector('[data-testid="lab-hud"]'), R = h.getBoundingClientRect().right + 1; return [...h.querySelectorAll(".lab-rules, .lab-rules .sum, .lab-rules li")].some((e) => e.getBoundingClientRect().right > R); })) cut.push(id);
       await bring("small");
     }
     check(`${what}: brought up (${ids.join(", ")})`, shut.length === 0, shut.join(", "));
+    check("...none of its rules cut off at its side", cut.length === 0, cut.join(", "));
     check(`...Change rules and Save as preset reached (after ${took.join(", ")}), no corner button over them`, stuck.length === 0 && took.length === ids.length && took.some((k) => k > 0), stuck.join(", "));
     check("no page errors", errs.length === 0, errs.slice(0, 4).join(" | "));
     await context.close();

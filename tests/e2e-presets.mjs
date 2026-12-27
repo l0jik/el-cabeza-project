@@ -199,7 +199,8 @@ console.log("C: the end-of-game card (Noir, a duel of Cabezas and Turritos)");
   await poll(() => armed(p), 8000);
   await p.waitForTimeout(1200);
   check("the game won: the card", await winNow(p));
-  check("...the rules just played, named", /This game: Cabeza Nova · 2 pieces/i.test(await text(p, '[data-testid="victory-rules-name"]')), await text(p, '[data-testid="victory-keep"]'));
+  // (The name's worked out as the card opens, a moment after it's said to be open.)
+  check("...the rules just played, named", !!(await poll(async () => /This game: Cabeza Nova · 2 pieces/i.test(await text(p, '[data-testid="victory-rules-name"]')), 3000)), await text(p, '[data-testid="victory-keep"]'));
   check("...Keep these rules", (await n(p, '[data-testid="victory-keep-rules"]')) === 1);
   await shot(p, "C-card");
   await p.locator('[data-testid="victory-keep-rules"]').click();
