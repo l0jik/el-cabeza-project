@@ -37,6 +37,7 @@ import { t as inWords } from "../../chassis/i18n.js";
 import { sideNamesFor } from "../side-names.js";
 import { isoPictures, isoPicturesCached } from "../reality-gate.js";
 import { savePreset, presetOf, suggestName, withName, NAME_MAX } from "../presets.js";
+import { isTextField } from "../../chassis/keyboard-room.js";
 import { nameThePage } from "./paint.js";
 
 const h = createElement;
@@ -70,6 +71,12 @@ function flap(text) {
 // complement of css.js's compact layout): the rules and the moves larger
 // there (css.js), and the read-out, brought up, scrolls when it must.
 const BIG_SCREEN = "(min-width: 900px) and (min-aspect-ratio: 1501/1000)";
+
+// Seconds the read-out stays up in play: after a tap brought it up, and,
+// the mouse gone off it as a name was typed in it, once that's done.
+const UP_S = 12, SAID_S = 4;
+// Is something being typed in it?
+const typingIn = (el) => { const f = document.activeElement; return !!el && !!f && el.contains(f) && isTextField(f); };
 
 // A rules card, opened the way every part of the page opens one (the
 // chassis listens; chassis/RulesCards.jsx).
@@ -176,19 +183,26 @@ function LabRules({ rules, open, change = null, setupNow = null, spec = null, lo
     // Measured where it will be, not mid-glide: every length read off the
     // screen over the read-out's scale now (its scale property), so at its
     // full size. (On a computer's screen the read-out itself scrolls when
-    // it must, the rules and the moves beneath them as one: LabHud.)
+    // it must, the rules and the moves beneath them as one: LabHud. So it
+    // does where there's no room to speak of below the numbers, a phone on
+    // its side in New Typography, Minimal Mono or De Stijl: Change rules
+    // and Save as preset were off the foot of the screen there. The list's
+    // no scroller then: one with nothing to scroll still kept the wheel, or
+    // a finger, from the read-out; css.js, overscroll-behavior.)
     const list = listRef.current;
     if (!list) return;
-    if (window.matchMedia && window.matchMedia(BIG_SCREEN).matches) { list.style.maxHeight = ""; return; }
+    const asOne = (whole) => { hud.dataset.whole = String(whole); list.style.overflowY = whole ? "visible" : ""; if (whole) list.style.maxHeight = ""; };
+    if (window.matchMedia && window.matchMedia(BIG_SCREEN).matches) { asOne(true); return; }
     const hr = hud.getBoundingClientRect(), k = (hud.offsetWidth && hr.width / hud.offsetWidth) || 1;
-    const off = (list.getBoundingClientRect().top - hr.top) / k;
+    const off = (list.getBoundingClientRect().top - hr.top) / k + hud.scrollTop;
     const bar = document.querySelector('[data-testid="lab-bar"]');
     const b = bar ? bar.getBoundingClientRect() : null;
     const top = (b && b.height ? b.bottom : 10) + 8;
     // (Its own lengths that much larger on the screen where the rules are
     // zoomed, brought up on a small screen: css.js.)
-    const z = parseFloat(getComputedStyle(box).zoom) || 1;
-    list.style.maxHeight = `${Math.round(Math.max(140, window.innerHeight - top - off - 64) / z)}px`;
+    const z = parseFloat(getComputedStyle(box).zoom) || 1, room = window.innerHeight - top - off - 64;
+    asOne(room < 140);
+    if (room >= 140) list.style.maxHeight = `${Math.round(room / z)}px`;
   });
   // A kind's pictures all on one line, never broken over two (user:
   // "Pictures shouldn't wrap ... They all have to be in their own row. So
@@ -399,13 +413,28 @@ export function LabHud({ spec, x, look = null }) {
   // (Back down by itself a while after a tap opened it, the while long
   // enough to read the rules in it, and begun again by a press inside it,
   // a scroll of the rules too. Brought up by the mouse, it stays while the
-  // mouse is on it.)
+  // mouse is on it. But never from under a name being typed in it, Save as
+  // preset's: the on-screen keyboard's keys are no press of the page's, so
+  // twelve seconds from the last tap it went, and the name with it. The
+  // while begins once the cursor's out of the field, or the board's been
+  // pressed; with the mouse gone off it meanwhile, long enough to read that
+  // it's saved.)
   const openedBy = React.useRef(null);
+  const mouseOff = React.useRef(false);
   const [poke, setPoke] = React.useState(0);
   React.useEffect(() => {
-    if (!open || !compact || openedBy.current === "hover") return undefined;
-    const t = setTimeout(() => setOpen(false), 12000);
-    return () => clearTimeout(t);
+    const el = hudRef.current;
+    if (!open || !compact || !el) return undefined;
+    let still = 0, elsewhere = false; // seconds with no one typing in it; the last press was off it
+    const t = setInterval(() => {
+      still = !elsewhere && typingIn(el) ? 0 : still + 1;
+      if (openedBy.current === "hover" ? mouseOff.current && still >= SAID_S : still >= UP_S) setOpen(false);
+    }, 1000);
+    const press = (e) => { elsewhere = !el.contains(e.target); };
+    const typed = () => { elsewhere = false; still = 0; };
+    window.addEventListener("pointerdown", press, true);
+    el.addEventListener("input", typed);
+    return () => { clearInterval(t); window.removeEventListener("pointerdown", press, true); el.removeEventListener("input", typed); };
   }, [open, compact, poke]);
   React.useEffect(() => { if (!compact) setOpen(false); }, [compact]);
   /* Brought up on a computer's screen, it fits the screen: taller than the
@@ -414,14 +443,16 @@ export function LabHud({ spec, x, look = null }) {
      movement listing beneath"; on a short screen, a Chromebook's, the
      moves were off its foot). Only when it must: a scroll box would clip
      the cards' shadows. Put down, it's back at its top. Looked at every
-     render (the moves grow, the rules change). */
+     render (the moves grow, the rules change). So too on a small screen
+     with no room for the rules' own list below the numbers (data-whole:
+     LabRules, whose layout is looked at first). */
   React.useLayoutEffect(() => {
     const el = hudRef.current;
     if (!el || typeof window === "undefined") return;
     const big = window.matchMedia && window.matchMedia(BIG_SCREEN).matches;
     const was = el.style.maxHeight;
     el.style.maxHeight = ""; el.style.overflowY = "";
-    if (!(compact && open && big)) { if (was) el.scrollTop = 0; return; }
+    if (!(compact && open && (big || el.dataset.whole === "true"))) { if (was) el.scrollTop = 0; return; }
     const bar = document.querySelector('[data-testid="lab-bar"]');
     const b = bar ? bar.getBoundingClientRect() : null;
     const room = Math.max(160, Math.round(window.innerHeight - (b && b.height ? b.bottom : 10) - 8 - 12));
@@ -456,8 +487,8 @@ export function LabHud({ spec, x, look = null }) {
       ref: hudRef,
       "data-testid": "lab-hud",
       "data-compact": compact ? (open ? "open" : "small") : "no",
-      onPointerEnter: (e) => { if (compact && e.pointerType === "mouse") { openedBy.current = "hover"; setOpen(true); } },
-      onPointerLeave: (e) => { if (compact && e.pointerType === "mouse") setOpen(false); },
+      onPointerEnter: (e) => { if (compact && e.pointerType === "mouse") { openedBy.current = "hover"; mouseOff.current = false; setOpen(true); } },
+      onPointerLeave: (e) => { if (compact && e.pointerType === "mouse") { if (typingIn(hudRef.current)) mouseOff.current = true; else setOpen(false); } },
       onPointerDown: (e) => { lastPointer.current = e.pointerType; if (open && e.pointerType !== "mouse") setPoke((n) => n + 1); },
       // (A tap opens and closes it; a mouse has the hover for that.)
       onClick: (e) => { if (!compact || lastPointer.current === "mouse") return; e.stopPropagation(); openedBy.current = "tap"; setOpen((o) => !o); },

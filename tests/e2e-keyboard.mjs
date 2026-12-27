@@ -15,17 +15,19 @@
    sheet's star, a pasted replay, an online game's code (the dock's and the
    phone bar's), a save's code. (The store's and Futuris's own are in
    e2e-tienda and e2e-singularity; a real keyboard, on CI's Android:
-   android-keyboard.mjs.) Screenshots in EC_SHOTS if set.
+   android-keyboard.mjs.) And a name typed slowly in the Lab's read-out,
+   which folds itself away: not before it's done. And a finger on Save as
+   the card moves under it. Screenshots in EC_SHOTS if set.
 
    node tests/e2e-keyboard.mjs
    node tests/e2e-keyboard.mjs tab full    only the parts named: tab, full,
                                            none, app, short, corner, sheets,
-                                           bar, mouse */
+                                           bar, stay, press, mouse */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 import { frames, gliding, reads } from "./at-rest.mjs";
 
-const PARTS = ["tab", "full", "none", "app", "short", "corner", "sheets", "bar", "mouse"];
+const PARTS = ["tab", "full", "none", "app", "short", "corner", "sheets", "bar", "stay", "press", "mouse"];
 const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
 if (want.some((w) => !PARTS.includes(w))) { console.error(`the parts: ${PARTS.join(", ")}`); process.exit(2); }
 let fails = 0;
@@ -69,6 +71,7 @@ async function open(file, says, { viewport = PHONE, touch = true, bar = false } 
     };
   }, { says, bar });
   const p = await ctx.newPage();
+  p.withMouse = !touch;
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(DIST + file);
@@ -81,7 +84,7 @@ const still = async (p, t) => { let was = null; return poll(async () => { await 
 // Slid by nothing any more: the card back where it was.
 const slidBack = (p, t) => poll(() => p.evaluate((s) => !document.querySelector(s).style.translate, id(t)), 8000);
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/keyboard-${name}.png` }); };
-const tap = async (p, t) => { const l = p.locator(id(t)).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.tap(); };
+const tap = async (p, t) => { const l = p.locator(id(t)).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await (p.withMouse ? l.click() : l.tap()); };
 const armed = (p) => poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 20000);
 // Really there to be seen, not scrolled out of its card's own view: what a finger at its middle would press.
 const seen = (p, t) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); }, id(t));
@@ -287,16 +290,89 @@ if (on("bar")) {
   await ctx.close();
 }
 
+/* The Lab's read-out folds itself away twelve seconds after the last tap on
+   it, and as a mouse goes off it; Save as preset's name is typed in it. It
+   went from under a name typed slowly, and the name with it: a phone's own
+   keyboard is no tap of the page's (found by CI's run 52044968362, slow
+   enough to be caught by it). */
+if (on("stay")) {
+  console.log("A name typed slowly in the Lab's read-out: it stays up till that's done");
+  const said = (p) => p.evaluate((s) => { const e = document.querySelector(s); return e ? e.value + (document.activeElement === e ? "" : ", the cursor elsewhere") : "no field"; }, id("lab-save-name"));
+  const folded = (p, ms) => poll(async () => (await p.evaluate((s) => document.querySelector(s).dataset.compact, id("lab-hud"))) === "small", ms);
+  const naming = async (p) => { await poll(async () => (await n(p, "lab-save-preset")) > 0, 6000); await tap(p, "lab-save-preset"); await poll(async () => (await n(p, "lab-save-name")) > 0, 3000); await p.locator(id("lab-save-name")).fill("Fri"); };
+  const phone = async () => {
+    const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", "app");
+    await begun(p);
+    await p.locator(id("lab-hud")).tap({ position: { x: 20, y: 20 } });
+    await naming(p);
+    await p.evaluate((px) => window.__kb(px), KB);
+    await p.waitForTimeout(14000);
+    await p.keyboard.type("day");
+    check("a phone, fourteen seconds after the last tap: the field still there, the name as typed", (await said(p)) === "Friday", await said(p));
+    await p.evaluate(() => { window.__kb(0); document.activeElement.blur(); });
+    const early = await folded(p, 5000);
+    check("...left: up a while longer, and then folded by itself", !early && !!(await folded(p, 20000)), JSON.stringify({ early }));
+    check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
+    await ctx.close();
+  };
+  const computer = async () => {
+    const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", "none", { viewport: { width: 1366, height: 768 }, touch: false });
+    await begun(p);
+    const over = async () => { const b = await p.locator(id("lab-hud")).boundingBox(); await p.mouse.move(b.x + 20, b.y + 20, { steps: 3 }); }, off = () => p.mouse.move(1000, 640, { steps: 4 });
+    await over();
+    await naming(p);
+    await off();
+    await p.waitForTimeout(2500);
+    await p.keyboard.type("day");
+    check("a computer, the mouse gone off it: the field still there, the name as typed", (await said(p)) === "Friday", await said(p));
+    await p.keyboard.press("Enter");
+    check("...Enter: saved, said so, and then folded by itself", !!(await poll(async () => /Saved “Friday”/.test(await p.locator(id("lab-saved")).innerText()), 3000)) && !!(await folded(p, 12000)));
+    await over();
+    check("...the mouse on it again and off, nothing being typed: folded at once", !(await folded(p, 1500)) && (await off(), !!(await folded(p, 1500))));
+    check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
+    await ctx.close();
+  };
+  await Promise.all([phone(), computer()]);
+}
+
+/* A finger on Save, and the card moved before its click comes: in full
+   screen, Android 16's Chrome 134 makes the page 72 px shorter as a finger
+   touches it with the keyboard up, so the card stood 36 px higher and the
+   click fell below the button (CI's emulator, run 52049444742: four of six
+   times, once before the page had heard of the finger). The press is the
+   button's all the same; a finger drawn off it, or on nothing, is none. */
+if (on("press")) {
+  console.log("A finger on Save as the card moves under it");
+  const one = async (name, how, kept) => {
+    const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", "app");
+    const cdp = await ctx.newCDPSession(p), touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+    await begun(p);
+    await ended(p);
+    await tap(p, "victory-keep-rules");
+    await poll(async () => (await n(p, "victory-keep-name")) > 0, 3000);
+    await p.evaluate((px) => window.__kb(px), KB);
+    await poll(async () => { await still(p, "victory-placard"); const r = await box(p, "victory-keep-save"); return !!r && r.bottom <= PHONE.height - KB; }, 6000);
+    await p.waitForTimeout(400);
+    const at = await p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; }, id("victory-keep-save"));
+    await p.evaluate(() => { const log = (window.__presses = []); for (const k of ["pointerdown", "click"]) window.addEventListener(k, (e) => log.push(`${k} on ${(e.target.closest("[data-testid]") || e.target).dataset.testid || e.target.tagName}${e.isTrusted ? "" : " (passed on)"}`), true); });
+    await how({ p, at, touch, shorter: () => p.setViewportSize({ width: PHONE.width, height: PHONE.height - 72 }) });
+    const got = !!(await poll(async () => (await n(p, "victory-kept")) > 0, kept ? 5000 : 1500));
+    check(`${name}: ${kept ? "kept" : "nothing kept"}`, got === kept, JSON.stringify(await p.evaluate(() => window.__presses)));
+    check("...no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
+    await ctx.close();
+  };
+  await Promise.all([
+    one("the page made shorter between the finger's touch and its lifting", async ({ at, touch, shorter }) => { await touch("touchStart", at); await shorter(); await new Promise((r) => setTimeout(r, 90)); await touch("touchEnd"); }, true),
+    // (The card's own margin: moved, and nothing says so.)
+    one("the card moved just before the finger came", async ({ p, at, touch }) => { await p.evaluate((s) => { document.querySelector(s).style.marginTop = "-72px"; }, id("victory-placard")); await touch("touchStart", at); await touch("touchEnd"); }, true),
+    one("a finger on the card's own ground beside it, the page made shorter", async ({ at, touch, shorter }) => { await touch("touchStart", { x: at.x, y: at.y + 32 }); await shorter(); await touch("touchEnd"); }, false),
+  ]);
+}
+
 if (on("mouse")) {
   console.log("On a computer, with a mouse: nothing slides");
   const { p, ctx, errs } = await open("el-cabeza-lab.html?theme=destijl", "none", { viewport: { width: 1280, height: 800 }, touch: false });
-  await poll(async () => (await n(p, "reality-gate")) > 0, 30000);
-  if (!(await n(p, "gate-sheet"))) { await poll(async () => (await n(p, "gate-nova")) > 0, 6000); await p.locator(id("gate-nova")).click(); }
-  await poll(async () => (await n(p, "gate-sheet")) > 0, 6000);
-  await p.locator(id("gate-law-slide")).click();
-  await p.locator(id("gate-play")).click();
-  await armed(p);
-  await p.waitForTimeout(1200);
+  await begun(p);
   await ended(p);
   await p.locator(id("victory-keep-rules")).click();
   await poll(async () => (await n(p, "victory-keep-name")) > 0, 3000);

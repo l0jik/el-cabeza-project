@@ -31,7 +31,16 @@
    And in full screen with no word from any of them a moment after a finger
    chose the field, it's taken to cover the lower part of the screen, as a
    phone's does (GUESS): a card higher than it need be, but never a field
-   that can't be seen. */
+   that can't be seen.
+
+   And a finger's press is the button's it was on. In full screen, Android
+   16's Chrome 134 makes the page 72 px shorter as a finger lands with the
+   keyboard up (its bars', which don't show): the card stood 36 px higher,
+   and the click, coming after, fell below Save and kept nothing (CI's
+   emulator, run 52049444742). So the card's never slid from under a
+   finger, nor before its click; and if it's moved all the same, the click
+   goes to the button the finger came down on, or, moved just before it
+   came, to the one that stood there when last looked at. */
 
 export const KEYBOARD_EVENT = "el-cabeza:keyboard"; // detail { height }: CSS px of the page it covers, 0 when it's away
 const MARGIN = 12;       // between what's kept in view and the keyboard, or the screen's top
@@ -41,6 +50,8 @@ const LATE_MS = 700;     // a finger in a field and no word of a keyboard by the
 const GUESS = { tall: 0.46, wide: 0.3 }; // where one begins, of the screen's height (a phone upright; on its side)
 const PART_MAX = 360;    // a field and its buttons, together, are no taller than this
 const GLIDE = { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+const CLICK_MS = 400;    // from a finger's lifting to its click, at the most (no more than a few ms, as a rule)
+const PRESSES = 'button, a[href], label, input, textarea, [role="button"], [role="switch"]';
 
 const TYPED = /^(?:text|search|url|tel|email|password|number|)$/;
 export const isTextField = (el) => !!el && el.nodeType === 1 && !el.readOnly && !el.disabled
@@ -102,6 +113,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   let app = 0;                // the app's word: how much of the page its keyboard covers
   let guess = false, late = 0, tick = 0, leaving = 0;
   let scrolled = false;       // the card's own list moved by hand: left where it's put till there's more typed
+  let press = null;           // a finger's press on the card: what it was on, and where that stood
+  let holding = -1e9, calm = 0; // a finger down on the card, since when; the card let be till then
+  let spots = null, slid = -1e9; // what can be pressed on the card, where it stood when last looked at; when it was last slid
   let tall = win.innerHeight, wide = win.innerWidth; // the page as it was before a keyboard
 
   const inFull = () => !!doc.fullscreenElement || !!(win.matchMedia && win.matchMedia("(display-mode: fullscreen)").matches);
@@ -127,6 +141,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     card.style.translate = to ? `${own.x} ${at}px` : own.was;
     put = card.style.translate;
     lift = to;
+    spots = null; slid = win.performance.now();
     if (Math.abs(from - at) * z < 1 || !card.animate) return;
     if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     card.animate([{ translate: `${own.x} ${from}px` }, { translate: `${own.x} ${at}px` }], GLIDE);
@@ -134,7 +149,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const back = () => { if (card && card.isConnected) { same(); if (lift) slide(0); } };
   const letGo = () => {
     back();
-    field = null; card = null; lift = 0; guess = false;
+    field = null; card = null; lift = 0; guess = false; spots = null;
     win.clearTimeout(late); win.clearInterval(tick);
     late = 0; tick = 0;
   };
@@ -142,6 +157,8 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const place = () => {
     if (!there()) return;
     scrolled = false;
+    const now = win.performance.now();
+    if (now - holding < 3000 || now < calm) return; // (a finger on it: looked at again a moment after, by the tick)
     const see = seen();
     if (!see.up) { back(); return; }
     same();
@@ -176,7 +193,7 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
       field = el; card = cardOf(el); lift = 0;
       own = shiftOf(card); put = card.style.translate;
       bringIn(field, card);
-      if (!tick) tick = win.setInterval(() => { if (there() && !scrolled) place(); }, 250); // (a line come or gone on the card, the field taken away)
+      if (!tick) tick = win.setInterval(() => { if (!there()) return; if (!scrolled) place(); note(); }, 250); // (a line come or gone on the card, the field taken away)
     }
     if (win.performance.now() - touched < 1500) wait();
     place();
@@ -185,7 +202,40 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   const onIn = (e) => { win.clearTimeout(leaving); if (isTextField(e.target)) take(e.target); else if (field) letGo(); };
   // (A press on Save takes the cursor out of the field first: a moment, for the press to land where it was made.)
   const onOut = () => { win.clearTimeout(leaving); leaving = win.setTimeout(() => { if (field && doc.activeElement !== field) letGo(); }, 120); };
-  const onDown = (e) => { if (e.pointerType === "mouse") return; touched = win.performance.now(); if (field && e.target === field) wait(); };
+  // What can be pressed on the card and where it stands, at rest: { top, all }.
+  const note = () => {
+    if (!card || win.performance.now() - slid < GLIDE.duration + 40) return;
+    spots = { top: card.getBoundingClientRect().top, all: [...card.querySelectorAll(PRESSES)].map((el) => ({ el, r: el.getBoundingClientRect() })) };
+  };
+  const pressOn = (el, on) => { const b = el && el.closest ? el.closest(PRESSES) : null; return b && on.contains(b) ? b : null; };
+  const onDown = (e) => {
+    press = null;
+    if (e.pointerType === "mouse") return;
+    const now = win.performance.now();
+    touched = now;
+    if (field && e.target === field) wait();
+    if (!there()) return;
+    // Moved since it was last looked at, and not by the slide: the finger's on what stood there.
+    const moved = !!spots && Math.abs(card.getBoundingClientRect().top - spots.top) > 3;
+    const was = moved ? spots.all.find(({ r }) => e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) : null;
+    const el = moved ? (was ? was.el : null) : pressOn(e.target, card);
+    if (!el && !card.contains(e.target)) return;
+    press = { el, moved, at: now, on: card, top: card.getBoundingClientRect().top };
+    holding = now;
+    if (moved && el && !card.contains(e.target)) e.stopImmediatePropagation(); // (no press outside the card, which would put it away)
+  };
+  const onUp = () => { if (holding > 0) { holding = -1e9; calm = win.performance.now() + CLICK_MS; } };
+  const onCancel = () => { holding = -1e9; press = null; };
+  const onClick = (e) => {
+    const p = press;
+    if (!p || !e.isTrusted) return;
+    press = null; calm = 0;
+    if (win.performance.now() - p.at > 1500 || !p.on.isConnected || (p.el && (!p.el.isConnected || p.el.contains(e.target)))) return;
+    if (!p.moved && Math.abs(p.on.getBoundingClientRect().top - p.top) < 3) return; // (nothing's moved: as the browser has it)
+    if (!p.el && !pressOn(e.target, p.on)) return; // (on nothing, and on nothing still)
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (p.el) { if (isTextField(p.el)) p.el.focus(); else p.el.click(); }
+  };
   const onSize = () => { if (!field) { tall = win.innerHeight; wide = win.innerWidth; } place(); };
   const onScroll = (e) => { if (card && e.target !== doc && card.contains(e.target)) scrolled = true; };
   const onApp = (e) => { app = Math.max(0, Number(e.detail && e.detail.height) || 0); place(); };
@@ -193,6 +243,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
   doc.addEventListener("focusin", onIn);
   doc.addEventListener("focusout", onOut);
   doc.addEventListener("pointerdown", onDown, true);
+  doc.addEventListener("pointerup", onUp, true);
+  doc.addEventListener("pointercancel", onCancel, true);
+  doc.addEventListener("click", onClick, true);
   doc.addEventListener("input", place);
   doc.addEventListener("scroll", onScroll, true);
   doc.addEventListener("fullscreenchange", onSize);
@@ -206,6 +259,9 @@ export function watchKeyboard(win = typeof window !== "undefined" ? window : nul
     doc.removeEventListener("focusin", onIn);
     doc.removeEventListener("focusout", onOut);
     doc.removeEventListener("pointerdown", onDown, true);
+    doc.removeEventListener("pointerup", onUp, true);
+    doc.removeEventListener("pointercancel", onCancel, true);
+    doc.removeEventListener("click", onClick, true);
     doc.removeEventListener("input", place);
     doc.removeEventListener("scroll", onScroll, true);
     doc.removeEventListener("fullscreenchange", onSize);

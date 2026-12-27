@@ -93,6 +93,11 @@ const HUD_BASE = `
     color: var(--text-primary); font-family: var(--font-body); font-variant-numeric: tabular-nums;
     transition: opacity var(--transition-speed) var(--ease); }
   .lab-hud * { box-sizing: border-box; }
+  /* Brought up, over the corner buttons (ElCabeza3D's cornerControlsZ, 12),
+     not under them: down to the foot of a phone's or a laptop's screen it
+     lies where they are, and a press on the middle of Save as preset was
+     one on Other realities. Put down, it's clear of them. */
+  .lab-hud[data-compact="open"] { z-index: 13; }
   .lab-hud .lab-label { font-size: 10.5px; letter-spacing: var(--label-tracking); text-transform: var(--label-case); color: var(--text-secondary); }
   /* (The list's own margins and indent reset at no weight, :where(), so a
      look that draws each part as a card, .lab-hud > * with its padding

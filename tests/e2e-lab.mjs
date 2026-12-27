@@ -19,17 +19,20 @@
    - the rules' pieces, a picture for every one on the board, in each
      direction's own pieces and the side that reads on its page; five Opas
      five pictures, onto a second line where they run out of room, the
-     list scrolled to the last.
+     list scrolled to the last;
+   - the read-out brought up, its rules' foot (Change rules, Save as
+     preset) reached by the wheel on a laptop and by a finger on a phone
+     on its side, and no corner button lying over either.
 
    node tests/e2e-lab.mjs
    node tests/e2e-lab.mjs phone camera    only the parts named: desktop,
                                           phone, camera, opas, oldlink,
-                                          readout, card */
+                                          readout, foot, card */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
 import { LAB_SPECS } from "../themes/lab/specs.js";
 
-const PARTS = ["desktop", "phone", "camera", "opas", "oldlink", "readout", "card"];
+const PARTS = ["desktop", "phone", "camera", "opas", "oldlink", "readout", "foot", "card"];
 const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
 if (want.some((w) => !PARTS.includes(w))) { console.error(`the parts: ${PARTS.join(", ")}`); process.exit(2); }
 const browser = await chromium.launch({
@@ -106,6 +109,14 @@ async function waitSwitched(page, id) {
 
 // The rules' pieces with their pictures drawn (themes/lab/hud.js; they're
 // drawn once a look, the Monolith's stones slowest: SwiftShader here).
+// Change rules and Save as preset, at the rules' foot: there, on the screen, and every part of each its own to press.
+const linksFree = (page) => page.evaluate(() => ["lab-rules-change", "lab-save-preset"].every((t) => {
+  const e = document.querySelector(`[data-testid="${t}"]`);
+  if (!e) return false;
+  const r = e.getBoundingClientRect();
+  for (let x = r.left + 3; x < r.right; x += 5) for (let y = r.top + 2; y < r.bottom; y += 4) { const h = document.elementFromPoint(x, y); if (!h || !(e === h || e.contains(h))) return false; }
+  return true;
+}));
 const picturesIn = (page, ms = 30000) => poll(() => page.evaluate(() => { const u = document.querySelector('[data-testid="lab-rules-pieces"]'); return !!u && u.dataset.pictures === "true"; }), ms);
 // Each kind's row: its number, its pictures (the faint ones too); the
 // side they're in; and of one of them, the share of it that's piece and
@@ -685,16 +696,19 @@ if (on("readout")) {
     if (!m.above) order.push(id);
     if (m.law < 15.5 || m.move < 13.5) small.push(`${id} ${m.law}/${m.move}`);
     if (m.hudBottom > m.h) off.push(`${id} ${m.hudBottom}`);
-    // Scrolled to its foot (as the wheel would), the last move inside it.
-    const seen = await page.evaluate(() => {
+    // Scrolled to its foot by the wheel, turned over the rules (the list
+    // there kept it from the read-out: nothing moved), the last move
+    // inside it.
+    const list = await page.evaluate(() => { const r = document.querySelector(".lab-rules-list").getBoundingClientRect(); return [r.left + r.width / 2, Math.min(innerHeight - 40, r.top + 30)]; });
+    await page.mouse.move(list[0], list[1], { steps: 2 });
+    await page.mouse.wheel(0, 3000);
+    const seen = await poll(() => page.evaluate(() => {
       const hud = document.querySelector('[data-testid="lab-hud"]');
-      hud.scrollTop = hud.scrollHeight;
       const hr = hud.getBoundingClientRect(), lr = hud.querySelector(".lab-log li:last-child").getBoundingClientRect();
-      const ok = lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
-      hud.scrollTop = 0;
-      return ok;
-    });
+      return lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
+    }), 4000);
     if (!seen) unreached.push(id);
+    await page.evaluate(() => { document.querySelector('[data-testid="lab-hud"]').scrollTop = 0; });
     // The pieces' pictures (user: "Let's just go with option 3"): one for
     // each piece on the board, Cabeza and Turrito here; none of the
     // standard Flaco, Chato and Opa, so each of theirs faint. In the side
@@ -714,7 +728,7 @@ if (on("readout")) {
   check(`in all ${ids.length}, the rules above the moves`, order.length === 0, order.join(", "));
   check("...their words larger on the screen (a law about 16px, a move at least 13.5)", small.length === 0, small.join("; "));
   check("...the read-out, brought up, within the screen", off.length === 0, off.join("; "));
-  check("...and the last move reached, scrolled to its foot where it must", unreached.length === 0, unreached.join(", "));
+  check("...and the last move reached, the wheel turned over the rules where it must scroll", unreached.length === 0, unreached.join(", "));
   check(`...the pieces' pictures drawn in all ${ids.length}`, nopics.length === 0, nopics.join(", "));
   check("...one for each piece on the board, a faint one for a kind with none", miscount.length === 0, miscount.join("; "));
   check("...in the side whose pieces read on the page", wrongSide.length === 0, wrongSide.join("; "));
@@ -729,6 +743,58 @@ if (on("readout")) {
 // direction's number, name and description on the screen, 8px clear of its
 // edges, the long ones wrapped; in Spanish too, translated (the tables know
 // the whole line; the card shows its first half, which was left English).
+/* The rules' foot, a game begun from the setup sheet with every rule on:
+   Change rules and Save as preset are under all of them. On a laptop the
+   wheel turned over the rules moved nothing, and a corner button lay over
+   Save's middle; on a phone on its side they were off the screen's foot
+   where the numbers are tall. (Two directions each: a switch is slow to
+   draw here. All nine were looked at by hand, 2026-12-27.) */
+if (on("foot")) {
+  console.log("\nthe read-out's rules to their foot: a laptop's wheel, and a finger on a phone on its side");
+  const foot = async (what, viewport, touch, ids) => {
+    const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+    const page = await context.newPage(), cdp = await context.newCDPSession(page);
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.addInitScript(() => { try { localStorage.setItem("el-cabeza:story", JSON.stringify({ owned: true, storeGone: true, ended: true })); localStorage.setItem("el-cabeza:check-alert", "0"); localStorage.setItem("el-cabeza:singularity-seen", "1"); } catch (e) { /* none */ } });
+    await openLab(page, ids[0]);
+    const n = (t) => page.locator(`[data-testid="${t}"]`).count();
+    const press = async (t) => { const l = page.locator(`[data-testid="${t}"]`).first(); await l.scrollIntoViewIfNeeded(); await (touch ? l.tap() : l.click()); };
+    await poll(async () => (await n("gate-sheet")) > 0 || (await n("gate-nova")) > 0, 30000);
+    if (!(await n("gate-sheet"))) { await press("gate-nova"); await poll(async () => (await n("gate-sheet")) > 0); }
+    await press("gate-all-laws");
+    await press("gate-play");
+    await poll(() => page.evaluate(() => window.__EC_TEST_ARMED__ === true), 20000);
+    const is = (c) => poll(() => page.evaluate((c) => { const h = document.querySelector('[data-testid="lab-hud"]'); return h.dataset.compact === c && !h.getAnimations().some((a) => a instanceof CSSTransition); }, c), 5000);
+    const box = () => page.locator('[data-testid="lab-hud"]').boundingBox();
+    const bring = async (c) => { const b = await box(); if (touch) await page.touchscreen.tap(b.x + 10, b.y + 10); else if (c === "open") await page.mouse.move(b.x + 14, b.y + 14, { steps: 3 }); else await page.mouse.move(viewport.width - 200, viewport.height - 100, { steps: 3 }); return is(c); };
+    const further = async () => {
+      const b = await box(), x = b.x + 130; let y = Math.min(viewport.height, b.y + b.height) - 60;
+      if (!touch) { await page.mouse.move(x, y, { steps: 2 }); await page.mouse.wheel(0, 90); await page.waitForTimeout(200); return; }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let i = 0; i < 9; i++) { y -= 24; await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] }); await page.waitForTimeout(16); }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(200);
+    };
+    await is("small");
+    const shut = [], stuck = [], took = [];
+    for (const id of ids) {
+      if ((await labId(page)) !== id) { await page.evaluate((x) => window.__LAB__.switchTo(x), id); await waitSwitched(page, id); await is("small"); }
+      if (!(await bring("open"))) { shut.push(id); continue; }
+      let k = 0;
+      for (; k < 14 && !(await linksFree(page)); k++) await further();
+      if (!(await linksFree(page))) stuck.push(id);
+      took.push(k);
+      await bring("small");
+    }
+    check(`${what}: brought up (${ids.join(", ")})`, shut.length === 0, shut.join(", "));
+    check(`...Change rules and Save as preset reached (after ${took.join(", ")}), no corner button over them`, stuck.length === 0 && took.length === ids.length && took.some((k) => k > 0), stuck.join(", "));
+    check("no page errors", errs.length === 0, errs.slice(0, 4).join(" | "));
+    await context.close();
+  };
+  await Promise.all([foot("a laptop, the wheel", { width: 1366, height: 768 }, false, ["swiss", "destijl"]), foot("a phone on its side, a finger", { width: 860, height: 393 }, true, ["newTypography", "minimalMono"])]);
+}
+
 for (const lang of on("card") ? ["", "es"] : []) {
   console.log(`\nthe switch card on a phone${lang ? ", in Spanish" : ""}: every direction's on the screen`);
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
