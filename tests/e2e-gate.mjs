@@ -7,6 +7,7 @@
    it. Screenshots in EC_SHOTS if set. */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
+import { frames, gliding } from "./at-rest.mjs";
 
 let fails = 0;
 const check = (name, ok, extra = "") => { console.log(`  ${ok ? "ok  " : "FAIL"} ${name}${!ok && extra ? "  " + extra : ""}`); if (!ok) fails++; };
@@ -184,8 +185,8 @@ console.log("Cabeza Nova: the one menu");
     let box = null;
     for (let i = 0, last = ""; i < 30; i++) {
       const b = await p.locator('[data-testid="piece-viewer-canvas"]').boundingBox(), k = JSON.stringify(b);
-      if (b && k === last) { box = b; break; }
-      last = k; await p.waitForTimeout(150);
+      if (b && k === last && !(await gliding(p, '[data-testid="piece-viewer-canvas"]'))) { box = b; break; }
+      last = k; await p.waitForTimeout(150); await frames(p);
     }
     const y0 = await yaw();
     await p.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2); await p.mouse.down();

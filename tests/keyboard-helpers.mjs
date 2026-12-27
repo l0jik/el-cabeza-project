@@ -3,7 +3,10 @@
    rest): told of as the Android app tells it, over the lower 55% of the
    screen. Says whether the field (and a button that goes with it) then
    stands clear above it, there to be seen, and whether what it's on goes
-   back once it's put away. */
+   back once it's put away. (Each waited for: a busy machine can take a
+   second to draw the slide's first frame, CI 52039425729, e2e-tienda.) */
+import { reads } from "./at-rest.mjs";
+
 export async function clearOfKeyboard(page, field, button = null) {
   const f = page.locator(`[data-testid="${field}"]`);
   await f.scrollIntoViewIfNeeded();
@@ -16,14 +19,13 @@ export async function clearOfKeyboard(page, field, button = null) {
     const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return { top: Math.round(r.top), bottom: Math.round(r.bottom), seen: !!hit && e.contains(hit) };
   }, id);
-  const before = await at(field);
-  await say(covers);
-  await page.waitForTimeout(700);
-  const up = await at(field), upButton = button ? await at(button) : null;
-  await say(0);
-  await page.waitForTimeout(700);
-  const back = await at(field);
-  await f.blur();
   const clear = (r) => !!r && r.seen && r.top >= 0 && r.bottom <= top;
-  return { ok: clear(up) && (!button || clear(upButton)), back: Math.abs(back.top - before.top) <= 1, detail: JSON.stringify({ keyboard: top, before, up, button: upButton, back }) };
+  const ok = (r) => clear(r.up) && (!button || clear(r.button));
+  const before = await at(field), isBack = (r) => !!r && Math.abs(r.top - before.top) <= 1;
+  await say(covers);
+  const above = await reads(page, async () => ({ up: await at(field), button: button ? await at(button) : null }), ok);
+  await say(0);
+  const back = await reads(page, () => at(field), isBack);
+  await f.blur();
+  return { ok: ok(above), back: isBack(back), detail: JSON.stringify({ keyboard: top, before, ...above, back }) };
 }

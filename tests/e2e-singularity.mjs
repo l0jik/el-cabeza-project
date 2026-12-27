@@ -36,6 +36,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { openDockPanel, waitForDockCorner, reopenDockPanelFromCorner } from "./dock-helpers.mjs";
 import { clearOfKeyboard } from "./keyboard-helpers.mjs";
+import { frames } from "./at-rest.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(__dirname, "..", "dist", "el-cabeza-futuris.html");
@@ -285,12 +286,14 @@ cy = await calibrateLabelCy();
 // coast decays out over a variable amount of real time under this
 // sandbox's own documented latency spikes, and tapping while it's
 // still drifting can land off a label's center by more than
-// LABEL_U_HALF_WIDTH, missing every category.
-async function waitForSphereSettle(timeoutMs = 3000) {
+// LABEL_U_HALF_WIDTH, missing every category. (Frames drawn between the
+// two: a machine that draws two a second gives the same reading twice.)
+async function waitForSphereSettle(timeoutMs = 6000) {
   let last = await page.evaluate(() => window.__EC_TEST_SINGULARITY__?.sphereRotationY);
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     await page.waitForTimeout(120);
+    await frames(page);
     const cur = await page.evaluate(() => window.__EC_TEST_SINGULARITY__?.sphereRotationY);
     if (cur === last) return;
     last = cur;
@@ -1215,11 +1218,12 @@ async function openConfigurations() {
 // Tilt back down until the equator (the three category labels) faces you.
 // waitForSphereSettle watches the left/right spin; the up/down tilt can
 // still be coasting, so wait for IT to stop too before trusting it.
-async function waitForTiltSettle(timeoutMs = 4000) {
+async function waitForTiltSettle(timeoutMs = 6000) {
   const start = Date.now();
   let last = (await sphereState()).sphereRotationX;
   while (Date.now() - start < timeoutMs) {
     await page.waitForTimeout(120);
+    await frames(page);
     const cur = (await sphereState()).sphereRotationX;
     if (Math.abs(cur - last) < 0.002) return;
     last = cur;

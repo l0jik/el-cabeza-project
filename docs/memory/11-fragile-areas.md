@@ -59,15 +59,23 @@
 - Two readings the same don't mean something's at rest: a glide that has
   begun is drawn where it started for its first frames, and on a busy
   machine (Lluvia, about 3 frames a second without a graphics chip) those
-  are longer than the time between the readings. Three tests fell for it
+  are longer than the time between the readings. Four tests fell for it
   (2026-12-26 and 27): android-keyboard and e2e-keyboard measured a card
-  before its slide's first frame, and dock-helpers' waitForDockCorner said
-  the dock's piece was at rest in the middle of the screen, so e2e-dock-
+  before its slide's first frame; dock-helpers' waitForDockCorner said the
+  dock's piece was at rest in the middle of the screen, so e2e-dock-
   moments' mouse hovered over nothing eight times (runs 45463391842, never
   explained then, and 52033524543; given that place, the helper says word
-  for word what those did). Ask the element whether a glide of its is
-  still running (getAnimations, the CSSTransitions of its place), or wait
-  for the end wanted; and read the place again for each new try.
+  for word what those did); and keyboard-helpers' clearOfKeyboard gave the
+  slide a fixed 700 ms, so in the store (run 52039425729, e2e-tienda) the
+  field still read 544 and, the very next reading, its button 276, slid
+  clear (the page here held to two frames a second gives those numbers
+  exactly). tests/at-rest.mjs is for any test that needs a thing at rest:
+  `gliding` (is it, or what it's on, on its way to another place),
+  `frames` (two drawn between one reading and the next) and, best of all,
+  `reads` (read till it says what's wanted, twice running). Read the place
+  again for each new try. The den, the Singularity's sphere, the setup
+  sheet's piece viewer and the title's corner were read the same way, and
+  use it too, though none of those had failed yet.
 - Don't count repeated CSS-animation moments (a shake, a pulse) by their
   `animationstart` events: under load the event can come seconds late,
   and an animation restarted before its start event fires starts just

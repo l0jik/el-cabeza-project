@@ -23,6 +23,7 @@
                                            bar, mouse */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
+import { frames, gliding, reads } from "./at-rest.mjs";
 
 const PARTS = ["tab", "full", "none", "app", "short", "corner", "sheets", "bar", "mouse"];
 const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
@@ -76,7 +77,9 @@ async function open(file, says, { viewport = PHONE, touch = true, bar = false } 
 const id = (t) => `[data-testid="${t}"]`;
 const n = (p, t) => p.locator(id(t)).count();
 const box = (p, t) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; }, id(t));
-const still = async (p, t) => { let was = null; return poll(async () => { const b = JSON.stringify(await box(p, t)); const same = b === was; was = b; return same; }, 5000, 200); };
+const still = async (p, t) => { let was = null; return poll(async () => { await frames(p); const b = JSON.stringify(await box(p, t)), same = b === was && !(await gliding(p, id(t))); was = b; return same; }, 8000, 150); };
+// Slid by nothing any more: the card back where it was.
+const slidBack = (p, t) => poll(() => p.evaluate((s) => !document.querySelector(s).style.translate, id(t)), 8000);
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/keyboard-${name}.png` }); };
 const tap = async (p, t) => { const l = p.locator(id(t)).first(); await l.scrollIntoViewIfNeeded().catch(() => {}); await l.tap(); };
 const armed = (p) => poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === true), 20000);
@@ -145,18 +148,17 @@ for (const [says, what] of WAYS.filter(([w]) => on(w))) {
   check("typed: it shows, and the card stays put", (await p.locator(id("victory-keep-name")).inputValue()) === "Friday night" && (await still(p, "victory-placard")) && JSON.stringify(await box(p, "victory-placard")) === JSON.stringify(up));
   if (says === "tab" || says === "full" || says === "app") {
     await p.evaluate(() => window.__kb(0));
-    await still(p, "victory-placard");
-    const down = await box(p, "victory-keep-name");
-    check("the keyboard put away, the field still chosen: the card back in its place", Math.abs(down.top - before.top) <= 1, JSON.stringify({ before, down }));
+    const isDown = (b) => !!b && Math.abs(b.top - before.top) <= 1, down = await reads(p, () => box(p, "victory-keep-name"), isDown);
+    check("the keyboard put away, the field still chosen: the card back in its place", isDown(down), JSON.stringify({ before, down }));
     await p.evaluate((px) => window.__kb(px), KB);
     await clear(p, "and up again", "victory-keep-name", ["victory-keep-save"]);
   }
   await tap(p, "victory-keep-save");
   if (says === "short") await p.setViewportSize(PHONE); else await p.evaluate(() => window.__kb(0));
   check("Save, tapped where it had slid to: kept", !!(await poll(async () => /Kept as “Friday night”/i.test(await p.locator(id("victory-kept")).innerText()), 3000)));
-  await still(p, "victory-placard");
-  const after = await p.evaluate((s) => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); return { mid: (r.top + r.bottom) / 2, translate: e.style.translate }; }, id("victory-placard"));
-  check("...and the card back in the middle", Math.abs(after.mid - (rest.top + rest.bottom) / 2) <= 1 && !after.translate, JSON.stringify({ rest, after }));
+  const inMiddle = (a) => Math.abs(a.mid - (rest.top + rest.bottom) / 2) <= 1 && !a.translate;
+  const after = await reads(p, () => p.evaluate((s) => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); return { mid: (r.top + r.bottom) / 2, translate: e.style.translate }; }, id("victory-placard")), inMiddle);
+  check("...and the card back in the middle", inMiddle(after), JSON.stringify({ rest, after }));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
 
   if (says === "app") {
@@ -183,8 +185,8 @@ for (const [says, what] of WAYS.filter(([w]) => on(w))) {
     await p.waitForTimeout(600);
     await clear(p, "...put back in its corner by itself, and slid clear again", "lab-save-name", ["lab-save-go"]);
     await p.evaluate(() => { window.__kb(0); document.activeElement.blur(); });
-    await still(p, "lab-hud");
-    check("left: the read-out back where it was, its own shift with it", (await shiftOf()) === shift && Math.abs((await box(p, "lab-hud")).top - hud.top) <= 1, JSON.stringify({ hud, now: await box(p, "lab-hud"), shift, is: await shiftOf() }));
+    const isBack = (r) => r.shift === shift && Math.abs(r.top - hud.top) <= 1, now = await reads(p, async () => ({ ...(await box(p, "lab-hud")), shift: await shiftOf() }), isBack);
+    check("left: the read-out back where it was, its own shift with it", isBack(now), JSON.stringify({ hud, shift, now }));
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   }
   await ctx.close();
@@ -204,8 +206,8 @@ if (on("corner")) {
   await shot(p, "corner-menu");
   await p.evaluate(() => window.__kb(0));
   await tap(p, "corner-menu-save-cancel");
+  check("Cancel: the card back where it was", !!(await slidBack(p, "corner-menu")));
   await still(p, "corner-menu");
-  check("Cancel: the card back where it was", !(await p.evaluate(() => document.querySelector('[data-testid="corner-menu"]').style.translate)));
   await tap(p, "corner-menu-change-rules");
   await poll(async () => (await n(p, "change-rules-yes")) > 0, 4000);
   await tap(p, "change-rules-yes");
@@ -221,8 +223,7 @@ if (on("corner")) {
   await clear(p, "the setup sheet's star, the keyboard up", "gate-keep-name", ["gate-keep-cancel", "gate-keep-save"]);
   await shot(p, "gate-keep");
   await p.evaluate(() => { window.__kb(0); document.activeElement.blur(); });
-  await still(p, "gate-sheet");
-  check("...left: the sheet back where it was", !(await p.evaluate(() => document.querySelector('[data-testid="gate-sheet"]').style.translate)));
+  check("...left: the sheet back where it was", !!(await slidBack(p, "gate-sheet")));
   check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await ctx.close();
 }

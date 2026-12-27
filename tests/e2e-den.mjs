@@ -21,6 +21,7 @@
       Standard, where it's built again. */
 import { chromium } from "playwright";
 import { openDockPanel } from "./dock-helpers.mjs";
+import { frames } from "./at-rest.mjs";
 
 // A second of a soft tone, as a WAV data URL: the test's record.
 function toneWav() {
@@ -179,7 +180,7 @@ async function waitFor(fn, ms = 8000) {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   });
   let at = await discAt();
-  await waitFor(async () => { await page.waitForTimeout(400); const b = await discAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
+  await waitFor(async () => { await page.waitForTimeout(400); await frames(page); const b = await discAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
   for (let i = 0; i < 2 && (await q(page, "music-panel").count()) === 0; i++) {
     await page.mouse.click(at.x, at.y);
     await page.waitForTimeout(500);
@@ -300,7 +301,7 @@ async function waitFor(fn, ms = 8000) {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   });
   let at = await discAt();
-  await waitFor(async () => { await page.waitForTimeout(400); const b = await discAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
+  await waitFor(async () => { await page.waitForTimeout(400); await frames(page); const b = await discAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
   for (let i = 0; i < 2 && (await q(page, "music-panel").count()) === 0; i++) {
     await page.mouse.click(at.x, at.y);
     await page.waitForTimeout(500);
@@ -392,7 +393,7 @@ async function waitFor(fn, ms = 8000) {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   });
   let at = await leafAt();
-  await waitFor(async () => { await page.waitForTimeout(400); const b = await leafAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
+  await waitFor(async () => { await page.waitForTimeout(400); await frames(page); const b = await leafAt(); const still = Math.hypot(b.x - at.x, b.y - at.y) < 1.5; at = b; return still; }, 15000);
   const hintOn = () => page.evaluate(() => { const h = document.querySelector('[data-testid="den-rules-hint"]'); return !!h && h.classList.contains("on"); });
   await page.mouse.move(at.x - 200, at.y - 200);
   await page.mouse.move(at.x, at.y, { steps: 4 });
