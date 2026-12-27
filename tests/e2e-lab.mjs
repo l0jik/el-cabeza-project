@@ -463,18 +463,67 @@ if (on("camera")) {
   for (let i = 0; i < 6 && !(await won()); i++) { await page.evaluate(([id, d]) => window.__EC_TEST_MOVE__(id, d), dark ? ["dark-cabeza", "S"] : ["light-cabeza", "N"]); await poll(won, 3000); }
   await page.waitForTimeout(600);
   await page.keyboard.press("Escape");
-  const covered = [];
+  const covered = [], onBoard = [];
+  // The board on the screen, its squares' outer edges, and the read-out's foot.
+  const board = () => page.evaluate(() => {
+    const q = window.__EC_TEST_SQUARE_POS__, ys = [q(-0.5, -0.5), q(-0.5, 9.5), q(9.5, -0.5), q(9.5, 9.5)].map((v) => v.y);
+    return { top: Math.round(Math.min(...ys)), foot: Math.round(Math.max(...ys)), hud: Math.round(document.querySelector('[data-testid="lab-hud"]').getBoundingClientRect().bottom) };
+  });
   for (const id of [...ids.filter((x) => x !== "destijl"), "destijl"]) {
     await poll(() => page.evaluate(() => !window.__LAB__.busy()), 20000);
     await page.evaluate((x) => window.__LAB__.switchTo(x), id);
     await waitSwitched(page, id);
     const over = await resting("no");
     if (!below(over, "no")) covered.push(`${id} ${JSON.stringify(over)}`);
+    // (The board glides down below it: the far row, the winning Cabeza's, was under it.)
+    const clear = await poll(async () => { const b = await board(); return b.top >= b.hud && b.foot <= 860 - 90 ? b : null; }, 6000);
+    if (!clear) onBoard.push(`${id} ${JSON.stringify(await board())}`);
   }
   check(`the game over: below them in every direction (${ids.length})`, (await won()) && covered.length === 0, covered.join("; "));
+  check("...and the whole board in view below it, in every direction", onBoard.length === 0, onBoard.join("; "));
+  // Chrome leaves out of a 3D picture the mirror image, top for bottom, of
+  // an opaque box over it (De Stijl's read-out: the board's lower half
+  // gone; chassis/ElCabeza3D.jsx, the board's canvas). The part it would
+  // leave out, with the read-out there and without.
+  {
+    await page.waitForTimeout(1500);
+    const canvas = (v) => page.evaluate((v) => { document.querySelector('[data-testid="board-canvas"]').style.transform = v; }, v);
+    // (Solid, as while the game's in use: left alone it fades with the rest of the controls, and a faded box is no trouble.)
+    const hud = (v) => page.evaluate((v) => { const e = document.querySelector('[data-testid="lab-hud"]'); e.style.visibility = v === "hidden" ? v : ""; e.style.opacity = v === "solid" ? "1" : ""; }, v);
+    await hud("solid");
+    const b = await board(), clip = { x: 16, y: 860 - b.hud + 4, width: 360, height: Math.min(b.hud, 735 + b.hud - 860) - 120 };
+    // (The whole page, cut down after: shot by the part, the browser puts it together another way, no fault in it.)
+    const shot = async () => { await page.waitForTimeout(400); return (await page.screenshot()).toString("base64"); };
+    const turned = await page.evaluate(() => document.querySelector('[data-testid="board-canvas"]').style.transform);
+    const there = await shot();
+    await canvas("none");
+    const square = await shot();
+    await canvas(turned);
+    await hud("hidden");
+    const alone = await shot();
+    await hud("");
+    const off = await page.evaluate(async ([shots, r]) => {
+      const px = async (s) => { const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return g.getImageData(r.x, r.y, r.width, r.height).data; };
+      const [a, q, n] = await Promise.all(shots.map(px));
+      const differ = (x, y) => { let k = 0; for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 60) k++; return +((400 * k) / x.length).toFixed(2); };
+      let dark = 0; for (let i = 0; i < n.length; i += 4) if (n[i] + n[i + 1] + n[i + 2] < 200) dark++;
+      return { there: differ(a, n), square: differ(q, n), lines: +((400 * dark) / n.length).toFixed(1) };
+    }, [[there, square, alone], clip]);
+    check(`no hole in the 3D picture for the read-out over it (${off.there}% of that part changed; square-on, in this browser, ${off.square}%)`, off.there < 1 && off.lines > 3, JSON.stringify({ ...off, clip, turned }));
+  }
+  // On a wide screen it's beside the board: the picture where it always is.
+  const moved = () => page.evaluate(() => { const v = window.__EC_TEST_THREE__().camera.view; return !!(v && v.enabled); });
+  const down = await moved();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const wide = await poll(async () => !(await moved()), 4000);
+  await page.setViewportSize({ width: 393, height: 860 });
+  const again = await poll(moved, 4000);
+  check("...only where the read-out's over the board: not on a wide screen, and again on the phone", down && !!wide && !!again, JSON.stringify({ down, wide, again }));
   await camera(0, 0);
   const plain = await resting("no");
   check("...and with no camera in the screen, where it was", plain.barTop === 10 && plain.y === 58, JSON.stringify(plain));
+  await page.evaluate(() => window.__EC_TEST_NEW_GAME__());
+  check("the next game: the board back in its place", !!(await poll(async () => !(await moved()), 5000)));
   check("no page errors", errs.length === 0, errs.slice(0, 4).join(" | "));
   await context.close();
 }

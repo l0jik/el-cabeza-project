@@ -149,7 +149,7 @@ const label = ([f, ...a]) => [f.replace(/\.mjs$/, ""), ...a].join(" ");
    18. Brought up to date from the logs when the parts drift apart. */
 const SECS = {
   "e2e-smoke standard": 21, "e2e-smoke futuris": 10, "e2e-smoke cromo": 13, "e2e-smoke plano": 18, "e2e-smoke luna": 67, "e2e-smoke noir": 49, "e2e-smoke lluvia": 38, "e2e-smoke tienda": 19, "e2e-smoke ciudad": 50,
-  "e2e-outside-dismiss": 118, "e2e-lab": 480, "e2e-monolith": 129, "e2e-gameplay standard": 37, "e2e-gameplay futuris": 25, "e2e-gameplay ciudad": 64,
+  "e2e-outside-dismiss": 118, "e2e-lab": 500, "e2e-monolith": 129, "e2e-gameplay standard": 37, "e2e-gameplay futuris": 25, "e2e-gameplay ciudad": 64,
   "e2e-board-size": 49, "e2e-ai-worker": 18, "e2e-ai-split": 34, "e2e-movelog": 14, "e2e-replay": 355, "e2e-undo-audio": 51, "e2e-undo-wormhole": 25,
   "e2e-lluvia": 469, "e2e-odd-pieces": 25, "e2e-shoving": 65, "e2e-anomaly": 7, "e2e-pivot": 48, "e2e-pivot-drag": 121, "e2e-points": 109, "e2e-rules": 75,
   "e2e-costs": 89, "e2e-original": 33, "e2e-nova-mobile": 103, "e2e-ambient": 29, "e2e-singularity": 223, "e2e-tienda": 785,

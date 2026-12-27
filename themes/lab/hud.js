@@ -372,6 +372,30 @@ export function LabHud({ spec, x, look = null }) {
     const again = setTimeout(() => place(true), 1100);
     return () => { clearTimeout(clearT); clearTimeout(again); window.removeEventListener("resize", onResize); el.removeEventListener("animationend", onAnimEnd); };
   }, [compact, open, spec.id]);
+  /* A game over, it's at the top full size, and on a phone it lay over the
+     board's far rows, where the winning Cabeza stands: the board glides
+     down to stand below it, as far as the buttons at the foot let it (the
+     chassis's boardBelow). On a wide screen it's beside the board. Looked
+     at again once it's come to rest, and as the screen or its faces
+     change. */
+  const over = !!game && !game.awaitingBegin && game.status !== "playing";
+  const begun = !!game && !game.awaitingBegin;
+  const makeRoom = x.boardBelow || null;
+  React.useEffect(() => {
+    if (!makeRoom) return undefined;
+    if (!over) { makeRoom(null, { glide: begun }); return undefined; }
+    let on = true;
+    const fit = () => {
+      const el = hudRef.current;
+      // (New Typography's page has the plate's rule and number over the board: clear of those.)
+      if (on && el) makeRoom(window.matchMedia(BIG_SCREEN).matches ? null : el.offsetTop + el.offsetHeight + (spec.hud === "newTypography" ? 26 : 4));
+    };
+    fit();
+    const again = [300, 1300].map((ms) => setTimeout(fit, ms));
+    window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
+    return () => { on = false; again.forEach(clearTimeout); window.removeEventListener("resize", fit); };
+  }, [over, begun, makeRoom, spec.id]);
   // (Back down by itself a while after a tap opened it, the while long
   // enough to read the rules in it, and begun again by a press inside it,
   // a scroll of the rules too. Brought up by the mouse, it stays while the

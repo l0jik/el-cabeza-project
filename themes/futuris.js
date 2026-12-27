@@ -1740,8 +1740,9 @@ export function mountAmbientEffects(refs, helpers) {
       // to zero width (CSS trims edge whitespace inside its own inline
       // formatting context) — leave spaces as plain text nodes between
       // the letter spans instead of wrapping them.
-      if (ch === " ") {
-        el.appendChild(document.createTextNode(" "));
+      // (And a line's end, the badge's two words one over the other.)
+      if (ch === " " || ch === "\n") {
+        el.appendChild(document.createTextNode(ch));
         continue;
       }
       const span = document.createElement("span");

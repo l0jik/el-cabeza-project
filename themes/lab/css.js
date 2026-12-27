@@ -196,6 +196,9 @@ const HUD_BASE = `
   /* Compact: a phone, or any screen without room beside the board. */
   @media (max-aspect-ratio: 3/2), (max-width: 899px) {
     .lab-hud { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); width: auto; }
+    /* (A game over, all of it: two directions keep their narrow column of a
+       wide screen, and ran far down over the board.) */
+    .lab-hud[data-compact="no"] { width: auto !important; }
     .lab-hud .lab-log, .lab-hud .lab-note { display: none !important; }
     /* One row when it fits; a stat that doesn't drops to the next line
        rather than running off the card (user: Brutalism's time ran past

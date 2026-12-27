@@ -55,7 +55,9 @@ pieces being used, then it should say Cabeza Nova."
 - What followed from it: Futuris's one span a letter is made again when
   the words change (futuris.js splitTitleIntoLetters, a MutationObserver);
   the corner badge's fit beside the corner menu's tab is measured again
-  (mastheadCheckRef); the name painted on two of the Lab's pages, Swiss's
+  (mastheadCheckRef), and where Cabeza Nova wouldn't fit there on one line
+  even at 8 px (Cromo at 320 px wide) its words go one over the other
+  (mastheadTwo; e2e-cromo); the name painted on two of the Lab's pages, Swiss's
   and New Typography's, is painted again (lab/paint.js nameThePage, told
   by the read-out). Corporate Swiss's "EL CABEZA INFORMATION SYSTEMS" and
   its unit's plate are the maker's name, left; so are the boxes, signs and

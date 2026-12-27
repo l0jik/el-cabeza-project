@@ -535,7 +535,12 @@ export function createScene(spec) {
       const size = R * 3.2;
       const tex = paintGroundSheet(spec, kind, size);
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: kind === "console" ? 0.4 : 0.95, metalness: kind === "console" ? 0.5 : 0 });
-      const p = plane(size, size, mat);
+      // (Its bare paper carries on past the painted sheet, the edge's own
+      // colour: on a phone the picture moves down for a finished game's
+      // read-out, and the sheet's end came into view at the top.)
+      const more = 1.35;
+      tex.repeat.set(more, more); tex.offset.set((1 - more) / 2, (1 - more) / 2);
+      plane(size * more, size * more, mat);
       if (kind === "machine") {
         // The board sits in a heavy charcoal frame with a red index bar.
         box(0, 0, SLAB_X + 0.9, SLAB_Z + 0.9, 0.12, 0x242322, below, { metalness: 0.3 });

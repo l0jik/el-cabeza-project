@@ -230,6 +230,22 @@ it now stands below them on an upright phone (css.js,
 `[data-masthead="setup"]`: the chassis says the title's phase, "setup",
 "fading" or "relocated"; 6vh as before where that's lower).
 
+A game over, the board makes room for it (2026-12-27). Moved down there,
+the read-out lay over the board's two far rows, where the winning Cabeza
+stands (it had just fitted above the board; five of the nine were over it
+already, New Typography's over half of it). On a phone the whole 3D
+picture now glides down, the board as large as it was, till it stands
+clear below the read-out, as far as the buttons at the foot let it, and
+goes back for the next game: the chassis's boardBelow (the room the phone
+bar's layout has always made, viewInsetsRef, its aim apart from its size:
+three.current.aimView), asked by the read-out (hud.js). Not on a wide
+screen, where it's beside the board. The finished read-out takes the
+phone's whole width in every direction (New Typography's and Minimal
+Mono's kept a narrow column and ran far down), and the page under the
+board carries on past its painted sheet (scene.js, 1.35), whose end came
+into view at the top. tests/e2e-lab.mjs "camera": the whole board in view
+below it in all nine; back for the next game.
+
 The game's name on the page (2026-12-26): Swiss's page and New
 Typography's have it set large beside the board, El Cabeza or Cabeza Nova
 as the title says (rules-access.md, The title says which game it is;

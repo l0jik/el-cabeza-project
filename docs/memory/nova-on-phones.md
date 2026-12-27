@@ -654,6 +654,27 @@ choice).
   (a person and the computer: the button's there when it should be,
   takes back one move, then Ctrl+Z the one before).
 
+### Chrome's hole in the 3D picture (2026-12-27)
+
+Chrome doesn't draw what an opaque box hides, but of a WebGL canvas it
+leaves out the wrong part: the box's mirror image, top for bottom, and the
+page shows through there. The Lab's finished De Stijl read-out at the top,
+the board's lower half gone (found in our own pictures of it moved down);
+in the user's recording the navigation bar at the foot, 48 px, and as much
+of a strip gone along the top. A bare page with a canvas and a box does it
+(Chromium 141 here), whatever the canvas's flags (`desynchronized` apart),
+for a box from about 150 px a side, or a bar across the screen of 48; not
+one with rounded corners, or not quite opaque. It only takes a picture
+square-on to the screen, so the board's canvas is turned by a
+ten-thousandth of a degree (ElCabeza3D.jsx, in any Chrome): 0.0015 px over
+a phone's height, no pixel changed by more than 1 in 255 at any density,
+no extra pass to draw. At the recording's size and density (393 x 860 at
+2.75) that brings back the strip, the read-out's part and a card's; not
+seen on the phone itself. In tests a screenshot
+of part of the page doesn't show the fault, a whole one does.
+tests/e2e-lab.mjs "camera" (with the turn, nothing changes behind the
+read-out; without, a quarter of that part does).
+
 ### What's being typed slides clear of the keyboard (2026-12-26)
 
 User, with a phone's screen recording (the Lab's De Stijl, a lost game's
@@ -692,7 +713,8 @@ What it was, measured on CI's Android (below):
 - The pale strip along the top of the recording is the browser's: with
   something opaque over the foot of the screen, the 3D canvas is drawn with
   its top cut off by as much (headless Chromium does it too). Nothing's
-  moved, and it goes with the keyboard.
+  moved, and it goes with the keyboard. (Cured 2026-12-27: Chrome's hole in
+  the 3D picture, below.)
 
 What changed:
 

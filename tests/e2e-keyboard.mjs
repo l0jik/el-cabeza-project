@@ -84,7 +84,8 @@ const armed = (p) => poll(() => p.evaluate(() => window.__EC_TEST_ARMED__ === tr
 const seen = (p, t) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); }, id(t));
 // The field, whole and with its buttons, between the screen's top and the keyboard.
 async function clear(p, name, field, buttons = [], top = PHONE.height - KB) {
-  await still(p, field);
+  // (Waited for: on a busy machine the slide's first frame can be a while coming, and a field not yet moving looks still.)
+  await poll(async () => { await still(p, field); const r = await box(p, field); return !!r && r.top >= 0 && r.bottom <= top && (await seen(p, field)); }, 6000, 200);
   const f = await box(p, field);
   check(`${name}: the field in view above the keyboard`, !!f && f.top >= 0 && f.bottom <= top && (await seen(p, field)), JSON.stringify({ field: f, keyboard: top, seen: await seen(p, field) }));
   for (const b of buttons) { const r = await box(p, b); check(`...with its ${b.replace(/^.*-/, "")} button`, !!r && r.top >= 0 && r.bottom <= top && (await seen(p, b)), JSON.stringify({ [b]: r, keyboard: top, seen: await seen(p, b) })); }

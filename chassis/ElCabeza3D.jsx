@@ -3283,9 +3283,14 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
      badge's with the screen. The size in px, or null for its own. (The
      phone bar's title sits at the bar's left end, its own place.) */
   const [mastheadFit, setMastheadFit] = useState(null);
-  const mastheadCheckRef = useRef(null); // (measures it now: the name changed)
+  /* Cabeza Nova, longer than El Cabeza, on the narrowest phones: where one
+     line wouldn't fit beside the tab even at its smallest (8 px), its two
+     words go one over the other, larger. */
+  const [mastheadTwo, setMastheadTwo] = useState(false);
+  const mastheadWidths = useRef({}); // its width for each px of its size, on one line and on two, for the name it's of
+  const mastheadCheckRef = useRef(null); // (measures it now: the name or its lines changed)
   useEffect(() => {
-    if (mastheadPhase !== "relocated" || shell) { setMastheadFit(null); return undefined; }
+    if (mastheadPhase !== "relocated" || shell) { setMastheadFit(null); setMastheadTwo(false); return undefined; }
     const check = () => {
       const tab = document.querySelector('[data-testid="corner-menu-tab"]'), title = titleRef.current;
       const now = title && parseFloat(getComputedStyle(title).fontSize);
@@ -3295,12 +3300,18 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
       // the size. Its right edge where it comes to rest, 18 in from the
       // screen's, whatever its move into the corner has reached.)
       const own = Math.min(52, Math.max(16, window.innerWidth * 0.028)), k = own / now;
-      const wide = b.width * k, tall = b.height * k;
+      const two = title.textContent.includes("\n"), name = title.dataset.name;
+      const per = mastheadWidths.current.name === name ? mastheadWidths.current : (mastheadWidths.current = { name });
+      per[two ? "two" : "one"] = b.width / now;
+      if (!per.one) { setMastheadTwo(false); return; } // (another name, on two lines still: on one first)
+      const wide = per.one * own, tall = (b.height * k) / (two ? 2 : 1);
       const room = document.documentElement.clientWidth - 18 - (a.right + 10);
       // (They'd meet: the tab's band across the badge's, from its top at
       // 14, and the tab reaching the badge's left, with a little room.)
       const meet = a.width > 0 && a.top < 14 + tall && a.bottom > 14 && room < wide;
-      setMastheadFit(meet ? Math.max(8, Math.floor(((own * room) / wide) * 10) / 10) : null);
+      const over = meet && room / per.one < 8;
+      setMastheadTwo(over);
+      setMastheadFit(meet ? Math.max(8, Math.min(own, Math.floor((room / (over ? per.two || per.one * 0.6 : per.one)) * 10) / 10)) : null);
     };
     check();
     mastheadCheckRef.current = check;
@@ -3681,6 +3692,42 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     return setupOfGame({ laws: ACTIVE_LAWS, pieces: from, missing: missingSquares, holes: blackHoles, rows: BOARD_ROWS, cols: BOARD_COLS }, t && t.singularityGameActive ? t.customSetup : null);
   };
   const setupNow = useCallback(() => setupNowRef.current(), []);
+  /* Room at the top of the screen for something a world lays there: the
+     Lab's read-out once a game's over, which on a phone lay over the
+     board's far rows, the winning Cabeza's with them. The whole picture
+     glides down, the board as large as it was, till it stands clear below
+     `line` (px down the screen), or as near as the buttons along the foot
+     let it (ROOM_FOOT). null: back where it was, at once unless `glide`
+     says otherwise (the setup fits its own view to the screen meanwhile).
+     The phone bar's room is its own (handleShellInsets). */
+  const roomGlideRef = useRef(0);
+  const boardBelow = useCallback((line, { glide = line != null } = {}) => {
+    const t = three.current, ROOM_FOOT = 96;
+    if (shellRef.current || !t.aimView || !t.boardGroup || !t.camera || !t.renderer) return;
+    cancelAnimationFrame(roomGlideRef.current);
+    // (Half the room is what the picture moves by: its middle is the middle of what's left.)
+    const now = viewInsetsRef.current ? viewInsetsRef.current.top : 0;
+    let to = 0;
+    if (line != null) {
+      const r = t.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+      const ys = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => {
+        t.boardGroup.localToWorld(v.set((x * SLAB_X) / 2, 0, (z * SLAB_Z) / 2)).project(t.camera);
+        return r.top + ((1 - v.y) / 2) * r.height - now / 2;
+      });
+      to = 2 * Math.max(0, Math.min(line - Math.min(...ys), r.bottom - ROOM_FOOT - Math.max(...ys)));
+    }
+    if (Math.abs(to - now) < 1.5) return;
+    const set = (top) => { viewInsetsRef.current = top > 0.5 ? { top, right: 0, bottom: 0, left: 0 } : null; t.aimView(); };
+    if (!glide || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) { set(to); return; }
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 700);
+      set(now + (to - now) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) roomGlideRef.current = requestAnimationFrame(step);
+    };
+    step();
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(roomGlideRef.current), []);
   // Where they may be kept: where the rules can be chosen (the two
   // buttons' worlds) and where the sphere keeps them (Futuris's Saved
   // presets are these: theme.savesPresets); not a replay, or online.
@@ -3780,6 +3827,8 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     // as a preset (the Lab's), as the corner menu's card does. null where
     // presets aren't kept.
     setupNow: presetsHere ? setupNow : null,
+    // Room for a world's read-out over the board (the Lab's, a game over).
+    boardBelow,
   }) : null;
   /* The first game, walked through (chassis/FirstGameTour.jsx; user: "We
      need to create a first-time player walkthrough tutorial"): offered by
@@ -4431,7 +4480,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
   const gameName = gameTitle(setupNowRef.current(setOut ? setOut.before : startPieces));
   rulesNow.title = gameName;
   // (The badge measured again beside the corner menu's tab: mastheadFit.)
-  useLayoutEffect(() => { if (mastheadCheckRef.current) mastheadCheckRef.current(); }, [gameName]);
+  useLayoutEffect(() => { if (mastheadCheckRef.current) mastheadCheckRef.current(); }, [gameName, mastheadTwo]);
 
   /* The menu lab (?menulab; user: "Create 10 versions fully functional in
      a lab outside of the chat"): loaded when asked for, it takes the
@@ -6595,6 +6644,17 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     mount.appendChild(renderer.domElement);
     renderer.domElement.dataset.testid = "board-canvas";
     renderer.domElement.style.display = "block";
+    /* Chrome doesn't draw what's behind an opaque box over the page, but
+       with a 3D picture it leaves out the box's mirror image instead, top
+       for bottom, and the page shows through there: with a finished De
+       Stijl's read-out at the top of a phone, the board's lower half; with
+       the navigation bar at the foot, the strip along the top in the user's
+       recording. (A bare page with a WebGL canvas and a box does it, any
+       box from about 150 px a side, or a bar across the screen.) Only to a
+       picture square-on to the screen: so
+       it's turned by less than can be seen, 0.0015 px over a phone's
+       height; no pixel changes by more than 1 in 255. */
+    if (/Chrom(?:e|ium)\//.test(navigator.userAgent)) renderer.domElement.style.transform = "rotate(0.0001deg)";
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.cursor = "grab";
     /* Lost and given back (a phone's graphics restarting): three.js puts
@@ -7434,12 +7494,19 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
          out of center, even though the camera was aiming at the exact
          center of its own (oversized) frame the whole time. */
       renderer.setSize(w, h);
-      /* Phone layout: the bars cover the top and bottom (or the right) of
-         the screen, so the picture is centred in the space between them.
-         setViewOffset renders a window of a larger virtual image whose
-         centre sits at the middle of that space; the fov grows with the
-         virtual image so a given camera distance still draws the board
-         at the same size. */
+      aimView();
+    }
+    /* Phone layout: the bars cover the top and bottom (or the right) of
+       the screen, so the picture is centred in the space between them.
+       setViewOffset renders a window of a larger virtual image whose
+       centre sits at the middle of that space; the fov grows with the
+       virtual image so a given camera distance still draws the board
+       at the same size. (On its own too, the room changed and not the
+       size: boardBelow.) */
+    function aimView() {
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      if (!w || !h) return;
       const ins = viewInsetsRef.current;
       if (ins) {
         const dx = (ins.left - ins.right) / 2, dy = (ins.top - ins.bottom) / 2;
@@ -7456,6 +7523,7 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
     }
     resize();
     three.current.refreshViewport = resize;
+    three.current.aimView = aimView;
     const ro = new ResizeObserver(resize);
     ro.observe(mount);
 
@@ -13205,13 +13273,14 @@ function ElCabeza3DScene({ theme, initialMuted = false, onMutedChange, carry = n
                a width-based wrap safety net here reliably produced
                ugly, arbitrary mid-word breaks instead of a clean
                two-line fallback. Fitting reliably is the font-size
-               formula's job instead (see above). */
-            whiteSpace: "nowrap",
+               formula's job instead (see above). (On two lines, the
+               break is a line's own in the words: mastheadTwo.) */
+            whiteSpace: mastheadTwo ? "pre" : "nowrap",
           }}
         >
           {/* (By the rules it's played with: gameName. A world with its own
               lettering draws the one data-name says: Parrish.) */}
-          <span ref={titleRef} className="ec-title" data-name={gameName}>{gameName.toUpperCase()}</span>
+          <span ref={titleRef} className="ec-title" data-name={gameName}>{mastheadTwo ? gameName.toUpperCase().replace(" ", "\n") : gameName.toUpperCase()}</span>
         </h1>
         <button
           className="ec-btn"
