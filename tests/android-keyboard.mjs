@@ -197,11 +197,18 @@ async function scenario(tag, open, { full }) {
     const value = async () => (await place(page)).value;
     if (up) {
       // One of its own keys (the middle of it: a letter), then a word.
-      const kb = keyboard(), was = await value(), w = at0.inner[0] * at0.dpr;
-      sh(`input tap ${Math.round(w / 2)} ${Math.round(kb.top + (kb.bottom - kb.top) * 0.45)}`);
-      await sleep(900);
-      const one = await value();
-      check("a key of its own types", !!one && one !== was, JSON.stringify({ was, one }));
+      // (Waited for, and pressed again if nothing came of it: Gboard lays
+      // itself out afresh now and then, "Keyboard font size updated" over
+      // it, and a press just then is lost; run 52039425714, Android 16.)
+      const was = await value(), w = at0.inner[0] * at0.dpr;
+      let one = null, presses = 0;
+      while (!one && presses < 3) {
+        const kb = keyboard();
+        presses++;
+        if (kb) sh(`input tap ${Math.round(w / 2)} ${Math.round(kb.top + (kb.bottom - kb.top) * 0.45)}`);
+        one = await poll(async () => { const v = await value(); return v && v !== was ? v : null; }, 5000, 400);
+      }
+      check(`a key of its own types${presses > 1 ? ` (pressed ${presses} times)` : ""}`, !!one, JSON.stringify({ was, is: await value(), presses }));
     }
     sh("input text Duel");
     await sleep(1200);
