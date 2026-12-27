@@ -11,6 +11,10 @@ on:
         description: "Build and check only: nothing put on the site"
         type: boolean
         default: false
+      android_parts:
+        description: "tests/android-keyboard.mjs: its parts to run (chrome-tab, chrome-full, app), each as many times as it's named; none: all, once"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -288,7 +292,8 @@ jobs:
           CUTOUT: hole
           FONT_SCALE: "1.5"
           BUTTONS: ${{ matrix.api == '37.2' && '1' || '0' }}
-        run: node tests/android-keyboard.mjs
+          PARTS: ${{ inputs.android_parts }}
+        run: node tests/android-keyboard.mjs $PARTS
       - uses: actions/upload-artifact@v4
         if: always()
         with:

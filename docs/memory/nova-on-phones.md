@@ -770,6 +770,10 @@ pictures are in the log too, small, as text (THUMBS; the artifacts' host is
 shut to this machine). The deploy workflow run by hand with check_only does
 all this and puts nothing on the site:
 `gh api -X POST repos/l0jik/el-cabeza-project/actions/workflows/deploy-pages.yml/dispatches -f ref=<branch> -F 'inputs[check_only]=true'`.
+What goes wrong only now and then: `-f 'inputs[android_parts]=chrome-full
+chrome-full chrome-full'` runs the parts named, each as many times as it's
+named (a minute and a quarter each). A part whose browser quit says so at
+once, and why, as Android has it (its exit reasons, its log).
 
 Seen in the recording and on the emulator: with a camera in the screen,
 the Lab's bar (03, the arrows) came down below it and its read-out didn't,

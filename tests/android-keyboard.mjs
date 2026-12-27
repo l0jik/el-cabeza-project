@@ -13,6 +13,8 @@
    Android's own word for it (dumpsys window), not the page's.
 
    node tests/android-keyboard.mjs [chrome-tab] [chrome-full] [app]
+   (all three, or only those named, each as many times as it's named: what
+   goes wrong one time in ten is looked for that way)
      SITE    dist/ (served here, reached from the phone as localhost)
      APK     the app, a copy built with its pages open to DevTools
      OUT     where the pictures go
@@ -27,6 +29,7 @@ import { extname, join, normalize } from "node:path";
 const SITE = process.env.SITE || "dist", APK = process.env.APK || "", OUT = process.env.OUT || "android-keyboard";
 const FACTS = process.env.FACTS === "1";
 const PORT = 8123, CHROME = "com.android.chrome", APP = "io.github.l0jik.elcabeza";
+const want = process.argv.slice(2), again = new Set(want).size < want.length;
 mkdirSync(OUT, { recursive: true });
 let fails = 0;
 const check = (name, ok, extra = "") => { console.log(`  ${ok ? "ok  " : FACTS ? "no  " : "FAIL"} ${name}${!ok && extra ? "  " + extra : ""}`); if (!ok && !FACTS) fails++; return ok; };
@@ -38,7 +41,7 @@ const SMALL = "import sys,base64,io\nfrom PIL import Image\ni=Image.open(sys.arg
 const picture = (name) => {
   const file = join(OUT, `${name}.png`);
   try { writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 })); } catch (e) { console.log(`  (no picture ${name}: ${e.message})`); return; }
-  if (!Number(process.env.THUMBS)) return;
+  if (!Number(process.env.THUMBS) || (again && !/-failed$/.test(name))) return; // (the same part over and over: only what went wrong)
   try { const b = execFileSync("python3", ["-c", SMALL, file, String(process.env.THUMBS)], { encoding: "utf8", maxBuffer: 1 << 24 }), parts = b.match(/.{1,3000}/g) || []; parts.forEach((t, i) => console.log(`THUMB ${name} ${i + 1}/${parts.length} ${t}`)); } catch (e) { console.log(`  (no small one of ${name}: ${String(e.message).split("\n")[0]})`); }
 };
 
@@ -63,8 +66,12 @@ async function connect(port, match = () => true) {
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("DevTools refused")); });
   let id = 0;
   const waiting = new Map();
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); const w = d.id && waiting.get(d.id); if (w) { waiting.delete(d.id); if (d.error) w.no(new Error(d.error.message)); else w.ok(d.result); } };
-  const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; waiting.set(n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); setTimeout(() => { if (waiting.delete(n)) no(new Error(`${method}: no answer`)); }, 60000); });
+  // (The browser quitting, or the page crashing, said at once: every question after it goes unanswered.)
+  let lost = null;
+  const lose = (why) => { lost = lost || why; for (const w of waiting.values()) w.no(new Error(lost)); waiting.clear(); };
+  ws.onclose = () => lose("the browser quit");
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Inspector.targetCrashed") lose("the page crashed"); if (d.method === "Inspector.detached") lose(`the page let go: ${d.params && d.params.reason}`); const w = d.id && waiting.get(d.id); if (w) { waiting.delete(d.id); if (d.error) w.no(new Error(d.error.message)); else w.ok(d.result); } };
+  const send = (method, params = {}) => new Promise((ok, no) => { if (lost) { no(new Error(lost)); return; } const n = ++id; waiting.set(n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); setTimeout(() => { if (waiting.delete(n)) no(new Error(`${method}: no answer`)); }, 60000); });
   const run = async (fn, ...args) => {
     const r = await send("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: false });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
@@ -76,7 +83,8 @@ async function connect(port, match = () => true) {
     sh(`input tap ${Math.round((x + o.at[0]) * o.dpr)} ${Math.round((y - o.pan + o.at[1]) * o.dpr)}`);
     await sleep(150);
   };
-  return { send, run, tap, close: () => ws.close() };
+  await send("Inspector.enable").catch(() => {});
+  return { send, run, tap, lost: () => lost, close: () => ws.close() };
 }
 const middle = (page, id) => page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, id);
 const click = (page, id) => page.run((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return false; e.click(); return true; }, id);
@@ -129,7 +137,9 @@ async function endedGame(page, url, { tabOnly = false } = {}) {
   await page.send("Page.enable");
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__tabOnly = ${tabOnly};${BEFORE}` });
   await page.send("Page.navigate", { url });
-  if (!(await poll(() => has(page, "reality-gate"), 120000))) throw new Error("the Lab never opened");
+  const opened = await poll(() => page.lost() || has(page, "reality-gate"), 120000);
+  if (page.lost()) throw new Error(`${page.lost()} as the Lab opened`);
+  if (!opened) throw new Error("the Lab never opened");
   if (!(await has(page, "gate-sheet"))) { await poll(() => click(page, "gate-nova"), 10000); await poll(() => has(page, "gate-sheet"), 15000); }
   await click(page, "gate-law-slide");
   await click(page, "gate-play");
@@ -145,6 +155,17 @@ async function endedGame(page, url, { tabOnly = false } = {}) {
   await sleep(1500);
 }
 const windows = () => { const w = sh("dumpsys window"), m = sh("dumpsys input_method"); return [(w.match(/mCurrentFocus=[^\n]*/) || [""])[0], ...(m.match(/mInputShown=\w+|mImeWindowVis=\S+/g) || []).slice(0, 2)].join(" "); };
+/* Why a program on the phone went away, as Android has it: its last
+   processes to go, each with the reason (a crash, its memory wanted
+   elsewhere), and what's in the phone's log of it. */
+const whyGone = (pkg) => {
+  const lines = (cmd, of, n) => sh(cmd).split("\n").map((l) => l.trim()).filter((l) => of.test(l)).slice(-n);
+  const ended = sh(`dumpsys activity exit-info ${pkg}`).split("\n").map((l) => l.trim()).filter((l) => /^(timestamp|process|importance)=/.test(l)).slice(0, 12);
+  return [`${pkg} ${sh(`pidof ${pkg}`).trim() ? "is running" : "isn't running"}; its last processes to go:`, ...(ended.length ? ended : ["(none noted)"]),
+    "the phone's own events:", ...lines("logcat -b events -d -t 6000", /\b(am_(kill|crash|proc_died|anr|low_memory)|killinfo)\b/, 10),
+    "crashes:", ...lines("logcat -b crash -d -t 400", /./, 40),
+    "its log:", ...lines("logcat -d -t 8000", /GPU process|gpu_|FATAL|Fatal|lowmemorykiller|lmkd|tombstone|chromium|SwiftShader|eglCodec|Zygote.*(exited|signal)/, 40)].map((l) => l.slice(0, 260));
+};
 // (Drawn, on a machine with no graphics, some time after the page has it so.)
 const drawn = async (page) => { await page.run(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))).catch(() => {}); await sleep(1500); };
 const told = (page, k = 20) => page.run((k) => window.__kbd.slice(-k), k);
@@ -168,7 +189,7 @@ async function clear(page, name, ids, spare = 0) {
   }
   return true;
 }
-async function scenario(tag, open, { full }) {
+async function scenario(tag, open, { full, pkg }) {
   console.log(tag);
   let page = null;
   try {
@@ -233,6 +254,7 @@ async function scenario(tag, open, { full }) {
     await drawn(page); picture(`${tag}-4-kept`);
   } catch (e) {
     check(`${tag} ran`, false, `${e.message} ${windows()}`);
+    console.log("    " + whyGone(pkg).join("\n    "));
     picture(`${tag}-failed`);
   } finally { if (page) page.close(); }
 }
@@ -260,7 +282,7 @@ async function inApp() {
   return page;
 }
 
-const want = process.argv.slice(2), on = (n) => !want.length || want.includes(n);
+const on = (n) => !want.length || want.includes(n), times = (n) => (want.length ? want.filter((w) => w === n).length : 1);
 console.log("Android", sh("getprop ro.build.version.release").trim(), "API", sh("getprop ro.build.version.sdk").trim(), sh("getprop ro.build.fingerprint").trim());
 for (const p of [CHROME, "com.google.android.webview", "com.google.android.inputmethod.latin", "com.android.inputmethod.latin"]) { const v = (sh(`dumpsys package ${p}`).match(/versionName=(\S+)/) || [])[1]; console.log(" ", p, v || "(none)"); }
 // A phone the size of the recording's, its keyboard shown though the emulator has keys of its own.
@@ -283,11 +305,11 @@ if (on("chrome-tab") || on("chrome-full")) {
   sh(`echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line`);
   sh("chmod 644 /data/local/tmp/chrome-command-line");
 }
-if (on("chrome-tab")) await scenario("chrome-tab", () => inChrome(true), { full: false });
-if (on("chrome-full")) await scenario("chrome-full", () => inChrome(false), { full: true });
+for (let i = 0; i < times("chrome-tab"); i++) await scenario("chrome-tab", () => inChrome(true), { full: false, pkg: CHROME });
+for (let i = 0; i < times("chrome-full"); i++) await scenario("chrome-full", () => inChrome(false), { full: true, pkg: CHROME });
 if (on("app")) {
   if (APK) console.log(adb("install", "-r", APK).trim());
-  await scenario("app", inApp, { full: false });
+  for (let i = 0; i < times("app"); i++) await scenario("app", inApp, { full: false, pkg: APP });
 }
 server.close();
 console.log(fails ? `\nANDROID KEYBOARD FAILED (${fails})` : FACTS ? "\nANDROID KEYBOARD: FACTS SAID" : "\nANDROID KEYBOARD PASSED");
