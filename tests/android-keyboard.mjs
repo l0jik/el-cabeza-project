@@ -110,6 +110,8 @@ const BEFORE = `(() => {
   document.addEventListener("fullscreenchange", () => say(document.fullscreenElement ? "full" : "out"));
   document.addEventListener("focusin", (e) => say("focus " + ((e.target && e.target.getAttribute && e.target.getAttribute("data-testid")) || "?")));
   document.addEventListener("focusout", () => say("blur"));
+  // (Each press and what it came to, with where the card stood then: a card that moves between the finger's touch and its click takes the press elsewhere.)
+  for (const kind of ["pointerdown", "pointerup", "pointercancel", "click"]) addEventListener(kind, (e) => { const c = document.querySelector('[data-testid="victory-placard"]'), t = e.target; say(kind + " " + ((t && t.getAttribute && (t.getAttribute("data-testid") || t.tagName)) || "?") + " at " + Math.round(e.clientX) + "," + Math.round(e.clientY) + (c ? ", the card's top " + Math.round(c.getBoundingClientRect().top) : "")); }, true);
   window.__kbdSay = say;
 })()`;
 
@@ -249,7 +251,11 @@ async function scenario(tag, open, { full, pkg }) {
     if (b) { await page.tap(b.x, b.y); await clear(page, "tapped again", ["victory-keep-name", "victory-keep-save"], spare); }
     b = await middle(page, "victory-keep-save");
     if (b) await page.tap(b.x, b.y);
-    check("Save, tapped where it stands: kept", !!(await poll(() => has(page, "victory-kept"), 5000)), JSON.stringify(await page.run(() => window.__down)));
+    if (!check("Save, tapped where it stands: kept", !!(await poll(() => has(page, "victory-kept"), 5000)), JSON.stringify(await page.run(() => window.__down)))) {
+      console.log("  what came of the tap:\n    " + (await told(page, 26)).join("\n    "));
+      console.log("  and now:", JSON.stringify(await place(page)), JSON.stringify(keyboard()));
+      picture(`${tag}-save-failed`);
+    }
     await sleep(1200);
     await drawn(page); picture(`${tag}-4-kept`);
   } catch (e) {
