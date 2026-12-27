@@ -82,9 +82,13 @@ export async function waitForPanelSettled(page, { timeoutMs = 8000 } = {}) {
 // After Begin Game, the dock piece remorphs and relocates to the
 // bottom-right corner (900ms delay, then its own 900ms CSS transition).
 // Waits for the React-set style target to actually flip to the corner
-// value, then for the bounding box to stop moving between two
-// consecutive reads (the transition settling), rather than a fixed
-// sleep.
+// value, then for the glide there to be over and the bounding box the same
+// in two consecutive reads, rather than a fixed sleep. (The same in two
+// reads isn't enough: in Lluvia, about 3 frames a second here, the piece
+// is drawn where it started for the glide's first few frames, so it was
+// said to be at rest in the middle of the screen, and the mouse then
+// hovered over nothing, eight times over: CI 45463391842 and 52033524543,
+// e2e-dock-moments.)
 export async function waitForDockCorner(page, { timeoutMs = 15000 } = {}) {
   const dockCanvas = page.locator('canvas[data-testid="dock-piece-canvas"]');
   const start = Date.now();
@@ -98,11 +102,16 @@ export async function waitForDockCorner(page, { timeoutMs = 15000 } = {}) {
     await page.waitForTimeout(150);
   }
   if (!reachedTarget) return null;
+  const gliding = () => page.evaluate(() => {
+    const el = document.querySelector('[data-testid="dock-piece-canvas"]');
+    return !!el && el.parentElement.getAnimations().some((a) => a instanceof CSSTransition && a.playState !== "finished" && /^(left|right|top|bottom|width|height|transform|translate|scale)$/.test(a.transitionProperty));
+  });
   let box = await dockCanvas.boundingBox();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 100; i++) {
     await page.waitForTimeout(150);
+    const moving = await gliding();
     const next = await dockCanvas.boundingBox();
-    if (next && box && next.x === box.x && next.width === box.width) { box = next; break; }
+    if (!moving && next && box && next.x === box.x && next.width === box.width) { box = next; break; }
     box = next;
   }
   return box;
@@ -114,19 +123,21 @@ export async function waitForDockCorner(page, { timeoutMs = 15000 } = {}) {
 // exercises the hover/hold alternative (handleDockPieceHoverStart,
 // 0.5s) rather than the click path openDockPanel already covers.
 // Retries the gesture the same way openDockPanel does, for the same
-// reason.
+// reason, each time where the piece is then, and longer each time (Lluvia
+// takes 1.7 s to open here, 2.5 on a slower machine).
 export async function reopenDockPanelFromCorner(page, cornerBox, { attempts = 8 } = {}) {
-  const cx = cornerBox.x + cornerBox.width / 2, cy = cornerBox.y + cornerBox.height / 2;
   // (The panel, not Rings: as openDockPanel asks.)
   const ask = (on) => page.evaluate((on) => { window.__EC_DOCK_PANEL__ = on; }, on).catch(() => {});
   try {
     await ask(true);
     for (let i = 0; i < attempts; i++) {
+      const at = (i && (await page.locator('canvas[data-testid="dock-piece-canvas"]').boundingBox().catch(() => null))) || cornerBox;
+      const cx = at.x + at.width / 2, cy = at.y + at.height / 2;
       // Moving off-target first guarantees a fresh pointerenter fires even
       // if a previous attempt's pointer is already sitting on the piece.
       await page.mouse.move(cx + 40, cy + 40);
       await page.mouse.move(cx, cy);
-      const opened = await waitForPanelOpen(page, 2200);
+      const opened = await waitForPanelOpen(page, 2200 + i * 1000);
       if (opened) return true;
     }
     return false;

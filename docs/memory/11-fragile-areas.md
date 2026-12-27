@@ -56,6 +56,18 @@
   intercepts pointer events" on a dock button means the dock was shut.
   (run-e2e.mjs now also prints a thrown test's error, what it was waiting
   for and its own line, which a click's long call log used to push out.)
+- Two readings the same don't mean something's at rest: a glide that has
+  begun is drawn where it started for its first frames, and on a busy
+  machine (Lluvia, about 3 frames a second without a graphics chip) those
+  are longer than the time between the readings. Three tests fell for it
+  (2026-12-26 and 27): android-keyboard and e2e-keyboard measured a card
+  before its slide's first frame, and dock-helpers' waitForDockCorner said
+  the dock's piece was at rest in the middle of the screen, so e2e-dock-
+  moments' mouse hovered over nothing eight times (runs 45463391842, never
+  explained then, and 52033524543; given that place, the helper says word
+  for word what those did). Ask the element whether a glide of its is
+  still running (getAnimations, the CSSTransitions of its place), or wait
+  for the end wanted; and read the place again for each new try.
 - Don't count repeated CSS-animation moments (a shake, a pulse) by their
   `animationstart` events: under load the event can come seconds late,
   and an animation restarted before its start event fires starts just
