@@ -13,6 +13,9 @@
    worlds  Futuris, Lluvia, the store and the den: a game of Cabeza Nova
            played back, then one of El Cabeza, the title changing as they
            come; in Futuris each letter still in a span of its own.
+   parrish Its title's a picture: the user's lettering for El Cabeza, the
+           one made from it for Cabeza Nova, over the title and the rules
+           card, in both looks.
    lab     The nine on a phone: Cabeza Nova, clear of the Lab's buttons;
            and the name painted on Swiss's page and New Typography's,
            painted again with it, and back.
@@ -29,7 +32,7 @@ import { createInitialPieces, legalMovesFor } from "../engine/rules.js";
 import { moveCost } from "../engine/constants.js";
 import { standardSelections, defaultSelections } from "../themes/rules-selections.js";
 
-const PARTS = ["gate", "worlds", "lab", "phone", "hand"];
+const PARTS = ["gate", "worlds", "parrish", "lab", "phone", "hand"];
 const want = process.argv.slice(2), on = (part) => !want.length || want.includes(part);
 if (want.some((w) => !PARTS.includes(w))) { console.error(`the parts: ${PARTS.join(", ")}`); process.exit(2); }
 let fails = 0;
@@ -153,6 +156,40 @@ if (on("worlds")) {
     check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
     await ctx.close();
   }
+}
+
+/* Parrish: its title's a picture, the user's own lettering of "el cabeza",
+   so its words say nothing of what's seen. "Cabeza Nova" has one made from
+   it (tools/parrish_title_nova.mjs): the letters as tall, the whole wider.
+   (Its two looks side by side: each is slow to paint here.) */
+if (on("parrish")) {
+  console.log("Parrish: the lettering, in both looks");
+  const drawn = (p) => p.evaluate(() => [".ec-title", ".ec-rules-title"].map((s) => { const e = document.querySelector(s), c = getComputedStyle(e), m = c.maskImage || c.webkitMaskImage || ""; return { mask: /^url\("data:image\/webp/.test(m) ? m.length : m.slice(0, 40), wide: +(e.offsetWidth / e.offsetHeight).toFixed(2), tall: +(e.offsetHeight / parseFloat(c.fontSize)).toFixed(1) }; }));
+  const pictured = (d, wide) => typeof d.mask === "number" && Math.abs(d.wide - wide) < 0.12;
+  await Promise.all([["Orinoco, on a computer", "orinoco", DESK], ["Watermark, on a phone", "watermark", PHONE]].map(async ([what, look, viewport]) => {
+    const { ctx, p, errs } = await open(`el-cabeza-parrish.html?look=${look}`, { viewport });
+    await poll(() => p.evaluate(() => !!window.__EC_TEST_REPLAY__ && !!document.querySelector(".ec-title")), 60000);
+    await p.waitForTimeout(1200);
+    await play(p, EL_GAME);
+    await says(p, EL, 20000);
+    await inCorner(p);
+    const el = await drawn(p);
+    check(`${what}: the standard game, the user's own, over the title and the rules card`, el.every((d) => pictured(d, 3.15)) && el[0].mask === el[1].mask, JSON.stringify(el));
+    await shot(p, `parrish-${look}-el`);
+    await play(p, NOVA_GAME);
+    await says(p, NOVA, 20000);
+    const c = await inCorner(p), nova = await drawn(p);
+    check(`${what}: one with Punto on, Cabeza Nova's, over both, its letters the same size`, nova.every((d, i) => pictured(d, 4.19) && d.mask !== el[i].mask && Math.abs(d.tall - el[i].tall) <= 0.1) && nova[0].mask === nova[1].mask, JSON.stringify({ el, nova }));
+    check(`${what}: ...in the corner, on the screen, clear of the menu's tab (${c && `${c.left} to ${c.right} of ${c.w}`})`, !!c && c.left >= 0 && c.right <= c.w && !c.hit, JSON.stringify(c || await title(p)));
+    await shot(p, `parrish-${look}-nova`);
+    await play(p, EL_GAME);
+    await says(p, EL, 20000);
+    await inCorner(p);
+    const again = await drawn(p);
+    check(`${what}: the standard game again, the user's own again`, JSON.stringify(again) === JSON.stringify(el), JSON.stringify(again));
+    check(`${what}: no page errors`, errs.length === 0, errs.slice(0, 3).join(" | "));
+    await ctx.close();
+  }));
 }
 
 if (on("lab")) {

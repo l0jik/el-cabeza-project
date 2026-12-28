@@ -26,7 +26,8 @@
 
    The menus: ivory print stock and deep blue ink, Cinzel for headings,
    Cormorant Garamond for the rest; the masthead is the user's own
-   lettering of "el cabeza", painted into the picture. The sound is the sea's own (themes/parrish-audio.js), with a place for the
+   lettering of "el cabeza" ("cabeza nova" with other rules, made from it),
+   painted into the picture. The sound is the sea's own (themes/parrish-audio.js), with a place for the
    user's recording. */
 
 import * as THREE from "three";
@@ -40,6 +41,13 @@ import { look, lookName, lookTitle } from "./parrish-looks.js";
 // artwork (a mask: never redrawn), and the paint that fills it, one for
 // each palette.
 import TITLE_MASK from "../assets/parrish/title-mask.webp";
+// "Cabeza Nova" in the same lettering, for a game whose rules or pieces
+// aren't the standard ones (the chassis's gameName): their own "cabeza" and
+// last "a", with an n, an o and a v drawn to match, shown to them beside
+// their own first (user: "Yes"; tools/parrish_title_nova.mjs). As tall as
+// theirs, and this much wider.
+import TITLE_NOVA_MASK from "../assets/parrish/title-nova-mask.webp";
+const NOVA_WIDER = (2840 / 2136).toFixed(4);
 // End turn's stroke (tools/parrish_button_stroke.py): one steady pass,
 // straight along its length, the bristles lifting off at the end (user).
 import BUTTON_STROKE from "../assets/parrish/button-stroke.webp";
@@ -388,6 +396,12 @@ export const styleSheet = `
      shared serif capitals. */
   .ec-rules-title { width: 8em; height: calc(8em / 3.1504); }
   h2:has(> .ec-rules-title) { line-height: 0; }
+  /* Cabeza Nova: its own mask, the letters the size of El Cabeza's, the
+     whole of it wider, in each of those three places. */
+  :is(.ec-title, .ec-rules-title)[data-name="Cabeza Nova"] { -webkit-mask-image: url(${TITLE_NOVA_MASK}); mask-image: url(${TITLE_NOVA_MASK}); }
+  .ec-title[data-name="Cabeza Nova"] { width: calc(4.6em * ${NOVA_WIDER}); }
+  .ec-masthead-relocated .ec-title[data-name="Cabeza Nova"] { width: calc(6.9em * ${NOVA_WIDER}); }
+  .ec-rules-title[data-name="Cabeza Nova"] { width: calc(8em * ${NOVA_WIDER}); }
   @keyframes parrish-title-paint { from { background-position: 0 0, 0% 20%; } to { background-position: 0 0, 22% 34%; } }
   h1:has(> .ec-title) {
     filter: ${DARK

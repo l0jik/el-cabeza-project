@@ -67,10 +67,19 @@ pieces being used, then it should say Cabeza Nova."
   already kept stays as it was kept.
 - The Parrish world's title is the user's own lettering of "el cabeza", a
   picture (assets/parrish/title-mask.webp, "change the presentation, not
-  the lettering"), so it says that in both games till the user has chosen
-  what to do for "Cabeza Nova": asked, with a draft.
+  the lettering"). For Cabeza Nova it has a second (2026-12-28; asked
+  whether to use the draft shown them beside their own, or to letter it
+  themselves: "Yes", to the draft): title-nova-mask.webp, made by
+  tools/parrish_title_nova.mjs from theirs. "cabeza" is theirs to the
+  pixel, and the last "a" theirs too, a touch larger and turned; only the
+  n, the o and the v are drawn, to match. The letters are the size of the
+  other's and the whole 1.33 times as wide (themes/parrish.js, by
+  data-name), over the masthead, its corner badge (228 to 375 of a 393 px
+  phone, clear of the Rules tab) and the rules card's heading, the paint
+  that fills it the same.
 - Tests: tests/presets.smoke.mjs (each law, piece, board and start on its
-  own), tests/e2e-game-title.mjs.
+  own), tests/e2e-game-title.mjs ("parrish": which picture, and its
+  shape).
 
 ## Where the rules are open: rulesOpen(gate)
 
