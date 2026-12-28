@@ -213,4 +213,14 @@ android-keyboard) it had quit as the Lab opened in full screen, and the
 check waited two minutes at the home screen without a word why. It says at
 once now, with Android's reasons for the last processes to go, its crash
 log and the end of the phone's log (whyGone). Not seen again in the
-twenty-four full-screen rounds run after it to find out.
+thirty-odd full-screen rounds run after it to find out.
+
+And Android itself (run 52355706744, Android 17, the same image that had
+passed some forty rounds): "no page to drive", twice, with Chrome not yet
+past the blank page it's opened on. Its system process had died both times
+as Chrome's was started, `AssertionError: Unable to create process group
+for com.android.chrome:sandboxed_process0` (errno -13), and every program
+with it. The
+check says ANDROID ITSELF WENT DOWN now, with its own words for why
+(systemDown); a fresh machine is the answer (`gh api -X POST
+repos/.../actions/jobs/<id>/rerun`, that job alone).

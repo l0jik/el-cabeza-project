@@ -157,6 +157,13 @@ async function endedGame(page, url, { tabOnly = false } = {}) {
   await sleep(1500);
 }
 const windows = () => { const w = sh("dumpsys window"), m = sh("dumpsys input_method"); return [(w.match(/mCurrentFocus=[^\n]*/) || [""])[0], ...(m.match(/mInputShown=\w+|mImeWindowVis=\S+/g) || []).slice(0, 2)].join(" "); };
+/* Whether Android itself went down meanwhile (its system process, and
+   everything with it; it starts again by itself): what it says it died of.
+   No fault of the page's, which may not even have been opened. */
+const systemDown = () => {
+  const l = sh("logcat -b crash -d").split("\n"), i = l.findIndex((x) => /FATAL EXCEPTION IN SYSTEM PROCESS/.test(x));
+  return i < 0 ? "" : (l[i + 1] || l[i]).replace(/^.*AndroidRuntime:\s*/, "").trim().slice(0, 260);
+};
 /* Why a program on the phone went away, as Android has it: its last
    processes to go, each with the reason (a crash, its memory wanted
    elsewhere), and what's in the phone's log of it. */
@@ -259,7 +266,8 @@ async function scenario(tag, open, { full, pkg }) {
     await sleep(1200);
     await drawn(page); picture(`${tag}-4-kept`);
   } catch (e) {
-    check(`${tag} ran`, false, `${e.message} ${windows()}`);
+    const down = systemDown();
+    check(`${tag} ran`, false, `${down ? `ANDROID ITSELF WENT DOWN (${down}); ` : ""}${e.message} ${windows()}`);
     console.log("    " + whyGone(pkg).join("\n    "));
     picture(`${tag}-failed`);
   } finally { if (page) page.close(); }
