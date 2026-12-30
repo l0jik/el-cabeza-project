@@ -3,7 +3,7 @@ import { keyName } from '../src/core/directions';
 import { Position, moveKeyOf } from '../src/core/position';
 import { Evaluator } from '../src/ai/evaluate';
 import { Turns } from '../src/ai/turns';
-import { original, randomWalk, scenario, useRules } from './support/original';
+import { original, overlooking, randomWalk, scenario, useRules } from './support/original';
 
 const SHARD = Number(process.env['SHARD'] ?? 0);
 const WEIGHTS = [
@@ -22,7 +22,7 @@ describe('the AI sees what the original saw', () => {
         for (const me of [0, 1]) for (const mover of [0, 1]) {
           const w = WEIGHTS[n % 3]!, side = ['dark', 'light'];
           const theirs = original.ai.evaluatePosition(pieces, side[me], w, side[mover]);
-          const ours = new Evaluator(pos, me, w).evaluate(mover);
+          const ours = overlooking(s.rules, () => new Evaluator(pos, me, w).evaluate(mover));
           if (ours !== theirs) expect(ours, `seed ${s.seed} me ${me} mover ${mover}\n${JSON.stringify(s.rules)}\n${JSON.stringify(pieces)}`).toBe(theirs);
           n++;
         }

@@ -3,7 +3,7 @@ import { keyName } from '../src/core/directions';
 import type { Level } from '../src/ai/levels';
 import { LEVELS } from '../src/ai/levels';
 import { think } from '../src/ai/search';
-import { original, randomWalk, rng, scenario } from './support/original';
+import { original, overlooking, randomWalk, rng, scenario } from './support/original';
 
 const SHARD = Number(process.env['SHARD'] ?? 0);
 const LONG = 1e7;
@@ -27,10 +27,10 @@ async function compare(seed: number, level: Level, maxDepth: number, plies: numb
       const theirs = await original.ai.findBestAiTurn(pieces, player, conf, n % 3, turnIndex, streaks, recentKeys);
       const t1 = performance.now();
       Math.random = realRandom;
-      const ours = think({
+      const ours = overlooking(s.rules, () => think({
         rules: s.rules, pieces, player, config: { ...c, maxDepth, timeMs: LONG }, turnIndex, gameTurn: 5,
         cabezaStreak: n % 3, pieceStreaks: streaks, recentPlaces: recent,
-      }, undefined, rng(seed + n));
+      }, undefined, rng(seed + n)));
       ms[0]! += t1 - t0; ms[1]! += performance.now() - t1;
       const a = theirs && (theirs.steps ? theirs.steps.map((q: any) => `${q.pieceId}:${q.dir}`) : theirs.dirs.map((d: string) => `${theirs.pieceId}:${d}`)).join(' ');
       const b = ours.steps && ours.steps.map((q) => `${q.id}:${keyName(q.key)}`).join(' ');

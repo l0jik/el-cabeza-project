@@ -61,11 +61,15 @@ export interface Played {
 
 /** Everything the computer opponent likes to know about its own recent play. */
 export interface Habits {
+  /** Turns in the game so far, by both sides: what the original counted its opening in. */
   turnIndex: number;
   cabezaStreak: number;
   pieceStreaks: Record<string, number>;
   recentPlaces: Record<string, Piece[]>;
 }
+
+/** A turn, or the last step of one, as an undo took it away. No end: it was still going. */
+interface Undone { steps: { id: string; key: number }[]; end: Turn['end'] | null }
 
 const PLAYING: Status = { kind: 'playing' };
 
@@ -80,7 +84,7 @@ export class Match {
   /** Steps of the turn in progress. */
   steps: Step[] = [];
   /** What the last undo took away, newest last, for redo. */
-  #redo: { id: string; key: number; ends: boolean }[][] = [];
+  #redo: Undone[] = [];
   #turnStart: readonly Piece[];
   #position: Position | null = null;
 
@@ -106,10 +110,10 @@ export class Match {
   /** Distinct pieces moved this turn, in order. */
   get movedIds(): string[] { return [...new Set(this.steps.map((s) => s.id))]; }
 
-  /** May this piece act now, given what else has moved this turn? */
+  /** May this piece act now, given what else has moved this turn? Nothing may after a black hole. */
   mayUse(id: string): boolean {
     const p = this.piece(id);
-    if (!this.playing || !p || p.owner !== this.player || this.left <= 0) return false;
+    if (!this.playing || !p || p.owner !== this.player || this.left <= 0 || this.steps.at(-1)?.teleports) return false;
     const moved = this.movedIds;
     return moved.length === 0 || moved.includes(id) || moved.length < piecesPerTurn(this.rules.laws);
   }
@@ -152,9 +156,8 @@ export class Match {
         return { step, refunded: true, turnOver: false, unused: 0 };
       }
     }
-    const over = move.teleports || !this.canContinue;
-    const unused = this.left;
-    return { step, refunded: false, turnOver: over, unused: over && !move.teleports ? unused : 0 };
+    const over = !this.canContinue;
+    return { step, refunded: false, turnOver: over, unused: over && !move.teleports ? this.left : 0 };
   }
 
   #win(step: Step, reason: WinReason): Played {
@@ -169,6 +172,7 @@ export class Match {
   /** Hands over to the other side. */
   endTurn(end: 'spent' | 'chosen' = 'chosen'): boolean {
     if (!this.playing || !this.steps.length) return false;
+    this.#redo = [];
     this.#handOver(end);
     return true;
   }
@@ -176,10 +180,15 @@ export class Match {
   /** A side with no legal move at all passes; if neither can move, the game is over. */
   pass(): boolean {
     if (!this.playing || this.steps.length || this.canContinue) return false;
+    this.#redo = [];
+    this.#pass();
+    return true;
+  }
+
+  #pass(): void {
     const last = this.turns.at(-1);
     this.#handOver('passed');
     if (last?.end === 'passed') this.status = { kind: 'stuck' };
-    return true;
   }
 
   #handOver(end: Turn['end']): void {
@@ -194,66 +203,77 @@ export class Match {
     if (!this.playing) return;
     if (this.steps.length) this.turns = [...this.turns, { player: this.player, start: this.#turnStart, steps: this.steps, end: 'abandoned' }];
     this.steps = [];
+    this.#redo = [];
     this.status = { kind: 'ended' };
   }
 
   // ------------------------------------------------------------ taking back
 
-  /** Takes back the last step. Between turns that reopens the previous turn. */
+  /**
+   * Takes back the last step. Between turns that reopens the previous turn; passes,
+   * which nobody chose, are taken back on the way to it.
+   */
   undoStep(): Step | null {
-    const reopened = !this.steps.length && this.#reopen();
-    const step = this.steps.at(-1);
-    if (!step) return null;
+    if (!this.canUndo) return null;
+    let end: Undone['end'] = null;
+    while (!this.steps.length) {
+      end = this.#reopen()!;
+      if (end === 'passed') this.#remember([], end);
+    }
+    const step = this.steps.at(-1)!;
     this.steps = this.steps.slice(0, -1);
     this.#set(step.before);
-    this.#remember([step], reopened);
+    this.#remember([step], end);
     return step;
   }
 
   /**
-   * Takes back the turn in progress, or else the last finished one; with `until`,
-   * goes on back to that player's own latest turn. Returns the steps, newest first.
+   * Takes back the turn in progress, or else the last finished one, a pass being a turn;
+   * with `until`, goes on back to the latest turn that player made a move in. Returns the
+   * steps, newest first.
    */
   undoTurn(until?: Player): Step[] {
     const undone: Step[] = [];
+    let steps: readonly Step[];
     do {
-      if (!this.steps.length && !this.#reopen()) break;
-      const steps = this.steps;
-      this.#remember(steps, true);
+      const end = this.steps.length ? null : this.#reopen();
+      if (!this.steps.length && !end) break;
+      steps = this.steps;
+      this.#remember(steps, end);
       undone.push(...[...steps].reverse());
       this.steps = [];
       this.#set(this.#turnStart);
-    } while (until && this.player !== until);
+    } while (until && (this.player !== until || !steps.length));
     return undone;
   }
 
-  #reopen(): boolean {
+  /** Makes the last finished turn the one in progress again; says how it had ended. */
+  #reopen(): Turn['end'] | null {
     const last = this.turns.at(-1);
-    if (!last) return false;
+    if (!last) return null;
     this.turns = this.turns.slice(0, -1);
     this.steps = [...last.steps];
     this.player = last.player;
     this.#turnStart = last.start;
     this.status = PLAYING;
-    return true;
+    return last.end;
   }
 
-  #remember(steps: readonly Step[], ends: boolean): void {
-    this.#redo.push(steps.map((s, i) => ({ id: s.id, key: s.key, ends: ends && i === steps.length - 1 })));
+  #remember(steps: readonly Step[], end: Undone['end']): void {
+    this.#redo.push({ steps: steps.map(({ id, key }) => ({ id, key })), end });
   }
 
-  get canUndo(): boolean { return this.steps.length > 0 || this.turns.length > 0; }
+  get canUndo(): boolean { return this.steps.length > 0 || this.turns.some((t) => t.steps.length > 0); }
   get canRedo(): boolean { return this.#redo.length > 0; }
 
-  /** Plays again what the last undo took back. */
+  /** Plays again what the last undo took back, and any passes that followed. An abandoned game goes on. */
   redo(): Step[] {
-    const steps: Step[] = [];
-    for (const { id, key, ends } of this.#redo.pop() ?? []) {
-      const move = this.find(id, key);
-      if (!move) break;
-      steps.push(this.#play(move, false).step);
-      if (ends && this.playing) this.#handOver('chosen');
-    }
+    const steps: Step[] = [], again = this.#redo.pop();
+    if (!again) return steps;
+    for (const { id, key } of again.steps) steps.push(this.#play(this.find(id, key)!, false).step);
+    if (again.end === 'passed') this.#pass();
+    else if (again.end === 'spent' || again.end === 'chosen') this.#handOver(again.end);
+    while (this.#redo.at(-1)?.end === 'passed') { this.#redo.pop(); this.#pass(); }
     return steps;
   }
 
@@ -275,7 +295,7 @@ export class Match {
     }
     const recentPlaces: Record<string, Piece[]> = {};
     for (const t of own.slice(-3)) for (const p of t.start) if (p.owner === player) (recentPlaces[p.id] ??= []).push(p);
-    return { turnIndex: own.length, cabezaStreak, pieceStreaks, recentPlaces };
+    return { turnIndex: this.turns.length, cabezaStreak, pieceStreaks, recentPlaces };
   }
 
   #set(pieces: readonly Piece[]): void { this.pieces = pieces; this.#position = null; }

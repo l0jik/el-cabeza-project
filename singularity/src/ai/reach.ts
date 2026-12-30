@@ -64,12 +64,15 @@ export class Reach {
     return t.length > 0;
   }
 
-  /** Holes whose far end opens beside `target`. */
+  /**
+   * Holes whose far end opens beside `target`. A piece comes out travelling as it went in,
+   * so the far end may stand at the target's corner only where blocks slide diagonally.
+   */
   holesInto(target: number, out: number[]): void {
-    const { blackHoles } = this.#pos.rules, start = out.length;
+    const { blackHoles, laws } = this.#pos.rules, start = out.length;
     for (const h of blackHoles) {
-      const cell = cellOfSquare(h);
-      if (Math.abs((cell >> 6) - (target >> 6)) + Math.abs((cell & 63) - (target & 63)) !== 1) continue;
+      const cell = cellOfSquare(h), dr = Math.abs((cell >> 6) - (target >> 6)), dc = Math.abs((cell & 63) - (target & 63));
+      if (Math.max(dr, dc) !== 1 || (dr === dc && !laws.diagonalSlide)) continue;
       for (const g of blackHoles) {
         const from = cellOfSquare(g);
         if (g !== h && out.indexOf(from, start) < 0 && this.#pos.holeExitsAt(from).includes(cell)) out.push(from);

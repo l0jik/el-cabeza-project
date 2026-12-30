@@ -13,6 +13,9 @@ import * as ai from '../../../engine/ai.js';
 import * as anomaly from '../../../engine/anomaly.js';
 import type { Laws, Piece, PieceType, Ruleset } from '../../src/core/types';
 import { makeLaws } from '../../src/core/types';
+import { cellAt, colOf, rowOf } from '../../src/core/grid';
+import { Position } from '../../src/core/position';
+import { Reach } from '../../src/ai/reach';
 
 export const original = { constants, rules, ai, anomaly } as Record<string, any>;
 
@@ -22,6 +25,22 @@ export function useRules(r: Ruleset): void {
   constants.setBlackHoles(r.blackHoles.map((s) => ({ ...s })));
   constants.setMissingSquares(r.missing.map((s) => ({ ...s })));
   constants.setOpeningTurn(-1);
+}
+
+/**
+ * The original overlooks one kind of crush: a diagonal slide through a black hole, because
+ * it only looks at holes squarely beside the Cabeza. To compare everything else, this runs
+ * `look` with that oversight put back, and only in games that have both laws.
+ */
+export function overlooking<T>(r: Ruleset, look: () => T): T {
+  if (!r.laws.diagonalSlide || !r.blackHoles.length) return look();
+  const { holesInto } = Reach.prototype, board = new Position(r, []), holes = r.blackHoles.map((h) => cellAt(h.row, h.col));
+  Reach.prototype.holesInto = (target, out) => {
+    const beside = holes.filter((h) => Math.abs(rowOf(h) - rowOf(target)) + Math.abs(colOf(h) - colOf(target)) === 1), found = new Set<number>();
+    for (const h of beside) for (const g of holes) if (g !== h && board.holeExitsAt(g).includes(h)) found.add(g);
+    out.push(...found);
+  };
+  try { return look(); } finally { Reach.prototype.holesInto = holesInto; }
 }
 
 /** Small seeded generator, so every failure can be replayed. */
