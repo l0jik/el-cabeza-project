@@ -16,7 +16,7 @@ for (const id of process.argv[2]?.split(',') ?? all) {
     const { session, stage } = window.singularity, { loadWorld } = await import('/src/worlds/index.ts');
     await session.enter(await loadWorld(id));
     const g = stage.rig.viewPose('player', 'light');
-    Object.assign(stage.rig.goal, g, { theta: g.theta + 0.42, phi: Math.min(1.02, g.phi + 0.14), radius: g.radius * 0.72 }); stage.rig.settle(); stage.shade(); stage.wake(1);
+    Object.assign(stage.rig.goal, g, { y: 0, theta: g.theta + 0.42, phi: Math.min(1.02, g.phi + 0.14), radius: g.radius * 0.72 }); stage.rig.settle(); stage.shade(); stage.wake(1);
   }, id);
   await page.waitForTimeout(3000);
   const png = `${tmpdir()}/thumb-${id}.png`;

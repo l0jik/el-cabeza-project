@@ -1,6 +1,6 @@
 export default async ({ p, shot, S, wait, ok }) => {
   await S(async () => { const { session: s, settings } = window.singularity; s.configure({ ...settings.value.options, opening: 'byHand' }); }); await wait(500);
-  await p.getByRole('button', { name: 'Set out your pieces' }).click(); await wait(900); await shot('set1');
+  await p.getByRole('button', { name: 'Set out your pieces' }).click(); await p.waitForFunction(() => { const { rig } = window.singularity.stage; return !rig.gliding && ['theta', 'phi', 'radius', 'x', 'y', 'z'].every((k) => Math.abs(rig.pose[k] - rig.goal[k]) < 1e-3); }, null, { timeout: 60_000, polling: 300 }); await wait(500); await shot('set1');
   const so = () => S(() => { const v = window.singularity.session.setOut.value; return v && { p: v.pieces.map((q) => `${q.id}:${q.row},${q.col},${q.w}${q.h}${q.z}`), bench: v.bench.length }; });
   const at = (id) => S((id) => { const { session: s, stage } = window.singularity, v = s.setOut.value, q = v.pieces.find((x) => x.id === id), [x, , z] = stage.layout.rest(q); return stage.rig.toScreen(x, q.z * .45, z); }, id);
   const sq = (row, col) => S(([r, c]) => { const { stage } = window.singularity; return stage.rig.toScreen(stage.layout.x(c + .5), 0, stage.layout.z(r + .5)); }, [row, col]);

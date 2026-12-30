@@ -72,10 +72,10 @@ One interface, dressed by each world's own type, colours and corner radius: a hi
 | 1 Discovery and specification | done |
 | 2 Technical foundation | done |
 | 3 Game and computer player, verified | done |
-| 4 Worlds | all twenty built; being reviewed in real games |
-| 5 Interface | done, first complete version |
-| 6 Polish and optimisation | begun; needs real devices |
-| 7 Validation | rules, computer player and browser play tests run; review of worlds and sound under way; real devices outstanding |
+| 4 Worlds | all twenty built and played; small gaps listed in FEATURES.md |
+| 5 Interface | done |
+| 6 Polish and optimisation | done as far as software drawing can show; needs real devices |
+| 7 Validation | done on one machine, see TESTING.md; real devices, other browsers and listening outstanding |
 
 ## 10. Questions for the owner
 

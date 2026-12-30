@@ -35,7 +35,7 @@ async function measure(url, size = { width: 1280, height: 800 }) {
     await page.addInitScript(instrument);
     const t0 = Date.now();
     await page.goto(url);
-    await page.waitForFunction(() => window.__bench.frames > 2, null, { timeout: 90_000 });
+    await page.waitForFunction(() => window.__bench.frames > 0, null, { timeout: 90_000 });
     const ready = Date.now() - t0;
     await page.waitForTimeout(4000);
     const start = () => page.evaluate(() => { Object.assign(window.__bench, { frames: 0, cpu: [], gaps: [], calls: 0, tris: 0, last: 0 }); });

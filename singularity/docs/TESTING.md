@@ -1,0 +1,31 @@
+# What was checked, and how
+
+Everything ran on Linux in headless Chromium with software drawing.
+
+| Check | Command | Covers |
+|---|---|---|
+| Unit tests | `npm test` | 163 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations |
+| Types | `npm run typecheck` | |
+| Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves setout rough sheets help]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small` or `side` |
+| Memory | `node tests/browser/memory.mjs [world] [moves]` | Leaks over a long game |
+| Sound in the page | `node scripts/listen.mjs --page` | Levels and order of sounds, not whether they are pleasant |
+| Speed | `node scripts/bench.mjs` | See PERFORMANCE.md |
+| Strength of the computer player | `scripts/ai-match.ts`, `scripts/ai-bench.ts` | See AI.md |
+
+The tests against the old engine read it from the folder above this one.
+
+## Seen working
+
+- Browser play, all six parts: Swiss on desktop and phone. Moves and setting out by hand: the den on desktop; setting out in Futuris on both, moves there on phone.
+- All twenty worlds: a hand-made position on a 9 x 13 board with two pairs of singularities and missing squares; a piece sent through, undo, crush, undo of the win. All photographed at desktop and phone size.
+- Closed corners, on and off: tapped, refused with a reason, shown in the rules, obeyed by the computer player, kept in replays and saves.
+- Offline after one visit, in a production build.
+
+## Not checked
+
+- Any real phone, tablet or graphics card; Safari and Firefox; screen readers.
+- **Whether the sound is any good.** It has only been measured.
+- The Vietnamese text, by somebody who speaks it.
+- Large unusual armies against the computer player's old strength.
+
+Row by row: FEATURES.md.

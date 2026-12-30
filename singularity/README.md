@@ -1,0 +1,38 @@
+# Project Singularity
+
+El Cabeza / Cabeza Nova built again from nothing: the same game, rules, computer player and worlds, on a new foundation. The original in the folder above is untouched, and nothing here depends on it except the tests that compare the two.
+
+```
+npm install
+npm run dev        # play at the address it prints
+npm test
+npm run build      # into dist/, any static host will do
+npm run preview
+```
+
+Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova` (opens the rules).
+
+## Where things are
+
+| Folder | Holds |
+|---|---|
+| `src/core` | Rules and pieces. No browser, no drawing |
+| `src/game` | A match: turns, undo, options, setting out, replays, threats |
+| `src/ai` | The computer player, in a worker |
+| `src/scene` | Canvas, camera, table, pieces in motion. Knows no particular world |
+| `src/worlds` | Twenty looks, each loaded when visited. How to write one: `docs/WORLDS.md` |
+| `src/interaction` | Pointer, touch, keys |
+| `src/audio` | Sound, made in the browser or recorded; `credits.ts` lists every recording |
+| `src/ui` | Everything that is not the board |
+| `src/app` | Joins the rest |
+
+## Documents
+
+- `docs/ASSESSMENT.md`: the old game examined, what was decided and why, phases
+- `docs/FEATURES.md`: every feature of the old game, and how far it has come here
+- `docs/TESTING.md`, `docs/PERFORMANCE.md`, `docs/AI.md`: what was checked and measured, and what was not
+- `docs/spec/`: how the old game behaves, in detail
+
+## Before it is published
+
+Rights to the den's, the store's and the Parrish worlds' music, to the notes of the Parrish pieces, and the licence of two background recordings still have to be confirmed. They are marked in `src/audio/credits.ts`.

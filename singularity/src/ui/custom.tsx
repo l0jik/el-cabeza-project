@@ -13,7 +13,7 @@ import { Icon } from './icons';
 import { PieceMark, PieceTurner } from './iso';
 import { Button, Card, Field, Question, Segmented, Sheet, Stepper, Switch } from './kit';
 import { openingTrouble, setSpare, spare } from './rules-state';
-import { boardSize, differences, gameTitle, pieceName } from './words';
+import { boardSize, differences, gameTitle, pieceName, sideName } from './words';
 
 const info = Object.fromEntries(OPTIONS.map((o) => [o.id, o])) as Record<OptionId, (typeof OPTIONS)[number]>;
 const PIECES = OPTIONS.filter((o): o is NumberInfo => o.group === 'pieces').map((o) => o.id as PieceType);
@@ -66,12 +66,14 @@ function Spots({ kind }: { kind: SpotKind }) {
   };
   return (
     <div class="spots">
+      <small class="spot-side">{sideName(app().world.value, 'dark')}</small>
       <div class="spot-grid" style={{ '--cols': o.cols }} role="group" aria-label={label(field)}>
         {Array.from({ length: o.rows * o.cols }, (_, i) => {
           const row = Math.floor(i / o.cols), col = i % o.cols, k = key(row, col), n = mine.get(k);
-          return <button type="button" key={k} tabIndex={-1} aria-label={`${row + 1}, ${col + 1}`} aria-pressed={n !== undefined} class={`${kind} ${taken.has(k) ? 'other' : ''} ${n !== undefined ? 'on' : ''}`} onClick={() => tap(row, col)}>{kind === 'hole' && n !== undefined && o.holeSets > 1 ? Math.floor(n / 2) + 1 : ''}</button>;
+          return <button type="button" key={k} tabIndex={-1} aria-label={`${String.fromCharCode(65 + col)}${o.rows - row}`} title={`${String.fromCharCode(65 + col)}${o.rows - row}`} aria-pressed={n !== undefined} class={`${kind} ${taken.has(k) ? 'other' : ''} ${n !== undefined ? 'on' : ''}`} onClick={() => tap(row, col)}>{kind === 'hole' && n !== undefined && o.holeSets > 1 ? Math.floor(n / 2) + 1 : ''}</button>;
         })}
       </div>
+      <small class="spot-side">{sideName(app().world.value, 'light')}</small>
       <div class="actions"><Button size="small" icon="dice" onClick={() => { setWhy(''); apply(rerollSpots({ ...o, [field]: [] }, kind, Math.random)); }}>{t('Random')}</Button><small aria-live="polite">{why || text(field)}</small></div>
     </div>
   );

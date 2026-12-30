@@ -4,7 +4,7 @@
  * and gives up resolution before it gives up smoothness.
  */
 import {
-  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, NoToneMapping, PCFShadowMap, Scene, Texture, WebGLRenderer,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, type Material, Mesh, MeshBasicMaterial, NoToneMapping, type Object3D, PCFShadowMap, Scene, Texture, WebGLRenderer,
 } from 'three';
 import type { Ruleset } from '../core/types';
 import { disposeTree } from './kit';
@@ -13,10 +13,10 @@ import { DEFAULT_LIMITS, Rig, type Insets } from './rig';
 import { Table } from './table';
 import type { Tier, World, WorldScene } from './world';
 
-const TIERS: Record<Tier, { most: number; least: number; shadow: number }> = {
-  low: { most: 1.25, least: 0.75, shadow: 1024 },
-  mid: { most: 1.75, least: 1, shadow: 2048 },
-  high: { most: 2, least: 1, shadow: 2048 },
+const TIERS: Record<Tier, { most: number; least: number; shadow: number; slant: number }> = {
+  low: { most: 1.25, least: 0.75, shadow: 1024, slant: 2 },
+  mid: { most: 1.75, least: 1, shadow: 2048, slant: 4 },
+  high: { most: 2, least: 1, shadow: 2048, slant: 8 },
 };
 
 /**
@@ -32,6 +32,31 @@ const FIRST = (() => {
   first.frustumCulled = false;
   return first;
 })();
+
+/**
+ * Solid things are drawn from the smallest to the widest and from near to far, so a floor is not painted
+ * where a table will cover it. Three goes by material instead, which saves it work but costs every hidden
+ * pixel. Whatever leaves no depth behind, a backdrop, still comes first.
+ */
+const rank = (o: Object3D, m: Material): number => {
+  if (!m.depthTest || !m.depthWrite) return -1;
+  const mesh = o as Mesh & { boundingSphere?: { radius: number } | null }, r = (mesh.boundingSphere ?? mesh.geometry?.boundingSphere)?.radius ?? 0;
+  return r > 30 ? 2 : r > 14 ? 1 : 0;
+};
+type Item = { groupOrder: number; renderOrder: number; z: number; id: number; object: Object3D; material: Material };
+const nearFirst = (a: Item, b: Item): number => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rank(a.object, a.material) - rank(b.object, b.material)
+  || (rank(a.object, a.material) < 0 ? a.material.id - b.material.id : 0) || a.z - b.z || a.id - b.id;
+
+/** Sharpness at a slant is paid for in every pixel: no more of it than the tier affords. */
+function capSlant(root: Object3D, most: number): void {
+  const cap = (t: unknown): void => { if (t instanceof Texture && t.anisotropy > most) t.anisotropy = most; };
+  root.traverse((o) => {
+    for (const m of [(o as Mesh).material ?? []].flat()) {
+      Object.values(m).forEach(cap);
+      Object.values((m as { uniforms?: Record<string, { value: unknown }> }).uniforms ?? {}).forEach((u) => cap(u?.value));
+    }
+  });
+}
 
 export interface FrameStats { fps: number; worst: number; cpu: number; calls: number; triangles: number; ratio: number; geometries: number; textures: number }
 
@@ -58,6 +83,9 @@ export class Stage {
   #ratio = 1;
   /** The last frame asked for this one at once, so the time between them says how fast we are. */
   #steady = false;
+  /** The picture on screen is a still one, at full resolution. */
+  #sharp = false;
+  #still: ReturnType<typeof setTimeout> | undefined;
   #slow = 0;
   #easy = 0;
   #frames: number[] = [];
@@ -77,6 +105,7 @@ export class Stage {
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
+    this.renderer.setOpaqueSort(nearFirst as unknown as Parameters<WebGLRenderer['setOpaqueSort']>[0]);
     // Asking the driver whether a shader is sound makes everything wait for it.
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.rig = new Rig(this.#layout);
@@ -97,6 +126,7 @@ export class Stage {
       });
       const table = turn === this.#loading ? new Table(scene, made, layout, rules) : null;
       if (table) {
+        capSlant(scene, TIERS[this.tier].slant);
         // Shaders are linked while the old world is still up, so the new one appears at once and whole.
         const r = this.renderer, was = r.toneMapping;
         r.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
@@ -149,8 +179,8 @@ export class Stage {
   resize(w: number, h: number, insets?: Insets): void {
     this.#size = { w, h };
     this.rig.resize(w, h, insets);
-    this.renderer.setPixelRatio(this.#ratio);
-    this.renderer.setSize(w, h, false);
+    this.#sharp = false;
+    this.#fitCanvas(this.#ratio);
     this.wake();
   }
 
@@ -168,8 +198,8 @@ export class Stage {
   #frame = (now: number): void => {
     this.#asked = false;
     if (this.paused || !this.#size.w) return;
-    // After a rest the first frame has no past; a stalled one must not skip an animation.
-    const gap = now - this.#last, resumed = gap > 250, dt = resumed ? 1 / 60 : Math.min(0.1, Math.max(0, gap / 1000));
+    // After a rest the first frame has no past. A stalled one must not skip an animation, but where all are slow, time still passes.
+    const gap = now - this.#last, dt = this.#steady ? Math.min(this.#gap > 100 ? 0.25 : 0.1, Math.max(0, gap / 1000)) : 1 / 60;
     this.#last = now;
     if (this.#steady && !this.#building) this.#gap = gap;
     this.#time += dt;
@@ -189,28 +219,42 @@ export class Stage {
     if (worldScene?.update?.(dt, this.#time)) more = true;
     this.onFrame?.(dt);
     // A new size clears the canvas, so it is taken just before drawing, never after.
-    if (this.#steady && !resumed) this.#govern(gap);
-    this.renderer.info.reset();
-    this.renderer.render(this.scene, this.rig.camera);
+    if (this.#steady) this.#govern(gap);
+    if (this.#sharp) { this.#sharp = false; this.#fitCanvas(this.#ratio); }
+    this.#draw();
     this.#cpu += (performance.now() - began - this.#cpu) * 0.1;
     this.#steady = more || now < this.#until;
-    if (this.#steady) this.wake();
+    if (this.#steady) this.wake(); else this.#sharpen();
   };
+
+  /** Resolution given up for the sake of motion comes back as soon as nothing moves: one more frame, at its best. */
+  #sharpen(): void {
+    clearTimeout(this.#still);
+    if (this.#sharp || this.#ratio >= this.#top) return;
+    this.#still = setTimeout(() => {
+      if (this.#asked || this.paused || this.#building || !this.worldScene) return;
+      this.#sharp = true;
+      this.#fitCanvas(this.#top);
+      this.#draw();
+    }, 180);
+  }
+  get #top(): number { return Math.min(devicePixelRatio || 1, TIERS[this.tier].most); }
+  #fitCanvas(ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(this.#size.w, this.#size.h, false); }
+  #draw(): void { this.renderer.info.reset(); this.renderer.render(this.scene, this.rig.camera); }
 
   /** Lowers the resolution when frames come late, and carefully raises it again. */
   #govern(gap: number): void {
     this.#frames.push(gap);
     if (this.#frames.length > 120) this.#frames.shift();
-    const { most, least } = TIERS[this.tier], top = Math.min(devicePixelRatio || 1, most);
+    const { least } = TIERS[this.tier], top = this.#top, low = Math.min(top, gap > 50 ? 0.6 : least);
     this.#slow = gap > 22 ? this.#slow + 1 : Math.max(0, this.#slow - 2);
     this.#easy = gap < 18 ? this.#easy + gap : 0;
     let next = this.#ratio;
-    if (this.#slow > 24) next = Math.max(Math.min(least, top), this.#ratio * 0.85);
+    if (this.#slow > 24) next = Math.min(this.#ratio, Math.max(low, this.#ratio * 0.85));
     else if (this.#easy > 8000) next = Math.min(top, this.#ratio * 1.1);
     if (next !== this.#ratio) {
       this.#ratio = next;
-      this.renderer.setPixelRatio(next);
-      this.renderer.setSize(this.#size.w, this.#size.h, false);
+      this.#fitCanvas(next);
     }
     if (this.#slow > 24) this.#slow = 0;
     if (this.#easy > 8000) this.#easy = 0;
