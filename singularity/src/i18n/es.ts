@@ -5,7 +5,7 @@ const table: Table = {
   'Continue': 'Continuar',
   'Your game is as you left it.': 'Tu partida está como la dejaste.',
   'New pieces, new rules': 'Piezas nuevas, reglas nuevas',
-  'Tap to begin': 'Tocá para empezar',
+  'Press to start': 'Tocá para empezar',
   'Your turn': 'Tu turno',
   'End turn': 'Terminar turno',
   'Finish your turn now, actions left or not.': 'Terminá tu turno ya, te queden acciones o no.',

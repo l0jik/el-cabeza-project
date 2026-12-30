@@ -5,7 +5,7 @@ const table: Table = {
   'Continue': 'Tiếp tục',
   'Your game is as you left it.': 'Ván của bạn vẫn như lúc bạn rời đi.',
   'New pieces, new rules': 'Quân mới, luật mới',
-  'Tap to begin': 'Chạm để bắt đầu',
+  'Press to start': 'Chạm để bắt đầu',
   'Your turn': 'Lượt của bạn',
   'End turn': 'Kết thúc lượt',
   'Finish your turn now, actions left or not.': 'Kết thúc lượt ngay, dù còn hành động hay không.',

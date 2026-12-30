@@ -3,8 +3,8 @@
 export const doors = ({ p, S, wait }) => {
   const url = p.url().replace(/&world=\w+/, ''), up = async (hurry = true) => {
     await p.goto(url); await p.waitForSelector('.opening.drawn');
-    // Where sound needs a touch, the first tap lets it in and starts it all.
-    if (await p.locator('.begin').count()) { if (!hurry) return; await p.click('.begin'); await p.waitForSelector('.begin', { state: 'detached' }); await wait(200); }
+    // The emblem waits to be pressed.
+    if (!hurry) return; await p.click('.begin'); await p.waitForSelector('.begin', { state: 'detached' });
     if (hurry) { await p.mouse.click(8, p.viewportSize().height / 2); await p.waitForSelector('.opening.ready'); await wait(800); }
   };
   const go = async (way, by = 'play') => { await p.click(`[data-way=${way}]`); if (way === 'classic' || way === 'nova') { await wait(500); await p.click(`[data-way=${by}]`); } await p.waitForSelector('.opening', { state: 'detached', timeout: 40000 }); await wait(400); };
@@ -14,7 +14,7 @@ export const doors = ({ p, S, wait }) => {
 };
 
 export default async (tools) => {
-  const { p, shot, S, wait, ok } = tools, { up, go, now, title } = doors(tools), playing = () => S(() => window.opening.sound.open && !document.querySelector('.begin'));
+  const { p, shot, S, wait, ok } = tools, { up, go, now, title } = doors(tools), playing = () => S(() => window.opening.sound.open && !document.querySelector('.begin:not(.gone)'));
   // A browser without a window lets sound out at once. A real one waits for a touch, and so does this one now.
   await p.addInitScript(() => {
     let touched = false; addEventListener('pointerdown', () => { touched = true; }, true);
@@ -24,6 +24,8 @@ export default async (tools) => {
   });
   await up(false);
   ok('waits for a tap, to begin with sound', await p.isVisible('.begin') && !(await playing())); await shot('begin');
+  await p.click('.speaker'); await wait(300); ok('the loudspeaker does not start it', await p.isVisible('.begin:not(.gone)') && await p.getAttribute('.speaker', 'aria-pressed') === 'false'); await p.click('.speaker');
+  await S(() => { document.querySelector('.tongues [lang=vi]').click(); }); await wait(400); await shot('begin-vi'); await S(() => { document.querySelector('.tongues [lang=en]').click(); }); await wait(300);
   await p.click('.begin');
   ok('no way in before the pieces are there', !(await p.isVisible('[data-way=classic]'))); ok('nothing of the game is there yet', !(await p.locator('.setup').count()));
   await wait(700); ok('and then there is sound', await playing()); ok('and a loudspeaker, on', await p.getAttribute('.speaker', 'aria-pressed') === 'true');

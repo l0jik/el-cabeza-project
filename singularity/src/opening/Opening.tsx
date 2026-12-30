@@ -1,7 +1,8 @@
 /**
- * The first screen: the wooden set comes in and takes its places, then the ways into the game appear.
+ * The first screen: the emblem and the name, until it is pressed. Then the wooden set comes in and takes its places, and the ways into the game appear.
  * It has a canvas of its own, so that whichever world comes next can be built behind it, and both go when it is left.
  */
+import '@fontsource/cinzel/latin-600.css';
 import '@fontsource/jost/latin-400.css';
 import '@fontsource/jost/latin-500.css';
 import '@fontsource/jost/latin-600.css';
@@ -15,6 +16,7 @@ import { Icon } from '../ui/icons';
 import { language, LANGUAGES, speak, t } from '../i18n';
 import type { Tier } from '../scene/world';
 import type { Mix } from './mix';
+import emblem from './emblem.webp';
 import { ARRIVED, opening, RESTS } from './scene';
 import { OpeningSound } from './sound';
 
@@ -44,8 +46,12 @@ class Player {
   readonly named = signal(false);
   readonly ready = signal(false);
   readonly drawn = signal(false);
-  /** No sound may be made before the first touch: it all waits for that. */
-  readonly waiting = signal(false);
+  /** The emblem is up, and everything waits to be pressed; a browser lets no sound out before that anyway. */
+  readonly waiting = signal(true);
+  /** Pressed, but not everything is ready yet. */
+  readonly pressed = signal(false);
+  /** The emblem has faded, and is taken away. */
+  readonly bare = signal(false);
   /** The game picked, while there is still a world to choose. */
   readonly picked = signal<Game | null>(null);
   /** The way out of here. */
@@ -61,6 +67,7 @@ class Player {
   #hurried = false;
   #nova: number | null = null;
   #begin: (() => void) | null = null;
+  readonly #pressing = new Promise<void>((next) => { this.#begin = next; });
   #resized = true;
   #asked = false;
   #idle = false;
@@ -74,13 +81,13 @@ class Player {
       this.#renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     } catch {
       // No picture here, but the names and the ways in are there all the same.
-      this.#rest();
+      void this.#pressing.then(() => { this.#lift(); this.#rest(); });
       return;
     }
     this.#renderer.shadowMap.enabled = true; this.#renderer.shadowMap.type = PCFShadowMap; this.#renderer.toneMapping = NoToneMapping;
     this.#renderer.debug.checkShaderErrors = import.meta.env.DEV;
     // Lost for good, what was painted on the card itself goes with it: the screen does without a picture.
-    canvas.addEventListener('webglcontextlost', () => { if (!this.#over) { this.drawn.value = false; this.#scene = null; this.#begin?.(); this.#rest(); } }, { signal: until });
+    canvas.addEventListener('webglcontextlost', () => { if (!this.#over) { this.drawn.value = false; this.#scene = null; if (!this.waiting.peek()) this.#rest(); } }, { signal: until });
     const sizes = new ResizeObserver(() => { this.#resized = true; this.#wake(); });
     for (const e of [root, ...root.querySelectorAll('h1, .ways')]) sizes.observe(e);
     until.addEventListener('abort', () => sizes.disconnect());
@@ -94,25 +101,28 @@ class Player {
     scene.at(0);
     // What Cabeza Nova will need is made ready with the rest: it must not stall when it is asked for.
     await Promise.all([this.sound.prepare(scene.cues, scene.later), this.sound.unlock(), r.compileAsync(scene.scene, scene.camera).catch(() => {}), Promise.race([document.fonts.ready, pause(800)])]);
-    if (this.#over || !this.#scene) return;
+    if (this.#over) return;
+    if (!this.#scene) { await this.#pressing; if (!this.#over) { this.#lift(); this.#rest(); } return; }
     // The first picture is slow to draw. The clock starts once it is really there, or the beginning would be missed.
     this.#size();
     r.render(scene.scene, scene.camera);
     { const gl = r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
     await new Promise((next) => requestAnimationFrame(next));
-    if (this.#over || !this.#scene) return;
-    // It is made to be heard. A browser that keeps quiet until it is touched is waited for.
-    if (!this.doors.still && this.sound.wanted && !this.sound.open && !hushed.peek()) {
-      this.drawn.value = this.waiting.value = true;
-      await new Promise<void>((next) => { this.#begin = next; });
-      this.#begin = null; this.waiting.value = false;
-      if (this.#over || !this.#scene) return;
-    }
+    if (this.#over) return;
+    // The picture is ready, under the emblem.
+    this.drawn.value = true;
+    await this.#pressing;
+    if (this.#over) return;
+    this.#lift();
+    if (!this.#scene) { this.#rest(); return; }
     this.#began = this.#last = performance.now();
     if (this.doors.still) { this.#began -= 60_000; this.#rest(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
     if (document.hidden) this.#look(false);
     this.#wake();
   }
+
+  /** The emblem goes. */
+  #lift(): void { this.waiting.value = false; setTimeout(() => { this.bare.value = true; }, 1000); }
 
   /** All that comes with time is there. */
   #rest(): void { this.named.value = this.ready.value = true; if (!this.#idle) { this.#idle = true; setTimeout(() => { if (!this.chosen.peek()) this.doors.idle(); }, 900); } }
@@ -174,14 +184,13 @@ class Player {
     if (!hushed.peek() && this.sound.wanted) { hushed.value = true; this.sound.stop(); } else {
       hushed.value = false;
       if (!this.sound.wanted) set({ levels: { ...settings.value.levels, all: DEFAULT_LEVELS.all } });
-      void this.#hear();
+      void this.sound.unlock(); void this.#hear();
     }
-    this.#begin?.();
   }
 
-  /** A tap on nothing chooses nothing, but nobody has to wait. The very first one lets the sound in. */
+  /** A tap on nothing chooses nothing, but nobody has to wait. The very first one starts it all, and lets the sound in. */
   hurry(): void {
-    if (this.#begin) { const go = this.#begin; void this.sound.unlock(1500).then(go); return; }
+    if (this.#begin) { const go = this.#begin; this.#begin = null; this.pressed.value = true; void this.sound.unlock(1500).then(go, go); return; }
     if (this.#began === Infinity || this.ready.peek() || this.#hurried) return;
     this.#hurried = true;
     this.sound.stop();
@@ -275,7 +284,9 @@ export function Opening(doors: Doors) {
           {LANGUAGES.map((l) => <button type="button" key={l.id} lang={l.id} aria-label={l.name} aria-pressed={language.value === l.id} onClick={() => { set({ language: l.id }); void speak(l.id); }}>{SHORT[l.id]}</button>)}
         </div>
       </div>
-      {p?.waiting.value && <button type="button" class="begin" onClick={() => p.hurry()}>{t('Tap to begin')}</button>}
+      {!p?.bare.value && <button type="button" class={`begin ${p?.waiting.value === false ? 'gone' : p?.pressed.value ? 'pressed' : ''}`} aria-label={`El Cabeza. ${t('Press to start')}`} onClick={() => p?.hurry()}>
+        <img src={emblem} width={1000} height={850} alt="" /><b>El Cabeza</b><span>{t('Press to start')}</span>
+      </button>}
       {!chosen && <button type="button" class="speaker" aria-label={t('Sound')} aria-pressed={!quiet} onClick={() => p?.toggle()}><Icon name={quiet ? 'mute' : 'sound'} size={22} /></button>}
     </main>
   );

@@ -1,5 +1,5 @@
 /**
- * The opening: the wooden set of the den on a plain floor. Every piece rolls in, knocks against
+ * The opening: the wooden set of the den on a table of black lacquer. Every piece rolls in, knocks against
  * the board, tips itself up over the edge and takes its square. All of it is a pure function of
  * time, and it says beforehand what will be heard and when. If Cabeza Nova is chosen, the board
  * stretches until it bursts into a bigger one, black holes open in it, other pieces come out of
@@ -7,7 +7,7 @@
  *
  * Paths are written for the light side, which comes from +z; the dark side's are the same, turned half round.
  */
-import { CircleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
+import { CircleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Ask } from '../audio/scores';
 import type { Piece, Ruleset } from '../core/types';
@@ -18,6 +18,7 @@ import type { Tier } from '../scene/world';
 import { blockLook, Board, pocket } from '../worlds/den/wood';
 import { FIRST, HOP, hopAt, hops, NEXT, type Pose } from './hops';
 import { BIG, inward, POP, settle, slid, SLIDDEN, SLIDE, strain, STRETCH, TOSS } from './growth';
+import { BLACK, lacquer } from './lacquer';
 import type { Mix } from './mix';
 
 /** Something heard: `ease` in dB below its usual loudness; what lands on the floor is duller than what lands on the board. */
@@ -114,18 +115,8 @@ function cast(p: Piece, layout: Layout): { path: Path; from: number } {
   }
 }
 
-/** What the board lies on, and the light it lies in. */
-export interface Surface {
-  /** The colour everything fades into with distance; where that begins and ends. */
-  back: number; fog: readonly [number, number];
-  sun: readonly [number, number]; /** Light from above, from below, and how much of both. */ sky: readonly [number, number, number];
-  make(tier: Tier): { root: Object3D; dispose(): void };
-}
-const plainGround: Surface = {
-  back: 0x3c5a55, fog: [34, 70], sun: [0xfff0dc, 2.45], sky: [0xeef4fa, 0x4a625c, 1.25],
-  make: () => { const m = new Mesh(new PlaneGeometry(400, 400).rotateX(-RIGHT), new MeshStandardMaterial({ color: 0x3c5a55, roughness: 1, envMapIntensity: 0 })); m.receiveShadow = true; return { root: m, dispose: () => { m.geometry.dispose(); m.material.dispose(); } }; },
-};
-const SIZE = 10;
+/** Where things begin to be lost in the dark, and where they are gone. */
+const HAZE = [30, 58] as const, SIZE = 10;
 /** Everybody is in place by now, and has stopped rattling. */
 export const ARRIVED = 6.4;
 /** The camera has come to rest, and nothing at all moves any more. */
@@ -136,12 +127,12 @@ const plain: Ruleset = { rows: SIZE, cols: SIZE, missing: [], blackHoles: [], la
 /** The other side's piece as if it were on this one. */
 const across = (p: Piece): Piece => ({ ...p, row: SIZE - p.row - p.h, col: SIZE - p.col - p.w });
 
-export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix, surface: Surface = plainGround): Opening {
-  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(...surface.sun);
-  scene.background = new Color(surface.back); scene.fog = new Fog(surface.back, ...surface.fog);
+export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening {
+  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(0xfff0dc, 2.6);
+  scene.background = new Color(BLACK); scene.fog = new Fog(BLACK, HAZE[0], HAZE[1]);
   sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }
-  const ground = surface.make(tier); ground.root.position.y = -SLAB;
+  const ground = lacquer(tier); ground.root.position.y = -SLAB;
   // The brass and the lacquer need something to reflect.
   const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
   gen.dispose(); room.dispose();
@@ -151,7 +142,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix, surface: 
   // The bigger board waits unseen with all that is in it, so that nothing has to be made ready when it is asked for.
   grown.set(wide, { ...plain, ...BIG, blackHoles: mix.holes });
   big.add(grown.root); big.visible = false;
-  scene.add(sun, new HemisphereLight(...surface.sky), ground.root, board.root, big);
+  scene.add(sun, new HemisphereLight(0xfff6ea, 0x3a332c, 1.15), ground.root, board.root, big);
 
   const cues: Cue[] = [], later: Cue[] = [], looks: { dispose(): void }[] = [];
   const places = classicOpening(BIG.rows, BIG.cols);
@@ -223,7 +214,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix, surface: 
       }
       // The picture draws back to make room for it.
       const room = 1 + 0.34 * (nova === null ? 0 : smooth(clamp((nova - 0.15) / 1.35))), fog = scene.fog as Fog;
-      fog.near = surface.fog[0] * room * Math.max(1, near); fog.far = surface.fog[1] * room * Math.max(1, near);
+      fog.near = HAZE[0] * room * Math.max(1, near); fog.far = HAZE[1] * room * Math.max(1, near);
       const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + 0.03 * smooth(clamp((t - 5) / (RESTS - 5))), up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near * room;
       camera.position.set(Math.sin(a) * Math.cos(up) * d, Math.sin(up) * d, Math.cos(a) * Math.cos(up) * d);
       camera.lookAt(0, 0.2, 0);
