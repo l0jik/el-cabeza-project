@@ -136,16 +136,18 @@ export interface Demo {
   missing?: { row: number; col: number }[];
   /** Lit in the accent: the far row, say. */
   lit?: { row: number; col: number }[];
+  /** Before each step, lights every square the piece could step to; the squares it has stood on stay outlined. */
+  reach?: true;
 }
 export const at = (type: PieceType, owner: 'dark' | 'light', row: number, col: number, over: Partial<Piece> = {}): Piece => ({ id: `${owner}-${type}-${row}-${col}`, ...poseOf(type), owner, row, col, ...over });
 
-const MOVE_MS = 700, TRY_MS = 2300, REST_MS = 550, END_MS = 1500;
+const MOVE_MS = 700, TRY_MS = 2300, REST_MS = 550, LOOK_MS = 1300, END_MS = 1500;
 
 /** A move the rules forbid, about to be tried. */
 export interface Refused { id: string; key: number; before: readonly Piece[]; after: readonly Piece[]; refused: true }
 export type Act = Step | Refused;
 const isRefused = (a: Act): a is Refused => 'refused' in a;
-const lasts = (a: Act): number => REST_MS + (isRefused(a) ? TRY_MS : MOVE_MS);
+const lasts = (a: Act, rest: number): number => rest + (isRefused(a) ? TRY_MS : MOVE_MS);
 
 /** The demo as the game itself plays it, up to the first thing the game sees otherwise. */
 export function actsOf(demo: Demo): Act[] {
@@ -185,27 +187,27 @@ export function sceneAt(step: Act, t: number): { p: Piece; d: Drawn }[] {
 
 /** Plays a few real moves on a scrap of board, over and over, while it can be seen. */
 export function Diagram({ demo, height = 118 }: { demo: Demo; height?: number }) {
-  const steps = useMemo(() => actsOf(demo), [demo]), id = useId();
+  const steps = useMemo(() => actsOf(demo), [demo]), id = useId(), rest = demo.reach ? LOOK_MS : REST_MS;
   /** Which step, and how far into it. */
   const [now, setNow] = useState({ n: 0, t: 0 }), ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     setNow({ n: 0, t: 0 });
     if (!steps.length) return;
     let frame = 0, clock = 0, last = 0;
-    const all = steps.reduce((ms, s) => ms + lasts(s), END_MS);
+    const all = steps.reduce((ms, s) => ms + lasts(s, rest), END_MS);
     const tick = (at: number) => {
       clock = (clock + Math.min(60, at - (last || at))) % all;
       last = at;
       let n = 0, into = clock;
-      while (n < steps.length - 1 && into >= lasts(steps[n]!)) into -= lasts(steps[n++]!);
-      const t = Math.min(1, Math.max(0, (into - REST_MS) / (lasts(steps[n]!) - REST_MS)));
+      while (n < steps.length - 1 && into >= lasts(steps[n]!, rest)) into -= lasts(steps[n++]!, rest);
+      const t = Math.min(1, Math.max(0, (into - rest) / (lasts(steps[n]!, rest) - rest)));
       setNow((was) => (was.n === n && was.t === t ? was : { n, t }));
       frame = requestAnimationFrame(tick);
     };
     const see = new IntersectionObserver(([e]) => { cancelAnimationFrame(frame); last = 0; if (e!.isIntersecting) frame = requestAnimationFrame(tick); });
     see.observe(ref.current!);
     return () => { cancelAnimationFrame(frame); see.disconnect(); };
-  }, [steps]);
+  }, [steps, rest]);
   const step = steps[now.n], done = !!step && now.t === 1;
   const solids = (step && !done ? sceneAt(step, now.t) : (step?.after ?? demo.pieces).map((p) => ({ p, d: draw(p, p.col, p.row, EYE) }))).sort((a, b) => a.d.near - b.d.near);
   const cam = camera(EYE), corners = [[0, 0], [demo.cols, 0], [demo.cols, demo.rows], [0, demo.rows]].map(([x, y]) => cam.to(x!, y!, 0));
@@ -218,6 +220,9 @@ export function Diagram({ demo, height = 118 }: { demo: Demo; height?: number })
     if (side === 'back' ? gone(r - 1, c) : gone(r, c + 1)) continue;
     pit.push({ side, d: `M${[cam.to(x, y, 0), cam.to(u, v, 0), cam.to(u, v, -0.55), cam.to(x, y, -0.55)].map((q) => q.map((n) => n.toFixed(3)).join(' ')).join('L')}Z` });
   }
+  // Where it could go from here, and where it has been this turn.
+  const stood = demo.reach && step ? [...steps.slice(0, now.n + 1).map((s) => s.before.find((p) => p.id === s.id)!), ...(done ? [step.after.find((p) => p.id === step.id)!] : [])] : [], here = stood.at(-1);
+  const lit = here ? (now.t === 0 || (done && now.n < steps.length - 1) ? Array.from({ length: 9 }, (_, i) => ({ row: here.row - 1 + Math.floor(i / 3), col: here.col - 1 + (i % 3) })).filter((_, i) => i !== 4) : []) : demo.lit;
   const mouth = (demo.missing ?? []).map((s) => square(s.row, s.col)).join('');
   let cross = null;
   if (step && isRefused(step) && now.t > 0 && now.t < 1) {
@@ -229,7 +234,8 @@ export function Diagram({ demo, height = 118 }: { demo: Demo; height?: number })
   }
   return (
     <svg ref={ref} class="diagram" height={height} viewBox={`${x0 - 0.15} ${y0 - 0.1} ${x1 - x0 + 0.3} ${y1 - y0 + 0.25}`} aria-hidden="true">
-      {Array.from({ length: demo.rows * demo.cols }, (_, i) => { const r = Math.floor(i / demo.cols), c = i % demo.cols; return is(demo.missing, r, c) ? null : <path key={i} d={square(r, c)} class={`sq ${is(demo.holes, r, c) ? 'hole' : is(demo.lit, r, c) ? 'lit' : ''}`} />; })}
+      {Array.from({ length: demo.rows * demo.cols }, (_, i) => { const r = Math.floor(i / demo.cols), c = i % demo.cols; return is(demo.missing, r, c) ? null : <path key={i} d={square(r, c)} class={`sq ${is(demo.holes, r, c) ? 'hole' : is(lit, r, c) ? 'lit' : ''}`} />; })}
+      {stood.map((s, i) => <path key={i} d={square(s.row, s.col, 0.09)} class="stood" />)}
       {mouth && <><clipPath id={id}><path d={mouth} /></clipPath><path d={mouth} class="pit" /><g clip-path={`url(#${id})`}>{pit.map((w, i) => <path key={i} d={w.d} class={`wall ${w.side}`} />)}</g><path d={mouth} class="brink" /></>}
       {solids.map(({ p, d }) => <Faces key={p.id} d={d} cls={p.owner} />)}
       {cross}

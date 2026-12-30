@@ -233,6 +233,7 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 .diagram .brink { fill: none; stroke: color-mix(in oklab, var(--ink) 70%, transparent); stroke-width: .045; stroke-linejoin: round; }
 .diagram .sq { fill: color-mix(in oklab, var(--ink) 7%, transparent); stroke: color-mix(in oklab, var(--ink) 26%, transparent); stroke-width: .025; }
 .diagram .sq.lit { fill: color-mix(in oklab, var(--accent) 45%, transparent); }
+.diagram .stood { fill: none; stroke: var(--accent); stroke-width: .055; stroke-linejoin: round; }
 .diagram .sq.hole { fill: #000; stroke: var(--accent); stroke-width: .06; }
 .tiles { display: grid; gap: 26px; }
 .tiles article { display: grid; gap: 4px; } .tiles .on { outline: 1px solid var(--accent); outline-offset: 10px; border-radius: 2px; }

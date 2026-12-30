@@ -454,10 +454,8 @@ const table: Table = {
   'Roll a block down onto the other Cabeza and you win. A Cabeza never crushes.': 'Volcá un bloque sobre la otra Cabeza y ganás. Una Cabeza nunca aplasta.',
   'The Cabeza': 'La Cabeza',
   'Blocks roll': 'Los bloques ruedan',
-  '1 roll = 1 action': '1 vuelco = 1 acción',
-  'A block tips over any of its edges, and can change direction with every roll.': 'Un bloque se vuelca sobre cualquiera de sus aristas y puede cambiar de dirección en cada vuelco.',
-  '1 square = 1 action': '1 casilla = 1 acción',
-  'It can go in any of the 8 directions.': 'Puede ir en cualquiera de las 8 direcciones.',
+  'A block tips over any of its edges, once or twice a turn, and can change direction in between.': 'Un bloque se vuelca sobre cualquiera de sus aristas, una o dos veces por turno, y puede cambiar de dirección entre un vuelco y otro.',
+  'It takes one or two steps a turn. Each step goes to any square beside it, straight or diagonal.': 'Da uno o dos pasos por turno. Cada paso va a cualquier casilla vecina, en línea recta o en diagonal.',
   'The Opa is slow': 'El Opa es lento',
   'The big cube rolls two squares at once, for 2 actions, and only once a turn.': 'El cubo grande rueda dos casillas de una vez, por 2 acciones, y solo una vez por turno.',
   'The way back is free': 'Volver es gratis',
@@ -639,6 +637,7 @@ const table: Table = {
   'Zebrano': 'Cebrano',
   'Olivewood': 'Olivo',
   'Yellowheart': 'Palo amarillo',
+  'Moso Bamboo': 'Bambú moso',
   'Gabon and Cameroon': 'Gabón y Camerún',
   'Sulawesi': 'Célebes',
   'The Congo basin': 'La cuenca del Congo',
@@ -654,6 +653,7 @@ const table: Table = {
   'Gabon': 'Gabón',
   'The Mediterranean': 'El Mediterráneo',
   'The Amazon': 'La Amazonia',
+  'China': 'China',
 };
 
 export default table;

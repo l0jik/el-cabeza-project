@@ -192,7 +192,7 @@ export class Session implements Hands {
     if (!this.stage.table || !this.#board) return;
     if (key(this.#board) !== key(r)) {
       this.stage.setBoard(r);
-      this.stage.rig.show(this.view.value ?? 'player', this.#viewer, 'ease');
+      this.stage.rig.frame(this.view.value ?? 'player', this.#viewer, 'ease');
     }
     // Some boards have the name of the game printed on them, and it goes by the laws as well.
     else if (nova(this.#board) !== nova(r)) this.stage.setBoard(r);
@@ -215,12 +215,12 @@ export class Session implements Hands {
 
   setFirst(first: Player): void {
     set({ first });
-    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); }
+    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); }
   }
 
   setComputer(computer: Player | null): void {
     set({ computer });
-    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') { this.#stop(); this.#sync(); this.#redraw(); this.#next(); }
+    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') { this.#stop(); this.#sync(); this.#redraw(); this.#next(); }
   }
 
   begin(): void {
@@ -1013,8 +1013,10 @@ export class Session implements Hands {
   }
   /** The free part of the screen changed: a view nobody has touched is fitted to it again. */
   reframe(): void {
-    const v = this.view.value;
-    if (v && !this.stage.rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.phase.value === 'setup' || this.you.value ? this.#viewer : this.#seat, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
+    const v = this.view.value, { rig } = this.stage;
+    // A world is leading the camera about: only the view it comes back to is fitted.
+    if (rig.away) rig.frame(v ?? 'player', this.#viewer);
+    else if (v && !rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.phase.value === 'setup' || this.you.value ? this.#viewer : this.#seat, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
     this.stage.wake();
   }
   #framed = false;

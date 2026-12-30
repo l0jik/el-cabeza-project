@@ -49,6 +49,19 @@ const grain = (w: Wood, low: boolean): string => `
       mark = max(mark, smoothstep(.7, .86, strand) * ${n(w.ink.share * 0.55)} * (1. - far));
       c = mix(c, ${rgb(w.ink.color)}, clamp(mix(mark, ${n(w.ink.share * w.ink.wide * 0.7)}, far), 0., 1.) * ${n(w.ink.full)});
     }` : ''}
+    ${w.cane ? `float dense; {
+      // Strips of cane side by side, each from another stem: its own shade, no line between them. A joint of the cane crosses each at its own place.
+      float layer = floor(p.y / ${n(w.cane.thick)}), across = p.z / ${n(w.cane.wide)} + tHash(vec3(layer, 2.3, 6.1)), strip = floor(across), own = tHash(vec3(strip, layer, 4.4)), deep = fract(p.y / ${n(w.cane.thick)});
+      c *= 1. + (own - .5) * ${n(w.cane.vary * 2)} * (1. - .7 * end); c = mix(c, ${rgb(w.tone)}, tHash(vec3(layer, strip, 9.)) * .35 * (1. - .6 * end));
+      // The outside of the stem is packed with fibre, the inside is pith.
+      dense = .45 + 1.1 * deep; c *= 1. + (.05 - .12 * deep) * (1. - .5 * end);
+      float u = fract(across) - .5, gap = ${n(w.cane.joint)} * (.8 + .4 * own), run = p.x / gap + tHash(vec3(strip, layer, 1.9)) * 7., o = (fract(run) - .5) * gap + (u * u * .10 - .012) * (own > .5 ? 1. : -1.) + (tNoise(vec3(p.x * 3., q * 22.)) - .5) * .018;
+      // A joint is a fine dark ridge with a paler swelling to one side, and the fibre round it is stained.
+      float ridge = exp(-o * o * 9000.), stain = exp(-o * o * 260.) + .5 * exp(-(o + .07) * (o + .07) * 160.), swell = exp(-(o - .06) * (o - .06) * 700.);
+      c = mix(c, ${rgb(w.cane.color)}, clamp(ridge * (.16 + .3 * thread) + stain * (.1 + .46 * thread * (.6 + .8 * silk)), 0., 1.) * (1. - end) * (.55 + .6 * tHash(vec3(strip, floor(run), layer))));
+      c *= 1. + swell * .16 * (1. - end);
+      tHeight -= ridge * .12 * (1. - end);
+    }` : ''}
     ${w.skin ? `{
       // Short bars across the grain, crowded in places, each with a paler middle.
       float s = tNoise(vec3(p.x * 19. + lean.x * 9., q * 6.4) + 3.) * .66 + tNoise(vec3(p.x * 40., q * 15.) + 11.) * .24 + (thread - .5) * .16 + (tNoise(p * vec3(2.2, 1.6, 1.6) + 5.) - .5) * .22, e = .035 + px * 3.;
@@ -67,7 +80,7 @@ const grain = (w: Wood, low: boolean): string => `
     {
       // Vessels: long thin tubes, scattered. Along the grain they are scratches, at the ends pinpricks.
       vec2 y = mat2(.891, .454, -.454, .891) * q / ${n(w.pore.size)}, cell = floor(y); float shift = tHash(vec3(cell, 1.7)), along = p.x / ${n(w.pore.long)} + shift * 19., run = floor(along);
-      float have = step(1. - ${n(w.pore.share)} * (.6 + .8 * (1. - late)), tHash(vec3(cell + run * 7.13, run + 2.))), taper = 1. - pow(abs(fract(along) - .5) * 2., 4.);
+      float have = step(1. - ${n(w.pore.share)} * (.6 + .8 * (1. - late))${w.cane ? ' * dense' : ''}, tHash(vec3(cell + run * 7.13, run + 2.))), taper = 1. - pow(abs(fract(along) - .5) * 2., 4.);
       vec2 o = y - cell - .5 - (vec2(tHash(vec3(cell, run + 5.)), shift) - .5) * .5;
       float fine = smoothstep(.7, .16, px / ${n(w.pore.size)}), pore = mix(${n(w.pore.share * 0.28)}, smoothstep(.34, .1, length(o)) * have * taper, fine);
       c = mix(c, ${rgb(w.pore.color)}, pore * ${n(w.pore.full * 0.72)});

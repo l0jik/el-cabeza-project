@@ -1,4 +1,4 @@
-/** The fifteen woods a wooden set can be cut from: what each looks like, in terms timber.ts knows how to draw. Lengths are in cubes. */
+/** The sixteen woods a wooden set can be cut from: what each looks like, in terms timber.ts knows how to draw. Lengths are in cubes. */
 import type { Player } from '../core/types';
 
 export interface Wood {
@@ -27,6 +27,8 @@ export interface Wood {
   fleck?: { color: string; rim: string };
   /** The hieroglyphs of snakewood. */
   skin?: { color: string };
+  /** Sawn from strips of cane pressed together, not from a trunk: width and thickness of a strip, how much they differ, and the joints of the cane: how far apart, their colour. */
+  cane?: { wide: number; thick: number; vary: number; joint: number; color: string };
   /** How dark the end grain is against the sides, how shiny the finish. */
   end: number; rough: number; coat: number;
   /** The colour it has from across the room, for swatches and to tell two apart. */
@@ -64,6 +66,8 @@ export const WOODS: readonly Wood[] = [
     ink: { color: '#5a3a1c', share: 0.62, wide: 0.26, full: 0.8 }, pore: { size: 0.009, long: 0.08, share: 0.29, color: '#8a622f', full: 0.35 }, fibre: 0.24, curl: { deep: 0.16, rate: 14 }, end: 0.76, rough: 0.36, coat: 0.65, look: '#c0975a' },
   { id: 'yellowheart', name: 'Yellowheart', latin: 'Euxylophora paraensis', from: 'The Amazon', pale: '#c39c4c', deep: '#94702c', tone: '#d2b064', drift: 0.8, rings: 5, late: 0.7, sharp: 0.2, uneven: 1.2, heart: [-5, 2], sway: 0.2, along: 0.35,
     pore: { size: 0.016, long: 0.30, share: 0.37, color: '#9a6a1c', full: 0.5 }, fibre: 0.42, ribbon: 0.24, end: 0.74, rough: 0.36, coat: 0.65, look: '#dba93a' },
+  { id: 'bamboo', name: 'Moso Bamboo', latin: 'Phyllostachys edulis', from: 'China', pale: '#c9a263', deep: '#a57b41', tone: '#d3b077', drift: 0.3, rings: 3, late: 0, sharp: 0.3, uneven: 0.4, heart: [-9, 3], sway: 0.03, along: 0.2,
+    cane: { wide: 0.31, thick: 0.105, vary: 0.2, joint: 2.1, color: '#6b4320' }, pore: { size: 0.018, long: 0.9, share: 0.6, color: '#7a5026', full: 0.7 }, fibre: 0.62, end: 0.8, rough: 0.38, coat: 0.6, look: '#d2ab68' },
 ];
 
 /** A wood by its id, or null for the set a world comes with. */

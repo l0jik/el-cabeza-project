@@ -334,7 +334,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-058 | Plano: second offset grid | 7 | 16 s3 | **tested**: One paper grid, in line with the board on 6x6 |
 | WORLD-059 | Store: Big Glutts, 1975, board on a display table | 3 | 14 s1; 14 s3 | **tested**: Store and display table seen, game played to a win |
 | WORLD-060 | Store: clock, flickering tube, TV newscast with joke headlines | 3 | 14 s3.7 | built: Televisions seen on; headlines, clock and flicker not checked closely |
-| WORLD-061 | Store: slow pan of the aisle before the first game | 3 | 14 s5 | **tested**: Stroll seen moving, stopped for good by a drag |
+| WORLD-061 | Store: slow pan of the aisle before the first game | 3 | 14 s5 | **tested**: Stroll seen moving, stopped for good by a drag; goes on undisturbed while rules are changed (`tests/stroll.test.ts`) |
 | WORLD-062 | Store: box lid, flyer, torn newspaper rules, order form | 3 | 14 s7.2; 14 s7.3; 14 s7.5 | partial: Boxes and card lead to rules; no torn newspaper or order form |
 | WORLD-063 | Store: clerk, purchases, countdown, revisited shop | 5 | 14 s8 | dropped: Narrative |
 | WORLD-064 | Lab: nine art directions over the same game, switched live | 3 | 15 s0; 15 s16 | **tested**: All nine looks played; switched mid-turn with position, turn and undo intact |
@@ -434,4 +434,4 @@ How this was checked: the old source was searched for state, click and key handl
 | APP-040 | Legacy sound, fit and shove formats beyond one import | 6 | 03 s1; 03 s12 | dropped: Only the settings import remains |
 | APP-041 | Fallbacks for devices without WebGL2 | 6 | 13 s3.5 | dropped: Plain message instead, see APP-022 |
 | APP-042 | Removed features that must stay out (Elementarism, move costs, wheel flick and so on) | 6 | 20 s5.1 | dropped: Kept out on purpose; no full audit |
-| APP-043 | Fifteen exotic woods for the pieces of the Den, Big Glutts, Orinoco and Watermark, for each side (new) | 8 | owner's request | **tested**: Worked out in the shader through the solid (`src/scene/timber.ts`, `woods.ts`); every wood seen close up; unit and browser tests woods |
+| APP-043 | Sixteen exotic woods for the pieces of the Den, Big Glutts, Orinoco and Watermark, for each side (new) | 8 | owner's request | **tested**: Worked out in the shader through the solid (`src/scene/timber.ts`, `woods.ts`); every wood seen close up; unit and browser tests woods |

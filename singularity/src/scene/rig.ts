@@ -49,6 +49,8 @@ export class Rig {
   reducedMotion = false;
   /** Set by any touch of the camera, so automatic framing leaves the player's own view alone. */
   touched = false;
+  /** While a world leads the camera about by itself: where it goes once that is over. */
+  away: Pose | null = null;
   /** Room view: walls and pan limits are lifted. */
   roomView = false;
   /** How far a piece hangs out past the board's edge. */
@@ -237,7 +239,13 @@ export class Rig {
     return { theta, phi, radius: this.fit(theta, phi, this.tall ? 1.02 : 0.86, TALLEST, y), ...at, y };
   }
 
+  /** A view nobody asked for, because the board or the sides have changed. A camera that is being led about is not called back for it. */
+  frame(view: View, side: Player | null, how: 'glide' | 'cut' | 'ease' = 'glide'): void {
+    if (this.away) Object.assign(this.away, this.viewPose(view, side)); else this.show(view, side, how);
+  }
+
   show(view: View, side: Player | null, how: 'glide' | 'cut' | 'ease' = 'glide'): void {
+    this.away = null;
     this.roomView = view === 'room' && this.limits.room !== null;
     this.touched = false;
     this.go(this.viewPose(view, side), how);

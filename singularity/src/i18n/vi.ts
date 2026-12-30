@@ -454,10 +454,8 @@ const table: Table = {
   'Roll a block down onto the other Cabeza and you win. A Cabeza never crushes.': 'Lăn một khối đè lên Cabeza kia là thắng. Cabeza không bao giờ đè bẹp.',
   'The Cabeza': 'Cabeza',
   'Blocks roll': 'Khối thì lăn',
-  '1 roll = 1 action': '1 lần lăn = 1 hành động',
-  'A block tips over any of its edges, and can change direction with every roll.': 'Khối lật qua bất kỳ cạnh nào của nó, và mỗi lần lăn có thể đổi hướng.',
-  '1 square = 1 action': '1 ô = 1 hành động',
-  'It can go in any of the 8 directions.': 'Nó có thể đi theo bất kỳ hướng nào trong 8 hướng.',
+  'A block tips over any of its edges, once or twice a turn, and can change direction in between.': 'Khối lăn qua bất kỳ cạnh nào của nó, một hoặc hai lần mỗi lượt, và có thể đổi hướng giữa hai lần lăn.',
+  'It takes one or two steps a turn. Each step goes to any square beside it, straight or diagonal.': 'Nó đi một hoặc hai bước mỗi lượt. Mỗi bước đến bất kỳ ô nào kề bên, đi thẳng hoặc đi chéo.',
   'The Opa is slow': 'Opa chậm chạp',
   'The big cube rolls two squares at once, for 2 actions, and only once a turn.': 'Khối lập phương lớn lăn hai ô một lúc, tốn 2 hành động, và chỉ một lần mỗi lượt.',
   'The way back is free': 'Quay lại miễn phí',
@@ -639,6 +637,7 @@ const table: Table = {
   'Zebrano': 'Gỗ ngựa vằn',
   'Olivewood': 'Gỗ ô liu',
   'Yellowheart': 'Gỗ tim vàng',
+  'Moso Bamboo': 'Tre mao trúc',
   'Gabon and Cameroon': 'Gabon và Cameroon',
   'Sulawesi': 'Sulawesi',
   'The Congo basin': 'Lưu vực Congo',
@@ -654,6 +653,7 @@ const table: Table = {
   'Gabon': 'Gabon',
   'The Mediterranean': 'Địa Trung Hải',
   'The Amazon': 'Amazon',
+  'China': 'Trung Quốc',
 };
 
 export default table;

@@ -10,9 +10,9 @@ const world = (wooden?: true) => ({ sides: { dark: 'Walnut', light: 'Ash' }, ski
 beforeEach(() => set({ woods: OWN_WOODS }));
 
 describe('the woods', () => {
-  it('are fifteen, each with its own name, tree and picture', () => {
-    expect(WOODS).toHaveLength(15);
-    for (const k of ['id', 'name', 'latin'] as const) expect(new Set(WOODS.map((w) => w[k])).size).toBe(15);
+  it('are sixteen, each with its own name, tree and picture', () => {
+    expect(WOODS).toHaveLength(16);
+    for (const k of ['id', 'name', 'latin'] as const) expect(new Set(WOODS.map((w) => w[k])).size).toBe(16);
     for (const w of [...WOODS.map((x) => x.id), 'own-dark', 'own-light']) expect(existsSync(new URL(`../src/ui/woods/${w}.webp`, import.meta.url)), w).toBe(true);
   });
   it('name and colour the sides, only where the pieces are wooden', () => {

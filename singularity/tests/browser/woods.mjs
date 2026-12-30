@@ -6,7 +6,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   await p.goto(p.url().replace(/world=\w+/, 'world=den')); await p.waitForSelector('.setup [data-row=woods]', { timeout: 60000 }); await p.waitForFunction(() => !window.singularity.session.loading.value); await wait(500);
   ok('the way in can be reached', await p.locator('.setup [data-row=woods]').isVisible()); await shot('setup');
   await p.click('.setup [data-row=woods]'); await p.waitForSelector('.woods'); await wait(400);
-  ok('fifteen, and the set’s own', await p.locator('.woods button').count() === 16); ok('every one has its picture', await S(() => Promise.all([...document.querySelectorAll('.woods img')].map((i) => i.decode().then(() => i.naturalWidth === 400, () => false))).then((a) => a.every(Boolean)))); await shot('sheet');
+  ok('sixteen, and the set’s own', await p.locator('.woods button').count() === 17); ok('every one has its picture', await S(() => Promise.all([...document.querySelectorAll('.woods img')].map((i) => i.decode().then(() => i.naturalWidth === 400, () => false))).then((a) => a.every(Boolean)))); await shot('sheet');
   const look = (side) => S((side) => { let id = ''; window.singularity.stage.table.actor(`${side}-opa`).traverse((o) => { if (o.material?.customProgramCacheKey) { const k = o.material.customProgramCacheKey(); if (k.startsWith('timber')) id = k.split('-')[1]; } }); return id; }, side);
   ok('each by its exact name', /Macassar Ebony\s+Diospyros celebica/.test(await p.innerText('[data-wood=macassar]')), await p.innerText('[data-wood=macassar]'));
   await p.click('[data-wood=koa]'); await wait(500); ok('the pieces change at once', await look('light') === 'koa' && await look('dark') === '', `${await look('light')}/${await look('dark')}`);
