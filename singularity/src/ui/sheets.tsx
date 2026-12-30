@@ -100,14 +100,14 @@ export function SettingsSheet() {
     <Sheet title={t('Settings')} onClose={close}>
       <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={v.levels[f.id]} onChange={(n) => set({ levels: { ...settings.value.levels, [f.id]: n } })} />)}<NowPlaying /></section>
       <section><h3>{t('Help on the board')}</h3>
-        <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />
+        <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer. Red arrows show how, and red crosses the squares that are no safer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />
         <Switch label={t('Piece guide')} text={t('Says what the piece you chose can do.')} on={v.pieceGuide} onChange={(pieceGuide) => set({ pieceGuide })} />
-        <Switch label={t('Why not')} text={t("Explains why a move isn't allowed.")} on={v.whyNot} onChange={(whyNot) => set({ whyNot })} />
+        <Switch label={t('Why not')} text={t("Explains why a move isn't allowed, with a red cross over what is in the way.")} on={v.whyNot} onChange={(whyNot) => set({ whyNot })} />
       </section>
       <section><h3>{t('Language')}</h3><Segmented label={t('Language')} value={v.language} options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))} onChange={(language) => { set({ language }); void speak(language); }} /></section>
-      <section><h3>{t('Picture and movement')}</h3>
-        <Field label={t('Movement')}><Segmented label={t('Movement')} value={v.motion} options={[{ value: 'auto', label: t('As my device') }, { value: 'full', label: t('Full') }, { value: 'reduced', label: t('Calm') }]} onChange={(motion) => set({ motion })} /></Field>
-        <Field label={t('Detail')} text={t('A change shows when the next world opens.')}><Segmented label={t('Detail')} value={v.quality} options={[{ value: 'auto', label: t('Automatic') }, { value: 'low', label: t('Low') }, { value: 'mid', label: t('Medium') }, { value: 'high', label: t('Full') }]} onChange={(quality) => set({ quality })} /></Field>
+      <section><h3>{t('Picture and animation')}</h3>
+        <Field label={t('Animations')} text={t('Full plays everything. Reduced keeps the pieces rolling and stills the rest: rain, traffic, sweeping cameras. The scenery follows when the next world opens.')}><Segmented label={t('Animations')} value={v.motion} options={[{ value: 'full', label: t('Full') }, { value: 'reduced', label: t('Reduced') }, { value: 'auto', label: t('Same as my device') }]} onChange={(motion) => set({ motion })} /></Field>
+        <Field label={t('Detail')} text={t('How rich the picture is. Lower runs smoother on a slower device. A change shows when the next world opens.')}><Segmented label={t('Detail')} value={v.quality} options={[{ value: 'auto', label: t('Automatic') }, { value: 'low', label: t('Low') }, { value: 'mid', label: t('Medium') }, { value: 'high', label: t('Full') }]} onChange={(quality) => set({ quality })} /></Field>
         <Switch label={t('Reverse tilt')} text={t('Dragging down tips the board the other way.')} on={v.invertTilt} onChange={(invertTilt) => set({ invertTilt })} />
         <Switch label={t('Show frame rate')} on={v.stats} onChange={(stats) => set({ stats })} />
       </section>

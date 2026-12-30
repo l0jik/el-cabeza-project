@@ -168,22 +168,20 @@ const futuris: World = {
         const wire = shared(`fw|${p.type === 'cabeza' ? 'disc' : `${p.w}x${p.h}x${p.z}|${p.vox ?? ''}`}`, () => (p.type === 'cabeza' ? rings() : new BufferGeometry().setAttribute('position', new BufferAttribute(solidEdges(p, 0.002), 3))));
         const line = new LineBasicMaterial({ color: g.line, transparent: true, opacity: g.bright }), lines = new LineSegments(wire, line);
         lines.renderOrder = 1.2;
-        // Its own far edges, seen dimly through the glass.
-        const inner = new LineBasicMaterial({ color: g.line, transparent: true, opacity: 0.2, depthTest: false }), back = new LineSegments(wire, inner);
-        back.renderOrder = 1.1;
-        mesh.add(front, body, back, lines);
+        // Only the edges that face the eye: its far ones, seen through the glass, would read as lines dividing the piece.
+        mesh.add(front, body, lines);
         const base = new Color(g.line);
         let halo: Mesh<BufferGeometry, MeshBasicMaterial> | null = null;
         return {
-          mesh, materials: [line, inner],
+          mesh, materials: [line],
           highlight(l) {
-            line.color.copy(base).lerp(WHITE, l * 0.4); line.opacity = l ? 1 : g.bright; inner.opacity = 0.2 + 0.25 * l;
+            line.color.copy(base).lerp(WHITE, l * 0.4); line.opacity = l ? 1 : g.bright;
             if (l && !halo) { halo = new Mesh(bodyGeometry(p, { edge, detail: 3, grow: 0.04 }), new MeshBasicMaterial({ side: BackSide, toneMapped: false })); halo.renderOrder = 1.3; mesh.add(halo); }
             if (!halo) return;
             halo.visible = l > 0;
             halo.material.color.copy(base).lerp(WHITE, 0.55).multiplyScalar(l === 2 ? 1 : 0.4);
           },
-          dispose() { release(geometry); release(wire); line.dispose(); inner.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
+          dispose() { release(geometry); release(wire); line.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
         };
       },
       hole: (_at, index) => singularity(index),

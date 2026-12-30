@@ -175,6 +175,7 @@ const lluvia: World = {
         const t = (time.value += dt);
         if (ctx.reducedMotion) return false;
         if (fallen < 1) descend(dt);
+        city.update(dt);
         thunder -= dt;
         if (thunder < 0) { strike(); thunder = 26 + random() * 45; }
         const flare = (u: number) => (u < 0 || u > 1 ? 0 : u < 0.15 ? u / 0.15 : (1 - u) / 0.85), level = flare((t - struck) / 0.22) + 0.7 * flare((t - struck - 0.24) / 0.22);

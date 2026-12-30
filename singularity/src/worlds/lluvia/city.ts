@@ -10,6 +10,7 @@ import {
 import { painted, seeded } from '../../scene/kit';
 import type { Tier } from '../../scene/world';
 import { DROPS, HIDES, NOISE } from '../noir/material';
+import { buildTraffic } from './traffic';
 
 /** Height of the board over the street, and half the avenues' width, in classic units. */
 export const DROP = 15, HALF = 10.5;
@@ -104,7 +105,7 @@ function signMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
   });
 }
 
-/** Points of light: lamps, headlights in their lanes, beacons, umbrellas. move: axis (0 none, 1 x, 2 z), speed, run length, blink. */
+/** Points of light: lamps, cars' lights, beacons, umbrellas. move: axis (0 none, 1 x, 2 z), speed, run length, blink. */
 function lightMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, blending: AdditiveBlending,
@@ -121,6 +122,26 @@ function lightMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
     fragmentShader: `
       uniform vec2 slab; uniform float dim; varying vec2 vP; varying vec3 vTint, vEye; ${HIDES}
       void main() { float r = length(vP); if (r > 1.${mirror ? '' : ' || hides(vEye)'}) discard; float a = pow(1. - r, 2.5) * .5 + exp(-r * r * 60.); gl_FragColor = vec4(vTint * a * dim${mirror ? ' * .6' : ''}, 1.); }`,
+  });
+}
+
+/** The cars themselves: dark, wet, and lit by whatever they pass. */
+function hullMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: shared, side: mirror ? BackSide : FrontSide,
+    vertexShader: `
+      attribute vec4 look; uniform float scale; varying vec3 vAt, vEye, vN, vQ; varying vec4 vLook; varying float vFar; ${AFAR}
+      void main() { vQ = position; vN = mat3(modelMatrix * instanceMatrix) * normal; vLook = look; ${place(mirror)} }`,
+    fragmentShader: `
+      varying vec3 vAt, vEye, vN, vQ; varying vec4 vLook; varying float vFar;
+      ${AIR}
+      void main() {
+        ${mirror ? '' : 'if (hides(vEye)) discard;'}
+        vec3 n = normalize(vN), light = spill(vAt), c = mix(vec3(.02, .022, .032), vec3(.05, .018, .03), step(.6, vLook.x)) * (.6 + .9 * max(n.y, 0.));
+        float glass = step(.19, vQ.y) * step(vQ.y, .4); c = mix(c, vec3(.03, .06, .085), glass);
+        c += (vec3(.05, .03, .06) + light * .5) * (.25 + .75 * max(n.y, 0.)) + vec3(.02, .16, .24) * vLook.y * max(-n.y, 0.);
+        gl_FragColor = vec4(air(c, vAt, vFar), 1.);${END}
+      }`,
   });
 }
 
@@ -155,7 +176,7 @@ const TALL: [number, number, number, number, number][] = [0xff3dbb, 0xffb347, 0x
 const WIDE: [number, number, number, number, number][] = [0xff5a5a, 0x6dff9e, 0xffb347, 0x23e6ff, 0xff3dbb, 0xffb347, 0x23e6ff, 0xff5ac8].map((c, i) => [(i % 4) * 512, 1024 + (i > 3 ? 128 : 0), 512, 128, c]);
 const ADS: [number, number, number, number, number][] = [0xc03dff, 0x23e6ff, 0xff3dbb, 0xffa040].map((c, i) => [128 + i * 256, 512, 256, 512, c]);
 
-export interface City { root: Group; dispose(): void }
+export interface City { root: Group; update(dt: number): void; dispose(): void }
 
 export function buildCity(shared: Shared, tier: Tier): City {
   const root = new Group(), random = seeded(1977), rr = (a: number, b: number) => a + (b - a) * random(), far = tier === 'low' ? 90 : 150;
@@ -212,16 +233,6 @@ export function buildCity(shared: Shared, tier: Tier): City {
     hang(axis ? [at, 7, flat] : [flat, 7, at], axis ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2), 5.2, 10.4, pick(ADS, nAd++), 0.95, true);
   }
 
-  for (const axis of [1, 2] as const) for (let lane = 0; lane < 6; lane++) for (let i = 0; i < 9; i++) {
-    const way = lane < 3 ? 1 : -1, off = way * (1.4 + (lane % 3) * 2.3) * (axis === 1 ? 1 : -1), run = 90, at = ((i + rr(0.1, 0.9)) / 9) * 2 * run - run, speed = way * (5 + (lane % 3) * 1.6);
-    for (const d of [-0.32, 0.32]) for (const [lead, tint, level] of [[0, 0xffe2b8, 0.85], [-1.9 * way, 0xff1c1c, 0.6]] as const) light(axis === 1 ? at + lead : off + d, 0.45, axis === 1 ? off + d : at + lead, 0.5, tint, level, [axis, speed, run, 0]);
-  }
-  // Traffic in the air, under the board.
-  for (let i = 0; i < 26; i++) {
-    const axis = i % 2 ? 1 : 2, way = i % 4 < 2 ? 1 : -1, off = rr(-7, 7), y = rr(4, 9.5), at = rr(-90, 90), speed = way * rr(8, 13);
-    light(axis === 1 ? at : off, y, axis === 1 ? off : at, 0.75, i % 5 ? 0xffe9c8 : 0x4a7dff, 0.9, [axis, speed, 90, 0]);
-    light(axis === 1 ? at - way * 1.2 : off, y, axis === 1 ? off : at - way * 1.2, 0.5, 0xff2020, 0.7, [axis, speed, 90, 0]);
-  }
   // Street lamps, and people under lit umbrellas.
   for (const axis of [0, 1]) for (const side of [-1, 1]) for (let s = -70; s <= 70; s += 7) if (Math.abs(s) > HALF - 1) {
     const out = side * (HALF - 2.3), at: [number, number] = axis ? [s, out] : [out, s];
@@ -258,10 +269,14 @@ export function buildCity(shared: Shared, tier: Tier): City {
     make(plane, signMaterial(shared, mirror), signs.length, mirror ? -8 : -10, (o, i) => { const s = signs[i]!; o.setMatrixAt(i, m4.compose(s.at, turn.setFromEuler(e.set(0, s.turn, 0)), size.set(s.w, s.h, 1))); });
     make(spot, lightMaterial(shared, mirror), lights.length, mirror ? -7 : -5, (o, i) => { const l = lights[i]!; o.setMatrixAt(i, m4.makeScale(l.r, l.r, l.r).setPosition(...l.at)); });
   }
+  const both = tier === 'low' ? [false] : [false, true], glows = both.map((m) => lightMaterial(shared, m)), hulls = both.map((m) => hullMaterial(shared, m));
+  const traffic = buildTraffic(DROP, glows, hulls, tier === 'low');
+  mats.push(...glows, ...hulls);
+  root.add(...traffic.meshes);
   const street = new Mesh(new PlaneGeometry(520, 520).rotateX(-Math.PI / 2), streetMaterial(shared, tier !== 'low'));
   street.position.y = -DROP;
   street.renderOrder = -6;
   mats.push(street.material);
   root.add(street);
-  return { root, dispose() { root.traverse((o) => { const m = o as InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); mats.forEach((m) => m.dispose()); shared.pools.value?.dispose(); } };
+  return { root, update: traffic.update, dispose() { root.traverse((o) => { const m = o as InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); mats.forEach((m) => m.dispose()); shared.pools.value?.dispose(); } };
 }

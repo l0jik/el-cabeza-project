@@ -4,6 +4,7 @@ import { DCOL, DROW } from '../core/directions';
 import { parseVox } from '../core/poses';
 import type { Piece } from '../core/types';
 import type { Move } from '../game/match';
+import { isWalk } from '../game/walks';
 import { CUBE, DISC, Q, type Layout } from './layout';
 import type { Markers } from './markers';
 
@@ -61,14 +62,15 @@ export function squareAt(ray: Ray, layout: Layout): { row: number; col: number }
   return layout.square(ray.origin.x + ray.direction.x * t, ray.origin.z + ray.direction.z * t);
 }
 
-/** Landings may overlap (a roll of a long piece covers three squares); the nearest middle wins. */
+/** Landings may overlap (a roll of a long piece covers three squares); the nearest middle wins, and a single move before a walk. */
 export function moveOn(moves: readonly Move[], row: number, col: number): Move | null {
   let best: Move | null = null, least = Infinity;
   for (const m of moves) {
+    if (isWalk(m) && best && !isWalk(best)) continue;
     // The way in counts as well as the way out.
-    if (m.teleports) { const d = m.key & 7; if (Math.floor(row) === m.from.row + DROW[d]! && Math.floor(col) === m.from.col + DCOL[d]!) return m; }
+    if (m.teleports) { const last = isWalk(m) ? m.by.at(-1)! : m, d = last.key & 7; if (Math.floor(row) === last.from.row + DROW[d]! && Math.floor(col) === last.from.col + DCOL[d]!) return m; }
     const p = m.to;
-    if (m.key >> 5 === 0 && (m.key & 31) >= 16) continue;
+    if (!isWalk(m) && m.key >> 5 === 0 && (m.key & 31) >= 16) continue;
     if (row < p.row || row > p.row + p.h || col < p.col || col > p.col + p.w) continue;
     const d = Math.hypot(row - p.row - p.h / 2, col - p.col - p.w / 2) / Math.max(p.w, p.h);
     if (d < least) { least = d; best = m; }

@@ -18,11 +18,14 @@ import {
 import { isPivot, plainKey, PIVOT_CW, PIVOT_HALF } from '../core/directions';
 import { parseVox } from '../core/poses';
 import type { Move } from '../game/match';
+import { isWalk } from '../game/walks';
 import { clamp } from './ease';
 import { CUBE, Q, type Layout } from './layout';
 import type { MarkerSkin } from './world';
 
-const COVER = 0.94, FADE = 0.13, MOST = 96;
+const COVER = 0.94, FADE = 0.13, MOST = 256;
+/** Places more than one step away are drawn smaller and fainter, so the next step still stands out. */
+const FAR = 0.62, FAR_VEIL = 0.42;
 
 export const PLAIN_MARKER: MarkerSkin = {
   glsl: `
@@ -108,14 +111,16 @@ export class Markers {
     if (this.#fadedOut()) this.#used = 0;
     const m4 = new Matrix4();
     for (const move of moves) {
-      if (isPivot(move.key)) { this.#arrows.push(this.#arrow(move, layout, moves)); continue; }
+      const far = isWalk(move);
+      if (!far && isPivot(move.key)) { this.#arrows.push(this.#arrow(move, layout, moves)); continue; }
       if (this.#used >= MOST) break;
       const i = this.#used++, p = move.to, x = layout.x(p.col + p.w / 2), z = layout.z(p.row + p.h / 2);
       m4.makeTranslation(x, (this.heightAt?.(x, z) ?? 0) + 0.012, z);
       this.#mesh.setMatrixAt(i, m4);
-      this.#info.setXYZW(i, (p.w * Q * COVER) / 2, (p.h * Q * COVER) / 2, move.crushes ? 1 : 0, 0);
+      const inset = far ? ((1 - FAR) * Q) / 2 : 0;
+      this.#info.setXYZW(i, (p.w * Q * COVER) / 2 - inset, (p.h * Q * COVER) / 2 - inset, move.crushes ? 1 : 0, 0);
       this.#life.setXYZ(i, 0, 0, this.#time);
-      this.#target[i] = 1;
+      this.#target[i] = far ? FAR_VEIL : 1;
       this.#marks.push({ move, i });
     }
     this.#mesh.count = this.#ghost.count = this.#used;
@@ -142,6 +147,7 @@ export class Markers {
     this.#time += dt;
     this.#material.uniforms['time']!.value = this.#time;
     let busy = false;
+    for (const m of this.#marks) if (isWalk(m.move)) this.#target[m.i] = m.move.key === this.#hover ? 1 : FAR_VEIL;
     for (let i = 0; i < this.#used; i++) {
       const now = this.#life.getX(i), to = this.#target[i]!, step = dt / FADE;
       const next = to > now ? Math.min(to, now + step) : Math.max(to, now - step);
@@ -172,7 +178,7 @@ export class Markers {
     ax /= n || 1; ay /= n || 1;
     const [cx, , cz] = layout.rest(p), x = cx + (fx + 0.5 - p.w / 2) * CUBE, z = cz + (fy + 0.5 - p.h / 2) * CUBE;
     const r = Math.max(0.62, Math.hypot(ax, ay) * CUBE), way = cw ? 1 : -1, from = Math.atan2(ay, ax);
-    const twins = all.filter((m) => isPivot(m.key)).length > 1 && !half;
+    const twins = all.filter((m) => !isWalk(m) && isPivot(m.key)).length > 1 && !half;
     const a0 = from + way * 0.2, a1 = from + way * ((half ? Math.PI : twins ? Math.PI / 2 : Math.PI / 2) - 0.12), sweep = Math.abs(a1 - a0);
     const color = this.#skin.arrow?.[p.owner] ?? (p.owner === 'dark' ? 0x4de8ff : 0xffb454);
     const material = new MeshBasicMaterial({ color, transparent: true, opacity: 0.72, depthTest: true, toneMapped: false });

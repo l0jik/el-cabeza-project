@@ -217,11 +217,11 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 .mark-row .piece-mark + .piece-mark { margin-left: -8px; }
 .piece-card { justify-items: center; text-align: center; } .piece-card p { color: var(--soft); } .piece-card .corner { position: absolute; right: 8px; top: 8px; }
 .piece-turner { cursor: grab; touch-action: none; max-width: 100%; }
-.solid .face { fill: var(--light); stroke: color-mix(in oklab, var(--page) 55%, transparent); stroke-width: .035; stroke-linejoin: round; }
-.solid.dark .face { fill: var(--dark); }
-.piece-mark .face, .piece-turner .face { fill: color-mix(in oklab, var(--ink) 88%, var(--accent)); }
-.solid .shade { fill: #000; }
-.solid.ghost { opacity: .22; }
+.solid { --own: var(--light); }
+.solid.dark { --own: var(--dark); }
+.piece-mark .solid, .piece-turner .solid { --own: color-mix(in oklab, var(--ink) 88%, var(--accent)); }
+.solid .face { fill: color-mix(in srgb, #000 var(--shade, 0%), var(--own)); }
+.solid .edge { fill: none; stroke: color-mix(in srgb, var(--page) 60%, var(--own)); stroke-width: .035; stroke-linecap: round; stroke-linejoin: round; }
 .diagram { width: 100%; display: block; }
 .diagram .sq { fill: color-mix(in oklab, var(--ink) 7%, transparent); stroke: color-mix(in oklab, var(--ink) 26%, transparent); stroke-width: .025; }
 .diagram .sq.lit { fill: color-mix(in oklab, var(--accent) 45%, transparent); }

@@ -2,7 +2,7 @@
 
 Every feature found in the old game, plus known problems and chances, one line each. Specs are in `spec/`; "07 s3" means section 3 of the file whose name starts with 07. IDs are permanent: add at the end of a group, never renumber. The Status column says how far each has come:
 
-- **tested** (242): an automated test, or somebody saw it work in the running page;
+- **tested** (243): an automated test, or somebody saw it work in the running page;
 - built (55): in the code, not watched working;
 - partial (32): some of it, the note says what is absent;
 - missing (7): not made. All are ideas the old game did not have either (Cat 8);
@@ -21,9 +21,9 @@ The owner's requested rule, the toggle for the Cabeza slipping diagonally betwee
 | 5 | narrative, drop | 9 |
 | 6 | technical baggage, drop | 9 |
 | 7 | bug or performance problem | 53 |
-| 8 | opportunity | 33 |
+| 8 | opportunity | 34 |
 
-366 rows: GAME 66, AI 21, CAM 38, UI 52, CUSTOM 39, WORLD 76, AUDIO 32, APP 42.
+367 rows: GAME 67, AI 21, CAM 38, UI 52, CUSTOM 39, WORLD 76, AUDIO 32, APP 42.
 
 How this was checked: the old source was searched for state, click and key handlers, gestures, theme hooks, storage keys, URL parameters and pages, and each was matched to a spec by reading. Nothing was run in a browser.
 
@@ -97,6 +97,7 @@ How this was checked: the old source was searched for state, click and key handl
 | GAME-064 | Online by six-letter code over a relay | 1 | 04 s8; 03 s10.4 | dropped: Relay never deployed |
 | GAME-065 | Relay was never deployed: hide online and cloud saves until it is | 7 | 20 s6 | **tested**: No online or cloud entry anywhere in the interface |
 | GAME-066 | Immutable positions and a typed game state instead of refs and effects | 8 | 01 s13; 20 s13 | **tested**: Match and positions; unit tests |
+| GAME-067 | Tap any place the piece can get to this turn, more than one step off, and it goes there step by step | 8 | asked for by the owner | **tested**: Unit tests against the rules in 90 random games; browser test, desktop and phone |
 
 ## AI: The computer
 
@@ -185,7 +186,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-012 | Corner menu dressed per world | 3 | 03 s11.3 | **tested**: Seen in Swiss and Mono only |
 | UI-013 | Rules overlay: Quick, Costs, This game, Moves, Your turn, Piece guide | 4 | 04 s1 | partial: Three tabs; no separate costs or piece guide tab |
 | UI-014 | Rules open at the law or piece asked about | 4 | 04 s1.1; 03 s15 | built: openRules takes a topic; not tried |
-| UI-015 | Animated move diagrams | 3 | 04 s1.7; 04 s1.9 | **tested**: Diagrams seen in the rules sheet |
+| UI-015 | Animated move diagrams | 3 | 04 s1.7; 04 s1.9 | **tested**: Rolls tip, slides slide; every kind of move checked in a unit test; pieces drawn as one solid, no lines between cubes; seen in the rules sheet |
 | UI-016 | Exact law texts, Closed corners included | 4 | 04 s1.6 | **tested**: Closed corners tile and text seen |
 | UI-017 | About: inventors, history, credits | 4 | 03 s15 | built: In Settings; contents not checked |
 | UI-018 | Piece guide card for the chosen piece, on a switch | 4 | 03 s5.1; 04 s1.11 | **tested**: Card seen; switch not toggled |
@@ -301,7 +302,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-027 | Futuris: singularity bending the lattice as spectacle | 8 | 10 s10 | **tested**: Lattice bends round each singularity, at 6 and 20 squares |
 | WORLD-028 | Cromo: polished black stone, engraved grid, steel pieces, studio light | 3 | 12 s1.1; 12 s1.4; 12 s1.5 | **tested**: Pictures at 6, 10 and 20; stone pattern redone |
 | WORLD-029 | Cromo: light sweeps the board; ring on landing | 3 | 12 s1.6 | **tested**: Ring on landing and sweep on win seen; idle sweeps left out |
-| WORLD-030 | Lluvia: neon city in the rain behind the board, billboards, puddles | 3 | 12 s2.1; 12 s2.5 | **tested**: Played in a real game; billboards, signs and wet slab seen |
+| WORLD-030 | Lluvia: neon city in the rain behind the board, billboards, puddles | 3 | 12 s2.1; 12 s2.5 | **tested**: Played in a real game; billboards, signs and wet slab seen; sparse traffic at several heights that turns, seen and unit tested |
 | WORLD-031 | Lluvia: rain, ripples, thunder and lightning | 3 | 12 s2.4 | built: Rain and ripples seen; lightning not caught in a picture |
 | WORLD-032 | Lluvia: second renderer and hundreds of objects | 7 | 12 s2.5 | **tested**: One renderer; 43 draw calls and 77k triangles on classic board |
 | WORLD-033 | Lluvia: descent into the city, optional and skippable | 3 | 12 s2.6 | **tested**: Descent seen in four stages; speed-up on lifting a piece not seen |
@@ -403,7 +404,7 @@ How this was checked: the old source was searched for state, click and key handl
 | APP-011 | One versioned settings document | 8 | 03 s1 | **tested**: settings.test.ts with rubbish |
 | APP-012 | Installable (manifest, icons, full screen) | 4 | 06 s1 | built: PNG and maskable icons made; not installed |
 | APP-013 | Offline play with a service worker (none existed) | 8 | 20 s11 | **tested**: Production build of Swiss opened offline after one visit; streamed music is not kept |
-| APP-014 | Android wrapper: keep awake, keyboard height, back, update note | 4 | 06 s6; 20 s11 | partial: android/: builds and installs beside the original; screen kept on, Back, saving and opening files. Not yet run on Android; no update note |
+| APP-014 | Android wrapper: keep awake, keyboard height, back, update note | 4 | 06 s6; 20 s11 | partial: android/: builds and installs beside the original; screen kept on, Back, saving and opening files. On an Android 14 emulator it installs and starts without errors, but that was too slow to see it draw; no phone yet; no update note |
 | APP-015 | Screen kept awake in play, released after 10 idle minutes | 4 | 06 s6 | built: Request seen with a stand-in; release not timed |
 | APP-016 | Phone keyboard never covers the field being typed in | 4 | 06 s6 | built: Viewport setting only; no real keyboard tried |
 | APP-017 | Page menu and text selection suppressed over the game | 4 | 06 s6; 02 s3.8 | built: Styles and handler in place; no real phone |

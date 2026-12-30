@@ -8,7 +8,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { parseVox, type Cube } from '../core/poses';
 import { ORIENTATIONS, PIECE_NAMES } from '../core/pieces';
 import { NO_LAWS, type Laws, type Piece, type PieceType } from '../core/types';
-import { Match } from '../game/match';
+import { Match, type Step } from '../game/match';
+import { quad } from '../scene/ease';
+import { courseOf, type Place } from './tumble';
 
 export interface Eye { az: number; el: number }
 const EYE: Eye = { az: -0.62, el: 0.62 };
@@ -34,32 +36,67 @@ const FACES: readonly { n: [number, number, number]; at: [number, number, number
 const cubesOf = (p: Pick<Piece, 'w' | 'h' | 'z' | 'vox'>): readonly Cube[] => (p.vox ? parseVox(p.vox)
   : Array.from({ length: p.w * p.h * p.z }, (_, i): Cube => [i % p.w, Math.floor(i / p.w) % p.h, Math.floor(i / (p.w * p.h))]));
 
-interface Quad { d: string; shade: number; near: number }
+/**
+ * `edge`: where the piece has an edge. A piece is one solid, so where two cubes meet in one face there is no line;
+ * their two halves of it overlap a little, or a hairline would show, and `edge` has the next cubes' edges too, which
+ * that overlap may have touched. `lines` counts its own.
+ */
+interface Quad { d: string; edge: string; lines: number; shade: number; near: number }
 interface Drawn { quads: Quad[]; near: number; lo: [number, number]; hi: [number, number] }
 
-function draw(p: Pick<Piece, 'w' | 'h' | 'z' | 'vox'> & { type: PieceType }, ox: number, oy: number, eye: Eye): Drawn {
+const STILL: Place = (x, y, z) => [x, y, z];
+
+/** `place` moves it from where it stands; `tall` is how much of a Cabeza's height is left. */
+function draw(p: Pick<Piece, 'w' | 'h' | 'z' | 'vox'> & { type: PieceType }, ox: number, oy: number, eye: Eye, place: Place = STILL, tall = 1): Drawn {
   const cam = camera(eye), quads: Quad[] = [], lo: [number, number] = [1e9, 1e9], hi: [number, number] = [-1e9, -1e9];
   const see = (q: [number, number]) => { lo[0] = Math.min(lo[0], q[0]); lo[1] = Math.min(lo[1], q[1]); hi[0] = Math.max(hi[0], q[0]); hi[1] = Math.max(hi[1], q[1]); return q; };
   const path = (l: [number, number][]) => `M${l.map((q) => see(q).map((n) => n.toFixed(3)).join(' ')).join('L')}Z`;
   if (p.type === 'cabeza') {
-    const ring = (z: number, from = 0, to = 2 * Math.PI, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return cam.to(ox + 0.5 + 0.36 * Math.cos(a), oy + 0.5 + 0.36 * Math.sin(a), z); });
+    const ring = (z: number, from = 0, to = 2 * Math.PI, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return cam.to(...place(ox + 0.5 + 0.36 * Math.cos(a), oy + 0.5 + 0.36 * Math.sin(a), z)); });
     // The near half of the rim, joined to the top: the disc's visible side.
-    const front = Math.PI / 2 - eye.az, lower = ring(0, front - Math.PI / 2, front + Math.PI / 2), upper = ring(0.26, front - Math.PI / 2, front + Math.PI / 2).reverse();
-    quads.push({ d: path([...lower, ...upper]), shade: 0.3, near: 0 }, { d: path(ring(0.26)), shade: 0, near: 1 });
+    const front = Math.PI / 2 - eye.az, lower = ring(0, front - Math.PI / 2, front + Math.PI / 2), top = 0.26 * tall, upper = ring(top, front - Math.PI / 2, front + Math.PI / 2).reverse();
+    const side = path([...lower, ...upper]), lid = path(ring(top));
+    quads.push({ d: side, edge: side, lines: 1, shade: 0.3, near: 0 }, { d: lid, edge: lid, lines: 1, shade: 0, near: 1 });
   } else {
     const cubes = cubesOf(p), has = new Set(cubes.map((c) => c.join()));
     for (const [x, y, z] of cubes) for (const f of FACES) {
-      if (has.has([x + f.n[0], y + f.n[1], z + f.n[2]].join()) || cam.near(...f.n) <= 0.001) continue;
-      quads.push({ d: path(f.at.map(([a, b, c]) => cam.to(ox + x + a, oy + y + b, z + c))), shade: f.shade, near: cam.near(ox + x + 0.5 + f.n[0] / 2, oy + y + 0.5 + f.n[1] / 2, z + 0.5 + f.n[2] / 2) });
+      if (has.has([x + f.n[0], y + f.n[1], z + f.n[2]].join())) continue;
+      const mid = place(ox + x + 0.5, oy + y + 0.5, z + 0.5), face = place(ox + x + 0.5 + f.n[0] / 2, oy + y + 0.5 + f.n[1] / 2, z + 0.5 + f.n[2] / 2), n = [0, 1, 2].map((i) => 2 * (face[i]! - mid[i]!)) as [number, number, number];
+      if (cam.near(...n) <= 0.001) continue;
+      const on = (q: readonly number[]) => cam.to(...place(ox + q[0]!, oy + q[1]!, q[2]!)), ends = (i: number) => [f.at[i]!, f.at[(i + 1) % 4]!] as const;
+      /** The cube that carries this face on past its side `i`, if one does. */
+      const next = (q: readonly number[], i: number): [number, number, number] | null => {
+        const [a, b] = ends(i), to = [0, 1, 2].map((k) => q[k]! + (a[k] === b[k] && !f.n[k] ? (a[k] ? 1 : -1) : 0)) as [number, number, number];
+        return has.has(to.join()) && !has.has(to.map((v, k) => v + f.n[k]!).join()) ? to : null;
+      };
+      const edges = (q: readonly number[]) => [0, 1, 2, 3].filter((i) => !next(q, i)).map((i) => `M${ends(i).map((e) => on(e.map((v, k) => v + q[k]!)).map((v) => v.toFixed(3)).join(' ')).join('L')}`);
+      const cube = [x, y, z], corners = f.at.map((a) => a.map((v, k) => v + cube[k]!)), own = edges(cube), beside: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const to = next(cube, i);
+        if (!to) continue;
+        beside.push(...edges(to));
+        for (const j of [i, (i + 1) % 4]) {
+          // Not out of an inner corner, where the cube across it is not there.
+          const other = next(cube, j === i ? (i + 3) % 4 : (i + 1) % 4);
+          if (!other || has.has(to.map((v, k) => v + other[k]! - cube[k]!).join())) corners[j] = corners[j]!.map((v, k) => v + (to[k]! - cube[k]!) * 0.05);
+        }
+      }
+      quads.push({ d: path(corners.map(on)), edge: [...beside, ...own].join(''), lines: own.length, shade: place === STILL ? f.shade : shadeOf(n), near: cam.near(...face) });
     }
     quads.sort((a, b) => a.near - b.near);
   }
-  return { quads, near: cam.near(ox + p.w / 2, oy + p.h / 2, p.z / 2), lo, hi };
+  return { quads, near: cam.near(...place(ox + p.w / 2, oy + p.h / 2, p.z / 2)), lo, hi };
 }
+
+/** A face's shade while it turns: between those of the ways it lies between. */
+const shadeOf = (n: readonly [number, number, number]): number => FACES.reduce((sum, f) => sum + f.shade * Math.max(0, n[0] * f.n[0] + n[1] * f.n[1] + n[2] * f.n[2]) ** 2, 0) / Math.max(1e-6, n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
+
+/** How much line there is on a piece, in cube edges, each face's own counted. */
+export const linesOf = (p: Pick<Piece, 'w' | 'h' | 'z' | 'vox'> & { type: PieceType }): number => draw(p, 0, 0, EYE).quads.reduce((n, q) => n + q.lines, 0);
 
 const Faces = ({ d, cls = '', style }: { d: Drawn; cls?: string; style?: CSSProperties }) => (
   <g class={`solid ${cls}`} style={style}>
-    {d.quads.map((q, i) => <g key={i}><path d={q.d} class="face" /><path d={q.d} class="shade" style={{ opacity: q.shade }} /></g>)}
+    {d.quads.map((q, i) => <g key={i} style={{ '--shade': `${Math.round(q.shade * 1000) / 10}%` }}><path d={q.d} class="face" />{q.edge && <path d={q.edge} class="edge" />}</g>)}
   </g>
 );
 
@@ -101,33 +138,57 @@ export interface Demo {
 }
 export const at = (type: PieceType, owner: 'dark' | 'light', row: number, col: number, over: Partial<Piece> = {}): Piece => ({ id: `${owner}-${type}-${row}-${col}`, ...poseOf(type), owner, row, col, ...over });
 
+const MOVE_MS = 700, REST_MS = 550, END_MS = 1500;
+
+/** Everything on the board at `t` of a step, each piece the way it really moves. */
+export function sceneAt(step: Step, t: number): { p: Piece; d: Drawn }[] {
+  const u = quad(t);
+  return step.before.map((p) => {
+    if (p.id === step.id) return { p, d: draw(p, p.col, p.row, EYE, courseOf(step, u)) };
+    const push = step.pushes.find((x) => x.id === p.id);
+    if (push) return { p, d: draw(p, p.col, p.row, EYE, (x, y, z) => [x + (push.col - p.col) * u, y + (push.row - p.row) * u, z]) };
+    // Flat only once the block comes down on it.
+    if (p.id === step.crushes) return { p, d: draw(p, p.col, p.row, EYE, STILL, 1 - 0.95 * Math.max(0, (u - 0.8) / 0.2)) };
+    return { p, d: draw(p, p.col, p.row, EYE) };
+  });
+}
+
 /** Plays a few real moves on a scrap of board, over and over, while it can be seen. */
 export function Diagram({ demo, height = 118 }: { demo: Demo; height?: number }) {
-  const frames = useMemo(() => {
+  const steps = useMemo(() => {
     const m = new Match({ rules: { rows: demo.rows, cols: demo.cols, laws: { ...NO_LAWS, threeActions: true, ...demo.laws }, blackHoles: demo.holes ?? [], missing: demo.missing ?? [] }, pieces: demo.pieces, first: 'light' });
-    const out = [{ pieces: demo.pieces as readonly Piece[], moved: '' }];
-    for (const s of demo.steps) { const p = m.play(s.id, s.key); if (!p) break; out.push({ pieces: p.step.after, moved: s.id }); }
+    const out: Step[] = [];
+    for (const s of demo.steps) { const p = m.play(s.id, s.key); if (!p) break; out.push(p.step); }
     return out;
   }, [demo]);
-  const [n, setN] = useState(0), ref = useRef<SVGSVGElement>(null);
+  /** Which step, and how far into it. */
+  const [now, setNow] = useState({ n: 0, t: 0 }), ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
-    if (frames.length < 2) return;
-    let id = 0;
-    const see = new IntersectionObserver(([e]) => { clearInterval(id); if (e!.isIntersecting) id = window.setInterval(() => setN((k) => (k + 1) % (frames.length + 1)), 1100); });
+    setNow({ n: 0, t: 0 });
+    if (!steps.length) return;
+    let frame = 0, clock = 0, last = 0;
+    const each = REST_MS + MOVE_MS, all = steps.length * each + END_MS;
+    const tick = (at: number) => {
+      clock = (clock + Math.min(60, at - (last || at))) % all;
+      last = at;
+      const n = Math.min(steps.length - 1, Math.floor(clock / each)), t = Math.min(1, Math.max(0, (clock - n * each - REST_MS) / MOVE_MS));
+      setNow((was) => (was.n === n && was.t === t ? was : { n, t }));
+      frame = requestAnimationFrame(tick);
+    };
+    const see = new IntersectionObserver(([e]) => { cancelAnimationFrame(frame); last = 0; if (e!.isIntersecting) frame = requestAnimationFrame(tick); });
     see.observe(ref.current!);
-    return () => { clearInterval(id); see.disconnect(); };
-  }, [frames]);
-  const now = frames[Math.min(n, frames.length - 1)]!, before = n > 0 && n < frames.length ? frames[n - 1]!.pieces.find((p) => p.id === now.moved) : undefined;
+    return () => { cancelAnimationFrame(frame); see.disconnect(); };
+  }, [steps]);
+  const step = steps[now.n], done = !!step && now.t === 1;
+  const solids = (step && !done ? sceneAt(step, now.t) : (step?.after ?? demo.pieces).map((p) => ({ p, d: draw(p, p.col, p.row, EYE) }))).sort((a, b) => a.d.near - b.d.near);
   const cam = camera(EYE), corners = [[0, 0], [demo.cols, 0], [demo.cols, demo.rows], [0, demo.rows]].map(([x, y]) => cam.to(x!, y!, 0));
   const x0 = Math.min(...corners.map((c) => c[0])), x1 = Math.max(...corners.map((c) => c[0])), y0 = Math.min(...corners.map((c) => c[1])) - 1.5, y1 = Math.max(...corners.map((c) => c[1]));
   const square = (r: number, c: number, pad = 0) => `M${[[c + pad, r + pad], [c + 1 - pad, r + pad], [c + 1 - pad, r + 1 - pad], [c + pad, r + 1 - pad]].map(([x, y]) => cam.to(x!, y!, 0).map((v) => v.toFixed(3)).join(' ')).join('L')}Z`;
   const is = (l: { row: number; col: number }[] | undefined, r: number, c: number) => !!l?.some((s) => s.row === r && s.col === c);
-  const solids = now.pieces.map((p) => ({ p, d: draw(p, p.col, p.row, EYE) })).sort((a, b) => a.d.near - b.d.near);
   return (
     <svg ref={ref} class="diagram" height={height} viewBox={`${x0 - 0.15} ${y0 - 0.1} ${x1 - x0 + 0.3} ${y1 - y0 + 0.25}`} aria-hidden="true">
       {Array.from({ length: demo.rows * demo.cols }, (_, i) => { const r = Math.floor(i / demo.cols), c = i % demo.cols; return is(demo.missing, r, c) ? null : <path key={i} d={square(r, c)} class={`sq ${is(demo.holes, r, c) ? 'hole' : is(demo.lit, r, c) ? 'lit' : ''}`} />; })}
-      {before && <Faces d={draw(before, before.col, before.row, EYE)} cls={`${before.owner} ghost`} />}
-      {solids.map(({ p, d }) => <Faces key={p.id} d={d} cls={`${p.owner} ${p.id === now.moved ? 'moved' : ''}`} />)}
+      {solids.map(({ p, d }) => <Faces key={p.id} d={d} cls={p.owner} />)}
     </svg>
   );
 }

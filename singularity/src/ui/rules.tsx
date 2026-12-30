@@ -66,7 +66,7 @@ export function Rules() {
         {['setup', 'over'].includes(s.phase.value) && <div class="actions"><Button icon="player" onClick={startLesson}>{t('Learn it on the board')}</Button></div>}
         <Tiles list={BASICS} />
         <section class="how"><h3>{t('On the board')}</h3><ul>
-          <li>{t('Tap a piece to choose it, then tap a lit square. Or drag it the way it should go.')}</li>
+          <li>{t('Tap a piece to choose it, then tap a lit square: the fainter ones are more than one step away, and it goes all the way there. Or drag it the way it should go.')}</li>
           <li>{t('To end a turn early, hold the piece you moved until the ring closes, or press End turn.')}</li>
           <li>{matchMedia('(pointer: coarse)').matches ? t('Drag the board to turn it, two fingers to move it, pinch to come closer.') : t('Drag the board to turn it, right-drag to move it, scroll to come closer.')}</li>
           <li>{t('On a keyboard: up and down choose a piece, left and right choose its move, Enter plays it.')}</li>

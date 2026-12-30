@@ -15,6 +15,7 @@ import { applyMove, Match, type Move, type Played, type Status, type Step } from
 import { CLASSIC_OPTIONS, isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
 import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
 import * as SO from '../game/setout';
+import { isWalk, walksOf, type Walk } from '../game/walks';
 import { whyNoMove, whyNotCorner, whyNotSlide, type Reason } from '../game/whynot';
 import type { Sounds } from '../audio/sounds';
 import type { Grip, Hands } from '../interaction/gestures';
@@ -92,6 +93,8 @@ export class Session implements Hands {
   #epoch = 0;
   #queued: { kind: 'move'; key: number } | { kind: 'end' } | null = null;
   #landed = 0;
+  /** A piece is on its way over several squares, asked for by one tap. */
+  #walking = false;
   #hover: string | null = null;
   #setOutUndo: SO.SetOut[] = [];
   #replaySteps: { step: Step; turn: number }[] = [];
@@ -339,6 +342,16 @@ export class Session implements Hands {
     this.#marks();
   }
 
+  #walksFor: { id: string; pieces: readonly Piece[]; steps: number; walks: Walk[] } | null = null;
+  /** Everywhere the chosen piece can get to this turn in several steps. Worked out once for each board. */
+  #walks(id: string): Walk[] {
+    const m = this.match, was = this.#walksFor;
+    if (was && was.id === id && was.pieces === m.pieces && was.steps === m.steps.length) return was.walks;
+    const walks = walksOf(m, id);
+    this.#walksFor = { id, pieces: m.pieces, steps: m.steps.length, walks };
+    return walks;
+  }
+
   /** The moves on offer as markers: rolls, steps and turns. Slides are drags, unless no roll lands there. */
   #offered(id: string): Move[] {
     const moves = this.match.moves(id), spots = new Set(moves.filter((m) => !isSlide(m.key)).map((m) => `${m.to.row},${m.to.col},${m.to.w},${m.to.h}`));
@@ -351,7 +364,8 @@ export class Session implements Hands {
     const id = this.selected.value?.id ?? (this.match.steps.length ? null : this.#hover);
     if (this.phase.value === 'setout') { this.#zone(); return; }
     this.#cues.clear('zone');
-    table.markers.show(id && this.#free ? this.#offered(id) : [], layout);
+    // Only once a piece is chosen: resting the pointer on one shows just its next step.
+    table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout);
     table.highlight((x) => (x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
     const d = this.danger.value;
     if (d && d.threats.length && this.#mine) {
@@ -405,9 +419,23 @@ export class Session implements Hands {
   }
 
   /** A person's move, and all that follows from it. */
-  async act(id: string, key: number): Promise<void> {
+  act(id: string, key: number): Promise<void> { return this.#take(id, [key]); }
+
+  /** One step after another without waiting to be asked, each a move of its own to undo. */
+  async #take(id: string, keys: readonly number[]): Promise<void> {
     if (!this.#free) return;
-    const epoch = this.#epoch, played = await this.#play(id, key, epoch);
+    const epoch = this.#epoch;
+    let played: Played | null = null;
+    this.#walking = keys.length > 1;
+    for (const key of keys) {
+      const next = await this.#play(id, key, epoch);
+      // Undone, or left for another game, on the way: that has taken over.
+      if (epoch !== this.#epoch) return;
+      if (!next) break;
+      played = next;
+      if (played.turnOver) break;
+    }
+    this.#walking = false;
     if (!played) return;
     if (this.match.status.kind === 'won') { this.#finish(); return; }
     this.selected.value = this.match.piece(id) ?? null;
@@ -589,6 +617,7 @@ export class Session implements Hands {
     this.brains.stopThinking();
     this.brains.stopWatching();
     this.#queued = null;
+    this.#walking = false;
     this.#replaying++;
     batch(() => { this.thinking.value = this.moving.value = this.held.value = this.showing.value = false; this.danger.value = null; this.selected.value = null; this.ring.value = null; });
     this.#hover = null;
@@ -697,7 +726,7 @@ export class Session implements Hands {
     if (this.moving.value) { this.#tapAhead(x, y); return; }
     this.#cues.clear('refusal');
     const hit = this.#hit(x, y), sel = this.selected.value;
-    if (hit?.kind === 'move' && (sel || !m.steps.length)) { void this.act(hit.move.id, hit.move.key); return; }
+    if (hit?.kind === 'move' && (sel || !m.steps.length)) { void this.#take(hit.move.id, isWalk(hit.move) ? hit.move.by.map((s) => s.key) : [hit.move.key]); return; }
     if (hit?.kind === 'piece' && hit.piece.owner === m.player) {
       if (hit.piece.id === sel?.id) {
         if (!m.steps.length) { this.sound.drop(cubesOf(sel)); this.select(null); }
@@ -723,7 +752,7 @@ export class Session implements Hands {
   /** A tap while the last step is still landing is kept and played when it has. */
   #tapAhead(x: number, y: number): void {
     const last = this.match.steps.at(-1);
-    if (!last || !this.match.playing) return;
+    if (!last || !this.match.playing || this.#walking) return;
     const at = squareAt(this.stage.rig.ray(x, y), this.stage.layout), to = last.to;
     if (!at || (at.row >= to.row && at.row <= to.row + to.h && at.col >= to.col && at.col <= to.col + to.w)) return;
     const m = moveOn(this.match.moves(last.id).filter((n) => !isSlide(n.key) && n.key !== inverseKey(last.key)), at.row, at.col);
@@ -790,7 +819,7 @@ export class Session implements Hands {
       refused = d;
       const why = d === null ? null : whyNot(d);
       this.#say(null);
-      if (why && (settings.value.whyNot || why.code === 'diagonalPush')) this.#cues.refuse(why.cells, why.top, layout);
+      if (why && settings.value.whyNot) this.#cues.refuse(why.cells, why.top, layout);
     };
     const aim = (move: Move | null, amount: number) => {
       if (move !== chosen) {
