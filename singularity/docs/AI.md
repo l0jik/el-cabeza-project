@@ -54,14 +54,16 @@ Whole classic games on the same machine, usually two at a time (load 2 to 5), at
 | Medium, new | Medium, old | 80 | 39 | 39 | 2 | 5.5 / 3.0 |
 | Medium, new, a quarter of the time | Medium, old, a quarter of the time | 40 | **37** | 2 | 1 | 4.3 / 2.0 |
 | Hard, new | Medium, new | 20 | **15** | 5 | 0 | 5.6 / 5.6 |
-| Medium, new | Easy, new | 60 | 29 | 30 | 1 | 5.5 / 2.9 |
+| Medium, new | Easy, three turns ahead | 60 | 29 | 30 | 1 | 5.5 / 2.9 |
+| Medium, new | Easy as it is now, two turns ahead | 27 | **19** | 8 | 0 | |
+| Easy as it is now | Easy, old | 40 | 21 | 15 | 4 | |
 | Medium, old | Easy, old | 20 | **17** | 2 | 1 | 3.0 / 1.7 |
 
 What this says:
 
 - **Hard is clearly stronger than it was.**
 - **Medium is as strong as it was on this machine, not stronger.** It gains little from looking further than about four turns: given eight times the time, it beat itself only 19 to 16. Looking at 16 turns a step instead of 8 made no difference either (13 to 12). On a slower machine, which the quarter-time games stand in for, the old Medium falls away and the new one does not.
-- **Easy has become too good.** It may look three turns ahead. The old one seldom had time to; the new one always does, and now holds Medium to a draw. Limited to two turns ahead it plays like the old Easy (21 won, 15 lost, 4 drawn against it) and Medium beats it again (19 to 8).
+- **Easy is held to two turns ahead.** The original allowed three but seldom had time for them; the new one always would, and then held Medium to a draw. At two it plays like the old Easy, and Medium beats it again.
 
 The Medium pairing was planned as 40 games (18 to 22) and extended by 40; Medium against Easy was extended from 20 (7 to 12) to 60. All games played are counted. One Hard game was broken off when the machine stalled, and was played again.
 

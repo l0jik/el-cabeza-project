@@ -17,12 +17,12 @@ Twenty: **places** Den, Ciudad, Noir, Lluvia, Luna, Big Glutts, Monolith; **mate
 
 ## 3. The computer player, and keeping its strength
 
-A minimax search over whole turns with alpha-beta pruning, iterative deepening inside a time budget, a transposition table, a crush-threat and "no way out" analysis on top, and hand-tuned weights per level. It was rebuilt on integer boards and typed arrays with incremental updates, not translated, and then held to the original:
+A minimax search over whole turns with alpha-beta pruning, iterative deepening inside a time budget, a cache of scored positions, a crush-threat and "no way out" analysis on top, and hand-tuned weights per level. It was rebuilt on integer boards and typed arrays with incremental updates, not translated, and then held to the original:
 
 - **Rules**: 1,289,210 moves listed by both, over 400 random games under random laws: identical, in the same order.
 - **Evaluation**: 24,748 position scores and 71,790 whole turns: identical.
 - **Search**: at the same depth with time to spare, the same turn is chosen in every tested position, at all three levels, in 1.3 to 6.2 times less time (`tests/search.test.ts`, on this machine).
-- **Whole matches, old against new, under real time limits**: not yet reported. The results will go in `docs/AI.md`.
+- **Whole matches, old against new, at real time limits** ([`AI.md`](AI.md)): Hard won 31, lost 8, drew 1. Medium 39, 39 and 2, an equal; with a quarter of the time, as on a slower machine, 37, 2 and 1. Easy, held to two turns ahead so that it stays easy, 21, 15 and 4.
 
 It runs in a worker. Taking a move back, or changing worlds, cancels it at once.
 
@@ -71,17 +71,17 @@ One interface, dressed by each world's own type, colours and corner radius: a hi
 |---|---|
 | 1 Discovery and specification | done |
 | 2 Technical foundation | done |
-| 3 Game and computer player, verified | built and compared position by position; matches outstanding |
-| 4 Worlds | Futuris done; the other nineteen being built |
+| 3 Game and computer player, verified | done |
+| 4 Worlds | all twenty built; being reviewed in real games |
 | 5 Interface | done, first complete version |
 | 6 Polish and optimisation | begun; needs real devices |
-| 7 Validation | rules, AI and browser play tests run; worlds, sound and real devices outstanding |
+| 7 Validation | rules, computer player and browser play tests run; review of worlds and sound under way; real devices outstanding |
 
 ## 10. Questions for the owner
 
 None stopped the work. Each has a default in place:
 
 1. **A side with no legal move** passes; if neither can move, the game ends as a draw. The old game had no rule for the second.
-2. **A diagonal slide through a singularity** can crush a Cabeza without the old game's check alert noticing. This version still shares that fault, so that its judgement could be compared with the original's exactly; the plan is to fix it here, a deliberate departure.
+2. **A diagonal slide through a singularity** can crush a Cabeza without the old game's check alert noticing. Here it is noticed, a deliberate departure, checked against trying every move on 1,112 boards.
 3. **Online play** existed in code, relay included, but was never deployed (its address is a placeholder), so it is left out rather than shown as a dead end. Is it wanted in the first release?
 4. **Cloud saves** likewise; a save file does the job for now.
