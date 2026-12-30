@@ -26,7 +26,7 @@ With each level's real time. A board the new one looks up instead of scoring aga
 
 | Rules, level | Turns ahead, old | new | Scored per second, old | new | Answer after, old | new |
 |---|--:|--:|--:|--:|--:|--:|
-| Classic, Easy | 2.9 | 3.0 | 32,467 | 66,616 | 265 ms | 54 ms |
+| Classic, Easy (before it was held to two turns) | 2.9 | 3.0 | 32,467 | 66,616 | 265 ms | 54 ms |
 | Classic, Medium | 4.1 | 5.9 | 30,293 | 63,097 | 1,112 ms | 1,012 ms |
 | Classic, Hard | 4.5 | 6.0 | 29,946 | 60,688 | 2,484 ms | 2,396 ms |
 | Rich, Easy | 1.0 | 1.0 | 2,733 | 6,129 | 202 ms | 42 ms |
