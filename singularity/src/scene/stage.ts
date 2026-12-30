@@ -1,0 +1,186 @@
+/**
+ * The one canvas, the one renderer and the one clock. Draws a frame only when
+ * something asked for it, redraws shadows only when something that casts one moved,
+ * and gives up resolution before it gives up smoothness.
+ */
+import { ACESFilmicToneMapping, Color, Group, PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import type { Ruleset } from '../core/types';
+import { disposeTree } from './kit';
+import { Layout } from './layout';
+import { DEFAULT_LIMITS, Rig, type Insets } from './rig';
+import { Table } from './table';
+import type { Tier, World, WorldScene } from './world';
+
+const TIERS: Record<Tier, { most: number; least: number; shadow: number }> = {
+  low: { most: 1.25, least: 0.75, shadow: 1024 },
+  mid: { most: 1.75, least: 1, shadow: 2048 },
+  high: { most: 2, least: 1, shadow: 2048 },
+};
+
+export interface FrameStats { fps: number; worst: number; cpu: number; calls: number; triangles: number; ratio: number; geometries: number; textures: number }
+
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly rig: Rig;
+  scene = new Scene();
+  table: Table | null = null;
+  world: World | null = null;
+  worldScene: WorldScene | null = null;
+  tier: Tier;
+  reducedMotion = false;
+  /** Called with each drawn frame, after the camera has moved. */
+  onFrame: ((dt: number) => void) | null = null;
+  onLost: ((lost: boolean) => void) | null = null;
+  /** Set to hold the picture still, e.g. while the page is hidden. */
+  paused = false;
+  #follow = new Group();
+  #until = 0;
+  #asked = false;
+  #last = 0;
+  #time = 0;
+  #size = { w: 0, h: 0 };
+  #ratio = 1;
+  #slow = 0;
+  #easy = 0;
+  #frames: number[] = [];
+  #cpu = 0;
+  #loading = 0;
+  #layout = new Layout(10, 10);
+
+  constructor(readonly canvas: HTMLCanvasElement, tier: Tier = guessTier()) {
+    this.tier = tier;
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
+    this.rig = new Rig(this.#layout);
+    this.#ratio = Math.min(devicePixelRatio || 1, TIERS[tier].most);
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onLost?.(true); });
+    canvas.addEventListener('webglcontextrestored', () => { this.onLost?.(false); this.shade(); this.wake(1); });
+  }
+
+  /** Builds a world round a board. The old one stays on screen until the new one is ready. */
+  async enter(world: World, rules: Ruleset): Promise<boolean> {
+    const turn = ++this.#loading, layout = new Layout(rules.rows, rules.cols), scene = new Scene(), follow = new Group();
+    scene.add(follow);
+    const made = await world.create({
+      renderer: this.renderer, scene, rig: follow, camera: this.rig, layout, rules, tier: this.tier, shadowSize: TIERS[this.tier].shadow,
+      reducedMotion: this.reducedMotion, wake: (s) => this.wake(s), reshade: () => this.shade(),
+    });
+    if (turn !== this.#loading) { made.dispose(); disposeTree(scene); return false; }
+    this.leave();
+    this.world = world;
+    this.worldScene = made;
+    this.scene = scene;
+    this.#follow = follow;
+    this.#layout = this.rig.layout = layout;
+    this.rig.limits = { ...DEFAULT_LIMITS, ...world.camera };
+    this.rig.roomView = false;
+    this.renderer.toneMappingExposure = world.exposure ?? 1.15;
+    scene.background ??= new Color(world.skin.page);
+    this.table = new Table(scene, made, layout, rules);
+    this.shade();
+    this.wake(0.5);
+    return true;
+  }
+
+  leave(): void {
+    this.table?.dispose();
+    this.table = null;
+    if (this.world) { this.scene.environment?.dispose(); disposeTree(this.scene); }
+    this.worldScene = null;
+    this.world = null;
+  }
+
+  setBoard(rules: Ruleset): void {
+    this.#layout = this.rig.layout = new Layout(rules.rows, rules.cols);
+    this.table?.setBoard(this.#layout, rules);
+    this.shade();
+    this.wake();
+  }
+
+  get layout(): Layout { return this.#layout; }
+
+  resize(w: number, h: number, insets?: Insets): void {
+    this.#size = { w, h };
+    this.rig.resize(w, h, insets);
+    this.renderer.setPixelRatio(this.#ratio);
+    this.renderer.setSize(w, h, false);
+    this.wake();
+  }
+
+  shade(): void { this.renderer.shadowMap.needsUpdate = true; this.wake(); }
+
+  /** Asks for a frame, or for frames over the next so many seconds. */
+  wake(seconds = 0): void {
+    this.#until = Math.max(this.#until, performance.now() + seconds * 1000);
+    if (!this.#asked) { this.#asked = true; requestAnimationFrame(this.#frame); }
+  }
+
+  #frame = (now: number): void => {
+    this.#asked = false;
+    if (this.paused || !this.#size.w) return;
+    // After a rest the first frame has no past; a stalled one must not skip an animation.
+    const gap = now - this.#last, resumed = gap > 250, dt = resumed ? 1 / 60 : Math.min(0.1, Math.max(0, gap / 1000));
+    this.#last = now;
+    this.#time += dt;
+    const began = performance.now();
+    let more = this.rig.update(dt);
+    const { table, worldScene } = this;
+    if (table?.update(dt)) more = true;
+    if (table?.stale) { table.stale = false; this.renderer.shadowMap.needsUpdate = true; }
+    if (this.world?.light === 'viewer') {
+      const theta = this.rig.pose.theta;
+      if (this.#follow.rotation.y !== theta) {
+        this.#follow.rotation.y = theta;
+        this.scene.environmentRotation.y = theta;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    if (worldScene?.update?.(dt, this.#time)) more = true;
+    this.onFrame?.(dt);
+    this.renderer.info.reset();
+    this.renderer.render(this.scene, this.rig.camera);
+    this.#cpu += (performance.now() - began - this.#cpu) * 0.1;
+    if (!resumed) this.#govern(gap);
+    if (more || now < this.#until) this.wake();
+  };
+
+  /** Lowers the resolution when frames come late, and carefully raises it again. */
+  #govern(gap: number): void {
+    this.#frames.push(gap);
+    if (this.#frames.length > 120) this.#frames.shift();
+    const { most, least } = TIERS[this.tier], top = Math.min(devicePixelRatio || 1, most);
+    this.#slow = gap > 22 ? this.#slow + 1 : Math.max(0, this.#slow - 2);
+    this.#easy = gap < 18 ? this.#easy + gap : 0;
+    let next = this.#ratio;
+    if (this.#slow > 24) next = Math.max(Math.min(least, top), this.#ratio * 0.85);
+    else if (this.#easy > 8000) next = Math.min(top, this.#ratio * 1.1);
+    if (next !== this.#ratio) {
+      this.#ratio = next;
+      this.renderer.setPixelRatio(next);
+      this.renderer.setSize(this.#size.w, this.#size.h, false);
+    }
+    if (this.#slow > 24) this.#slow = 0;
+    if (this.#easy > 8000) this.#easy = 0;
+  }
+
+  /** Compiles every shader in the scene up front, so the first move doesn't stutter. */
+  async warm(): Promise<void> { await this.renderer.compileAsync(this.scene, this.rig.camera).catch(() => {}); }
+
+  get stats(): FrameStats {
+    const f = [...this.#frames].sort((a, b) => a - b), mean = f.reduce((a, b) => a + b, 0) / (f.length || 1), { render, memory } = this.renderer.info;
+    return {
+      fps: mean ? 1000 / mean : 0, worst: f[Math.floor(f.length * 0.99)] ?? 0, cpu: this.#cpu, calls: render.calls, triangles: render.triangles,
+      ratio: this.#ratio, geometries: memory.geometries, textures: memory.textures,
+    };
+  }
+}
+
+export function guessTier(): Tier {
+  const touch = matchMedia('(pointer: coarse)').matches, cores = navigator.hardwareConcurrency || 4, memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+  if (memory <= 3 || cores <= 3) return 'low';
+  return touch || memory <= 4 ? 'mid' : 'high';
+}

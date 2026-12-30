@@ -1,0 +1,49 @@
+# Building a world
+
+A world decides how everything looks and sounds, never how anything behaves. Read, in this order:
+`src/scene/world.ts` (the contract), `src/scene/kit.ts` (paint, studio reflections, lamps, disposal), `src/scene/looks.ts` (solid pieces),
+`src/scene/markers.ts` (marker GLSL), `src/scene/layout.ts` (sizes), and `src/worlds/futuris/index.ts` as the worked example.
+
+## Where it goes
+`src/worlds/<from>/index.ts` exports `worlds: Record<id, World>`. Ids, names and folders are already listed in `src/worlds/index.ts`; a folder is picked up
+as soon as it exists. Several looks that share machinery live in one folder. Split long worlds into files. Assets go in `src/worlds/<from>/assets/` and are
+imported (`import url from './assets/x.jpg'`). Fonts come from `@fontsource/*` packages, imported by the world (`import '@fontsource/jost/500.css'`), latin
+plus the subsets the package bundles; name the family in `skin`. Never fetch anything from another site at run time.
+
+## The scene
+- World units: one square is `Q` = 1.056, a cube is `CUBE` = 0.87, board top is y = 0, columns run +x, rows run +z. Light's home edge is +z.
+- **The scene never turns; the camera goes round it.** `light: 'viewer'`: put lamps in `ctx.rig`; they and `scene.environment` turn with the camera, so light
+  stays put on the screen, as in the old game (for objects in a void or studio). `light: 'place'`: put lamps in `root`; shadows then only change when a piece moves,
+  which is far cheaper, and right for rooms and cities.
+- Intensities in the specs are in the old renderer's units: `lamps()` converts them (x PI). Colours are sRGB hex as before. ACES tone mapping, `exposure` per world.
+- Set `ctx.scene.background`, `ctx.scene.environment`, fog as needed. The stage disposes the scene's own objects and environment; dispose of anything shared or
+  kept outside the scene yourself (use `Bin`).
+- `pieces: 'solid'`: each piece's mesh is made once and tumbles with its surface fixed to it (like a real block). `'upright'`: made afresh for each way of
+  standing (buildings), tipped while it rolls, swapped as it lands. All 18 shapes (`vox`) must look right, not only the classic five; so must every board size
+  from 6x6 to 20x20, not always square. `setBoard` is called when that changes.
+- `solidLook()` gives body, silhouette outline, wire and selection halo. If you write your own look, `highlight(0|1|2)` must be unmistakable but not garish.
+- Marker GLSL gets `p` (scene units from the middle), `h` (half size), `crush`, `hot`, `age`, `time`. Both kinds must be readable on that world's board at a glance,
+  and crush must differ from move by shape as well as colour.
+- Black holes and missing squares have standard looks; give the world its own (`hole`, `gap`) wherever the standard one clashes or a native one would be better.
+- `update(dt, time)` returns true only if it wants the next frame too. **A world at rest must stop drawing** unless it is truly alive (rain, sea); a living world
+  should be cheap per frame and honour `ctx.reducedMotion`.
+
+## Budgets (the classic board, player's view; `scripts/look.mjs --stats`)
+At most about 120 draw calls and 350,000 triangles in a place, half that for an object in a void; textures no larger than 2048; creation under about
+400 ms of main-thread work on this machine (yield with `await` between big steps, `create` may be async). Merge static scenery by material
+(`mergeGeometries` from three/examples/jsm/utils/BufferGeometryUtils.js), instance repeats, share materials. No allocation in `update`. No per-piece canvases:
+share one texture per material. No second renderer, no post-processing passes unless the spec's look is impossible without, and then only on tier 'high'.
+Use `ctx.tier` ('low' | 'mid' | 'high') to scale scenery and texture sizes.
+
+## Quality bar
+Better than the original in fidelity and performance, unmistakably the same place. Not homogenised: each world has its own light, materials, type, markers and sound.
+Architectural precision; nothing cheap, glowy or generic. Restraint: the pieces and board come first and must stay the clearest thing on screen; the two sides
+must be told apart at a glance, also by someone who is colour-blind. Follow the owner's corrections quoted in the specs: they are the most reliable guidance there is.
+Drop storyline and narrative content.
+
+`skin` must give readable text: at least 4.5:1 for `ink` and `soft` on `panel`, 3:1 for `accent` and both side colours on `panel`.
+
+## Checking
+`node scripts/look.mjs <id> <out.png> --scene=start|markers|custom|roll|setup [--theta --phi --radius] [--size=900x640] [--stats]` against the running dev server, then
+look at the picture. Compare with the original's picture (`assets/front/world-*.webp`, `dist/el-cabeza-channel-*.jpg` at the repository root, or build and open the old page).
+Look from the player's view, from above, from a low angle, close up, on a phone (390x844), with the custom board, and mid-roll. It renders in software: frame rates mean nothing there.

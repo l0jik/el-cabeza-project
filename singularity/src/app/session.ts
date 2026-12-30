@@ -1,0 +1,924 @@
+/**
+ * One player's sitting: the game on the board, whoever plays the other side, what is
+ * selected, and what the interface should say. The rules live in Match, the picture in
+ * Stage; this decides who may do what, when.
+ */
+import { batch, computed, signal } from '@preact/signals';
+import { LEVELS } from '../ai/levels';
+import { Brains, Cancelled } from '../ai/client';
+import type { Danger } from '../ai/worker';
+import { inverseKey, isPivot, isSlide, plainKey, PIVOT_CW, PIVOT_HALF, SLIDE } from '../core/directions';
+import { parseVox } from '../core/poses';
+import type { Piece, Player, Ruleset } from '../core/types';
+import { opponentOf, piecesPerTurn } from '../core/types';
+import { Match, type Move, type Played, type Status, type Step } from '../game/match';
+import { isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
+import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
+import * as SO from '../game/setout';
+import { whyNoMove, whyNotCorner, whyNotSlide, type Reason } from '../game/whynot';
+import type { Sounds } from '../audio/sounds';
+import type { Grip, Hands } from '../interaction/gestures';
+import { AMBER, Cues, RED } from '../scene/cues';
+import { CUBE, Q } from '../scene/layout';
+import { moveOn, pick, pieceAt, squareAt } from '../scene/picker';
+import type { View } from '../scene/rig';
+import type { Stage } from '../scene/stage';
+import { set, settings, store } from './settings';
+import type { World } from '../scene/world';
+
+export type Phase = 'setup' | 'setout' | 'play' | 'over' | 'replay';
+export interface TurnInfo { player: Player; left: number; budget: number; steps: number; turn: number }
+export type Note =
+  | { kind: 'whynot'; id: string; reason: Reason; at: { x: number; y: number; z: number } }
+  | { kind: 'hold'; left: number }
+  | { kind: 'unused'; left: number }
+  | { kind: 'passed'; player: Player }
+  | { kind: 'text'; text: string };
+export interface Ring { t: number; x: number; y: number; touch: boolean }
+export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
+
+const SAVE = 'singularity:game';
+/** The computer's pieces should be seen to be chosen, not just jump. */
+const AI_PAUSE = 500;
+const LEARN_MS = 1500, HOLD_MS = 650;
+export const SPEEDS = [0.5, 1, 1.5, 2, 4] as const;
+
+const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+export class Session implements Hands {
+  readonly phase = signal<Phase>('setup');
+  readonly status = signal<Status>({ kind: 'playing' });
+  readonly turn = signal<TurnInfo>({ player: 'light', left: 2, budget: 2, steps: 0, turn: 0 });
+  readonly selected = signal<Piece | null>(null);
+  readonly thinking = signal(false);
+  readonly note = signal<Note | null>(null);
+  readonly danger = signal<Danger | null>(null);
+  /** The turn is over but would leave the Cabeza to be crushed: it waits for a yes. */
+  readonly held = signal(false);
+  readonly ring = signal<Ring | null>(null);
+  readonly canUndo = signal(false);
+  readonly canRedo = signal(false);
+  readonly moving = signal(false);
+  readonly rules = signal<Ruleset>(resolve(settings.value.options, Math.random).rules);
+  readonly pieces = signal<readonly Piece[]>([]);
+  readonly world = signal<World | null>(null);
+  readonly loading = signal(false);
+  readonly setOut = signal<SO.SetOut | null>(null);
+  readonly setOutPick = signal<string | null>(null);
+  readonly setOutTrouble = signal<Extract<SO.Readiness, { ok: false }> | null>(null);
+  readonly playback = signal<Playback | null>(null);
+  readonly controlsHidden = signal(false);
+  readonly focus = signal(false);
+  readonly view = signal<View | null>('player');
+  readonly failure = signal<string | null>(null);
+  readonly custom = computed(() => !isClassic(settings.value.options));
+  /** Two people share the board, or it is this side against the computer. */
+  readonly you = computed<Player | null>(() => (settings.value.computer ? opponentOf(settings.value.computer) : null));
+
+  match: Match;
+  readonly brains = new Brains();
+  #cues = new Cues();
+  /** Rises whenever whatever was going on no longer matters. */
+  #epoch = 0;
+  #queued: { kind: 'move'; key: number } | { kind: 'end' } | null = null;
+  #landed = 0;
+  #hover: string | null = null;
+  #setOutUndo: SO.SetOut[] = [];
+  #replaySteps: { step: Step; turn: number }[] = [];
+  #replaying = 0;
+  #noteTimer = 0;
+  #deal: { rules: Ruleset; pieces: readonly Piece[] };
+
+  constructor(readonly stage: Stage, readonly sound: Sounds) {
+    this.#deal = resolve(settings.value.options, Math.random);
+    this.match = new Match({ ...this.#deal, first: settings.value.first });
+    this.#sync();
+  }
+
+  // --------------------------------------------------------------- the world
+
+  async enter(world: World): Promise<void> {
+    this.loading.value = true;
+    try {
+      if (!(await this.stage.enter(world, this.match.rules))) return;
+      this.#cues.dispose();
+      this.#cues = new Cues();
+      this.#cues.heightAt = this.stage.worldScene?.heightAt?.bind(this.stage.worldScene);
+      this.stage.scene.add(this.#cues.root);
+      const first = !this.world.value;
+      this.world.value = world;
+      set({ world: world.id });
+      this.sound.setVoice(world.voice);
+      for (const o of this.stage.worldScene?.options ?? []) { const v = settings.value.worldOptions[`${world.id}.${o.id}`]; if (v !== undefined) o.set(v); }
+      this.#redraw();
+      if (first || this.phase.value === 'setup') this.stage.rig.show('player', this.#viewer, first ? 'cut' : 'ease');
+      this.stage.worldScene?.onTurn?.(this.phase.value === 'play' ? this.match.player : null);
+      this.stage.worldScene?.setFocus?.(this.focus.value);
+      void this.stage.warm();
+    } catch (e) {
+      console.error(e);
+      this.failure.value = 'world';
+    } finally { this.loading.value = false; }
+  }
+
+  #redraw(): void {
+    this.stage.table?.setPieces(this.#shown());
+    this.#marks();
+    this.stage.wake();
+  }
+
+  #shown(): readonly Piece[] {
+    const so = this.setOut.value;
+    return this.phase.value === 'setout' && so ? [...so.pieces, ...this.#benched(so)] : this.pieces.value;
+  }
+
+  get #viewer(): Player {
+    return this.you.value ?? (this.phase.value === 'setup' ? settings.value.first : this.match.player);
+  }
+
+  // ------------------------------------------------------------ before a game
+
+  /** Applies a change of rules or opponent. Only between games. */
+  configure(options: GameOptions): void {
+    set({ options });
+    if (this.phase.value === 'setup') this.deal();
+  }
+
+  /** Lays out a fresh board for the options as they are. */
+  deal(): void {
+    this.#stop();
+    try { this.#deal = resolve(settings.value.options, Math.random); } catch { this.failure.value = 'fit'; return; }
+    this.failure.value = null;
+    this.match = new Match({ ...this.#deal, first: settings.value.first });
+    batch(() => { this.phase.value = 'setup'; this.setOut.value = null; this.playback.value = null; this.controlsHidden.value = false; this.#sync(); });
+    this.#fitBoard();
+    this.#redraw();
+    this.stage.worldScene?.onTurn?.(null);
+  }
+
+  #fitBoard(): void {
+    const l = this.stage.layout, r = this.match.rules, now = this.stage.table;
+    if (!now) return;
+    if (l.rows !== r.rows || l.cols !== r.cols || this.#boardKey !== JSON.stringify([r.blackHoles, r.missing])) {
+      this.stage.setBoard(r);
+      this.stage.rig.show(this.view.value ?? 'player', this.#viewer, 'ease');
+    }
+    this.#boardKey = JSON.stringify([r.blackHoles, r.missing]);
+  }
+  #boardKey = '[[],[]]';
+
+  setFirst(first: Player): void {
+    set({ first });
+    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); }
+  }
+
+  setComputer(computer: Player | null): void {
+    set({ computer });
+    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') this.#next();
+  }
+
+  begin(): void {
+    if (this.phase.value !== 'setup') return;
+    const o = settings.value.options;
+    if (o.opening === 'byHand') { this.#startSetOut(); return; }
+    this.#beginWith(this.#deal);
+  }
+
+  #beginWith(deal: { rules: Ruleset; pieces: readonly Piece[] }): void {
+    this.sound.unlock();
+    const { options, recent, first } = settings.value;
+    if (!isClassic(options)) set({ recent: [options, ...recent.filter((o) => rulesKey(o) !== rulesKey(options))].slice(0, 6) });
+    this.match = new Match({ ...deal, first });
+    batch(() => { this.phase.value = 'play'; this.setOut.value = null; this.#sync(); });
+    this.#redraw();
+    this.look('player');
+    this.#next();
+  }
+
+  /** Back to choosing, with the same rules. */
+  newGame(): void {
+    store.set(SAVE, null);
+    this.deal();
+    this.look('player');
+  }
+
+  // --------------------------------------------------------- placing by hand
+
+  #startSetOut(): void {
+    const { rules, pieces } = this.#deal, { options } = settings.value;
+    const side = this.you.value ?? settings.value.first, so = SO.startSetOut(rules, pieces, side, options.openingDepth === 'half');
+    this.#setOutUndo = [];
+    batch(() => { this.phase.value = 'setout'; this.setOut.value = so; this.setOutPick.value = null; this.setOutTrouble.value = null; });
+    this.#redraw();
+    this.stage.rig.go({ ...this.stage.rig.viewPose('player', side), phi: 0.5, radius: this.stage.rig.fit(side === 'dark' ? Math.PI : 0, 0.5, 0.86) * 1.12 });
+    this.stage.wake();
+  }
+
+  get canRestoreSetOut(): boolean { const so = this.setOut.value; return !!so && SO.canRestore(this.#deal.rules, so, settings.value.lastSetOut); }
+  get canUndoSetOut(): boolean { return this.#setOutUndo.length > 0; }
+
+  editSetOut(act: 'undo' | 'standard' | 'last' | 'turn' | 'half' | 'home' | 'putBack'): void {
+    const so = this.setOut.value, r = this.#deal.rules, id = this.setOutPick.value;
+    if (!so) return;
+    if (act === 'undo') { const last = this.#setOutUndo.pop(); if (last) this.#setSetOut(last, false); return; }
+    const next = act === 'standard' ? SO.startSetOut(r, this.#deal.pieces, so.side, so.half)
+      : act === 'last' ? SO.restore(r, so, settings.value.lastSetOut)
+        : act === 'half' || act === 'home' ? SO.setHalf(r, so, act === 'half')
+          : id && act === 'turn' ? SO.turn(r, so, id) : id && act === 'putBack' ? SO.putBack(r, so, id) : null;
+    if (next) this.#setSetOut(next); else this.sound.refuse();
+  }
+
+  #setSetOut(so: SO.SetOut, remember = true): void {
+    if (remember && this.setOut.value) this.#setOutUndo.push(this.setOut.value);
+    batch(() => { this.setOut.value = so; this.setOutTrouble.value = null; });
+    this.#redraw();
+  }
+
+  /** Pieces waiting beside the board stand in a row in front of the player's edge. */
+  #benched(so: SO.SetOut): Piece[] {
+    const { rows, cols } = this.#deal.rules;
+    let along = 0;
+    const wide = so.bench.reduce((n, p) => n + p.w + 0.45, -0.45), start = (cols - wide) / 2;
+    return so.bench.map((p) => {
+      const at = start + along;
+      along += p.w + 0.45;
+      return so.side === 'light' ? { ...p, col: at, row: rows + 0.95 } : { ...p, col: cols - at - p.w, row: -0.95 - p.h };
+    });
+  }
+
+  finishSetOut(): boolean {
+    const so = this.setOut.value;
+    if (!so) return false;
+    const ready = SO.readiness(this.#deal.rules, so);
+    if (!ready.ok) { this.setOutTrouble.value = ready; this.sound.refuse(); this.#marks(); this.stage.wake(); return false; }
+    set({ lastSetOut: SO.keep(this.#deal.rules, so) });
+    this.#cues.clear('zone');
+    this.#beginWith({ rules: this.#deal.rules, pieces: so.pieces });
+    return true;
+  }
+
+  leaveSetOut(): void { this.deal(); this.look('player'); }
+
+  // ------------------------------------------------------------- the turn
+
+  /** Is it a person's turn, with nothing in the way? */
+  get #mine(): boolean { return this.phase.value === 'play' && this.match.playing && this.match.player !== settings.value.computer && !this.held.value; }
+  get #free(): boolean { return this.#mine && !this.moving.value; }
+
+  /** Copies what the interface shows out of the match. */
+  #sync(): void {
+    const m = this.match;
+    batch(() => {
+      this.rules.value = m.rules;
+      this.pieces.value = m.pieces;
+      this.status.value = m.status;
+      this.turn.value = { player: m.player, left: m.left, budget: m.budget, steps: m.steps.length, turn: m.turns.length };
+      this.canUndo.value = m.canUndo && (!settings.value.computer || m.steps.length > 0 || m.turns.some((t) => t.player !== settings.value.computer));
+      this.canRedo.value = m.canRedo;
+      const s = this.selected.value;
+      if (s) this.selected.value = m.piece(s.id) ?? null;
+    });
+  }
+
+  select(id: string | null): void {
+    const p = id ? this.match.piece(id) ?? null : null;
+    if (p?.id !== this.selected.value?.id) this.selected.value = p;
+    this.#say(null);
+    if (p && this.#mine && settings.value.whyNot && !this.match.canMove(p.id) && this.match.mayUse(p.id)) this.#explain(p, whyNoMove(this.match.position, p.id, this.match.left, this.match.turns.length));
+    this.#marks();
+  }
+
+  /** The moves on offer as markers: rolls, steps and turns. Slides are drags, unless no roll lands there. */
+  #offered(id: string): Move[] {
+    const moves = this.match.moves(id), spots = new Set(moves.filter((m) => !isSlide(m.key)).map((m) => `${m.to.row},${m.to.col},${m.to.w},${m.to.h}`));
+    return moves.filter((m) => !isSlide(m.key) || (!spots.has(`${m.to.row},${m.to.col},${m.to.w},${m.to.h}`)));
+  }
+
+  #marks(): void {
+    const { table, layout } = this.stage;
+    if (!table) return;
+    const id = this.selected.value?.id ?? (this.match.steps.length ? null : this.#hover);
+    if (this.phase.value === 'setout') { this.#zone(); return; }
+    this.#cues.clear('zone');
+    table.markers.show(id && this.#free ? this.#offered(id) : [], layout);
+    table.highlight((x) => (x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
+    const d = this.danger.value;
+    if (d && d.threats.length && this.#mine) {
+      const cabezas = this.match.pieces.filter((p) => d.threats.some((t) => t.cabeza === p.id));
+      this.#cues.danger(d.lines, cabezas, Object.values(d.escapes).flat(), layout);
+    } else this.#cues.clear('danger');
+    this.stage.wake();
+  }
+
+  #zone(): void {
+    const so = this.setOut.value, { layout, table } = this.stage;
+    if (!so || !table) return;
+    const id = this.setOutPick.value, bad = this.setOutTrouble.value;
+    table.markers.show([], layout);
+    table.highlight((x) => (x === id ? 2 : bad?.ids.includes(x) ? 1 : 0));
+    const [from, to] = SO.zoneRows(so.side, so.half, layout.rows), list = [];
+    const dots = new Set((id ? SO.targets(this.#deal.rules, so, id) : []).map((s) => `${s.row},${s.col}`));
+    for (let row = from; row < to; row++) for (let col = 0; col < layout.cols; col++) list.push({ at: { row, col }, color: AMBER, alpha: dots.has(`${row},${col}`) ? 0.4 : 0.1 });
+    for (const p of so.pieces) if (bad?.ids.includes(p.id)) for (let r = 0; r < p.h; r++) for (let c = 0; c < p.w; c++) list.push({ at: { row: p.row + r, col: p.col + c }, color: RED, alpha: 0.5 });
+    this.#cues.squares('zone', list, layout);
+    this.stage.wake();
+  }
+
+  /** Plays a move for whoever is to move, and shows it. */
+  async #play(id: string, key: number, epoch: number, refund = true): Promise<Played | null> {
+    const played = this.match.play(id, key, { refund });
+    if (!played) return null;
+    const { step } = played, { table, layout } = this.stage;
+    batch(() => { this.moving.value = true; this.danger.value = null; });
+    this.brains.stopWatching();
+    this.#say(null);
+    this.#landed = 0;
+    table?.markers.show([], layout);
+    for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
+    const cubes = step.from.vox ? parseVox(step.from.vox).length : step.from.w * step.from.h * step.from.z;
+    this.sound.lift(cubes, 500, isSlide(key) || step.from.type === 'cabeza');
+    this.stage.wake();
+    await table?.play(step);
+    if (epoch !== this.#epoch) return null;
+    this.#landed = performance.now();
+    if (step.crushes) this.sound.crush();
+    if (step.teleports || step.pushes.some((p) => p.through)) this.sound.through();
+    this.sound.land(cubes, step.to.w * step.to.h, !isSlide(key) && !isPivot(key) && step.from.type !== 'cabeza');
+    this.#sync();
+    this.moving.value = false;
+    this.#save();
+    return played;
+  }
+
+  /** A person's move, and all that follows from it. */
+  async act(id: string, key: number): Promise<void> {
+    if (!this.#free) return;
+    const epoch = this.#epoch, played = await this.#play(id, key, epoch);
+    if (!played) return;
+    if (this.match.status.kind === 'won') { this.#finish(); return; }
+    this.selected.value = this.match.piece(id) ?? null;
+    if (!played.turnOver) {
+      const q = this.#queued;
+      this.#queued = null;
+      if (q?.kind === 'move' && this.match.find(id, q.key)) { void this.act(id, q.key); return; }
+      if (q?.kind === 'end') { this.endTurn(); return; }
+      this.#marks();
+      this.#watch();
+      return;
+    }
+    this.#queued = null;
+    if (await this.#exposed(epoch)) { this.held.value = true; this.#marks(); this.sound.danger(); return; }
+    if (epoch !== this.#epoch) return;
+    this.#handOver('spent', played.unused);
+  }
+
+  /** Would the computer be able to crush a Cabeza if the turn ended here? */
+  async #exposed(epoch: number): Promise<boolean> {
+    if (!settings.value.computer || !settings.value.checkAlert) return false;
+    const m = this.match;
+    try {
+      const d = await Promise.race([this.brains.danger({ rules: m.rules, pieces: m.pieces, owner: m.player, points: 0, movable: [] }), rest(900).then(() => null)]);
+      if (epoch !== this.#epoch || !d?.threats.length) return false;
+      this.danger.value = d;
+      return true;
+    } catch { return false; }
+  }
+
+  endTurn(): void {
+    if (this.phase.value !== 'play' || this.moving.value || !this.match.steps.length || this.match.player === settings.value.computer) return;
+    this.#handOver('chosen', 0);
+  }
+
+  #handOver(how: 'spent' | 'chosen', unused: number): void {
+    if (!this.match.endTurn(how)) return;
+    batch(() => { this.held.value = false; this.danger.value = null; this.selected.value = null; this.#sync(); });
+    this.#hover = null;
+    this.#save();
+    if (unused > 0) this.#say({ kind: 'unused', left: unused }, 3600);
+    this.#next();
+  }
+
+  /** Whoever is to move: lets them. */
+  #next(): void {
+    const epoch = ++this.#epoch, m = this.match, { worldScene } = this.stage;
+    this.thinking.value = false;
+    this.#queued = null;
+    this.brains.stopThinking();
+    if (!m.playing) { this.#finish(); return; }
+    worldScene?.onTurn?.(m.player);
+    this.#marks();
+    if (!m.canContinue) {
+      this.#say({ kind: 'passed', player: m.player }, 3600);
+      m.pass();
+      this.#sync();
+      if (!m.playing) this.#finish(); else setTimeout(() => { if (epoch === this.#epoch) this.#next(); }, 900);
+      return;
+    }
+    if (m.player === settings.value.computer) void this.#computer(epoch);
+    else { if (m.turns.length) this.sound.turn(); this.#watch(); }
+  }
+
+  async #computer(epoch: number): Promise<void> {
+    const m = this.match, player = m.player, began = performance.now();
+    this.thinking.value = true;
+    try {
+      const reply = await this.brains.think({
+        rules: m.rules, pieces: m.pieces, player, config: LEVELS[settings.value.level], gameTurn: m.turns.length, ...m.habits(player),
+      });
+      if (epoch !== this.#epoch) return;
+      await rest(Math.max(0, AI_PAUSE - (performance.now() - began)));
+      for (const [i, s] of (reply.steps ?? []).entries()) {
+        if (i) await rest(AI_PAUSE - 250);
+        if (epoch !== this.#epoch) return;
+        this.thinking.value = false;
+        this.selected.value = m.piece(s.id) ?? null;
+        this.stage.table?.highlight((x) => (x === s.id ? 2 : 0));
+        const played = await this.#play(s.id, s.key, epoch, false);
+        if (!played) return;
+        if (!m.playing) { this.#finish(); return; }
+        if (played.turnOver) break;
+      }
+      this.#handOver('spent', 0);
+    } catch (e) {
+      if (e instanceof Cancelled || epoch !== this.#epoch) return;
+      console.error(e);
+      this.thinking.value = false;
+      this.failure.value = 'computer';
+    }
+  }
+
+  retryComputer(): void { this.failure.value = null; this.#next(); }
+
+  /** Works out, in the background, what the computer could crush next. */
+  #watch(): void {
+    const m = this.match, epoch = this.#epoch;
+    if (!settings.value.computer || !settings.value.checkAlert || !this.#mine) { this.danger.value = null; return; }
+    const movable = m.pieces.filter((p) => p.owner === m.player && p.type === 'cabeza' && m.mayUse(p.id)).map((p) => p.id), at = m.pieces;
+    this.brains.danger({ rules: m.rules, pieces: at, owner: m.player, points: m.left, movable }).then((d) => {
+      if (epoch !== this.#epoch || at !== this.match.pieces) return;
+      this.danger.value = d.threats.length ? d : null;
+      if (d.threats.length) this.sound.danger();
+      this.#marks();
+    }, () => {});
+  }
+
+  setCheckAlert(on: boolean): void {
+    set({ checkAlert: on });
+    if (on) this.#watch();
+    else { this.danger.value = null; if (this.held.value) this.#handOver('spent', 0); }
+    this.#marks();
+  }
+
+  #finish(): void {
+    this.#epoch++;
+    const s = this.match.status;
+    batch(() => { this.thinking.value = this.moving.value = this.held.value = false; this.danger.value = null; this.selected.value = null; this.phase.value = 'over'; this.#sync(); });
+    this.#marks();
+    store.set(SAVE, null);
+    this.stage.worldScene?.onTurn?.(null);
+    if (s.kind === 'won') { this.stage.worldScene?.onWin?.(s.winner); this.sound.win(!settings.value.computer || s.winner !== settings.value.computer); this.stage.wake(1); }
+  }
+
+  /** Stops the game where it stands. */
+  endGame(): void {
+    if (this.phase.value !== 'play') return;
+    this.#stop();
+    this.match.abandon();
+    this.#finish();
+    this.#redraw();
+  }
+
+  #stop(): void {
+    this.#epoch++;
+    this.brains.stopThinking();
+    this.brains.stopWatching();
+    this.#queued = null;
+    this.#replaying++;
+    batch(() => { this.thinking.value = this.moving.value = this.held.value = false; this.danger.value = null; this.selected.value = null; this.ring.value = null; });
+    this.#hover = null;
+    this.#say(null);
+    this.stage.table?.cancel();
+  }
+
+  // ------------------------------------------------------------- taking back
+
+  /** One step back; between turns, back to your own last step. */
+  undo(): void { this.#undo(false); }
+  /** The turn so far, or else the last one of yours. */
+  undoTurn(): void { this.#undo(true); }
+
+  #undo(whole: boolean): void {
+    if (!['play', 'over'].includes(this.phase.value) || !this.canUndo.value) return;
+    const you = this.you.value;
+    this.#stop();
+    const epoch = this.#epoch, m = this.match, undone: Step[] = [];
+    if (whole) undone.push(...m.undoTurn(you ?? undefined));
+    else {
+      // Past the computer's reply in one go.
+      while (!m.steps.length && you && m.turns.at(-1) && m.turns.at(-1)!.player !== you) undone.push(...m.undoTurn());
+      const s = m.undoStep();
+      if (s) undone.push(s);
+    }
+    this.phase.value = 'play';
+    this.moving.value = true;
+    void this.#rewind(undone, epoch);
+  }
+
+  async #rewind(steps: readonly Step[], epoch: number): Promise<void> {
+    const { table } = this.stage;
+    if (table && steps.length) {
+      table.setPieces(steps[0]!.after);
+      table.rate = steps.length > 2 ? 2 : 1.4;
+      for (const s of steps) {
+        this.stage.wake();
+        await table.back(s);
+        if (epoch !== this.#epoch) { table.rate = 1; return; }
+      }
+      table.rate = 1;
+    }
+    this.moving.value = false;
+    this.#sync();
+    this.selected.value = this.match.steps.length ? this.match.piece(this.match.steps.at(-1)!.id) ?? null : null;
+    this.#redraw();
+    this.#save();
+    this.#next();
+  }
+
+  redo(): void {
+    if (this.phase.value !== 'play' || !this.match.canRedo || this.moving.value) return;
+    this.#stop();
+    const epoch = this.#epoch;
+    let steps = this.match.redo();
+    // The computer's reply that was taken back comes again too.
+    while (settings.value.computer && this.match.playing && this.match.player === settings.value.computer && this.match.canRedo) steps = [...steps, ...this.match.redo()];
+    this.moving.value = true;
+    void (async () => {
+      for (const s of steps) { this.stage.wake(); await this.stage.table?.play(s); if (epoch !== this.#epoch) return; }
+      this.moving.value = false;
+      this.#sync();
+      this.#redraw();
+      this.#save();
+      this.#next();
+    })();
+  }
+
+  // ----------------------------------------------------------------- the hand
+
+  #hit(x: number, y: number) {
+    const { table, rig, layout } = this.stage;
+    return table ? pick(rig.ray(x, y), this.match.pieces, layout, table.markers, this.selected.value?.id ?? null) : null;
+  }
+
+  tap(x: number, y: number, _touch: boolean): void {
+    this.sound.unlock();
+    if (this.phase.value === 'setout') { this.#tapSetOut(x, y); return; }
+    if (!this.#mine) return;
+    const { rig, layout } = this.stage, m = this.match;
+    if (this.moving.value) { this.#tapAhead(x, y); return; }
+    this.#cues.clear('refusal');
+    const hit = this.#hit(x, y), sel = this.selected.value;
+    if (hit?.kind === 'move' && (sel || !m.steps.length)) { void this.act(hit.move.id, hit.move.key); return; }
+    if (hit?.kind === 'piece' && hit.piece.owner === m.player) {
+      if (hit.piece.id === sel?.id) {
+        if (!m.steps.length) this.select(null);
+        else if (performance.now() - this.#landed > 400) this.#say({ kind: 'hold', left: m.left }, 4000);
+        return;
+      }
+      if (!m.steps.length || m.mayUse(hit.piece.id)) { this.sound.select(); this.select(hit.piece.id); } else this.sound.refuse();
+      return;
+    }
+    // A Cabeza's closed diagonal has no marker, but the tap deserves an answer.
+    const at = squareAt(rig.ray(x, y), layout);
+    if (sel?.type === 'cabeza' && at) {
+      const dr = Math.floor(at.row) - sel.row, dc = Math.floor(at.col) - sel.col;
+      if (Math.abs(dr) === 1 && Math.abs(dc) === 1) {
+        const why = whyNotCorner(m.position, sel.id, dr < 0 ? (dc > 0 ? 1 : 7) : dc > 0 ? 3 : 5, m.left);
+        if (why) { this.sound.refuse(); if (settings.value.whyNot) this.#explain(sel, why); return; }
+      }
+    }
+    if (hit?.kind === 'square' && sel && m.rules.missing.some((s) => s.row === hit.row && s.col === hit.col)) { this.sound.refuse(); return; }
+    if (!m.steps.length || piecesPerTurn(m.rules.laws) > 1) this.select(null);
+  }
+
+  /** A tap while the last step is still landing is kept and played when it has. */
+  #tapAhead(x: number, y: number): void {
+    const last = this.match.steps.at(-1);
+    if (!last || !this.match.playing) return;
+    const at = squareAt(this.stage.rig.ray(x, y), this.stage.layout), to = last.to;
+    if (!at || (at.row >= to.row && at.row <= to.row + to.h && at.col >= to.col && at.col <= to.col + to.w)) return;
+    const m = moveOn(this.match.moves(last.id).filter((n) => !isSlide(n.key) && n.key !== inverseKey(last.key)), at.row, at.col);
+    if (m) this.#queued = { kind: 'move', key: m.key };
+  }
+
+  hover(x: number, y: number): 'grab' | 'pointer' | null {
+    const { table, rig, layout } = this.stage;
+    if (!table) return null;
+    if (this.phase.value === 'setout') return this.#setOutAt(x, y) ? 'pointer' : 'grab';
+    if (!this.#free) return 'grab';
+    const hit = this.#hit(x, y), sel = this.selected.value, id = hit?.kind === 'piece' && hit.piece.owner === this.match.player && this.match.mayUse(hit.piece.id) ? hit.piece.id : null;
+    const key = hit?.kind === 'move' && sel ? hit.move.key : null;
+    table.markers.hover(key);
+    // Markers shown only by hovering stay while the pointer is on them.
+    const near = !sel && this.#hover && !id ? pieceAt(rig.ray(x, y), this.match.pieces, layout)?.piece.id ?? (hit?.kind === 'move' ? this.#hover : null) : id;
+    if (near !== this.#hover) { this.#hover = near; this.#marks(); }
+    this.stage.wake();
+    return key !== null || id || hit?.kind === 'move' ? 'pointer' : 'grab';
+  }
+
+  leave(): void { if (this.#hover) { this.#hover = null; this.#marks(); } this.stage.table?.markers.hover(null); this.stage.wake(); }
+
+  holdTime(x: number, y: number): number | null {
+    if (!this.#mine || !this.match.steps.length) return null;
+    const last = this.match.steps.at(-1)!.to, ray = this.stage.rig.ray(x, y), hit = pieceAt(ray, this.match.pieces, this.stage.layout);
+    return hit?.piece.id === last.id ? (settings.value.holdLearned ? HOLD_MS : LEARN_MS) : null;
+  }
+  holding(t: number | null, x: number, y: number, touch: boolean): void { this.ring.value = t === null ? null : { t, x, y, touch }; }
+  heldToEnd(): void {
+    set({ holdLearned: true });
+    navigator.vibrate?.(12);
+    if (this.moving.value) this.#queued = { kind: 'end' }; else this.endTurn();
+  }
+
+  grip(x: number, y: number): Grip | null {
+    if (this.phase.value === 'setout') return this.#gripSetOut(x, y);
+    if (!this.#free) return null;
+    const { rig, layout, table } = this.stage, m = this.match, hit = pieceAt(rig.ray(x, y), m.pieces, layout);
+    if (!hit || !table || !m.mayUse(hit.piece.id)) return null;
+    const p = hit.piece, moves = m.moves(p.id), selected = this.selected.value?.id === p.id;
+    const pivots = moves.filter((n) => isPivot(n.key));
+    // Dragging a piece nobody has chosen turns the board, as anywhere else.
+    if (!selected) return null;
+    const middle = layout.rest(p), o = rig.toScreen(...middle);
+    if (!o) return null;
+    const ways = Array.from({ length: 8 }, (_, d) => {
+      const s = rig.toScreen(middle[0] + [0, 1, 1, 1, 0, -1, -1, -1][d]! * Q, middle[1], middle[2] + [-1, -1, 0, 1, 1, 1, 0, -1][d]! * Q) ?? o, l = Math.hypot(s.x - o.x, s.y - o.y) || 1;
+      const slide = moves.find((n) => plainKey(n.key) === SLIDE + d), roll = moves.find((n) => plainKey(n.key) === d);
+      return { d, x: (s.x - o.x) / l, y: (s.y - o.y) / l, l, slide, move: slide ?? roll };
+    });
+    const began = m.steps.length ? m.turnStart.find((q) => q.id === p.id) : undefined, home = began && layout.rest(began), h = home && rig.toScreen(...home);
+    const back = h && Math.hypot(h.x - o.x, h.y - o.y) > 1 ? { x: (h.x - o.x) / Math.hypot(h.x - o.x, h.y - o.y), y: (h.y - o.y) / Math.hypot(h.x - o.x, h.y - o.y) } : null;
+    const lever = pivots.length && p.vox ? this.#lever(p, hit.cube) : null;
+    let chosen: Move | null = null, refused: number | null = null;
+    const aim = (move: Move | null, amount: number) => {
+      if (move !== chosen) {
+        chosen = move;
+        this.#cues.clear('path');
+        if (move && isSlide(move.key)) this.#cues.path(move, layout);
+      }
+      table.markers.hover(move ? move.key : null);
+      table.lean(p.id, move?.to ?? null, move?.key, amount);
+      this.stage.wake();
+    };
+    return {
+      drag: (dx, dy) => {
+        const len = Math.hypot(dx, dy);
+        if (len < 10) { refused = null; aim(null, 0); return; }
+        const ux = dx / len, uy = dy / len;
+        if (lever) {
+          const s = lever.x * uy - lever.y * ux, want = s > 0.55 ? PIVOT_CW : s < -0.55 ? PIVOT_CW + 1 : -1;
+          const turn = want < 0 ? undefined : pivots.find((n) => plainKey(n.key) === want) ?? pivots.find((n) => plainKey(n.key) === want + PIVOT_HALF);
+          if (turn) { refused = null; aim(turn, Math.min(0.3, len / 320)); return; }
+        }
+        let best: (typeof ways)[number] | null = null, most = 0.5;
+        for (const w of ways) { const dot = w.x * ux + w.y * uy + (w.slide ? 0.03 : w.move ? 0.02 : 0); if (dot > most) { most = dot; best = w; } }
+        if (back && back.x * ux + back.y * uy > 0.55 && !best?.slide) { aim(null, 0); this.undoTurn(); return true; }
+        refused = best && !best.move ? best.d : null;
+        aim(best?.move ?? null, best ? Math.min(0.3, (len / best.l) * 0.3) : 0);
+        return;
+      },
+      drop: () => {
+        const move = chosen as Move | null, d = refused as number | null;
+        this.#cues.clear('path');
+        if (move) { void this.act(p.id, move.key); return; }
+        table.lean(p.id, null);
+        this.stage.wake();
+        if (d === null) return;
+        const corner = p.type === 'cabeza' && d % 2 ? whyNotCorner(m.position, p.id, d, m.left) : null;
+        const why = corner ?? (m.rules.laws.slide || m.rules.laws.diagonalSlide || p.type === 'cabeza' ? whyNotSlide(m.position, p.id, d, m.left, m.turns.length) : null);
+        this.sound.refuse();
+        if (why && settings.value.whyNot) this.#explain(p, why);
+      },
+      cancel: () => { this.#cues.clear('path'); table.lean(p.id, null); table.markers.hover(null); this.stage.wake(); },
+    };
+  }
+
+  /** From the cube a piece stands on to the arm under the finger, on the screen. */
+  #lever(p: Piece, cube: readonly [number, number, number]): { x: number; y: number } | null {
+    const cells = parseVox(p.vox!), foot = cells.find((c) => c[2] === 0)!, arms = cells.filter((c) => c[0] !== foot[0] || c[1] !== foot[1]);
+    const grab = cube[0] !== foot[0] || cube[1] !== foot[1] ? cube : null;
+    if (!grab && (this.match.rules.laws.slide || this.match.rules.laws.diagonalSlide)) return null;
+    const arm = grab ?? [arms.reduce((n, c) => n + c[0], 0) / arms.length, arms.reduce((n, c) => n + c[1], 0) / arms.length, 0];
+    const [x, , z] = this.stage.layout.rest(p), y = (p.z - 0.5) * CUBE, at = (a: number, b: number) => this.stage.rig.toScreen(x + (a + 0.5 - p.w / 2) * CUBE, y, z + (b + 0.5 - p.h / 2) * CUBE);
+    const a = at(foot[0], foot[1]), b = at(arm[0]!, arm[1]!);
+    if (!a || !b) return null;
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    return l > 1 ? { x: (b.x - a.x) / l, y: (b.y - a.y) / l } : null;
+  }
+
+  // ------------------------------------------------------ the hand, before play
+
+  #setOutAt(x: number, y: number): Piece | null {
+    const so = this.setOut.value;
+    if (!so) return null;
+    const mine = [...so.pieces.filter((p) => p.owner === so.side), ...this.#benched(so)];
+    return pieceAt(this.stage.rig.ray(x, y), mine, this.stage.layout)?.piece ?? null;
+  }
+
+  #nearestTarget(id: string, x: number, y: number, reach: number): { row: number; col: number } | null {
+    const so = this.setOut.value!, at = squareAt(this.stage.rig.ray(x, y), this.stage.layout), p = [...so.pieces, ...so.bench].find((q) => q.id === id);
+    if (!at || !p) return null;
+    let best = null, least = reach;
+    for (const s of SO.targets(this.#deal.rules, so, id)) { const d = Math.hypot(s.row + p.h / 2 - at.row, s.col + p.w / 2 - at.col); if (d < least) { least = d; best = s; } }
+    return best;
+  }
+
+  #tapSetOut(x: number, y: number): void {
+    const so = this.setOut.value!, p = this.#setOutAt(x, y), id = this.setOutPick.value;
+    if (p && p.id === id) { this.editSetOut('turn'); return; }
+    if (!p && id) {
+      const s = this.#nearestTarget(id, x, y, 1.2), next = s && SO.place(this.#deal.rules, so, id, s.row, s.col);
+      this.setOutPick.value = null;
+      if (next) { this.sound.land(1, 1, false); this.#setSetOut(next); return; }
+    } else { this.setOutPick.value = p?.id ?? null; if (p) this.sound.select(); }
+    this.#marks();
+  }
+
+  #gripSetOut(x: number, y: number): Grip | null {
+    const p = this.#setOutAt(x, y), { table, rig } = this.stage;
+    if (!p || !table) return null;
+    let aim: { row: number; col: number } | null = null;
+    return {
+      drag: (_dx, _dy, px, py) => {
+        const g = rig.ground(px, py);
+        if (!g) return;
+        if (this.setOutPick.value !== p.id) { this.setOutPick.value = p.id; this.#marks(); }
+        table.carry(p.id, g.x, g.z, 0.35);
+        aim = this.#nearestTarget(p.id, px, py, 1.6);
+        if (aim) this.#cues.squares('focus', Array.from({ length: p.w * p.h }, (_, i) => ({ at: { row: aim!.row + Math.floor(i / p.w), col: aim!.col + (i % p.w) }, color: AMBER, alpha: 0.6 })), this.stage.layout);
+        else this.#cues.clear('focus');
+        this.stage.wake();
+      },
+      drop: () => {
+        this.#cues.clear('focus');
+        const next = aim && SO.place(this.#deal.rules, this.setOut.value!, p.id, aim.row, aim.col);
+        this.setOutPick.value = null;
+        if (next) { this.sound.land(1, 1, false); this.#setSetOut(next); }
+        this.#redraw();
+        this.stage.table?.setPieces([]);
+        this.#redraw();
+      },
+      cancel: () => { this.#cues.clear('focus'); },
+    };
+  }
+
+  // -------------------------------------------------------------------- views
+
+  look(v: View): void {
+    this.view.value = v;
+    this.stage.rig.show(v, this.#viewer);
+    this.stage.wake();
+  }
+  moved(): void { this.view.value = null; this.controlsStir(); }
+  controlsStir: () => void = () => {};
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  toggleControls(): void { if (this.phase.value !== 'setup') this.controlsHidden.value = !this.controlsHidden.value; }
+
+  setFocus(on: boolean): void { this.focus.value = on; this.stage.worldScene?.setFocus?.(on); this.stage.shade(); this.stage.wake(1); }
+
+  // -------------------------------------------------------------------- notes
+
+  #say(n: Note | null, ms = 0): void {
+    clearTimeout(this.#noteTimer);
+    this.note.value = n;
+    if (!n) this.#cues.clear('refusal');
+    if (n && ms) this.#noteTimer = window.setTimeout(() => { this.note.value = null; }, ms);
+  }
+  say(text: string, ms = 3600): void { this.#say({ kind: 'text', text }, ms); }
+  dismiss(): void { this.#say(null); this.stage.wake(); }
+
+  #explain(p: Piece, reason: Reason | null): void {
+    if (!reason) return;
+    const { layout } = this.stage, [x, , z] = layout.rest(p), cells = reason.cells;
+    const at = cells.length ? { x: layout.x(cells.reduce((n, c) => n + c.col + 0.5, 0) / cells.length), y: reason.top * CUBE, z: layout.z(cells.reduce((n, c) => n + c.row + 0.5, 0) / cells.length) } : { x, y: p.z * CUBE, z };
+    this.#say({ kind: 'whynot', id: p.id, reason, at });
+    this.#cues.refuse(cells, reason.top, layout);
+    this.stage.wake();
+  }
+
+  /** Called with every drawn frame, for the signs on the board. */
+  frame(dt: number): boolean { return this.#cues.update(dt); }
+
+  // ----------------------------------------------------------- saves, replays
+
+  #save(): void { if (this.phase.value === 'play') store.set(SAVE, saveMatch(this.match)); }
+  get saved(): boolean { return store.get(SAVE) !== null; }
+
+  /** Picks up an unfinished game, if there is one. */
+  resume(): boolean {
+    const m = loadMatch(store.get(SAVE));
+    if (!m || !m.playing) { store.set(SAVE, null); return false; }
+    this.#stop();
+    this.match = m;
+    batch(() => { this.phase.value = 'play'; this.playback.value = null; this.#sync(); });
+    this.#fitBoard();
+    this.#redraw();
+    this.look('player');
+    this.#next();
+    return true;
+  }
+
+  get code(): string { return encodeMatch(this.match, { ...(this.you.value && { you: this.you.value }), at: Date.now() }); }
+
+  /** Opens a game from its code or log for watching. Returns what is wrong with it, or null. */
+  watch(text?: string): string | null {
+    let m = this.match;
+    if (text !== undefined) {
+      const w = this.world.value, r = decodeReplay(text, w ? [w.sides] : []);
+      if ('error' in r && !('turns' in r)) return r.error;
+      m = replayMatch(r as Exclude<typeof r, { error: unknown }>);
+    }
+    const steps = [...m.turns.flatMap((t, turn) => t.steps.map((step) => ({ step, turn }))), ...m.steps.map((step) => ({ step, turn: m.turns.length }))];
+    if (!steps.length) return 'no-moves';
+    this.#stop();
+    this.match = m;
+    this.#replaySteps = steps;
+    batch(() => { this.phase.value = 'replay'; this.#sync(); this.pieces.value = m.opening; });
+    this.#fitBoard();
+    this.#show(0);
+    this.look('player');
+    this.playReplay(true);
+    return null;
+  }
+
+  #show(step: number): void {
+    const list = this.#replaySteps, at = Math.max(0, Math.min(list.length, step));
+    this.pieces.value = at ? list[at - 1]!.step.after : this.match.opening;
+    this.playback.value = {
+      step: at, total: list.length, playing: this.playback.value?.playing ?? false, speed: this.playback.value?.speed ?? 1,
+      turn: at ? list[at - 1]!.turn + 1 : 0, turns: list.at(-1)!.turn + 1,
+    };
+    this.stage.table?.setPieces(this.pieces.value);
+    this.stage.wake();
+  }
+
+  seek(step: number): void { this.#replaying++; if (this.playback.value) this.playback.value = { ...this.playback.value, playing: false }; this.#show(step); }
+  setSpeed(speed: number): void { if (this.playback.value) this.playback.value = { ...this.playback.value, speed }; if (this.stage.table) this.stage.table.rate = speed; }
+
+  playReplay(on: boolean): void {
+    const run = ++this.#replaying, p = this.playback.value;
+    if (!p) return;
+    this.playback.value = { ...p, playing: on };
+    if (!on) return;
+    if (p.step >= p.total) this.#show(0);
+    void (async () => {
+      let last = -1;
+      while (run === this.#replaying) {
+        const now = this.playback.value!, next = this.#replaySteps[now.step];
+        if (!next) { this.playback.value = { ...now, playing: false }; break; }
+        await rest((next.turn !== last ? 650 : 320) / now.speed);
+        if (run !== this.#replaying) break;
+        last = next.turn;
+        await this.#playShown(next.step);
+        if (run === this.#replaying) this.#show(now.step + 1);
+      }
+    })();
+  }
+
+  async #playShown(step: Step): Promise<void> {
+    const { table } = this.stage;
+    if (!table) return;
+    table.rate = this.playback.value?.speed ?? 1;
+    this.sound.lift(1, 500, isSlide(step.key));
+    this.stage.wake();
+    await table.play(step);
+    if (step.crushes) this.sound.crush();
+    this.sound.land(step.to.w * step.to.h * step.to.z, step.to.w * step.to.h, !isSlide(step.key));
+  }
+
+  async stepReplay(by: 1 | -1): Promise<void> {
+    const p = this.playback.value;
+    if (!p) return;
+    const run = ++this.#replaying;
+    this.playback.value = { ...p, playing: false };
+    this.#show(p.step);
+    const s = this.#replaySteps[by > 0 ? p.step : p.step - 1];
+    if (!s) return;
+    if (by > 0) await this.#playShown(s.step); else { this.stage.wake(); await this.stage.table?.back(s.step); }
+    if (run === this.#replaying) this.#show(p.step + by);
+  }
+
+  /** From the point on show, plays on as a real game. */
+  leaveReplay(): void {
+    this.#replaying++;
+    if (this.stage.table) this.stage.table.rate = 1;
+    this.playback.value = null;
+    this.phase.value = 'over';
+    this.#sync();
+    this.#redraw();
+    if (!this.match.turns.length && !this.match.steps.length) this.newGame();
+  }
+
+}
