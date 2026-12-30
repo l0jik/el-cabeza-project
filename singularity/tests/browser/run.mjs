@@ -1,7 +1,7 @@
 /**
  * Plays the running game with a real pointer and keyboard, at desktop and phone size.
- *   NO_HMR=1 npx vite --port 5199 &   node tests/browser/run.mjs [turns|moves|setout ...]
- * WORLD=den picks a world, SIZE=phone one size, SHOTS=dir keeps pictures. Exits 1 if anything fails.
+ *   NO_HMR=1 npx vite --port 5199 &   node tests/browser/run.mjs [turns|moves|setout|rough|sheets|help ...]
+ * WORLD=den picks a world, SIZE=phone one size (small and side are a small phone, and one on its side), SHOTS=dir keeps pictures. Exits 1 if anything fails.
  */
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -9,8 +9,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
-const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'setout'];
-const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } };
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'setout', 'rough', 'sheets', 'help'];
+const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, small: { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, side: { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true } };
 let failed = 0;
 
 const run = async (name, size) => {
@@ -29,6 +29,6 @@ const run = async (name, size) => {
   } catch (e) { ok(`finished: ${String(e).slice(0, 400)}`, false); await shot('fail'); }
   await browser.close();
 };
-for (const size of process.env.SIZE ? [process.env.SIZE] : Object.keys(SIZES)) await Promise.all(names.map((n) => run(n, size)));
+for (const size of process.env.SIZE ? [process.env.SIZE] : ['desktop', 'phone']) for (const n of names) await run(n, size);
 console.log(failed ? `${failed} failed` : 'All passed');
 process.exit(failed ? 1 : 0);

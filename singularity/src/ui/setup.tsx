@@ -6,6 +6,7 @@ import { count, t } from '../i18n';
 import { settings } from '../app/settings';
 import { app, openRules, sheet } from './app-context';
 import { Icon } from './icons';
+import { startLesson } from './lesson';
 import { Button, Segmented } from './kit';
 import { boardSize, differences, gameTitle, sideName } from './words';
 
@@ -41,6 +42,9 @@ export function Setup() {
           <div class="field"><span class="label">{t('You play')}</span><Segmented label={t('You play')} value={you} options={sides} onChange={(v) => s.setComputer(v === 'light' ? 'dark' : 'light')} /></div>
         </>}
         <div class="field"><span class="label">{t('First move')}</span><Segmented label={t('First move')} value={first} options={sides} onChange={(v) => s.setFirst(v)} /></div>
+        {!settings.value.taught && <button type="button" class="link-row" onClick={startLesson}>
+          <Icon name="player" /><span class="row-text"><b>{t('First time here?')}</b><small>{t('Learn it on the board, in one short round.')}</small></span><Icon name="next" />
+        </button>}
         <button type="button" class="link-row" onClick={() => { sheet.value = 'custom'; }}>
           <Icon name="custom" /><span class="row-text"><b>{t('Rules and pieces')}</b><small>{laws ? `${diff.slice(0, 3).join(' · ')}${laws > 3 ? ` · ${count(laws - 3, '{n} more', '{n} more')}` : ''}` : t('The classic game, {size}', { size: boardSize(options) })}</small></span><Icon name="next" />
         </button>

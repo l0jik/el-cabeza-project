@@ -25,8 +25,10 @@ import { Terrain } from './terrain';
 
 /** Twenty degrees up, a little to the viewer's side, so the faces turned to the light player are lit too. */
 const SUN = new Vector3(-12, 4.9, 4.6).normalize();
-/** After the last move or touch the base stays alive this long, then rests. */
-const LIVELY = 16;
+/** After the last move or touch the base stays alive this many seconds, then rests. */
+const LIVELY = 24;
+/** Milliseconds between pictures while only the rover moves: about a pixel a step, a sixth of the work. */
+const PACE = 90;
 
 const luna: World = {
   id: 'luna', name: 'Luna',
@@ -65,18 +67,28 @@ const luna: World = {
     const buildings = bin.add(new Buildings()), corridors = bin.add(new Corridors(buildings.paint, ctx.reducedMotion)), dust = bin.add(new Dust());
     root.add(corridors.root, dust.points);
 
-    let layout = ctx.layout, rules = ctx.rules, terrain!: Terrain, base!: Base, pieces: readonly Piece[] = [], time = 0, lively = LIVELY, won: 'dark' | 'light' | null = null, fresh = true, theta = 0;
-    const setBoard = (l: Layout, r: Ruleset) => {
-      const same = (terrain as Terrain | undefined) && l.rows === layout.rows && l.cols === layout.cols;
-      layout = l; rules = r; fresh = true;
-      if (same) return;
+    let layout = ctx.layout, rules = ctx.rules, terrain!: Terrain, base!: Base, pieces: readonly Piece[] = [], time = 0, lively = 0, won: 'dark' | 'light' | null = null, fresh = true, theta = 0, timer = 0, flying = 0;
+    const next = () => { timer = 0; ctx.wake(); }, stir = (seconds: number) => { lively = Math.max(lively, performance.now() + seconds * 1000); };
+    let dim = 1;
+    const shade = () => { terrain.dim.value = sky.dim.value = dim; base.dim(dim); };
+    /** The ground and all that stands on it, for a board of this size. */
+    const lay = function* (l: Layout): Generator<void> {
+      const made = new Terrain(l, ctx.tier), camp = new Base(made);
+      yield* made.build(SUN, ground);
+      yield* camp.build(l, SUN, ctx.tier);
       base?.dispose(); terrain?.mesh.removeFromParent(); terrain?.dispose();
-      terrain = new Terrain(l, ctx.tier, SUN, ground);
-      base = new Base(terrain, l, SUN, ctx.tier);
+      terrain = made; base = camp;
+      shade();
       root.add(terrain.mesh, base.root);
       castShadows(sun, l, ctx.shadowSize, 1.4, Math.max(11.5, l.span * 0.72 + 2.5));
     };
-    setBoard(layout, rules);
+    const setBoard = (l: Layout, r: Ruleset) => {
+      const same = l.rows === layout.rows && l.cols === layout.cols;
+      layout = l; rules = r; fresh = true;
+      if (!same) { const all = lay(l); while (!all.next().done); }
+    };
+    // On the way in there is something else on the screen, which must keep moving.
+    for (let all = lay(layout), from = performance.now(); !all.next().done;) if (performance.now() - from > 12) { await new Promise((r) => setTimeout(r)); from = performance.now(); }
 
     /** The ground, the corridors and the roofs, as the pieces now stand. */
     const settle = (now: readonly Piece[], at_once: boolean) => {
@@ -85,7 +97,7 @@ const luna: World = {
       corridors.lay(pieces, rules, layout, terrain.heightAt, at_once);
       const under = covered(pieces);
       for (const b of buildings.live) { const alone = corridors.plan!.stranded.includes(b.piece.id); if (b.roof) b.roof.visible = !under.has(b.piece.id); b.adrift(alone); b.still(true); }
-      lively = LIVELY;
+      stir(LIVELY);
       ctx.reshade();
     };
 
@@ -98,20 +110,20 @@ const luna: World = {
       marker: {
         // A landing pad set out in light: a fine edge, heavy corners. A crush is struck through in warning orange.
         glsl: `
-          vec2 b = h - .03; float d = sdBox(p, b), a = fwidth(d) + 1e-5, w = mix(.03, .05, crush);
-          vec3 c = mix(mix(vec3(.42, .76, 1.), vec3(.82, .94, 1.), hot), vec3(1., .33, .13), crush);
+          vec2 b = h - .03; float d = sdBox(p, b), a = fwidth(d) + 1e-5, w = mix(.042, .055, crush);
+          vec3 c = mix(mix(vec3(.50, .82, 1.), vec3(.88, .97, 1.), hot), vec3(1., .33, .13), crush);
           float edge = line(d, w), arm = min(b.x, b.y) * .44;
           vec2 q = b - abs(p); float corner = line(d, w * 2.3) * step(max(q.x, q.y), max(arm, 0.) + min(q.x, q.y));
-          float fill = smoothstep(a, -a, d) * mix(.17, .36, max(hot, crush * .5));
-          vec2 k = abs(p); float x = crush * line((k.x - k.y) * .7071, .055) * step(max(k.x, k.y), min(b.x, b.y) * .56);
-          return vec4(c, max(max(edge * .8, corner), max(x, fill)));`,
+          float fill = smoothstep(a, -a, d) * mix(.24, .42, max(hot, crush * .5));
+          vec2 k = abs(p); float x = crush * line((k.x - k.y) * .7071, .055) * step(max(k.x, k.y), min(b.x, b.y));
+          return vec4(c, max(max(edge * .92, corner), max(x, fill)));`,
         arrow: { dark: 0xe8b22a, light: 0xff7a1a },
       },
       update(dt) {
         time += dt;
         const camera: PerspectiveCamera = ctx.camera.camera, floor = terrain.heightAt(camera.position.x, camera.position.z) + 0.9;
         if (camera.position.y < floor) { camera.position.y = floor; camera.updateMatrixWorld(); }
-        if (ctx.camera.pose.theta !== theta) { theta = ctx.camera.pose.theta; lively = Math.max(lively, 6); }
+        if (ctx.camera.pose.theta !== theta) { theta = ctx.camera.pose.theta; stir(6); }
         sky.follow(camera, theta);
         dust.tick(time, camera, ctx.renderer.domElement.height);
         let busy = false;
@@ -120,8 +132,8 @@ const luna: World = {
           const v = buildings.all[side], to = won === side ? 1 : 0;
           if (v.value !== to) { v.value = to > v.value ? Math.min(1, v.value + dt / 1.6) : 0; busy = true; }
         }
-        if (!ctx.reducedMotion && ctx.tier !== 'low' && lively > 0) { lively -= dt; base.drive(dt); busy = true; }
-        return busy;
+        if (!ctx.reducedMotion && ctx.tier !== 'low' && performance.now() < lively) { base.drive(dt); if (!timer) timer = window.setTimeout(next, PACE); }
+        return busy || time < flying;
       },
       onLift(step: Step) {
         corridors.deflate(step.from.owner);
@@ -130,16 +142,19 @@ const luna: World = {
       onLand(step: Step) {
         settle(step.after, false);
         const p = step.to, [x, z] = [layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2)];
-        if (p.type !== 'cabeza' && !ctx.reducedMotion) { dust.kick(p, layout, terrain.heightAt(x, z), time, (ctx.tier === 'low' ? 14 : 30) + 4 * p.w * p.h); ctx.wake(1.9); }
+        if (p.type !== 'cabeza' && !ctx.reducedMotion) { dust.kick(p, layout, terrain.heightAt(x, z), time, (ctx.tier === 'low' ? 14 : 30) + 4 * p.w * p.h); flying = time + 1.9; }
       },
       onCrush(step: Step) {
         const p = step.before.find((q) => q.id === step.crushes);
         if (p && !ctx.reducedMotion) dust.kick(p, layout, terrain.heightAt(layout.x(p.col + 0.5), layout.z(p.row + 0.5)), time, 70, 1.7);
+        flying = time + 1.9;
       },
       onTurn(player) { if (player) won = null; },
-      onWin(winner) { won = winner; ctx.wake(2); },
+      onWin(winner) { won = winner; ctx.wake(); },
       onPieces(now) { settle(now, fresh || ctx.reducedMotion); fresh = now.length === 0; },
-      dispose() { base.dispose(); terrain.dispose(); sun.dispose(); bin.dispose(); },
+      object: (ray) => base.object(ray, () => { stir(LIVELY); ctx.wake(); }),
+      setFocus(on) { dim = on ? 0.32 : 1; shade(); ctx.wake(); },
+      dispose() { clearTimeout(timer); base.dispose(); terrain.dispose(); sun.dispose(); bin.dispose(); },
     };
   },
 };

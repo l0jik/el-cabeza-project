@@ -1,0 +1,127 @@
+/**
+ * The lattice: every line of light on the slab, and everything that passes through it, drawn in
+ * one go on the graphics chip. A landing lifts the real lines and lights the squares round it,
+ * by weight; a singularity bends the lines towards itself; a tube fails and strikes again.
+ */
+import { AdditiveBlending, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { Q } from '../../scene/layout';
+
+export const HITS = 4;
+/** Seconds the slowest wave lasts, and the other events. */
+const WAVE = 2.4, FAULT = 1.1, CRAWL = 6.4;
+const many = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
+
+export class Lattice {
+  readonly material: ShaderMaterial;
+  readonly time = { value: 0 };
+  readonly #u = {
+    time: this.time, size: { value: new Vector2(10, 10) }, mono: { value: 0 },
+    /** Where, when and how strongly; half the footprint, weight, and 1 if it travels; colour. */
+    hits: { value: many(HITS, () => new Vector4(0, 0, -99, 0)) }, feet: { value: many(HITS, () => new Vector4(0.5, 0.5, 0, 0)) }, tints: { value: many(HITS, () => new Vector4()) },
+    holes: { value: many(4, () => new Vector4()) },
+    /** 0 a line across, 1 a line along, 2 a row that slips; which one; when. */
+    fault: { value: new Vector4(0, 0, -99, 0) },
+    crawl: { value: new Vector4() }, crawlAt: { value: -99 },
+  };
+  #next = 0;
+
+  constructor() {
+    this.material = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.#u, vertexShader: VERTEX, fragmentShader: FRAGMENT });
+  }
+
+  set mono(on: boolean) { this.#u.mono.value = on ? 1 : 0; }
+
+  setBoard(cols: number, rows: number, holes: readonly (readonly [number, number])[]): void {
+    this.#u.size.value.set(cols, rows);
+    this.#u.holes.value.forEach((v, i) => { const h = holes[i]; v.set(h?.[0] ?? 0, h?.[1] ?? 0, h ? 1 : 0, 0); });
+    for (const v of this.#u.hits.value) v.z = -99;
+    this.#u.fault.value.z = this.#u.crawlAt.value = -99;
+  }
+
+  /** `weight` is 0 for one cube, 3 for eight. Each of these returns how long it shows. */
+  hit(x: number, z: number, halfX: number, halfZ: number, weight: number, strength: number, tint: { r: number; g: number; b: number }, travels: boolean): number {
+    const i = this.#next;
+    this.#next = (i + 1) % HITS;
+    this.#u.hits.value[i]!.set(x, z, this.time.value, strength);
+    this.#u.feet.value[i]!.set(halfX, halfZ, weight, travels ? 1 : 0);
+    this.#u.tints.value[i]!.set(tint.r, tint.g, tint.b, 0);
+    return WAVE;
+  }
+  fail(kind: 0 | 1 | 2, index: number): number { this.#u.fault.value.set(kind, index, this.time.value, 0); return FAULT; }
+  /** Stray charge crossing the board, from one square to another. */
+  stray(from: readonly [number, number], to: readonly [number, number]): number { this.#u.crawl.value.set(from[0], from[1], to[0], to[1]); this.#u.crawlAt.value = this.time.value; return CRAWL; }
+
+  dispose(): void { this.material.dispose(); }
+}
+
+const VERTEX = `
+  uniform float time; uniform vec4 hits[${HITS}]; uniform vec4 feet[${HITS}]; uniform vec4 tints[${HITS}];
+  varying vec2 vP; varying vec3 vWave;
+  void main() {
+    vec3 p = position; vWave = vec3(0.);
+    for (int i = 0; i < ${HITS}; i++) {
+      float t = time - hits[i].z, m = feet[i].z;
+      if (t > ${WAVE.toFixed(1)}) continue;
+      // Distance runs along the lattice, so the front is square like the lines that carry it.
+      vec2 q = abs(p.xz - hits[i].xy) - feet[i].xy; float d = max(0., max(q.x, q.y)), run = d - (1.35 + .15 * m) * t;
+      float e = exp(-run * run / .13) * exp(-d / (.62 + .22 * m)) * exp(-t / (.5 + .13 * m)) * hits[i].w * feet[i].w;
+      // Only ever up: a trough would sink through the glass.
+      p.y += (.026 + .016 * m) * e * (1. + sin(6.2832 * run / .34));
+      vWave += tints[i].rgb * (e + .4 * hits[i].w * step(d, .001) * exp(-t / .24));
+    }
+    vP = position.xz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+  }`;
+
+const FRAGMENT = `
+  uniform float time; uniform float mono; uniform vec2 size; uniform vec4 hits[${HITS}]; uniform vec4 feet[${HITS}]; uniform vec4 tints[${HITS}];
+  uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawl; uniform float crawlAt;
+  varying vec2 vP; varying vec3 vWave;
+  const float Q = ${Q.toFixed(4)};
+  float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  void main() {
+    // Near a singularity the lines are seen drawn in towards it.
+    vec2 p = vP;
+    for (int i = 0; i < 4; i++) { vec2 o = (vP - holes[i].xy) / Q; p += o * Q * holes[i].z * .62 * exp(-1.8 * dot(o, o)); }
+    vec2 g = p / Q + size * .5, out2 = abs(vP) - size * Q * .5; float over = max(out2.x, out2.y), ft = time - fault.z, failing = step(ft, ${FAULT.toFixed(1)});
+    // One row slips sideways for a moment, twice.
+    if (failing > 0. && fault.x > 1.5 && over < 0. && floor(g.y) == fault.y) g.x += .085 * (step(ft, .10) - step(.17, ft) * step(ft, .25));
+    vec2 r = abs(fract(g + .5) - .5) * Q;
+    if (over > 0.) r = vec2(length(max(out2, 0.)));
+    vec2 lit = vec2(1.);
+    if (failing > 0. && fault.x < 1.5) {
+      // A tube goes out, catches, goes out and strikes again.
+      float level = ft < .08 ? .1 : ft < .2 ? .75 : ft < .55 ? .06 : mix(1.35, 1., smoothstep(.55, 1.05, ft));
+      if (fault.x > .5) { if (abs(floor(g.x + .5) - fault.y) < .1) lit.x = level; } else if (abs(floor(g.y + .5) - fault.y) < .1) lit.y = level;
+    }
+    float a = max(fwidth(vP.x), fwidth(vP.y)) * 1.1;
+    vec2 cores = (1. - smoothstep(.007, .007 + a, r)) * lit, halos = (exp(-r * 22.) * .15 + exp(-r * 6.) * .02) * lit;
+    float core = max(cores.x, cores.y), halo = max(halos.x, halos.y);
+    float rim = 1. - smoothstep(.014, .014 + a, abs(over)), in_ = step(over, 0.);
+    if (over > 0.) { core = 0.; halo *= .8; }
+    float goal = step(size.y * .5 - 1., abs(vP.y / Q)) * in_;
+    vec3 c = vec3(.17, .60, .75) * (core * .46 + halo) + vec3(.40, .78, .92) * rim * .5 + vec3(0., .012, .018) * goal;
+    c = mix(c, vec3(dot(c, vec3(.3, .45, .25))) * vec3(1.16, 1.16, 1.2), mono);
+
+    // The squares light one after another as the weight goes through the floor.
+    vec2 cell = floor(vP / Q + size * .5), f = abs(fract(vP / Q + size * .5) - .5), at = (cell + .5 - size * .5) * Q; vec3 floor_ = vec3(0.);
+    float plate = smoothstep(.47, .40, max(f.x, f.y)) * (.45 + .55 * smoothstep(.1, .45, max(f.x, f.y))) * in_;
+    for (int i = 0; i < ${HITS}; i++) {
+      float t = time - hits[i].z, m = feet[i].z;
+      if (t > ${WAVE.toFixed(1)} || feet[i].w < .5) continue;
+      vec2 q = (abs(at - hits[i].xy) - feet[i].xy) / Q; float steps = max(0., max(q.x, q.y) + .5), reach = 1.6 + 1.25 * m, u = t * (3.4 + .5 * m) - steps - .5 * die(cell + hits[i].z);
+      floor_ += tints[i].rgb * step(.02, steps) * smoothstep(0., .3, u) * exp(-max(u, 0.) * .75) * smoothstep(reach + 1., .5, steps) * step(.14, die(cell * 1.7 + hits[i].z)) * hits[i].w;
+    }
+
+    // Stray charge: a small patch of finer squares that keeps taking a new shape as it goes.
+    float ct = time - crawlAt; vec3 mass = vec3(0.);
+    if (ct < ${CRAWL.toFixed(1)}) for (int j = 0; j < 2; j++) {
+      float n = floor(ct / .49) - float(j), age = (ct - n * .49) / .98, way = n / 11.;
+      if (n < 0. || way > 1.) continue;
+      vec2 fine = (vP / Q + size * .5) * 3., id = floor(fine), h = mix(crawl.xy, crawl.zw, way) + 1.1 * sin(3.1416 * way) * (vec2(die(vec2(n, 3.)), die(vec2(n, 8.))) - .5), e = abs(fract(fine) - .5);
+      float near = 1. - length((id + .5) / 3. - h) / 1.15, on = step(die(id + n * 7.), near * 1.5) * step(0., near);
+      mass += vec3(.34, .84, 1.) * on * sin(3.1416 * age) * (smoothstep(.40, .34, max(e.x, e.y)) * .8 + .2) * (.55 + .45 * die(id + 5.)) * .24 * in_;
+    }
+    gl_FragColor = vec4(c + vWave * (core * .9 + halo * .8 + .05) + floor_ * plate * .17 + mass, 1.);
+    #include <colorspace_fragment>
+  }`;

@@ -338,7 +338,8 @@ export class Table {
   }
 
   dispose(): void {
-    this.#plays = [];
+    // Whoever waits for a move to land must hear of it.
+    this.cancel();
     for (const a of this.#actors.values()) this.#remove(a);
     this.markers.dispose();
     disposeTree(this.#specials);

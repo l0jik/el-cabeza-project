@@ -13,7 +13,7 @@ import { Q, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
 import { Dust } from '../monolith/dust';
-import { boxes, breathe, byPlace, castSkin, clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, mist, openSquare, sheetSize, sign, squareName, targets, tiles, type Slab } from './parts';
+import { boxes, breathe, byPlace, castSkins, clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, mist, openSquare, sheetSize, sign, squareName, Stand, tiles, type Skin2, type Slab } from './parts';
 
 const FONT = "800 $px 'JetBrains Mono'", ORANGE = '#ff3b00';
 
@@ -38,18 +38,17 @@ export const brutalist: World = {
     const air = new Color('#c3c3c1');
     ctx.scene.background = air;
     const fog = ctx.scene.fog = new Fog(air, 24, 95);
-    const room = ctx.scene.environment = studio(ctx.renderer, 0x8d949b, 0x4a4844, [{ color: 0xffffff, level: 3.4, bearing: 60, height: 45, w: 8, h: 5 }, { color: 0xffffff, level: 1.8, bearing: -80, height: 18, w: 2, h: 8 }, { color: 0xf4f6ff, level: 1.6, bearing: 170, height: 35, w: 9, h: 2 }]);
+    ctx.scene.environment = studio(ctx.renderer, 0x8d949b, 0x4a4844, [{ color: 0xffffff, level: 3.4, bearing: 60, height: 45, w: 8, h: 5 }, { color: 0xffffff, level: 1.8, bearing: -80, height: 18, w: 2, h: 8 }, { color: 0xf4f6ff, level: 1.6, bearing: 170, height: 35, w: 9, h: 2 }]);
     ctx.scene.environmentIntensity = 0.55;
     const light = lamps({ ambient: [0xf0f0f0, 0.03], hemisphere: [0xe8ecf0, 0x55524d, 0.1], key: [0xfffaf2, 1.12], back: [0xffffff, 0.1], from: [10, 12, 4.5] }, layout, ctx.shadowSize);
-    bin.add(targets(light, room));
     root.add(light, board);
 
-    const formed = castSkin(bin, size, { seed: 11, low: [120, 116, 108], high: [206, 202, 194], planks: 6, pores: 150, relief: 3.2 });
-    await breathe();
-    const poured = castSkin(bin, size, { seed: 23, low: [146, 142, 134], high: [214, 211, 203], pores: 260, relief: 2.6 });
-    await breathe();
-    const iron = castSkin(bin, size, { seed: 37, low: [30, 29, 28], high: [74, 71, 67], pores: 340, relief: 3.4, scratches: 30 });
-    const std = (skin: ReturnType<typeof castSkin>, o: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) => bin.add(new MeshStandardMaterial({ ...skin, roughness: 0.94, ...o }));
+    const [formed, poured, iron] = await castSkins(bin, size, [
+      { seed: 11, low: [120, 116, 108], high: [206, 202, 194], planks: 6, pores: 150, relief: 3.2 },
+      { seed: 23, low: [146, 142, 134], high: [214, 211, 203], pores: 260, relief: 2.6 },
+      { seed: 37, low: [30, 29, 28], high: [74, 71, 67], pores: 340, relief: 3.4, scratches: 30 },
+    ]) as [Skin2, Skin2, Skin2];
+    const std = (skin: Skin2, o: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) => bin.add(new MeshStandardMaterial({ ...skin, roughness: 0.94, ...o }));
     const tile = byPlace(std(poured), 1 / 3.4), wall = byPlace(std(formed), 1 / 4.2), paving = byPlace(std(formed, { color: '#aaa69e' }), 1 / 6.2), deep = bin.add(new MeshStandardMaterial({ color: '#2a2826', roughness: 1 }));
     const blocks = { dark: std(iron, { roughness: 0.5, metalness: 0.62, envMapIntensity: 1.5 }), light: std(poured, { color: '#fffaf0', roughness: 0.92 }) };
     const stencil = (ink: string) => bin.add(new MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, roughness: 0.9, map: markAtlas(bin, (g, t) => {
@@ -60,6 +59,7 @@ export const brutalist: World = {
       g.fillRect(-0.5, -0.045, 1, 0.032);
       g.globalCompositeOperation = 'source-over';
     }) }));
+    await breathe();
     const marks = bin.add(new Marks({ dark: stencil('#d8d4cb'), light: stencil('#1c1a18') }));
     const print = bin.add(new MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, roughness: 1 }));
 
@@ -73,8 +73,9 @@ export const brutalist: World = {
       // The slab: a border round a sunken bed the tiles stand in.
       const e = 0.4, inX = l.width / 2 + 0.02, inZ = l.depth / 2 + 0.02, h = SLAB, y = -h / 2;
       add(boxes([{ x: -X + e / 2, y, w: X - inX, h, d: 2 * Z }, { x: X - e / 2, y, w: X - inX, h, d: 2 * Z }, { z: -Z + e / 2, y, w: 2 * inX, h, d: Z - inZ }, { z: Z - e / 2, y, w: 2 * inX, h, d: Z - inZ }]), wall);
-      if (!r.missing.length) add(boxes([{ y: -0.07, w: l.width, h: 0.1, d: l.depth }]), deep, false);
-      else for (let row = 0; row < l.rows; row++) for (let c = 0; c < l.cols; c++) if (!r.missing.some((s) => s.row === row && s.col === c)) add(boxes([{ x: l.x(c + 0.5), z: l.z(row + 0.5), y: -0.07, w: Q, h: 0.1, d: Q }]), deep, false);
+      const gone = new Set(r.missing.map((q) => `${q.row},${q.col}`)), under: Slab[] = gone.size ? [] : [{ y: -0.07, w: l.width, h: 0.1, d: l.depth }];
+      if (gone.size) for (let row = 0; row < l.rows; row++) for (let c = 0; c < l.cols; c++) if (!gone.has(`${row},${c}`)) under.push({ x: l.x(c + 0.5), z: l.z(row + 0.5), y: -0.07, w: Q, h: 0.1, d: Q });
+      if (under.length) add(boxes(under), deep, false);
       // Plinth, court, and the steps up out of it.
       const steps: Slab[] = [{ y: -SLAB - 0.25, w: 2 * W, h: 0.5, d: 2 * D }], R = Math.max(X, Z) + 5.4;
       for (let k = 0; k < 4; k++) { const a = R + k * 1.5, up = low + (k + 1) * 0.42, t = k === 3 ? 60 : 1.5; for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) steps.push({ x: sx * (a + t / 2), z: sz * (a + t / 2), y: up - 0.6, w: sx ? t : 2 * a + (sz ? 2 * t : 0), h: 1.2, d: sz ? t : 2 * a }); }
@@ -101,9 +102,14 @@ export const brutalist: World = {
       names.receiveShadow = true;
       board.add(names);
     };
+    await breathe();
     setBoard(layout, ctx.rules);
 
     const dust = new Dust(root, { dark: 0x3a3835, light: 0xc9c5bb, ground: 0xa09c93, cloud: new Color(0.5, 0.49, 0.46) });
+    const stand = bin.add(new Stand(root, 0.014, `
+      // A heavy orange frame with a hard black shadow.
+      float f = abs(sdBox(p, h + .12)) - .05, s = abs(sdBox(p - .07, h + .12)) - .05;
+      return vec4(mix(vec3(.006), vec3(1., .044, 0.), fill(f)), max(fill(f), fill(s)));`));
     const flash = bin.add(new Flash(root, `
       if (kind < .5) return vec4(0.);
       float s = 1. - pow(1. - t, 4.), d = sdBox(p, h * (.9 + .8 * s)), w = .16 * (1. - t);
@@ -114,26 +120,27 @@ export const brutalist: World = {
       root, pieces: 'solid', setBoard,
       piece(p) {
         const look = solidLook(p, { body: blocks[p.owner], edge: 0.014, detail: 1, select: ORANGE }), free = marks.attach(p, look.mesh), drop = look.dispose;
-        return { ...look, dispose() { free(); drop(); } };
+        return { ...look, highlight(level) { look.highlight!(level); stand.under(look.mesh, p, level); }, dispose() { stand.under(look.mesh, p, 0); free(); drop(); } };
       },
       marker: {
-        // A heavy black frame; to crush, a solid orange block with the frame knocked through it.
+        // A form struck on the slab: whitewash inside a heavy black frame. To crush, a solid orange block with a cross knocked through it.
         glsl: `
-          float d = sdBox(p, h - .03), a = fwidth(d) + 1e-5, grit = fract(sin(dot(floor(p * 60.), vec2(12.9, 78.2))) * 43758.5);
-          float outer = smoothstep(a, -a, d), frame = outer - smoothstep(a, -a, d + mix(.10, .15, hot));
-          vec3 c = mix(vec3(.006), vec3(1., .044, 0.), crush);
+          float d = sdBox(p, h - .02), a = fwidth(d) + 1e-5, grit = fract(sin(dot(floor(p * 60.), vec2(12.9, 78.2))) * 43758.5);
+          float outer = smoothstep(a, -a, d), frame = outer - smoothstep(a, -a, d + mix(.13, .18, hot));
+          vec3 c = mix(mix(vec3(.80, .78, .74), vec3(1., .044, 0.), hot * .85), vec3(.006), frame);
+          c = mix(c, vec3(1., .044, 0.), crush);
           float x = min(abs(p.x - p.y), abs(p.x + p.y)) * .7071, cut = crush * smoothstep(-.09, -.15, d) * (1. - smoothstep(.05 - a, .05 + a, x));
           c = mix(c, vec3(.006), cut);
-          float body = mix(max(frame * .92, outer * (.10 + .32 * hot)), outer * .96, crush);
+          float body = outer * mix(mix(.62, .96, max(frame, hot * .6)), .96, crush);
           return vec4(c, body * (1. - .16 * step(.86, grit)));`,
         arrow: { dark: 0xff3b00, light: 0xff3b00 },
       },
       gap: () => openSquare('#8f8b84', 0.36, 0),
-      hole: () => sign('#050505', ORANGE, '#111111'),
-      update(dt) { mist(fog, ctx.camera.pose.radius, 9, 80); marks.update(); const a = flash.update(dt), b = dust.update(dt); return a || b; },
+      hole: (_at, i) => sign(i, '#050505', [ORANGE, '#f0ece2'], '#111111'),
+      update(dt) { mist(fog, ctx.camera.pose.radius, 9, 80); marks.update(); stand.update(); const a = flash.update(dt), b = dust.update(dt); return a || b; },
       ...events,
       onLand(step) { events.onLand(step); const p = step.to; if (p.type !== 'cabeza' && !ctx.reducedMotion) dust.puff(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, 0.45 + 0.09 * p.w * p.h * p.z, 'dust'); },
-      onCrush(step) { events.onCrush(step); const v = step.before.find((q) => q.id === step.crushes); if (v) dust.puff(...layout.centre(v), 0.45, 0.45, 1.1, 'crush', v.owner); },
+      onCrush(step) { events.onCrush(step); const v = step.before.find((q) => q.id === step.crushes); if (v && !ctx.reducedMotion) dust.puff(...layout.centre(v), 0.45, 0.45, 1.1, 'crush', v.owner); },
       dispose() { clearOut(board); print.map?.dispose(); dust.dispose(); bin.dispose(); },
     };
   },

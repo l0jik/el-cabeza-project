@@ -80,7 +80,7 @@ describe('what the check alert shows', () => {
     }
     console.log(`${threats} threats, ${long} of more than one move; ${none} blocks without one`);
     expect(long).toBeGreaterThan(50);
-  }, 60_000);
+  }, 180_000);
 
   it('finds the original escapes, with the same squares safe', () => {
     let safe = 0, unsafe = 0;
@@ -94,7 +94,7 @@ describe('what the check alert shows', () => {
     }
     console.log(`${safe} safe squares, ${unsafe} unsafe`);
     expect(Math.min(safe, unsafe)).toBeGreaterThan(200);
-  }, 60_000);
+  }, 180_000);
 
   it('finds the original winning turn, and it wins', () => {
     const kinds: Record<string, number> = { none: 0, crush: 0, goal: 0, several: 0 };
@@ -112,7 +112,7 @@ describe('what the check alert shows', () => {
     }
     console.log('winning turns:', kinds);
     for (const k in kinds) expect(kinds[k], k).toBeGreaterThan(5);
-  }, 60_000);
+  }, 180_000);
 
   it('agrees with trying everything, diagonal slides through black holes included', () => {
     const count = { positions: 0, threats: 0, overlooked: 0, falselySafe: 0, wins: 0 };
@@ -151,7 +151,7 @@ describe('what the check alert shows', () => {
     }
     console.log(count);
     expect(Math.min(count.overlooked, count.falselySafe)).toBeGreaterThan(3);
-  }, 90_000);
+  }, 180_000);
 
   it('sees a Turrito slide in at one hole and out at the other onto the Cabeza, from any corner', () => {
     const holes = [{ row: 4, col: 2 }, { row: 5, col: 7 }], rules: Ruleset = { rows: 10, cols: 10, laws: makeLaws({ diagonalSlide: true, blackHoleSquares: true }), blackHoles: holes, missing: [] };

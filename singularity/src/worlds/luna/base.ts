@@ -1,12 +1,12 @@
 /** What stands and moves round the board: a lander, solar rows, a dish, boulders, walkers, and a rover that never quite settles. */
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3,
+  Mesh, MeshBasicMaterial, Sphere, type Ray, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeded } from '../../scene/kit';
 import type { Layout } from '../../scene/layout';
-import type { Tier } from '../../scene/world';
+import type { RoomObject, Tier } from '../../scene/world';
 import { person, type Pose } from './buildings';
 import { matrix, paintwork, Parts } from './parts';
 import type { Terrain } from './terrain';
@@ -18,21 +18,28 @@ export class Base {
   readonly root = new Group();
   readonly #matte = paintwork(0.6, 0.12);
   readonly #metal = paintwork(0.34, 0.85);
+  readonly #beacon = { value: 0 };
+  readonly #stone = new MeshStandardMaterial({ color: 0x57534c, roughness: 1 });
+  readonly #roverSkin = this.#roverPaint();
   readonly #terrain: Terrain;
-  readonly #path: Float32Array;
-  readonly #length: number;
-  readonly #rover: Mesh;
-  readonly #crew: Record<'walk' | 'stride' | 'kneel', Mesh>;
-  readonly #shadow: Mesh;
-  readonly #small: Mesh;
-  #along: number;
+  #path!: Float32Array;
+  #length!: number;
+  #rover!: Mesh;
+  #crew!: Record<'walk' | 'stride' | 'kneel', Mesh>;
+  #shadow!: Mesh;
+  #small!: Mesh;
+  #along = 0;
   #speed = 0;
   /** Seconds into a stop, or -1 while driving. */
   #stop = -1;
-  #beacon = { value: 0 };
+  /** What can be touched, and round what. */
+  readonly #things: { round: Sphere; id: 'lander' | 'dish' | 'rover' }[] = [];
 
-  constructor(terrain: Terrain, layout: Layout, sun: Vector3, tier: Tier) {
-    this.#terrain = terrain;
+  constructor(terrain: Terrain) { this.#terrain = terrain; }
+
+  /** Puts everything up, in short steps: run it through to the end before driving. */
+  *build(layout: Layout, sun: Vector3, tier: Tier): Generator<void> {
+    const terrain = this.#terrain;
     const X = layout.slabX / 2, Z = layout.slabZ / 2, y = terrain.heightAt, random = seeded(2024), range = (a: number, b: number) => a + (b - a) * random();
     const matte = new Parts(), metal = new Parts(), spots: Spot[] = [], off = (x: number, z: number) => Math.max(Math.abs(x) - X, Math.abs(z) - Z);
 
@@ -40,6 +47,7 @@ export class Base {
     {
       const x = -X - 4.4, z = -Math.min(2.2, Z * 0.4), at = matrix([x, y(x, z), z], [0, -0.5, 0], 0.62);
       spots.push({ x, z, r: 1.1 });
+      this.#things.push({ round: new Sphere(new Vector3(x, y(x, z) + 0.35, z), 0.75), id: 'lander' });
       matte.frame = metal.frame = at;
       matte.add(new CylinderGeometry(1.1, 1.2, 0.05, 40), 0x9d9a92, [0, 0, 0]).add(new TorusGeometry(0.95, 0.022, 6, 48).rotateX(Math.PI / 2), 0xff7a1a, [0, 0.035, 0], undefined, undefined, 1.2);
       metal.add(new CylinderGeometry(0.36, 0.33, 0.27, 8), 0xd9a531, [0, 0.42, 0], [0, Math.PI / 8, 0]).add(new CylinderGeometry(0.1, 0.17, 0.13, 14, 1, true), 0x8d8f94, [0, 0.24, 0]);
@@ -52,6 +60,7 @@ export class Base {
       matte.add(new SphereGeometry(0.022, 8, 6), 0xff3a2a, [0.24, 0.72, 0.21], undefined, undefined, 3).add(new SphereGeometry(0.022, 8, 6), 0x5aff7a, [-0.24, 0.72, 0.21], undefined, undefined, 3);
       metal.add(new LatheGeometry([[0, 0], [0.06, 0.012], [0.1, 0.04], [0.096, 0.042], [0.056, 0.016], [0, 0.004]].map(([r, h]) => new Vector2(r, h)), 16), 0xe2e4e6, [0.15, 1.0, 0], [0.5, 0.4, 0]);
     }
+    yield;
     // Solar rows, tilted to the low sun.
     const face = Math.atan2(sun.x, sun.z);
     for (const [x0, z0, cols, rows] of [[-X - 6.2, Z - 0.6, 5, 4], [X + 2.2, -Z - 4.6, 6, 3]] as const) for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
@@ -61,10 +70,12 @@ export class Base {
       matte.add(new BoxGeometry(0.02, 0.24, 0.02), 0xc8ccd0, [0, 0.1, 0]).add(new BoxGeometry(0.45, 0.014, 0.33), 0xb4b9c0, [0, 0.225, 0], [0.86, 0, 0]);
       for (const u of [-1, 0, 1]) for (const v of [-1, 1]) metal.add(new BoxGeometry(0.135, 0.006, 0.145), 0x1b3a8c, [u * 0.145, 0.225 + 0.0085 - v * 0.0588, v * 0.0505 + 0.006], [0.86, 0, 0]);
     }
+    yield;
     // The big dish, turned to the Earth.
     {
       const x = X + 4, z = Z * 0.3, k = 1.5;
       spots.push({ x, z, r: 1.1 });
+      this.#things.push({ round: new Sphere(new Vector3(x, y(x, z) + 1.2, z), 1.05), id: 'dish' });
       matte.frame = matrix([x, y(x, z), z], [0, 0, 0], k);
       matte.add(new CylinderGeometry(0.05, 0.1, 0.95, 12), 0xc9cdd2, [0, 0.45, 0]).add(new CylinderGeometry(0.16, 0.2, 0.06, 16), 0x9a9da3, [0, 0.02, 0]);
       matte.frame.multiply(matrix([0, 0.96, 0], [0.95, Math.PI - 0.27, 0]));
@@ -72,6 +83,7 @@ export class Base {
       matte.add(new SphereGeometry(0.03, 8, 6), 0xd0d3d8, [0, 0.36, 0]);
       for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * Math.PI; matte.add(new CylinderGeometry(0.006, 0.006, 0.36, 4), 0xc9cdd2, [Math.sin(a) * 0.13, 0.22, Math.cos(a) * 0.13], [-0.72, a, 0]); }
     }
+    yield;
     // Two out for a walk, their prints behind them.
     const prints: Matrix4[] = [], walkers = [[-X - 3.3, -0.4, -0.5, 0.35, 0xff7a1a], [-X - 1.6, Z + 1.2, 0.9, -0.5, 0xff7a1a], [X + 1.6, 1.4, -0.6, -0.9, 0xe0b030]] as const;
     walkers.forEach(([x, z, dx, dz, band], i) => {
@@ -82,11 +94,13 @@ export class Base {
       matte.add(new BoxGeometry(0.245, 0.05, 0.125), band, [0, 0.72, -0.13]);
       for (let k = 1; k < 34; k++) { const t = k * 0.055, s = (k % 2 ? 1 : -1) * 0.017, bend = 0.12 * Math.sin(t * 1.4), px = x - (dx / l) * t + (dz / l) * (s + bend), pz = z - (dz / l) * t - (dx / l) * (s + bend); prints.push(matrix([px, y(px, pz) + 0.006, pz], [0, ry, 0], [1, 1, 1.8])); }
     });
+    yield;
 
-    this.#path = this.#lay(X, Z, spots, tier);
+    this.#path = yield* this.#lay(X, Z, spots, tier);
     this.#length = this.#path[this.#path.length - 1]!;
     const near = (x: number, z: number, r: number) => { for (let i = 0; i < STEPS; i += 3) if (Math.hypot(this.#path[i * 3]! - x, this.#path[i * 3 + 1]! - z) < r) return true; return false; };
 
+    yield;
     const rock = new IcosahedronGeometry(1, 2);
     rock.deleteAttribute('uv'); rock.deleteAttribute('normal');
     const stone = mergeVertices(rock), p = stone.attributes['position'] as BufferAttribute, v = new Vector3();
@@ -94,22 +108,25 @@ export class Base {
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.82 + 0.16 * Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 2.7 + 2) + 0.13 * Math.sin(v.z * 4.3 + v.x * 2) + 0.05 * Math.sin(v.y * 9 + v.z * 7); v.multiplyScalar(k); v.y = Math.min(v.y, 0.72 + 0.12 * Math.sin(v.x * 5)); p.setXYZ(i, v.x, v.y, v.z); }
     stone.computeVertexNormals();
     const boulders: Matrix4[] = [];
-    for (let i = 0; i < 260 && boulders.length < 110; i++) {
+    for (let i = 0; i < 260 && boulders.length < 110; i++, yield) {
       const a = random() * 6.283, d = Math.max(X, Z) + range(0.6, 20) * random() + 0.4, x = Math.cos(a) * d, z = Math.sin(a) * d, far = off(x, z), r = range(0.03, far < 5 ? 0.15 : 0.4) * (far > 7 && random() < 0.14 ? 2.4 : 1);
       if (far < 0.35 + r || near(x, z, 0.35 + r) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r)) continue;
       boulders.push(matrix([x, y(x, z) + r * 0.1, z], [random() * 6, random() * 6, random() * 6], [r * range(0.8, 1.2), r * range(0.42, 0.7), r]));
     }
-    const rocks = new InstancedMesh(stone, new MeshStandardMaterial({ color: 0x57534c, roughness: 1 }), boulders.length);
+    const rocks = new InstancedMesh(stone, this.#stone, boulders.length);
     boulders.forEach((m, i) => rocks.setMatrixAt(i, m));
     const marks = new InstancedMesh(new CircleGeometry(0.0115, 8).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.5, depthWrite: false }), prints.length);
     prints.forEach((m, i) => marks.setMatrixAt(i, m));
+    yield;
     const still = [new Mesh(matte.done(), this.#matte), new Mesh(metal.done(), this.#metal), rocks];
     for (const o of still) o.castShadow = o.receiveShadow = true;
     this.root.add(...still, marks, this.#tracks());
 
-    this.#rover = new Mesh(rover(), this.#roverPaint());
+    yield;
+    this.#rover = new Mesh(rover(), this.#roverSkin);
     this.#rover.scale.setScalar(ROVER);
     const suited = (pose: Pose) => { const m = new Mesh(crew(pose).done(), this.#matte); m.scale.setScalar(PERSON); m.visible = false; return m; };
+    yield;
     this.#crew = { walk: suited('walk'), stride: suited('stride'), kneel: suited('kneel') };
     // Out here nothing redraws the sun's shadow map for a slow drive; each carries a long soft one of its own.
     const cast = (w: number, l: number) => {
@@ -125,6 +142,7 @@ export class Base {
     this.#small = cast(0.055, 0.34);
     this.#small.visible = false;
     this.root.add(this.#rover, ...Object.values(this.#crew), this.#shadow, this.#small);
+    this.#things.push({ round: new Sphere(this.#rover.position, 0.45), id: 'rover' });
     // It starts where the player at the light side's seat will see it.
     let best = 0, least = Infinity;
     for (let i = 0; i < STEPS; i++) { const d = Math.hypot(this.#path[i * 3]! - X - 2.4, this.#path[i * 3 + 1]! + Z * 0.55); if (d < least) { least = d; best = i; } }
@@ -133,7 +151,7 @@ export class Base {
   }
 
   /** A closed way right round the base, near in one place and far out in another, over ground a rover can manage. x, z and the distance so far. */
-  #lay(X: number, Z: number, spots: readonly Spot[], tier: Tier): Float32Array {
+  *#lay(X: number, Z: number, spots: readonly Spot[], tier: Tier): Generator<void, Float32Array> {
     const y = this.#terrain.heightAt, random = seeded(616), n = 15, clear = (x: number, z: number) => Math.max(Math.abs(x) - X, Math.abs(z) - Z) > 0.7 && spots.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + 0.35);
     const rough = (x: number, z: number) => Math.hypot(y(x + 0.3, z) - y(x - 0.3, z), y(x, z + 0.3) - y(x, z - 0.3)) / 0.6;
     let kept: Vector3[] = [], least = Infinity;
@@ -145,6 +163,7 @@ export class Base {
       const curve = new CatmullRomCurve3(points, true, 'centripetal'), line = curve.getPoints(130);
       const cost = line.reduce((sum, p) => sum + (clear(p.x, p.z) ? 0 : 30) + Math.max(0, rough(p.x, p.z) - 0.18) * 12, 0);
       if (cost < least) { least = cost; kept = curve.getSpacedPoints(STEPS); }
+      yield;
     }
     const out = new Float32Array((STEPS + 1) * 3);
     let far = 0;
@@ -203,6 +222,16 @@ export class Base {
     this.#rover.position.set(cx, (front.y + back.y) / 2 + 0.004, cz);
     this.#shadow.position.set(cx, h(cx, cz) + 0.02, cz);
   }
+
+  /** The nearest thing under the pointer; the rover stops and lets someone out. */
+  object(ray: Ray, stirred: () => void): RoomObject | null {
+    let found: 'lander' | 'dish' | 'rover' | null = null, least = Infinity;
+    for (const t of this.#things) { const d = ray.origin.distanceTo(t.round.center); if (d < least && ray.intersectsSphere(t.round)) { least = d; found = t.id; } }
+    return found && { lander: { id: 'lander', label: 'Choose a world', act: 'worlds' as const }, dish: { id: 'dish', label: 'Sound', act: 'sound' as const }, rover: { id: 'rover', label: 'The rover', act: () => { if (this.#stop < 0) { this.#speed = 0; this.#stop = 0; } stirred(); } } }[found];
+  }
+
+  /** The plain in shadow, for eyes on the board only. */
+  dim(k: number): void { this.#matte.color.setScalar(k); this.#metal.color.setScalar(k); this.#roverSkin.color.setScalar(k); this.#stone.color.set(0x57534c).multiplyScalar(k); }
 
   /** Drives on a little; at each stop someone gets out, walks to a rock, takes a sample and comes back. */
   drive(dt: number): void {

@@ -1,5 +1,6 @@
 /** Everything the player can tell the game to do, once: the menu, the shortcuts and the tooltips all read this list. */
 import { t } from '../i18n';
+import { settings } from '../app/settings';
 import { app, openRules, sheet } from './app-context';
 
 export interface Command {
@@ -41,16 +42,18 @@ export const COMMANDS: readonly Command[] = [
   { id: 'full', group: 'view', icon: 'full', label: () => t('Full screen'), shown: () => document.fullscreenEnabled, run: () => app().toggleFullscreen() },
 
   { id: 'worlds', group: 'more', icon: 'world', keys: 'KeyW', label: () => t('World'), tip: () => t('Carry this game somewhere else.'), stays: true, run: () => { sheet.value = 'worlds'; } },
+  { id: 'music', group: 'more', icon: 'sound', keys: 'KeyM', label: () => (app().sound.music.now.value?.playing ? t('Pause the music') : t('Play the music')), shown: () => !!app().sound.music.now.value, stays: true, run: () => app().sound.music.toggle() },
   { id: 'rules', group: 'more', icon: 'rules', keys: 'KeyR', label: () => t('How to play'), stays: true, run: () => openRules() },
   { id: 'settings', group: 'more', icon: 'settings', label: () => t('Settings'), stays: true, run: () => { sheet.value = 'settings'; } },
 ];
 
 export const command = (id: string): Command => COMMANDS.find((c) => c.id === id)!;
 
-/** Asks once in a lifetime whether actions left unused are meant to be. */
+/** The first time, asks whether actions left over are meant to be. */
 export function endTurn(): void {
   const s = app();
   if (!canEnd() && !s.held.value) return;
+  if (!s.held.value && !settings.value.endAsked && !settings.value.holdLearned && s.match.canContinue) { sheet.value = 'spare'; return; }
   s.endTurn();
 }
 
@@ -69,7 +72,11 @@ export const keyLabel = (keys = ''): string => keys.split('+').map((k) => (
 export function press(e: KeyboardEvent): boolean {
   const target = e.target as HTMLElement | null;
   if (target?.closest('input:not([type=checkbox]):not([type=range]), textarea') || sheet.value) return false;
-  const combo = [(e.ctrlKey || e.metaKey) && 'Mod', e.altKey && 'Alt', e.shiftKey && 'Shift', e.code].filter(Boolean).join('+');
+  // The letter on the key, wherever the keyboard has it; the key's place for alphabets without one.
+  const code = /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code, arrow = e.code.startsWith('Arrow');
+  // A key held down is one press, except for going round the moves.
+  if (e.repeat && !arrow) return false;
+  const combo = [(e.ctrlKey || e.metaKey) && 'Mod', e.altKey && 'Alt', e.shiftKey && 'Shift', code].filter(Boolean).join('+');
   const s = app();
   if (e.code === 'Escape') {
     if (s.controlsHidden.value) { s.controlsHidden.value = false; return true; }
@@ -78,12 +85,14 @@ export function press(e: KeyboardEvent): boolean {
     if (s.focus.value) { s.setFocus(false); return true; }
     return false;
   }
-  const onButton = !!target?.closest('button, [role=radio], a, input');
-  if (!onButton && s.phase.value === 'setout' && e.code === 'KeyR') { s.editSetOut('turn'); return true; }
-  if (!onButton && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  const onButton = !!target?.closest('button, a, input'), onChoice = !!target?.closest('[role=radio], input');
+  if (s.phase.value === 'setout' && combo === 'KeyR') { s.editSetOut('turn'); return true; }
+  if (!onChoice && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const by = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code];
-    if (by) { if (by[0]) s.aimMove(by[0]); else s.aimPiece(by[1]); return true; }
-    if ((e.code === 'Enter' || e.code === 'Space') && s.playAimed()) return true;
+    if (by && s.phase.value !== 'play') return false;
+    // The board has the keyboard now: Enter is for the move, not for the button pressed last.
+    if (by) { if (onButton) target!.blur(); if (by[0]) s.aimMove(by[0]); else s.aimPiece(by[1]); return true; }
+    if (!onButton && (e.code === 'Enter' || e.code === 'Space') && s.playAimed()) return true;
   }
   if (onButton && (e.code === 'Enter' || e.code === 'Space')) return false;
   const c = COMMANDS.find((x) => x.keys === combo && (x.shown?.() ?? true) && (x.enabled?.() ?? true));

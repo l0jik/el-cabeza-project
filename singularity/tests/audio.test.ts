@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { crushing, ending, landing, moving, passage, refusal, ticking, touching, turnCue, warning, type Score } from '../src/audio/scores';
+import { chimes, crushing, ending, landing, moving, pad, passage, radio, refusal, strings, ticking, ticktock, till, touching, turnCue, warning, type Score } from '../src/audio/scores';
 import { SILENT } from '../src/audio/sounds';
 import { Engine } from '../src/audio/engine';
 import { BUDGET, sliced } from '../src/audio/slices';
 import { Bench, Workshop, type Reply } from '../src/audio/bench';
 import { echo, noise, roomSeconds, turn } from '../src/audio/space';
 import { spoken } from '../src/audio/ambience';
+import { CREDITS } from '../src/audio/credits';
+import { steel, stabs, stone } from '../src/audio/kits';
+import { Jukebox } from '../src/audio/music';
+import { bounds, cutTo, type Clip, type Cue, type Kit, type Weight } from '../src/audio/recorded';
 import { MATTER } from '../src/audio/substances';
 import { seeded, Tape, weigh } from '../src/audio/synth';
 import type { Substance, Voice } from '../src/audio/voice';
@@ -59,6 +63,24 @@ describe('the sounds of a substance', () => {
   it('the wide face of a piece lands lower than its narrow end', () => {
     for (const substance of ['wood', 'glass', 'metal', 'plastic', 'digital'] as const)
       expect(mean((s) => height(first(landing({ substance }, 3, 3, true), s)))).toBeLessThan(mean((s) => height(first(landing({ substance }, 3, 1, true), s))));
+  });
+
+  it('a typewriter and a drawing table speak for some of them, as loud and as clean', () => {
+    for (const manner of ['typewriter', 'drawing'] as const) for (const [name, score] of Object.entries({ ...every({ substance: 'paper', manner }), drop: touching({ substance: 'paper', manner }, true) })) for (const d of render(score)) {
+      expect(weigh(d, RATE).top, name).toBeGreaterThan(0.001);
+      expect(Math.abs(d.at(-1)!), name).toBeLessThan(1e-6);
+      expect(Math.abs(loudness(first(every({ substance: 'paper', manner })['select']!)) - loudness(first(touching({ substance: 'paper' }))))).toBeLessThan(3);
+    }
+  });
+
+  it('what is far off stays quiet, and begins and ends at rest', () => {
+    for (const score of [till(), radio(), pad(0), pad(3), strings(1), ticktock(), chimes()]) for (const d of render(score)) {
+      expect(weigh(d, RATE).top).toBeLessThanOrEqual(0.081);
+      expect(loudness(d)).toBeLessThan(-42);
+      expect(d.every(Number.isFinite)).toBe(true);
+      expect(Math.abs(d.at(-1)!)).toBeLessThan(1e-6);
+    }
+    expect(ticktock()[0]!.make(RATE, seeded(1)).length).toBe(2 * RATE);
   });
 
   it('are as loud as each other', () => {
@@ -191,14 +213,111 @@ describe('the engine', () => {
       e.setVoice({ substance: 'glass' }); e.lift(3, 500, false); e.land(3, 1, true); e.crush(); e.through(); e.select(); e.refuse(); e.turn(); e.danger(); e.tick(); e.win(true); e.setNearness(1);
     };
     all(); expect(opened).toBe(0);
-    e.setLevels({ all: 0, pieces: 1, ambience: 1, interface: 1 }); e.unlock(); all(); expect(opened).toBe(0);
-    e.setLevels({ all: 1, pieces: 1, ambience: 1, interface: 1 }); e.suspend(true); e.unlock(); expect(opened).toBe(0);
+    e.setLevels({ all: 0, pieces: 1, ambience: 1, music: 1, interface: 1 }); e.unlock(); all(); expect(opened).toBe(0);
+    e.setLevels({ all: 1, pieces: 1, ambience: 1, music: 1, interface: 1 }); e.suspend(true); e.unlock(); expect(opened).toBe(0);
     e.suspend(false); e.unlock(); all(); expect(opened).toBe(1);
     e.unlock(); all(); expect(opened).toBe(1);
   });
 
   it('answers to everything the silent one does', () => {
     const e = new Engine() as unknown as Record<string, unknown>;
-    for (const k of Object.keys(SILENT)) expect(typeof e[k], k).toBe('function');
+    for (const k of Object.keys(SILENT)) expect(typeof e[k], k).toBe(typeof SILENT[k as keyof typeof SILENT]);
+  });
+});
+
+describe('recordings', () => {
+  /** A file of `seconds` with a dying tone at each full second. */
+  const file = (seconds: number): Clip => {
+    const data = new Float32Array(seconds * RATE);
+    for (let s = 0; s < seconds; s++) for (let i = 0; i < RATE * 0.5; i++) data[s * RATE + 480 + i] = 0.6 * Math.exp(-i / 4800) * Math.sin((2 * Math.PI * 900 * i) / RATE);
+    return { data, rate: RATE };
+  };
+  const clips = new Map(['a', 'b', 'c'].map((n) => [n, file(27)])), kits: Record<string, Kit> = { steel: steel('a', 'b'), stone: stone('a', 'b', 'c'), stabs: stabs('a') };
+  /** The same without a gap, wherever a kit cuts it. */
+  const full = new Map(['a', 'b', 'c'].map((n) => [n, { data: Float32Array.from({ length: 27 * RATE }, (_, i) => 0.5 * Math.sin(i / 9)), rate: RATE }]));
+  const cue = (k: Kit, c: Cue, w: Partial<Weight> = {}, seed = 1, from: ReadonlyMap<string, Clip> = clips): Float32Array => { const r = seeded(seed); return cutTo(k.cue(c, { cubes: 1, area: 1, ms: 500, ...w }, r)!, from, -26, RATE, r); };
+
+  it('a cut begins at its attack and ends where it has died away', () => {
+    const [a, b] = bounds(file(3), 1, 1);
+    expect(a / RATE).toBeCloseTo(1.008, 2);
+    expect(b / RATE).toBeGreaterThan(1.4); expect(b / RATE).toBeLessThan(1.6);
+  });
+
+  it('every kit is clean in every cue, for the smallest and the largest piece', () => {
+    for (const [name, k] of Object.entries(kits)) for (const c of ['select', 'drop', 'refuse', 'roll', 'slide', 'land', 'seat', 'crush', 'turn', 'win', 'lose'] as const) for (const w of [{}, { cubes: 8, area: 4 }]) {
+      const strikes = k.cue(c, { cubes: 1, area: 1, ms: 500, ...w }, seeded(2));
+      if (!strikes?.length) continue;
+      const d = cue(k, c, w, 1, full);
+      expect(strikes.every((s) => k.files.includes(s.clip)), `${name} ${c}`).toBe(true);
+      expect(weigh(d, RATE).top, `${name} ${c}`).toBeGreaterThan(0.01); expect(weigh(d, RATE).top, `${name} ${c}`).toBeLessThanOrEqual(0.901);
+      expect(Math.abs(d.at(-1)!), `${name} ${c}`).toBeLessThan(1e-6);
+    }
+  });
+
+  it('heavier is lower, and steel is damped', () => {
+    for (const k of [kits['steel']!, kits['stone']!]) expect(mean((s) => height(cue(k, 'land', { cubes: 8, area: 4 }, s)))).toBeLessThan(mean((s) => height(cue(k, 'land', {}, s))) * 0.85);
+    expect(cue(kits['steel']!, 'land').length / RATE).toBeLessThan(0.3);
+  });
+
+  it('a drag lasts as long as it is asked to, and a roll of recorded stone is silent', () => {
+    expect(cue(kits['stone']!, 'slide', { ms: 700 }).length / RATE).toBeCloseTo(0.7, 2);
+    expect(kits['stone']!.cue('roll', { cubes: 1, area: 1, ms: 500 }, Math.random)).toEqual([]);
+  });
+
+  it('the deeper note goes to the bigger piece, and none of the last four is heard again', () => {
+    const k = stabs('a'), r = seeded(8), seen: number[] = [];
+    for (let i = 0; i < 60; i++) { const { from } = k.cue('select', { cubes: 1, area: 1, ms: 0 }, r)![0]!; expect(seen.slice(-4)).not.toContain(from); seen.push(from); }
+  });
+
+  it('every sound file in the worlds is credited to somebody', async () => {
+    const { globSync } = await import('node:fs'), has = new Set(globSync('src/worlds/*/assets/*.{mp3,opus,m4a}').map((f) => f.split('/')[2]!));
+    const credited = new Set(CREDITS.flatMap((c) => c.worlds.map((w) => (w === 'orinoco' || w === 'watermark' ? 'parrish' : w))));
+    expect([...has].sort()).toEqual([...credited].sort());
+    for (const c of CREDITS) { expect(c.by && c.licence).toBeTruthy(); if (c.licence.startsWith('CC BY')) expect(c.title && c.link).toBeTruthy(); }
+  });
+});
+
+describe('the record player', () => {
+  const node = (): unknown => ({ gain: { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }, frequency: {}, Q: {}, delayTime: {}, pan: {}, connect: (n: unknown) => n, disconnect() {} });
+  const ctx = { currentTime: 0, createGain: node, createBiquadFilter: node, createDelay: node, createStereoPanner: node, createMediaElementSource: node } as unknown as AudioContext;
+  const setUp = () => {
+    const made: { src: string; paused: boolean; currentTime: number; fire(e: string): void }[] = [];
+    const box = new Jukebox(() => {}, () => {
+      const on = new Map<string, () => void>(), el = { src: '', paused: true, currentTime: 0, play() { el.paused = false; return Promise.resolve(); }, pause() { el.paused = true; }, addEventListener(e: string, f: () => void) { on.set(e, f); }, fire(e: string) { el.paused = true; on.get(e)!(); } };
+      made.push(el);
+      return el as unknown as HTMLAudioElement;
+    });
+    return { box, made, heard: () => made.filter((e) => !e.paused).map((e) => e.src) };
+  };
+  const music = (...urls: string[]) => ({ level: 1, gap: [0.01, 0.01] as const, tracks: urls.map((url) => ({ title: url, url })) }), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('waits for a game, winds down after it, and keeps its place', async () => {
+    const { box, made, heard } = setUp();
+    box.alive(false, 0); box.set(music('one', 'two')); box.attach(ctx, node() as AudioNode);
+    expect(made).toHaveLength(0); expect(box.now.value?.playing).toBe(false);
+    box.alive(true, 0); expect(heard()).toEqual(['one']);
+    made[0]!.currentTime = 40; box.alive(false, 0.02); await wait(80); expect(heard()).toEqual([]);
+    box.alive(true, 0); expect(heard()).toEqual(['one']); expect(made[0]!.currentTime).toBe(40);
+  });
+
+  it('never plays two at once: one element, and the next world waits for the last to fade', async () => {
+    const { box, made, heard } = setUp();
+    box.attach(ctx, node() as AudioNode); box.set(music('one')); expect(heard()).toEqual(['one']);
+    box.set(music('other')); expect(heard()).toEqual(['one']);
+    box.set(null); expect(box.now.value).toBeNull();
+    box.set(music('third')); await wait(950);
+    expect(heard()).toEqual(['third']); expect(made).toHaveLength(1);
+    box.audible(false); await wait(320); expect(heard()).toEqual([]);
+  });
+
+  it('chooses, skips, pauses, and goes on to the next by itself', async () => {
+    const { box, made, heard } = setUp();
+    box.attach(ctx, node() as AudioNode); box.set(music('one', 'two', 'three'));
+    box.next(); await wait(320); expect(heard()).toEqual(['two']);
+    box.back(); await wait(320); expect(heard()).toEqual(['one']);
+    box.choose(2); await wait(320); expect(heard()).toEqual(['three']); expect(box.now.value?.index).toBe(2);
+    made[0]!.fire('ended'); await wait(60); expect(heard()).toEqual(['one']);
+    box.toggle(); await wait(320); expect(heard()).toEqual([]); expect(box.now.value?.playing).toBe(false);
+    box.alive(false, 0); box.toggle(); expect(heard()).toEqual(['one']);
   });
 });

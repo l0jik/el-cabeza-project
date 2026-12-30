@@ -61,7 +61,7 @@ const direction = (still: boolean): Direction => {
         flaps.object.position.set(x + (FLAPS.w * k) / 2, -SLAB + 0.012, z + (0.68 + FLAPS.d / 2) * k);
         flaps.object.scale.setScalar(k);
         if (!facts) return;
-        ground.text(LABEL, name, 0.42 * k, { x, z: z + 2.6 * k, color: '#e6edf9', tracking: 0.04 });
+        ground.type('barlow', name, 0.3 * k, { x, z: z + 2.6 * k, color: '#e6edf9', tracking: 0.04 });
         ['INFORMATION SYSTEMS', `FIELD UNIT ${unit}`, 'MODEL EC-1964'].forEach((t, i) => ground.text(MONO, t, 0.29 * k, { x, z: z + (3.08 + i * 0.4) * k, color: '#c3d3ef' }));
         ['PWR', 'LINK', 'GRID'].forEach((t, i) => {
           const at = z + (4.5 + i * 0.42) * k;
@@ -112,6 +112,8 @@ const direction = (still: boolean): Direction => {
       float light = .5 + .5 * dot(normalize(p + 1e-4), vec2(.7, .7));
       vec3 bore = vec3(.0012, .002, .0045) + vec3(.02, .035, .07) * smoothstep(.3, .43, r) * light;
       vec3 c = mix(mix(bore, ${glsl('#9db3da')} * (.25 + .75 * light), lip), ${glsl(YELLOW)}, ring);
+      // The other pair is lettered in white, with a second ring inside.
+      c = mix(c, ${glsl('#eef3ff')}, second * max(ring, rule(r - .22, .04, px)));
       return vec4(c, max(max(disc, lip), ring));`,
     gap: () => pen('#7f9bd0', 1.2),
     effects: `

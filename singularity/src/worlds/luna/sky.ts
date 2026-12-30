@@ -14,14 +14,14 @@ export const EARTH = new Vector3(Math.sin(-0.27) * Math.cos(0.105), Math.sin(0.1
 const DAY = new Vector3(0.85, 0.32, -0.12).normalize(), FAR = 300, SIZE = (4.1 * Math.PI) / 180;
 const WAY = 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }';
 
-export async function createSky(ground: Texture, sunlight: Vector3, count: number, ratio: number): Promise<{ root: Group; follow(camera: PerspectiveCamera, theta: number): void; dispose(): void }> {
-  const loader = new TextureLoader(), root = new Group();
+export async function createSky(ground: Texture, sunlight: Vector3, count: number, ratio: number): Promise<{ root: Group; follow(camera: PerspectiveCamera, theta: number): void; dim: { value: number }; dispose(): void }> {
+  const loader = new TextureLoader(), root = new Group(), dim = { value: 1 };
   const [galaxy, day, clouds, lights, rough] = (await Promise.all([galaxyUrl, dayUrl, cloudsUrl, lightsUrl, roughUrl].map((u) => loader.loadAsync(u)))) as [Texture, Texture, Texture, Texture, Texture];
 
   const dome = new Mesh(new SphereGeometry(FAR + 20, 40, 24), new ShaderMaterial({
-    side: BackSide, depthWrite: false, depthTest: false, uniforms: { galaxy: { value: galaxy }, ground: { value: ground }, light: { value: sunlight } },
+    side: BackSide, depthWrite: false, depthTest: false, uniforms: { galaxy: { value: galaxy }, ground: { value: ground }, light: { value: sunlight }, dim },
     vertexShader: `varying vec3 vD; varying vec3 vW; void main() { vD = position; vW = mat3(modelMatrix) * position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `uniform sampler2D galaxy; uniform sampler2D ground; uniform vec3 light; varying vec3 vD; varying vec3 vW;
+    fragmentShader: `uniform sampler2D galaxy; uniform sampler2D ground; uniform vec3 light; uniform float dim; varying vec3 vD; varying vec3 vW;
       void main() {
         vec3 d = normalize(vD);
         // The band lies tipped across the sky, its bright heart up to the right of the Earth.
@@ -35,7 +35,7 @@ export async function createSky(ground: Texture, sunlight: Vector3, count: numbe
         vec2 p = cameraPosition.xz + w.xz * t; vec3 g = texture2D(ground, p * .031).rgb, k = texture2D(ground, vec2(-p.y, p.x) * .0071 + .4).rgb;
         vec2 slope = ((g.rg - .502) * vec2(1., -1.) * .9 + vec2(k.g - .502, k.r - .502) * 1.8);
         float lit = max(dot(normalize(vec3(slope.x, 1., slope.y)), light), 0.) / light.y;
-        vec3 plain = vec3(.375, .365, .348) * (.35 + .65 * lit) * (1. + (k.b - .5) * 1.6 + (g.b - .5) * .8);
+        vec3 plain = vec3(.375, .365, .348) * (.35 + .65 * lit) * (1. + (k.b - .5) * 1.6 + (g.b - .5) * .8) * dim;
         gl_FragColor = vec4(mix(c, plain, smoothstep(e, -e, far)), 1.);
       }`,
   }));
@@ -91,7 +91,7 @@ export async function createSky(ground: Texture, sunlight: Vector3, count: numbe
   earth.children.forEach((o) => { o.frustumCulled = true; });
   const home = DAY.clone(), axis = new Vector3(0, 1, 0);
   return {
-    root,
+    root, dim,
     follow(camera, theta) {
       root.position.copy(camera.position);
       root.rotation.y = theta;

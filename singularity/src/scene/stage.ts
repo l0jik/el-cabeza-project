@@ -148,10 +148,11 @@ export class Stage {
     }
     if (worldScene?.update?.(dt, this.#time)) more = true;
     this.onFrame?.(dt);
+    // A new size clears the canvas, so it is taken just before drawing, never after.
+    if (this.#steady && !resumed) this.#govern(gap);
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.rig.camera);
     this.#cpu += (performance.now() - began - this.#cpu) * 0.1;
-    if (this.#steady && !resumed) this.#govern(gap);
     this.#steady = more || now < this.#until;
     if (this.#steady) this.wake();
   };

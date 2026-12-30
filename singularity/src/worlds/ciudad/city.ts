@@ -5,6 +5,7 @@ import type { Layout } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
 import { Traffic, travelling, type Clock } from './life';
 import { Mason, PLAN_GLSL, masonry, type Hour } from './massing';
+import type { Steps } from './pace';
 import { CLOTHES, PAINTS, SKIN, car, lamp, person, pick, range, tree } from './props';
 
 /** Ground outside, a kerb below the board; pavements stand a little above it. */
@@ -127,7 +128,7 @@ const at = new Matrix4(), turn = new Matrix4();
 
 export interface City { root: Group; dispose(): void }
 
-export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, traffic: Material, dusty: Material): City {
+export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, traffic: Material, dusty: Material): Steps<City> {
   const root = new Group(), random = seeded(2651 + layout.rows * 31 + layout.cols), EX = layout.slabX / 2, EZ = layout.slabZ / 2;
   const reach = tier === 'low' ? 26 : tier === 'mid' ? 36 : 46, busy = tier === 'low' ? 13 : 20;
   const flat = new Mason(), rows = [new Mason(), new Mason()] as const, trees: [number, number, number][] = [], lamps: [number, number, number][] = [];
@@ -169,6 +170,8 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
     }
     if (outside(x.at, z.at) < 9) for (const [sx, sz] of [[1, 1], [-1, -1]] as const) if (!board(x.at + sx * (W + 0.05), z.at + sz * (W + 0.05))) lamps.push([x.at + sx * (W + 0.05), z.at + sz * (W + 0.05), Math.atan2(sz, -sx)]);
   }
+
+  yield;
 
   // ------------------------------------------------------------- the blocks
   const box = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, s: number, color: string, seed: number, home: number) => {
@@ -229,6 +232,7 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
     const x0 = xs[i]!.at + W, x1 = xs[i + 1]!.at - W, z0 = zs[j]!.at + W, z1 = zs[j + 1]!.at - W, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     if (board(cx, cz)) continue;
+    yield;
     const out = Math.max(0, Math.max(Math.abs(cx) - EX - (x1 - x0) / 2, Math.abs(cz) - EZ - (z1 - z0) / 2));
     if (Math.hypot(cx, cz) > reach + 4) continue;
     if (out < 24) flat.box(x0, GROUND, z0, x1, WALK, z1, '#aaa69d', out < 12 ? 'xXYzZ' : 'Y');
@@ -304,13 +308,15 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
   const facade = facades(hour, sight), stone = dusty;
   const ground = new Mesh(flat.geometry(), stone);
   ground.receiveShadow = true;
-  root.add(ground, ...rows.map((r, i) => { const m = new Mesh(r.geometry(), facade); m.castShadow = i === 0; m.receiveShadow = true; return m; }));
+  root.add(ground);
+  for (const [i, r] of rows.entries()) { yield; const m = new Mesh(r.geometry(), facade); m.castShadow = i === 0; m.receiveShadow = true; root.add(m); }
 
   // Only what can throw a shadow on the board or beside it casts one; trees farther off are drawn more simply.
   const tint = new Color(), green = seeded(9), close = trees.filter(([x, z]) => outside(x, z) < SHADED), rest = trees.filter(([x, z]) => { const o = outside(x, z); return o >= SHADED && o < 15; });
   for (const [set, detail] of [[close, 1], [rest, 0]] as const) for (let f = 0; f < 3; f++) {
     const mine = set.filter((_, i) => i % 3 === f);
     if (!mine.length) continue;
+    yield;
     const b = new Mason();
     tree(b, 0, 0, 1, seeded(12 + f * 5), { plain: true, detail });
     const m = new InstancedMesh(b.geometry(), stone, mine.length);
@@ -325,6 +331,7 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
     root.add(m);
   }
 
+  yield;
   const post = new Mason();
   lamp(post, 0.42);
   const poles = new InstancedMesh(post.geometry(), stone, lamps.length);
@@ -334,6 +341,7 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
     glows(lamps.map(([x, z, a]) => [x + Math.cos(a) * 0.08, WALK + 0.4, z - Math.sin(a) * 0.08, 0.32, '#ffbe72'] as const), hour.night));
 
   // Traffic keeps to the right; walkers keep to the walks.
+  yield;
   const cars = new Traffic(random), buses = new Traffic(random), people = new Traffic(random), L = busy;
   for (const [ls, half, alongX] of [[zs, EX, true], [xs, EZ, false]] as const) for (const l of ls) {
     if (Math.abs(l.at) > L) continue;
@@ -351,6 +359,7 @@ export function buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight, 
   }
   for (const [t, shape] of [[cars, (b: Mason) => car(b)], [buses, (b: Mason) => car(b, 1.45, true)]] as const) {
     if (!t.count) continue;
+    yield;
     const b = new Mason();
     shape(b);
     root.add(t.mesh(b.geometry(), traffic));

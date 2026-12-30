@@ -37,7 +37,8 @@ const END = `
 const AFAR = 'float afar(vec3 p) { return max(0., length(p - cameraPosition) / scale - max(0., length(cameraPosition) / scale - 17.)); }';
 
 /** World position; upside down below the street when it is the reflection. */
-const place = (mirror: boolean) => `vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vAt = w.xyz / scale; vEye = w.xyz; ${mirror ? `w.y = -2. * ${DROP.toFixed(1)} * scale - w.y;` : ''} vFar = afar(w.xyz); gl_Position = projectionMatrix * viewMatrix * w;`;
+/** The city may stand lower than it belongs, on the way down to it: heights are told from its own street. */
+const place = (mirror: boolean) => `vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vAt = w.xyz / scale; vAt.y -= modelMatrix[3].y / scale; vEye = w.xyz; ${mirror ? `w.y = -2. * ${DROP.toFixed(1)} * scale + 2. * modelMatrix[3].y - w.y;` : ''} vFar = afar(w.xyz); gl_Position = projectionMatrix * viewMatrix * w;`;
 
 function towerMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
   return new ShaderMaterial({
@@ -113,7 +114,7 @@ function lightMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
         vec3 p = instanceMatrix[3].xyz; float r = instanceMatrix[0].x, s = 1.;
         if (move.x > .5) { float run = move.z, q = mod((move.x > 1.5 ? p.z : p.x) + time * move.y + run, 2. * run) - run; if (move.x > 1.5) p.z = q; else p.x = q; s = smoothstep(run, run * .9, abs(q)); }
         if (move.w > 0.) s *= smoothstep(.55, .8, sin(time * 2.2 + move.w * 6.28));
-        vP = position.xy; vec4 w = modelMatrix * vec4(p, 1.); vEye = w.xyz; ${mirror ? `w.y = -2. * ${DROP.toFixed(1)} * scale - w.y;` : ''}
+        vP = position.xy; vec4 w = modelMatrix * vec4(p, 1.); vEye = w.xyz; ${mirror ? `w.y = -2. * ${DROP.toFixed(1)} * scale + 2. * modelMatrix[3].y - w.y;` : ''}
         vTint = tint * s * exp(-pow(afar(w.xyz) * .0125, 1.7) * .7);
         vec4 v = viewMatrix * w; v.xy += position.xy * vec2(r, r${mirror ? ' * 2.6' : ''}) * scale; gl_Position = projectionMatrix * v;
       }`,

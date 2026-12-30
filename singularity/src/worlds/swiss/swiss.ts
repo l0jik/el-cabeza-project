@@ -82,8 +82,8 @@ const direction: Direction = {
     arrow: { dark: 0xe63946, light: 0xe63946 },
   },
   hole: `
-    float disc = span(r, -1., .4, px), ring = rule(r - .47, .03, px);
-    return vec4(mix(${glsl(RED)}, ${glsl(INK)}, step(r, .435)), max(disc, ring));`,
+    float disc = span(r, -1., .4, px), ring = rule(r - .47, .03, px), inner = second * rule(r - .22, .045, px);
+    return vec4(mix(mix(${glsl(RED)}, ${glsl(INK)}, max(second, step(r, .435))), vec3(1.), inner), max(disc, ring));`,
   gap: () => pen(INK, 1.2),
   effects: `
     float out1 = 1. - t; out1 *= out1;

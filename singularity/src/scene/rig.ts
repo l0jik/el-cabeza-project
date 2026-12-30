@@ -49,6 +49,8 @@ export class Rig {
   touched = false;
   /** Room view: walls and pan limits are lifted. */
   roomView = false;
+  /** How far a piece hangs out past the board's edge. */
+  over = 0;
   #layout: Layout;
   #glide: { from: Pose; to: Pose; t: number; s: number; lift: number } | null = null;
   #size = { w: 1, h: 1 };
@@ -208,7 +210,7 @@ export class Rig {
   /** Smallest distance at which the board, pieces included, fills `share` of the free screen. */
   fit(theta: number, phi: number, share: number, height = TALLEST): number {
     const { w, h } = this.#size, i = this.#insets, fw = Math.max(80, w - i.left - i.right), fh = Math.max(80, h - i.top - i.bottom);
-    const X = this.#layout.slabX / 2, Z = this.#layout.slabZ / 2, cx = i.left + fw / 2, cy = i.top + fh / 2;
+    const X = this.#layout.slabX / 2 + this.over, Z = this.#layout.slabZ / 2 + this.over, cx = i.left + fw / 2, cy = i.top + fh / 2;
     const ok = (radius: number) => {
       this.#place(this.#scratch, { theta, phi, radius, x: 0, y: 0, z: 0 });
       for (const x of [-X, X]) for (const z of [-Z, Z]) for (const y of [0, height]) {

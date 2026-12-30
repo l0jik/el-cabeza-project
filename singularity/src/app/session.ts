@@ -11,7 +11,7 @@ import { inverseKey, isPivot, isSlide, plainKey, PIVOT_CW, PIVOT_HALF, SLIDE } f
 import { parseVox } from '../core/poses';
 import type { Piece, Player, Ruleset } from '../core/types';
 import { CLASSIC_RULES, opponentOf, piecesPerTurn } from '../core/types';
-import { Match, type Move, type Played, type Status, type Step } from '../game/match';
+import { applyMove, Match, type Move, type Played, type Status, type Step } from '../game/match';
 import { CLASSIC_OPTIONS, isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
 import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
 import * as SO from '../game/setout';
@@ -22,9 +22,10 @@ import { AMBER, Cues, RED } from '../scene/cues';
 import { CUBE, Q } from '../scene/layout';
 import { moveOn, pick, pieceAt, squareAt } from '../scene/picker';
 import { durationOf } from '../scene/motion';
-import type { View } from '../scene/rig';
+import type { Pose, View } from '../scene/rig';
 import type { Stage } from '../scene/stage';
 import { set, settings, store } from './settings';
+import { oldLastGame } from './heirlooms';
 import type { RoomObject, World } from '../scene/world';
 
 export type Phase = 'setup' | 'setout' | 'play' | 'over' | 'replay';
@@ -38,12 +39,15 @@ export type Note =
 export interface Ring { t: number; x: number; y: number; touch: boolean }
 export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
 
-const SAVE = 'singularity:game';
+const SAVE = 'singularity:game', LAST = 'singularity:last';
 /** The computer's pieces should be seen to be chosen, not just jump. */
 const AI_PAUSE = 500;
 const LEARN_MS = 1500, HOLD_MS = 650;
 export const SPEEDS = [0.5, 1, 1.5, 2, 4] as const;
 
+/** Has it any law the plain game hasn't? (The two about shoving mean nothing by themselves.) */
+const nova = (r: Ruleset): boolean => Object.entries(r.laws).some(([law, on]) => on && law !== 'shoveOnRolls' && law !== 'shoveOwn');
+const cubesOf = (p: Piece): number => (p.vox ? parseVox(p.vox).length : p.w * p.h * p.z);
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class Session implements Hands {
@@ -60,6 +64,8 @@ export class Session implements Hands {
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly moving = signal(false);
+  /** The attack the alert speaks of is being acted out. */
+  readonly showing = signal(false);
   readonly rules = signal<Ruleset>(CLASSIC_RULES);
   readonly pieces = signal<readonly Piece[]>([]);
   readonly world = signal<World | null>(null);
@@ -104,9 +110,11 @@ export class Session implements Hands {
   // --------------------------------------------------------------- the world
 
   async enter(world: World): Promise<void> {
+    const turn = ++this.#entering, rules = this.match.rules;
     this.loading.value = true;
     try {
-      if (!(await this.stage.enter(world, this.match.rules))) return;
+      if (!(await this.stage.enter(world, rules))) return;
+      this.#board = rules;
       this.#cues.dispose();
       this.#cues = new Cues();
       this.#cues.heightAt = this.stage.worldScene?.heightAt?.bind(this.stage.worldScene);
@@ -116,16 +124,23 @@ export class Session implements Hands {
       set({ world: world.id });
       this.sound.setVoice(world.voice);
       for (const o of this.stage.worldScene?.options ?? []) { const v = settings.value.worldOptions[`${world.id}.${o.id}`]; if (v !== undefined) o.set(v); }
+      // Another board may have been chosen while this one was being built.
+      if (this.match.rules !== rules) this.#fitBoard();
       this.#redraw();
-      if (first || this.phase.value === 'setup') this.stage.rig.show('player', this.#viewer, first ? 'cut' : 'ease');
-      this.stage.worldScene?.onTurn?.(this.phase.value === 'play' ? this.match.player : null);
+      const { rig, layout } = this.stage, inRoom = this.view.value === 'room';
+      if (first || this.phase.value === 'setup') rig.show('player', this.#viewer, first ? 'cut' : 'ease');
+      // Whoever was looking at the old room, not at the board, would find nothing there.
+      else if (inRoom || Math.hypot(rig.goal.x, rig.goal.z) > layout.span / 2) this.look(inRoom && world.camera?.room ? 'room' : 'player');
+      // After a game, or in a replay, nobody waits for a first turn.
+      if (this.phase.value === 'play' || this.phase.value === 'setup') this.stage.worldScene?.onTurn?.(this.phase.value === 'play' ? this.match.player : null);
       this.stage.worldScene?.setFocus?.(this.focus.value);
       void this.stage.warm();
     } catch (e) {
       console.error(e);
       this.failure.value = 'world';
-    } finally { this.loading.value = false; }
+    } finally { if (turn === this.#entering) this.loading.value = false; }
   }
+  #entering = 0;
 
   #redraw(): void {
     this.stage.table?.setPieces(this.#shown());
@@ -139,7 +154,7 @@ export class Session implements Hands {
   }
 
   get #viewer(): Player {
-    return this.you.value ?? (this.phase.value === 'setup' ? settings.value.first : this.match.player);
+    return this.you.value ?? (this.phase.value === 'setup' ? settings.value.first : this.phase.value === 'replay' ? this.match.first : this.match.player);
   }
 
   // ------------------------------------------------------------ before a game
@@ -153,7 +168,7 @@ export class Session implements Hands {
   }
   #dealing = 0;
 
-  setLevel(level: Level): void { set({ level }); }
+  setLevel(level: Level): void { set({ level }); if (this.thinking.value) this.#next(); }
 
   /** Lays out a fresh board for the options as they are. */
   deal(): void {
@@ -168,15 +183,18 @@ export class Session implements Hands {
   }
 
   #fitBoard(): void {
-    const l = this.stage.layout, r = this.match.rules, now = this.stage.table;
-    if (!now) return;
-    if (l.rows !== r.rows || l.cols !== r.cols || this.#boardKey !== JSON.stringify([r.blackHoles, r.missing])) {
+    const r = this.match.rules, key = (b: Ruleset) => JSON.stringify([b.rows, b.cols, b.blackHoles, b.missing]);
+    if (!this.stage.table || !this.#board) return;
+    if (key(this.#board) !== key(r)) {
       this.stage.setBoard(r);
       this.stage.rig.show(this.view.value ?? 'player', this.#viewer, 'ease');
     }
-    this.#boardKey = JSON.stringify([r.blackHoles, r.missing]);
+    // Some boards have the name of the game printed on them, and it goes by the laws as well.
+    else if (nova(this.#board) !== nova(r)) this.stage.setBoard(r);
+    this.#board = r;
   }
-  #boardKey = '[[],[]]';
+  /** The board the world was last built or changed for. */
+  #board: Ruleset | null = null;
 
   setFirst(first: Player): void {
     set({ first });
@@ -185,7 +203,7 @@ export class Session implements Hands {
 
   setComputer(computer: Player | null): void {
     set({ computer });
-    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') this.#next();
+    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.show('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') { this.#stop(); this.#sync(); this.#redraw(); this.#next(); }
   }
 
   begin(): void {
@@ -203,7 +221,7 @@ export class Session implements Hands {
     this.match = new Match({ ...deal, first });
     batch(() => { this.phase.value = 'play'; this.setOut.value = null; this.#sync(); });
     this.#redraw();
-    this.look('player');
+    this.look('top');
     this.#next();
   }
 
@@ -280,6 +298,12 @@ export class Session implements Hands {
   get #mine(): boolean { return this.phase.value === 'play' && this.match.playing && this.match.player !== settings.value.computer && !this.held.value; }
   get #free(): boolean { return this.#mine && !this.moving.value; }
 
+  /** Is there a move of a person's to go back to? */
+  get #undoable(): boolean {
+    const m = this.match, foe = settings.value.computer;
+    return m.canUndo && (!foe || (m.steps.length > 0 && m.player !== foe) || m.turns.some((t) => t.player !== foe && t.steps.length > 0));
+  }
+
   /** Copies what the interface shows out of the match. */
   #sync(): void {
     const m = this.match;
@@ -288,11 +312,21 @@ export class Session implements Hands {
       this.pieces.value = m.pieces;
       this.status.value = m.status;
       this.turn.value = { player: m.player, left: m.left, budget: m.budget, steps: m.steps.length, turn: m.turns.length };
-      this.canUndo.value = m.canUndo && (!settings.value.computer || m.steps.length > 0 || m.turns.some((t) => t.player !== settings.value.computer));
+      this.canUndo.value = this.#undoable;
       this.canRedo.value = m.canRedo;
       const s = this.selected.value;
       if (s) this.selected.value = m.piece(s.id) ?? null;
     });
+    this.#makeRoom();
+  }
+
+  /** Steps back while an arm hangs out past the edge, unless the player has a view of their own. */
+  #makeRoom(): void {
+    const { rows, cols } = this.match.rules, { rig } = this.stage, v = this.view.value;
+    const over = this.match.pieces.reduce((n, p) => Math.max(n, -p.row, -p.col, p.row + p.h - rows, p.col + p.w - cols), 0) * Q;
+    if (over === rig.over) return;
+    rig.over = over;
+    if (v && !rig.touched && this.phase.value === 'play') { rig.show(v, this.you.value ?? this.#seat, 'ease'); this.stage.wake(); }
   }
 
   select(id: string | null): void {
@@ -345,17 +379,20 @@ export class Session implements Hands {
     const played = this.match.play(id, key, { refund });
     if (!played) return null;
     const { step } = played, { table, layout } = this.stage;
-    batch(() => { this.moving.value = true; this.danger.value = null; });
+    batch(() => { this.moving.value = true; this.danger.value = null; this.canUndo.value = this.#undoable; });
     this.brains.stopWatching();
     this.#say(null);
     this.#landed = 0;
     table?.markers.show([], layout);
     for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
-    const cubes = step.from.vox ? parseVox(step.from.vox).length : step.from.w * step.from.h * step.from.z;
-    this.sound.lift(cubes, durationOf(key) / (table?.rate || 1), isSlide(key) || step.from.type === 'cabeza');
+    const cubes = cubesOf(step.from), ms = durationOf(key) / (table?.rate || 1);
+    this.sound.lift(cubes, ms, isSlide(key) || step.from.type === 'cabeza');
+    for (const p of step.pushes) if (!p.through) this.sound.shove(cubesOf(step.before.find((q) => q.id === p.id)!), ms);
     this.stage.wake();
     await table?.play(step);
     if (epoch !== this.#epoch) return null;
+    // The world was changed on the way: the new one has yet to hear of this move.
+    if (table !== this.stage.table) { this.#sync(); this.#redraw(); }
     this.#landed = performance.now();
     if (step.crushes) this.sound.crush();
     if (step.teleports || step.pushes.some((p) => p.through)) this.sound.through();
@@ -383,14 +420,12 @@ export class Session implements Hands {
       return;
     }
     this.#queued = null;
-    if (await this.#exposed(epoch)) { this.held.value = true; this.#marks(); this.sound.danger(); return; }
-    if (epoch !== this.#epoch) return;
-    this.#handOver('spent', played.unused);
+    await this.#settle(epoch, played.unused);
   }
 
   /** Would the computer be able to crush a Cabeza if the turn ended here? */
   async #exposed(epoch: number): Promise<boolean> {
-    if (!settings.value.computer || !settings.value.checkAlert) return false;
+    if (!settings.value.computer || !settings.value.checkAlert || this.match.player === settings.value.computer) return false;
     const m = this.match;
     try {
       const d = await Promise.race([this.brains.danger({ rules: m.rules, pieces: m.pieces, owner: m.player, points: 0, movable: [] }), rest(900).then(() => null)]);
@@ -424,20 +459,29 @@ export class Session implements Hands {
     worldScene?.onTurn?.(m.player);
     this.#marks();
     // Put back to where a turn had run out, by redo or from a saved game.
-    if (m.steps.length && !m.canContinue) { this.#handOver('spent', 0); return; }
+    if (m.steps.length && !m.canContinue) { void this.#settle(epoch); return; }
     if (!m.canContinue) {
       this.#say({ kind: 'passed', player: m.player }, 3600);
       m.pass();
       this.#sync();
-      if (!m.playing) this.#finish(); else setTimeout(() => { if (epoch === this.#epoch) this.#next(); }, 900);
+      this.#save();
+      this.#next();
       return;
     }
     if (m.player === settings.value.computer) void this.#computer(epoch);
     else { if (m.turns.length) this.sound.turn(); this.#watch(); }
   }
 
+  /** Ends a turn that has run out, unless that would give the Cabeza away. */
+  async #settle(epoch: number, unused = 0): Promise<void> {
+    if (await this.#exposed(epoch)) { this.held.value = true; this.#marks(); this.sound.danger(); return; }
+    if (epoch === this.#epoch) this.#handOver('spent', unused);
+  }
+
   async #computer(epoch: number): Promise<void> {
     const m = this.match, player = m.player, began = performance.now();
+    // Stopped in the middle of its turn, by a reload say: it plans whole turns, so it starts this one again.
+    if (m.steps.length) { m.undoTurn(); this.#sync(); this.#redraw(); }
     this.thinking.value = true;
     try {
       const reply = await this.brains.think({
@@ -453,7 +497,7 @@ export class Session implements Hands {
         this.selected.value = m.piece(s.id) ?? null;
         this.stage.table?.highlight((x) => (x === s.id ? 2 : 0));
         const played = await this.#play(s.id, s.key, epoch, false);
-        if (!played) return;
+        if (!played) { if (epoch === this.#epoch) throw new Error('a move the rules refuse'); return; }
         if (!m.playing) { this.#finish(); return; }
         if (played.turnOver) break;
       }
@@ -481,6 +525,45 @@ export class Session implements Hands {
     }, () => {});
   }
 
+  /** Acts out what the alert is about, seen from the side, and puts everything back. */
+  async showDanger(): Promise<void> {
+    const lines = this.danger.value?.lines.filter((l) => l.length).slice(0, 3), { rig } = this.stage;
+    if (!lines?.length || !this.#mine || this.moving.value) return;
+    const epoch = this.#epoch, was: Pose = { ...rig.goal }, own = rig.touched, view = this.view.value, going = () => epoch === this.#epoch && this.showing.value;
+    batch(() => { this.moving.value = this.showing.value = true; });
+    this.#backToView = () => { this.#backToView = null; if (view === this.view.value) { rig.go(was); rig.touched = own; } };
+    this.stage.table?.markers.show([], this.stage.layout);
+    rig.go(this.#aside(lines[0]!));
+    this.stage.wake();
+    await rest(rig.reducedMotion ? 300 : 900);
+    for (const line of lines) {
+      let pieces = this.match.pieces;
+      for (const move of line) {
+        if (!going()) break;
+        const before = pieces;
+        pieces = applyMove(before, move);
+        await this.#playShown({ ...move, before, after: pieces });
+        await rest(move === line.at(-1) ? 900 : 200);
+      }
+      if (epoch === this.#epoch) this.stage.table?.setPieces(this.pieces.value);
+    }
+    this.showing.value = false;
+    if (epoch !== this.#epoch) return;
+    this.moving.value = false;
+    this.#backToView?.();
+    this.#redraw();
+  }
+  /** While an attack is acted out: puts the view back, unless another was asked for meanwhile. */
+  #backToView: (() => void) | null = null;
+
+  /** A view across the line of attack, from whichever side is the nearer turn. */
+  #aside(line: readonly Move[]): Pose {
+    const { layout, rig } = this.stage, [ax, , az] = layout.rest(line[0]!.from), [bx, , bz] = layout.rest(line.at(-1)!.to);
+    const across = Math.atan2(az - bz, bx - ax), turn = Math.cos(across - rig.goal.theta) < 0 ? across + Math.PI : across;
+    const x = (ax + bx) / 2, z = (az + bz) / 2, s = Math.sin(turn), c = Math.cos(turn), phi = Math.min(rig.limits.maxPitch, Math.max(rig.playerPitch, 1));
+    return { theta: turn, phi, radius: Math.max(rig.limits.zoomMin, 0.62 * rig.fit(turn, phi, 0.9)), x: x * c - z * s, y: 0, z: x * s + z * c };
+  }
+
   setCheckAlert(on: boolean): void {
     set({ checkAlert: on });
     if (on) this.#watch();
@@ -494,6 +577,7 @@ export class Session implements Hands {
     batch(() => { this.thinking.value = this.moving.value = this.held.value = false; this.danger.value = null; this.selected.value = null; this.phase.value = 'over'; this.#sync(); });
     this.#marks();
     store.set(SAVE, null);
+    if (s.kind === 'won') { store.set(LAST, this.code); set({ taught: true }); }
     this.stage.worldScene?.onTurn?.(null);
     if (s.kind === 'won') { this.stage.worldScene?.onWin?.(s.winner); this.sound.win(!settings.value.computer || s.winner !== settings.value.computer); this.stage.wake(1); }
   }
@@ -513,9 +597,10 @@ export class Session implements Hands {
     this.brains.stopWatching();
     this.#queued = null;
     this.#replaying++;
-    batch(() => { this.thinking.value = this.moving.value = this.held.value = false; this.danger.value = null; this.selected.value = null; this.ring.value = null; });
+    batch(() => { this.thinking.value = this.moving.value = this.held.value = this.showing.value = false; this.danger.value = null; this.selected.value = null; this.ring.value = null; });
     this.#hover = null;
     this.#say(null);
+    this.#backToView?.();
     this.stage.table?.cancel();
   }
 
@@ -527,19 +612,20 @@ export class Session implements Hands {
   undoTurn(): void { this.#undo(true); }
 
   #undo(whole: boolean): void {
-    if (!['play', 'over'].includes(this.phase.value) || !this.canUndo.value) return;
+    if (!['play', 'over'].includes(this.phase.value) || !this.#undoable) return;
     const you = this.you.value;
     this.#stop();
     const epoch = this.#epoch, m = this.match, undone: Step[] = [];
     if (whole) undone.push(...m.undoTurn(you ?? undefined));
     else {
-      // Past the computer's reply in one go.
+      // Past the computer's reply in one go, finished or not.
+      if (you && m.steps.length && m.player !== you) undone.push(...m.undoTurn());
       while (!m.steps.length && you && m.turns.at(-1) && (m.turns.at(-1)!.player !== you || m.turns.at(-1)!.end === 'passed')) undone.push(...m.undoTurn());
       const s = m.undoStep();
       if (s) undone.push(s);
     }
     this.phase.value = 'play';
-    this.moving.value = true;
+    this.moving.value = undone.length > 0;
     void this.#rewind(undone, epoch);
   }
 
@@ -590,15 +676,19 @@ export class Session implements Hands {
 
   /** A thing in the room, where the pointer meets neither board nor piece. */
   #objectAt(x: number, y: number): RoomObject | null {
-    const { rig, layout, worldScene } = this.stage, ray = rig.ray(x, y);
-    if (!worldScene?.object || squareAt(ray, layout) || this.#hit(x, y)) return null;
-    return worldScene.object(ray);
+    const { rig, worldScene } = this.stage;
+    if (!worldScene?.object || this.#hit(x, y) || (this.phase.value === 'setout' && this.#setOutAt(x, y))) return null;
+    return worldScene.object(rig.ray(x, y));
   }
 
   #use(o: RoomObject): void {
     this.sound.tick();
-    if (typeof o.act === 'function') o.act();
-    else if (o.act === 'focus') this.setFocus(!this.focus.value);
+    if (typeof o.act === 'function') {
+      const { world } = this, options = this.stage.worldScene?.options ?? [], was = options.map((x) => x.value);
+      o.act();
+      // A choice made on the thing itself is kept like one made in the menu.
+      options.forEach((x, i) => { if (x.value !== was[i]) set({ worldOptions: { ...settings.value.worldOptions, [`${world.value!.id}.${x.id}`]: x.value } }); });
+    } else if (o.act === 'focus') this.setFocus(!this.focus.value);
     else this.opens(o.act);
     this.stage.wake();
   }
@@ -608,6 +698,7 @@ export class Session implements Hands {
     const thing = this.#objectAt(x, y);
     if (thing) { this.#use(thing); return; }
     if (this.phase.value === 'setout') { this.#tapSetOut(x, y); return; }
+    if (this.showing.value) { this.showing.value = false; return; }
     if (!this.#mine) return;
     const { rig, layout } = this.stage, m = this.match;
     if (this.moving.value) { this.#tapAhead(x, y); return; }
@@ -616,11 +707,11 @@ export class Session implements Hands {
     if (hit?.kind === 'move' && (sel || !m.steps.length)) { void this.act(hit.move.id, hit.move.key); return; }
     if (hit?.kind === 'piece' && hit.piece.owner === m.player) {
       if (hit.piece.id === sel?.id) {
-        if (!m.steps.length) this.select(null);
+        if (!m.steps.length) { this.sound.drop(cubesOf(sel)); this.select(null); }
         else if (performance.now() - this.#landed > 400) this.#say({ kind: 'hold', left: m.left }, 4000);
         return;
       }
-      if (!m.steps.length || m.mayUse(hit.piece.id)) { this.sound.select(); this.select(hit.piece.id); } else this.sound.refuse();
+      if (!m.steps.length || m.mayUse(hit.piece.id)) { this.sound.select(cubesOf(hit.piece)); this.select(hit.piece.id); } else this.sound.refuse();
       return;
     }
     // A Cabeza's closed diagonal has no marker, but the tap deserves an answer.
@@ -667,7 +758,7 @@ export class Session implements Hands {
   leave(): void { this.object.value = null; if (this.#hover) { this.#hover = null; this.#marks(); } this.stage.table?.markers.hover(null); this.stage.wake(); }
 
   holdTime(x: number, y: number): number | null {
-    if (!this.#mine || !this.match.steps.length) return null;
+    if (!this.#mine || this.showing.value || !this.match.steps.length) return null;
     const last = this.match.steps.at(-1)!.to, ray = this.stage.rig.ray(x, y), hit = pieceAt(ray, this.match.pieces, this.stage.layout);
     return hit?.piece.id === last.id ? (settings.value.holdLearned ? HOLD_MS : LEARN_MS) : null;
   }
@@ -698,6 +789,16 @@ export class Session implements Hands {
     const back = h && Math.hypot(h.x - o.x, h.y - o.y) > 1 ? { x: (h.x - o.x) / Math.hypot(h.x - o.x, h.y - o.y), y: (h.y - o.y) / Math.hypot(h.x - o.x, h.y - o.y) } : null;
     const lever = pivots.length && p.vox ? this.#lever(p, hit.cube) : null;
     let chosen: Move | null = null, refused: number | null = null;
+    const whyNot = (d: number): Reason | null => (p.type === 'cabeza' && d % 2 ? whyNotCorner(m.position, p.id, d, m.left) : null)
+      ?? (m.rules.laws.slide || m.rules.laws.diagonalSlide || p.type === 'cabeza' ? whyNotSlide(m.position, p.id, d, m.left, m.turns.length) : null);
+    /** A way that is closed shows its X while the finger still points at it, so that it can be thought better of. */
+    const refuse = (d: number | null) => {
+      if (d === refused) return;
+      refused = d;
+      const why = d === null ? null : whyNot(d);
+      this.#say(null);
+      if (why && (settings.value.whyNot || why.code === 'diagonalPush')) this.#cues.refuse(why.cells, why.top, layout);
+    };
     const aim = (move: Move | null, amount: number) => {
       if (move !== chosen) {
         chosen = move;
@@ -711,17 +812,17 @@ export class Session implements Hands {
     return {
       drag: (dx, dy) => {
         const len = Math.hypot(dx, dy);
-        if (len < 10) { refused = null; aim(null, 0); return; }
+        if (len < 10) { refuse(null); aim(null, 0); return; }
         const ux = dx / len, uy = dy / len;
         if (lever) {
           const s = lever.x * uy - lever.y * ux, want = s > 0.55 ? PIVOT_CW : s < -0.55 ? PIVOT_CW + 1 : -1;
           const turn = want < 0 ? undefined : pivots.find((n) => plainKey(n.key) === want) ?? pivots.find((n) => plainKey(n.key) === want + PIVOT_HALF);
-          if (turn) { refused = null; aim(turn, Math.min(0.3, len / 320)); return; }
+          if (turn) { refuse(null); aim(turn, Math.min(0.3, len / 320)); return; }
         }
         let best: (typeof ways)[number] | null = null, most = 0.5;
         for (const w of ways) { const dot = w.x * ux + w.y * uy + (w.slide ? 0.03 : w.move ? 0.02 : 0); if (dot > most) { most = dot; best = w; } }
         if (back && back.x * ux + back.y * uy > 0.55 && !best?.slide) { aim(null, 0); this.undoTurn(); return true; }
-        refused = best && !best.move ? best.d : null;
+        refuse(best && !best.move ? best.d : null);
         aim(best?.move ?? null, best ? Math.min(0.3, (len / best.l) * 0.3) : 0);
         return;
       },
@@ -732,12 +833,11 @@ export class Session implements Hands {
         table.lean(p.id, null);
         this.stage.wake();
         if (d === null) return;
-        const corner = p.type === 'cabeza' && d % 2 ? whyNotCorner(m.position, p.id, d, m.left) : null;
-        const why = corner ?? (m.rules.laws.slide || m.rules.laws.diagonalSlide || p.type === 'cabeza' ? whyNotSlide(m.position, p.id, d, m.left, m.turns.length) : null);
+        const why = whyNot(d);
         this.sound.refuse();
-        if (why && settings.value.whyNot) this.#explain(p, why);
+        if (why && settings.value.whyNot) this.#explain(p, why); else this.#cues.clear('refusal');
       },
-      cancel: () => { this.#cues.clear('path'); table.lean(p.id, null); table.markers.hover(null); this.stage.wake(); },
+      cancel: () => { this.#cues.clear('path'); if (refused !== null) this.#cues.clear('refusal'); table.lean(p.id, null); table.markers.hover(null); this.stage.wake(); },
     };
   }
 
@@ -853,16 +953,18 @@ export class Session implements Hands {
 
   look(v: View): void {
     this.view.value = v;
-    this.stage.rig.show(v, this.#viewer);
+    this.stage.rig.show(v, this.#seat = this.#viewer);
     this.stage.wake();
   }
   /** The free part of the screen changed: a view nobody has touched is fitted to it again. */
   reframe(): void {
     const v = this.view.value;
-    if (v && !this.stage.rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.#viewer, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
+    if (v && !this.stage.rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.phase.value === 'setup' || this.you.value ? this.#viewer : this.#seat, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
     this.stage.wake();
   }
   #framed = false;
+  /** Whose side the view was last asked for from: with two at one board it doesn't swing round by itself. */
+  #seat: Player = 'light';
   moved(): void { this.view.value = null; this.controlsStir(); }
   controlsStir: () => void = () => {};
 
@@ -917,13 +1019,22 @@ export class Session implements Hands {
 
   get code(): string { return encodeMatch(this.match, { ...(this.you.value && { you: this.you.value }), at: Date.now() }); }
 
+  /** The last game that was won or lost, as a code to watch, or null. */
+  get last(): string | null { return (store.get(LAST) ?? oldLastGame(store.get)); }
+
+  /** How many turns of the text last watched hold up, where not all of them do. */
+  cut: number | null = null;
+
   /** Opens a game from its code or log for watching. Returns what is wrong with it, or null. */
   watch(text?: string): string | null {
     let m = this.match;
+    this.cut = null;
     if (text !== undefined) {
       const w = this.world.value, r = decodeReplay(text, w ? [w.sides] : []);
       if ('error' in r && !('turns' in r)) return r.error;
-      m = replayMatch(r as Exclude<typeof r, { error: unknown }>);
+      const game = r as Exclude<typeof r, { error: unknown }>;
+      if (game.turns.length < game.total) this.cut = game.turns.length;
+      m = replayMatch(game);
     }
     const steps = [...m.turns.flatMap((t, turn) => t.steps.map((step) => ({ step, turn }))), ...m.steps.map((step) => ({ step, turn: m.turns.length }))];
     if (!steps.length) return 'no-moves';

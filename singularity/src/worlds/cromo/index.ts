@@ -14,8 +14,9 @@ import { solidLook } from '../../scene/looks';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { bore, shaft } from './cuts';
 import { Steel } from './steel';
-import { RINGS, Stone, stoneUniforms } from './stone';
+import { RINGS, shungite, Stone, stoneUniforms } from './stone';
 import { backdrop, softboxes } from './studio';
+import { voice } from './voice';
 
 const cromo: World = {
   id: 'cromo', name: 'Cromo',
@@ -29,10 +30,10 @@ const cromo: World = {
   },
   swatch: ['#121315', '#564f45', '#8e939c', '#f2f3f5'],
   light: 'viewer', exposure: 1.1, camera: { maxPitch: 1.36 },
-  voice: { substance: 'metal', pitch: 0.92, room: { seconds: 0.6, level: 0.12, tone: 0.35 }, ambience: 'room' },
+  voice,
 
-  create(ctx): WorldScene {
-    const bin = new Bin(), root = new Group(), u = stoneUniforms(), stone = bin.add(new Stone(u)), steel = bin.add(new Steel(root, u)), random = seeded(7);
+  async create(ctx): Promise<WorldScene> {
+    const bin = new Bin(), root = new Group(), u = stoneUniforms(), stone = bin.add(new Stone(u, await shungite())), steel = bin.add(new Steel(root, u)), random = seeded(7);
     root.add(stone.root);
     ctx.scene.background = backdrop(random);
     ctx.scene.environment = softboxes(ctx.renderer);
@@ -43,20 +44,20 @@ const cromo: World = {
     stone.setBoard(ctx.layout);
     let layout = ctx.layout;
 
-    let time = 0, next = 0, sweep: { from: number; s: number; peak: number } | null = null;
+    let time = 0, next = 0, ringing = 0, sweep: { from: number; s: number; peak: number } | null = null;
     /** Light raking across the stone, from a new side each time. */
     const rake = (peak: number, seconds: number) => {
       if (ctx.reducedMotion) return;
       const a = random() * 2 * Math.PI;
       u.sweep.value.set(Math.cos(a), Math.sin(a), 0, 0);
       sweep = { from: time, s: seconds, peak };
-      ctx.wake(seconds);
+      ctx.wake();
     };
     rake(0.16, 3.2);
 
     return {
       root, pieces: 'solid',
-      setBoard(l) { layout = l; stone.setBoard(l); castShadows(lights.key, l, ctx.shadowSize, 3); },
+      setBoard(l) { layout = l; for (const h of u.hits.value) h.z = -99; stone.setBoard(l); castShadows(lights.key, l, ctx.shadowSize, 3); },
       piece(p): PieceLook {
         const look = solidLook(p, {
           body: steel.metal[p.owner], edge: 0.07, detail: 5, outline: { color: 0x050506, width: 0.011 },
@@ -74,8 +75,8 @@ const cromo: World = {
           vec3 c = mix(vec3(.95, .965, 1.), vec3(1., .27, .17), crush);
           float frame = line(d, mix(.045, .06, crush) + .02 * hot), glow = exp(-abs(d) * 16.) * .22;
           float fill = smoothstep(a, -a, d) * mix(.2, .4, max(hot, crush * .5));
-          float inner = crush * line(sdBox(p, b * .62), .03);
-          vec2 q = abs(p); float cross_ = crush * line((q.x - q.y) * .7071, .045) * step(max(q.x, q.y), min(b.x, b.y) * .3);
+          float inner = crush * line(sdBox(p, b * .7), .026);
+          vec2 q = abs(p); float cross_ = crush * line((q.x - q.y) * .7071, .045) * step(max(q.x, q.y), min(b.x, b.y));
           return vec4(c, max(max(frame * mix(.88, 1., hot), max(inner, cross_)), glow + fill));`,
         arrow: { dark: 0xe6d3b0, light: 0xffffff },
       },
@@ -89,13 +90,15 @@ const cromo: World = {
           if (t >= 1) sweep = null;
         }
         steel.follow();
-        return sweep !== null;
+        return sweep !== null || time < ringing;
       },
       onLand(step: Step) {
         const p = step.to, size = (Math.max(p.w, p.h) * Q) / 2;
         u.hits.value[next]!.set(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), time, size);
         next = (next + 1) % RINGS;
-        ctx.wake(1.2 + 0.25 * size);
+        // Counted in the world's own time, so a slow machine never stops with a ring half out.
+        ringing = time + 1.2 + 0.25 * size;
+        ctx.wake();
       },
       onTurn(player) { if (player) rake(0.05, 1.9); },
       onWin: () => rake(0.24, 4.2),

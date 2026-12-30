@@ -13,26 +13,51 @@ export const M = {
 
 export type V3 = readonly [number, number, number];
 
+/** Numbers per corner: position, normal, tint, cell. */
+const STRIDE = 11;
+/** Working space, handed on when a geometry is finished, so that building one leaves little behind. */
+interface Room { data: Float32Array; index: Uint32Array }
+const spare: Room[] = [], NONE: Room = { data: new Float32Array(0), index: new Uint32Array(0) };
+
 export class Mason {
-  #pos: number[] = [];
-  #nor: number[] = [];
-  #tint: number[] = [];
-  #cell: number[] = [];
+  #room = NONE;
+  #n = 0;
+  #i = 0;
+  /** Seen only from far off, or in the wet street: openings are painted on. */
+  plain = false;
   /** Added to everything that follows. */
   at: [number, number, number] = [0, 0, 0];
 
+  #grow(corners: number, entries: number): void {
+    if (this.#room === NONE) this.#room = spare.pop() ?? { data: new Float32Array(STRIDE * 4096), index: new Uint32Array(8192) };
+    const r = this.#room;
+    if ((this.#n + corners) * STRIDE > r.data.length) { const d = new Float32Array(Math.max(r.data.length * 2, (this.#n + corners) * STRIDE)); d.set(r.data); r.data = d; }
+    if (this.#i + entries > r.index.length) { const d = new Uint32Array(Math.max(r.index.length * 2, this.#i + entries)); d.set(r.index); r.index = d; }
+  }
+  #corner(x: number, y: number, z: number, nx: number, ny: number, nz: number, tint: number, u: number, v: number, kind: number, seed: number): void {
+    const d = this.#room.data, at = this.at;
+    let o = this.#n++ * STRIDE;
+    d[o++] = x + at[0]; d[o++] = y + at[1]; d[o++] = z + at[2]; d[o++] = nx; d[o++] = ny; d[o++] = nz; d[o++] = tint; d[o++] = u; d[o++] = v; d[o++] = kind; d[o] = seed;
+  }
+
+  /** One corner of a triangle; three make one. */
   vertex(p: V3, n: V3, tint: number, u: number, v: number, kind: number, seed: number): void {
-    this.#pos.push(p[0] + this.at[0], p[1] + this.at[1], p[2] + this.at[2]);
-    this.#nor.push(n[0], n[1], n[2]);
-    this.#tint.push(tint);
-    this.#cell.push(u, v, kind, seed);
+    this.#grow(1, 1);
+    this.#room.index[this.#i++] = this.#n;
+    this.#corner(p[0], p[1], p[2], n[0], n[1], n[2], tint, u, v, kind, seed);
   }
 
   /** A parallelogram from corner `o` along `a` then `b`; it faces a x b. Tints may differ along b. */
   quad(o: V3, a: V3, b: V3, tint: number | [number, number], kind: number = M.plain, uv: readonly [number, number, number, number] = [0, 0, 1, 1], seed = 0): void {
-    const n = new Vector3(...a).cross(new Vector3(...b)).normalize().toArray(), [t0, t1] = typeof tint === 'number' ? [tint, tint] : tint;
-    const put = (i: number, j: number) => this.vertex([o[0] + a[0] * i + b[0] * j, o[1] + a[1] * i + b[1] * j, o[2] + a[2] * i + b[2] * j], n, j ? t1 : t0, uv[0] + (uv[2] - uv[0]) * i, uv[1] + (uv[3] - uv[1]) * j, kind, seed);
-    put(0, 0); put(1, 0); put(1, 1); put(0, 0); put(1, 1); put(0, 1);
+    this.#grow(4, 6);
+    let x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
+    const l = Math.sqrt(x * x + y * y + z * z) || 1, t0 = typeof tint === 'number' ? tint : tint[0], t1 = typeof tint === 'number' ? tint : tint[1], n = this.#n, t = this.#room.index;
+    x /= l; y /= l; z /= l;
+    this.#corner(o[0], o[1], o[2], x, y, z, t0, uv[0], uv[1], kind, seed);
+    this.#corner(o[0] + a[0], o[1] + a[1], o[2] + a[2], x, y, z, t0, uv[2], uv[1], kind, seed);
+    this.#corner(o[0] + a[0] + b[0], o[1] + a[1] + b[1], o[2] + a[2] + b[2], x, y, z, t1, uv[2], uv[3], kind, seed);
+    this.#corner(o[0] + b[0], o[1] + b[1], o[2] + b[2], x, y, z, t1, uv[0], uv[3], kind, seed);
+    t[this.#i++] = n; t[this.#i++] = n + 1; t[this.#i++] = n + 2; t[this.#i++] = n; t[this.#i++] = n + 2; t[this.#i++] = n + 3;
   }
 
   /** An upright box standing on y0, without its underside unless asked. */
@@ -94,13 +119,23 @@ export class Mason {
     }
   }
 
+  /** Hands over what was laid. The mason starts afresh. */
   build(scale = 1): BufferGeometry {
-    const g = new BufferGeometry(), f = (a: number[], n: number) => new BufferAttribute(new Float32Array(a), n);
-    g.setAttribute('position', f(scale === 1 ? this.#pos : this.#pos.map((v) => v * scale), 3));
-    g.setAttribute('normal', new BufferAttribute(new Int8Array(this.#nor.map((v) => Math.round(v * 127))), 3, true));
-    g.setAttribute('tint', f(this.#tint, 1));
-    g.setAttribute('cell', f(this.#cell, 4));
+    const g = new BufferGeometry(), count = this.#n, { data, index } = this.#room, pos = new Float32Array(count * 3), nor = new Int8Array(count * 3), tint = new Float32Array(count), cell = new Float32Array(count * 4);
+    for (let i = 0, o = 0; i < count; i++, o += STRIDE) {
+      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = data[o + k]! * scale; nor[i * 3 + k] = Math.round(data[o + 3 + k]! * 127); }
+      tint[i] = data[o + 6]!;
+      for (let k = 0; k < 4; k++) cell[i * 4 + k] = data[o + 7 + k]!;
+    }
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('normal', new BufferAttribute(nor, 3, true));
+    g.setAttribute('tint', new BufferAttribute(tint, 1));
+    g.setAttribute('cell', new BufferAttribute(cell, 4));
+    g.setIndex(new BufferAttribute(count > 65535 ? index.slice(0, this.#i) : Uint16Array.from(index.subarray(0, this.#i)), 1));
     g.computeBoundingSphere();
+    this.#n = this.#i = 0;
+    if (this.#room !== NONE && spare.length < 2 && data.length < 1e6) spare.push(this.#room);
+    this.#room = NONE;
     return g;
   }
 }

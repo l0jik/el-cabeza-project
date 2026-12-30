@@ -38,22 +38,23 @@ export class Builder {
   /** Follows the hour. */
   dusk(night: number): void { for (const m of Object.values(this.#dome)) m.emissiveIntensity = 0.9 * night; }
 
-  look(p: Piece): PieceLook {
+  look(p: Piece, plain: boolean): PieceLook {
     const family = FAMILY[p.owner], id = hash(`${p.id}:${SEED}`), glow = { select: '#ffd010', halo: 0.075 };
     if (p.type === 'cabeza') {
       const g = shared('ciudad-dome', () => new SphereGeometry(0.232, 40, 14, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.86, 1)), dome = new Mesh(g, this.#dome[p.owner]);
       dome.position.y = -DISC.height / 2 + 0.158;
       return builtLook(p, rotunda(family, p.owner), this.material, { ...glow, extra: [dome], dispose: () => release(g) });
     }
-    return builtLook(p, building(p, family, id), this.material, glow);
+    return builtLook(p, building(p, family, id, plain), this.material, glow);
   }
 
   dispose(): void { this.material.dispose(); this.#dome.light.dispose(); this.#dome.dark.dispose(); }
 }
 
-function building(p: Piece, f: Family, id: number): BufferGeometry {
+function building(p: Piece, f: Family, id: number, plain: boolean): BufferGeometry {
   const m = masses(p), pick = <T>(list: readonly T[], shift: number): T => list[(id >>> shift) % list.length]!;
   const b = new Mason(id % 991), wall = pick(f.walls, 7), glass = pick(f.glass, 11), accent = pick(f.accents, 15), tower = p.type === 'block1x3', model = tower ? 'tower' : pick(MODELS, 3);
+  b.plain = plain;
   for (const w of m.walls) {
     const foot = w.grounded ? LOBBY : 0, up = { from: foot };
     if (w.grounded) lobby(b, w, f, model === 'grid' ? wall : f.slab);

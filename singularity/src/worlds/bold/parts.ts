@@ -1,16 +1,17 @@
 /** What the four constructed looks share: marks printed on pieces, cast tiles, bars, flat shadows and one-off flashes. */
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4,
-  type ColorRepresentation, type DirectionalLight, type IUniform, type Fog, type Material, type MeshStandardMaterial, type Object3D, type Texture,
+  type ColorRepresentation, type IUniform, type Fog, type Material, type MeshStandardMaterial, type Object3D, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PIECE_NAMES, PIECE_TYPES } from '../../core/pieces';
 import { parseVox } from '../../core/poses';
 import type { Piece, PieceType, Player, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
-import { noiseField, painted, pixels, seeded, type Bin } from '../../scene/kit';
+import { painted, seeded, type Bin } from '../../scene/kit';
 import { CUBE, DISC, Q, type Layout } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
+import type { Cast, Relief } from './cast';
 
 export const letterOf = (t: PieceType): string => PIECE_NAMES[t].abbr;
 /** Columns are lettered from the left, rows numbered up from Light's end. */
@@ -93,41 +94,28 @@ export function byPlace<T extends MeshStandardMaterial>(m: T, perUnit: number): 
 }
 
 export interface Skin2 { map: Texture; normalMap: Texture }
-interface Cast { seed: number; /** Darkest and lightest, sRGB 0..255. */ low: readonly [number, number, number]; high: readonly [number, number, number]; planks?: number; pores: number; relief: number; scratches?: number }
-
-/** Concrete, cast iron, worn composite: cloudy tone, pores, and the marks of planks if it was cast against them. */
-export function castSkin(bin: Bin, size: number, c: Cast): Skin2 {
-  const r = seeded(c.seed), broad = noiseField(size, 3, 6, r), fine = noiseField(size, 64, 2, r), height = new Float32Array(size * size), planks = c.planks ?? 0;
-  const board = Array.from({ length: Math.max(1, planks) }, () => ({ tone: (r() - 0.5) * 0.24, step: r() * 0.35, shift: Math.floor(r() * size) }));
-  const pits: [number, number, number][] = Array.from({ length: c.pores }, () => [r() * size, r() * size, 0.8 + r() ** 5 * (size / 80)]), hole = new Float32Array(size * size);
-  for (const [px, py, pr] of pits) for (let y = Math.floor(py - pr); y <= py + pr; y++) for (let x = Math.floor(px - pr); x <= px + pr; x++) {
-    const d = Math.hypot(x - px, y - py) / pr;
-    if (d < 1) { const i = ((y + size) % size) * size + ((x + size) % size); hole[i] = Math.max(hole[i]!, 1 - d * d); }
-  }
-  const tone = new Float32Array(size * size), wide = size / Math.max(1, planks);
-  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
-    const b = board[Math.min(board.length - 1, Math.floor(y / wide))]!, seam = planks ? Math.min(y % wide, wide - (y % wide)) : 9;
-    // Wood grain: noise drawn out along the plank.
-    const streak = planks ? fine[((y * 3 + b.shift) % size) * size + ((x >> 4) + b.shift) % size]! - 0.5 : 0;
-    const cut = seam < 1.6 ? 1 : 0;
-    height[i] = broad[i]! * 0.8 + fine[i]! * 0.22 + streak * 0.35 + b.step - hole[i]! * 1.3 - cut * 0.7;
-    tone[i] = 0.5 + (broad[i]! - 0.5) * 1.5 + (fine[i]! - 0.5) * 0.35 + (planks ? b.tone : 0) + streak * 0.3 - hole[i]! * 0.55 - cut * 0.35;
-  }
-  const paint = (g: CanvasRenderingContext2D) => {
-    pixels(g, size, size, (_x, _y, i) => { const t = Math.min(1, Math.max(0, tone[i]!)); return [0, 1, 2].map((a) => c.low[a]! + (c.high[a]! - c.low[a]!) * t) as [number, number, number]; });
-    for (let k = 0; k < (c.scratches ?? 0); k++) {
-      const x = r() * size, y = r() * size, a = r() * Math.PI, d = size * (0.02 + r() * 0.12);
-      g.strokeStyle = r() < 0.6 ? `rgba(255,253,245,${0.08 + r() * 0.2})` : `rgba(30,26,22,${0.08 + r() * 0.2})`;
-      g.lineWidth = 0.6 + r() * 0.6;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); g.stroke();
-    }
-  };
-  const map = bin.add(painted(size, size, paint, { repeat: true }));
-  const normalMap = bin.add(painted(size, size, (g) => pixels(g, size, size, (x, y) => {
-    const dx = height[y * size + ((x + 1) % size)]! - height[y * size + ((x + size - 1) % size)]!, dy = height[((y + 1) % size) * size + x]! - height[((y + size - 1) % size) * size + x]!, k = c.relief, l = Math.hypot(dx * k, dy * k, 1);
-    return [127.5 - (127.5 * dx * k) / l, 127.5 + (127.5 * dy * k) / l, 127.5 + 127.5 / l];
-  }), { data: true, repeat: true }));
-  return { map, normalMap };
+/** Cast surfaces, worked out off the page; only the scratches are drawn here. */
+export async function castSkins(bin: Bin, size: number, list: readonly Cast[]): Promise<Skin2[]> {
+  const made = await new Promise<Relief[]>((resolve, reject) => {
+    const w = new Worker(new URL('./cast.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<Relief[]>) => { w.terminate(); resolve(e.data); };
+    w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'The surfaces could not be made.')); };
+    w.postMessage({ size, list });
+  });
+  const lay = (g: CanvasRenderingContext2D, data: Relief['tone']) => g.putImageData(new ImageData(data, size, size), 0, 0);
+  return made.map((m, i) => {
+    const c = list[i]!, r = seeded(c.seed + 1);
+    const map = bin.add(painted(size, size, (g) => {
+      lay(g, m.tone);
+      for (let k = 0; k < (c.scratches ?? 0); k++) {
+        const x = r() * size, y = r() * size, a = r() * Math.PI, d = size * (0.02 + r() * 0.12);
+        g.strokeStyle = r() < 0.6 ? `rgba(255,253,245,${0.08 + r() * 0.2})` : `rgba(30,26,22,${0.08 + r() * 0.2})`;
+        g.lineWidth = 0.6 + r() * 0.6;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); g.stroke();
+      }
+    }, { repeat: true }));
+    return { map, normalMap: bin.add(painted(size, size, (g) => lay(g, m.slope), { data: true, repeat: true })) };
+  });
 }
 
 // ---------------------------------------------------------- marks on pieces
@@ -237,6 +225,8 @@ export class Flash {
   readonly #mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   #age = 9;
   #long = 1;
+  /** A win waits for the crush that made it to be seen. */
+  #next: (() => void) | null = null;
   constructor(root: Object3D, glsl: string) {
     this.#mesh = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { v: { value: new Vector4() } },
@@ -258,18 +248,71 @@ export class Flash {
   }
   at(x: number, z: number, halfX: number, halfZ: number, kind: 0 | 1 | 2, seconds: number): void {
     // The landing that crushed something doesn't wipe out the crush.
+    const v = this.#mesh.material.uniforms['v']!.value as Vector4;
     if (!kind && this.#age < 0.1) return;
+    this.#next = null;
+    if (kind === 2 && this.#mesh.visible && v.w === 1) { this.#next = () => this.at(x, z, halfX, halfZ, kind, seconds); return; }
     this.#age = 0; this.#long = seconds;
     this.#mesh.position.x = x; this.#mesh.position.z = z;
-    (this.#mesh.material.uniforms['v']!.value as Vector4).set(halfX, halfZ, 0, kind);
+    v.set(halfX, halfZ, 0, kind);
     this.#mesh.visible = true;
   }
   update(dt: number): boolean {
     if (!this.#mesh.visible) return false;
     this.#age += dt;
     (this.#mesh.material.uniforms['v']!.value as Vector4).z = Math.min(1, this.#age / this.#long);
-    if (this.#age >= this.#long) this.#mesh.visible = false;
+    if (this.#age >= this.#long) { this.#mesh.visible = false; this.#next?.(); }
     return this.#mesh.visible;
+  }
+  dispose(): void { this.#mesh.geometry.dispose(); this.#mesh.material.dispose(); }
+}
+
+/**
+ * What a chosen piece stands on. The look gives the body of `vec4 stand(vec2 p, vec2 h)`, h being half the piece's
+ * own footprint. It lies on the board while the piece is at rest and is gone the moment it moves.
+ */
+export class Stand {
+  readonly #mesh: Mesh<PlaneGeometry, ShaderMaterial>;
+  #host: Object3D | null = null;
+  #level = 0;
+  readonly #box = new Vector3();
+  /** `high` clears whatever stands up out of the board. */
+  constructor(root: Object3D, high: number, glsl: string) {
+    this.#mesh = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, uniforms: { h: { value: new Vector2() }, level: { value: 1 } },
+      vertexShader: 'uniform vec2 h; varying vec2 vP; void main() { vP = position.xz * 2. * (h + .35); gl_Position = projectionMatrix * modelViewMatrix * vec4(vP.x, 0., vP.y, 1.); }',
+      fragmentShader: `uniform vec2 h; uniform float level; varying vec2 vP;
+        float sdBox(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
+        float fill(float d) { float a = fwidth(d) + 1e-5; return smoothstep(a, -a, d); }
+        vec4 stand(vec2 p, vec2 h) { ${glsl} }
+        void main() { gl_FragColor = stand(vP, h); gl_FragColor.a *= level;
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.#mesh.visible = false;
+    this.#mesh.frustumCulled = false;
+    this.#mesh.renderOrder = 3;
+    this.#mesh.position.y = high;
+    root.add(this.#mesh);
+  }
+  under(host: Object3D, p: Piece, level: 0 | 1 | 2): void {
+    if (level) {
+      this.#host = host; this.#level = level;
+      if (p.type === 'cabeza') this.#box.set(DISC.radius, DISC.height / 2, DISC.radius); else this.#box.set(p.w, p.z, p.h).multiplyScalar(CUBE / 2);
+    } else if (this.#host === host) this.#host = null;
+  }
+  /** Finds the piece as it stands now; a tilted or lifted one has nothing under it. */
+  update(): void {
+    const e = this.#host?.matrixWorld.elements, b = this.#box, m = this.#mesh;
+    m.visible = false;
+    if (!e) return;
+    for (let i = 0; i < 11; i++) if (i % 4 !== 3 && Math.abs(e[i]! - Math.round(e[i]!)) > 1e-3) return;
+    const half = (r: number) => Math.abs(e[r]!) * b.x + Math.abs(e[4 + r]!) * b.y + Math.abs(e[8 + r]!) * b.z;
+    if (Math.abs(e[13]! - half(1)) > 0.02) return;
+    (m.material.uniforms['h']!.value as Vector2).set(half(0), half(2));
+    m.material.uniforms['level']!.value = this.#level === 2 ? 1 : 0.4;
+    m.position.x = e[12]!; m.position.z = e[14]!;
+    m.visible = true;
   }
   dispose(): void { this.#mesh.geometry.dispose(); this.#mesh.material.dispose(); }
 }
@@ -303,10 +346,10 @@ export function openSquare(wall: ColorRepresentation, depth: number, inset = 0.0
   return g;
 }
 
-/** A black hole as a sign: a black disc in a ring, with an eye. For looks that have no depth to fall into. */
-export function sign(black: ColorRepresentation, ring: ColorRepresentation, edge?: ColorRepresentation): Object3D {
-  const g = new Group();
-  for (const [r, y, c] of [...(edge === undefined ? [] : [[0.505, 0.012, edge]]), [0.47, 0.018, ring], [0.39, 0.024, black], [0.15, 0.03, ring], [0.08, 0.036, black]] as [number, number, ColorRepresentation][]) {
+/** A black hole as a sign: a black disc in a ring, with an eye. For looks that have no depth to fall into. The other pair has a ring of its own colour, and a ring for an eye. */
+export function sign(index: number, black: ColorRepresentation, rings: readonly [ColorRepresentation, ColorRepresentation], edge?: ColorRepresentation): Object3D {
+  const g = new Group(), second = index > 1, ring = rings[second ? 1 : 0], eye = second ? 0.26 : 0.15, pupil = second ? 0.19 : 0.08;
+  for (const [r, y, c] of [...(edge === undefined ? [] : [[0.505, 0.012, edge]]), [0.47, 0.018, ring], [0.39, 0.024, black], [eye, 0.03, ring], [pupil, 0.036, black]] as [number, number, ColorRepresentation][]) {
     const m = new Mesh(new CylinderGeometry(r, r, y, 64).translate(0, y / 2, 0), new MeshLambertMaterial({ color: c }));
     m.receiveShadow = true;
     g.add(m);
@@ -317,8 +360,6 @@ export function sign(black: ColorRepresentation, ring: ColorRepresentation, edge
 /** Starts the haze behind the board however far back the camera stands: a tall screen puts it a long way off. */
 export function mist(fog: Fog, distance: number, from: number, to: number): void { fog.near = distance + from; fog.far = distance + to; }
 
-/** What a look draws into rather than from: the shadow map, and the target behind a reflected room. Neither goes with the scene. */
-export const targets = (light: { key: DirectionalLight }, room: Texture) => ({ dispose() { light.key.dispose(); room.renderTarget?.dispose(); } });
 /** Lets the browser draw between two pieces of heavy painting. */
 export const breathe = (): Promise<void> => new Promise((r) => { setTimeout(r); });
 

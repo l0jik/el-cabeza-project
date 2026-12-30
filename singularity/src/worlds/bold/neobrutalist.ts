@@ -13,7 +13,7 @@ import { Bin, lamps, studio } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
-import { clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, paintedBoxes, pressedShadow, sign, targets, type Slab } from './parts';
+import { clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, paintedBoxes, pressedShadow, sign, Stand, type Slab } from './parts';
 
 const PINK = '#ff4f9a', YELLOW = '#ffe14d', VIOLET = '#7b5cff', MINT = '#c9f2dd', GOAL = '#a5edc9', LILAC = '#d8ccff', LILAC2 = '#c8b8ff', INK = '#000000';
 const FONT = "400 $px 'Dela Gothic One'";
@@ -38,7 +38,6 @@ export const neobrutalist: World = {
     ctx.scene.background = new Color(MINT);
     const envMap = bin.add(studio(ctx.renderer, 0x3c3c3c, 0x444444, [{ color: 0xffffff, level: 9, bearing: 52, height: 48, w: 3.4, h: 3.4 }, { color: 0xffffff, level: 6, bearing: -60, height: 30, w: 1, h: 7 }], 0.004));
     const light = lamps({ ambient: [0xffffff, 0.5], hemisphere: [0xffffff, 0xd8ccff, 0.18], key: [0xffffff, 0.34], fill: [0xffffff, 0.12] }, layout, 256);
-    bin.add(targets(light, envMap));
     ctx.rig.add(light, page);
     root.add(board);
 
@@ -95,6 +94,10 @@ export const neobrutalist: World = {
     };
     setBoard(layout, ctx.rules);
 
+    const stand = bin.add(new Stand(root, 0.014, `
+      // A violet frame, inked, with its own hard shadow.
+      float d = sdBox(p, h + .12) - .08, s = sdBox(p - .09, h + .12) - .08;
+      return vec4(mix(vec3(0.), vec3(.198, .107, 1.), fill(d + .05)), max(fill(d), fill(s)));`));
     const flash = bin.add(new Flash(root, `
       float s = 1. - pow(1. - t, 3.) * cos(t * 9.); vec3 c = kind > 1.5 ? vec3(1., .75, .075) : vec3(1., .077, .32);
       if (kind < .5) { float d = sdBox(p, h * (.95 + .25 * s)); return vec4(vec3(0.), line(d, .07 * (1. - t))); }
@@ -112,8 +115,8 @@ export const neobrutalist: World = {
         look.mesh.add(pressed);
         return {
           ...look,
-          highlight(level) { raise(level); const halo = look.mesh.children.at(-1); if (halo && halo !== pressed && level) halo.scale.setScalar(1.09); },
-          dispose() { free(); release(geometry); drop(); },
+          highlight(level) { raise(level); stand.under(look.mesh, p, level); const halo = look.mesh.children.at(-1); if (halo && halo !== pressed && level) halo.scale.setScalar(1.09); },
+          dispose() { stand.under(look.mesh, p, 0); free(); release(geometry); drop(); },
         };
       },
       marker: {
@@ -134,8 +137,8 @@ export const neobrutalist: World = {
         arrow: { dark: 0x7b5cff, light: 0x7b5cff },
       },
       gap: () => { const g = new Group(); for (const a of [1, -1]) { const m = new Mesh(new BoxGeometry(1.02, 0.012, 0.11), new MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = (a * Math.PI) / 4; g.add(m); } return g; },
-      hole: () => sign(INK, YELLOW, INK),
-      update(dt) { throwShadows(); marks.update(); return flash.update(dt); },
+      hole: (_at, i) => sign(i, INK, [YELLOW, '#ffffff'], INK),
+      update(dt) { throwShadows(); marks.update(); stand.update(); return flash.update(dt); },
       ...flashes(flash, () => layout, ctx.wake, [0.3, 0.5, 0.9]),
       dispose() { clearOut(board); clearOut(page); bin.dispose(); },
     };

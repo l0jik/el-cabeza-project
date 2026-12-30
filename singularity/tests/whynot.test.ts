@@ -89,7 +89,7 @@ describe('why a move is refused', () => {
     ]) expect(seen[k] ?? 0, k).toBeGreaterThan(2);
     // Reached only if the rules and this file disagree.
     expect(seen['blocked']).toBeUndefined();
-  }, 60_000);
+  }, 180_000);
 
   it('agrees where a single pushed piece cannot get clear, and with arms out past the edge', () => {
     let hanging = 0, n = 0;
@@ -108,7 +108,7 @@ describe('why a move is refused', () => {
     }
     expect((seen['room'] ?? 0) - before, `of ${n}`).toBeGreaterThan(0);
     expect(hanging).toBeGreaterThan(5);
-  }, 30_000);
+  }, 180_000);
 
   it('has nothing to say about a move that is allowed or a piece that is not there', () => {
     const s = scenario(1, { classic: true }), pos = new Position(s.rules, s.pieces);

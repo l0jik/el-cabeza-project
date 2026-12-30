@@ -93,14 +93,18 @@ export function Slider({ label, value, onChange }: { label: string; value: numbe
   );
 }
 
+let opener: HTMLElement | null = null;
+
 /** Keeps the keyboard inside, gives focus back afterwards, and closes on Escape. */
 export function useModal(ref: RefObject<HTMLElement | null>, close: () => void): void {
   const last = useRef(close);
   last.current = close;
   useLayoutEffect(() => {
-    const before = document.activeElement as HTMLElement | null, el = ref.current!;
+    const now = document.activeElement as HTMLElement | null, el = ref.current!, before = now && now !== document.body && !el.contains(now) ? now : null;
+    if (before && !before.closest('[aria-modal]')) opener = before;
     if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>('[data-first]') ?? el).focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); last.current(); return; }
       if (e.key !== 'Tab') return;
       const all = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, a[href], [tabindex="0"]')].filter((x) => x.offsetParent && x.tabIndex >= 0);
@@ -109,7 +113,16 @@ export function useModal(ref: RefObject<HTMLElement | null>, close: () => void):
       if (e.shiftKey && (now === first || now === el)) { e.preventDefault(); end.focus(); } else if (!e.shiftKey && now === end) { e.preventDefault(); first.focus(); }
     };
     el.addEventListener('keydown', key);
-    return () => { el.removeEventListener('keydown', key); if (before?.isConnected) before.focus({ preventScroll: true }); };
+    return () => {
+      el.removeEventListener('keydown', key);
+      // Once the page behind can take the focus again: to where this was opened from, or where the first of a row of sheets was.
+      setTimeout(() => {
+        const free = (x: HTMLElement | null) => x?.isConnected && !x.closest('[inert]');
+        if (document.activeElement !== document.body && document.activeElement?.isConnected) return;
+        const back = free(before) ? before : free(opener) ? opener : null;
+        if (back && (back.closest('[aria-modal]') || !document.querySelector('[aria-modal]'))) back.focus({ preventScroll: true });
+      });
+    };
   }, []);
 }
 
@@ -139,16 +152,23 @@ export function Sheet({ title, onClose, children, foot, wide, tools }: { title: 
   );
 }
 
-export function Question({ title, text, yes, no, danger, onYes, onNo }: { title: string; text?: string; yes: string; no: string; danger?: boolean; onYes(): void; onNo(): void }) {
+/** A small window in the middle, over everything. */
+export function Card({ class: cls = '', role = 'dialog', label, onClose, children }: { class?: string; role?: 'dialog' | 'alertdialog'; label: string; onClose(): void; children: ComponentChildren }) {
   const ref = useRef<HTMLElement>(null);
-  useModal(ref, onNo);
+  useModal(ref, onClose);
   return (
-    <div class="scrim centre" onClick={(e) => { if (e.target === e.currentTarget) onNo(); }}>
-      <section class="card question" role="alertdialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
-        <h2>{title}</h2>{text && <p>{text}</p>}
-        <div class="actions"><Button onClick={onNo}>{no}</Button><Button kind={danger ? 'danger' : 'solid'} onClick={onYes}>{yes}</Button></div>
-      </section>
+    <div class="scrim centre" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section class={`card ${cls}`} role={role} aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>{children}</section>
     </div>
+  );
+}
+
+export function Question({ title, text, yes, no, danger, onYes, onNo }: { title: string; text?: string; yes: string; no: string; danger?: boolean; onYes(): void; onNo(): void }) {
+  return (
+    <Card class="question" role="alertdialog" label={title} onClose={onNo}>
+      <h2>{title}</h2>{text && <p>{text}</p>}
+      <div class="actions"><Button onClick={onNo}>{no}</Button><Button kind={danger ? 'danger' : 'solid'} onClick={onYes}>{yes}</Button></div>
+    </Card>
   );
 }
 

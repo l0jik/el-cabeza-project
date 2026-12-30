@@ -50,7 +50,7 @@ const direction: Direction = {
       return vec4(vec3(0.), max(max(cross1, ring), field));`,
     arrow: { dark: 0x0a0a0a, light: 0x0a0a0a },
   },
-  hole: 'return vec4(vec3(0.), span(r, -1., .43, px));',
+  hole: 'return vec4(vec3(second * rule(r - .22, .045, px)), span(r, -1., .43, px));',
   gap: () => pen(INK, 1),
   // Landings pass without comment. A crush and a win each get one circle.
   effects: `

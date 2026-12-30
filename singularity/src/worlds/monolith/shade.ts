@@ -7,6 +7,7 @@ import {
   BackSide, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, PMREMGenerator, RepeatWrapping, RGBAFormat, RedFormat,
   Scene, ShaderMaterial, SphereGeometry, Vector2, Vector4, type IUniform, type Texture, type WebGLRenderer,
 } from 'three';
+import { pictureOf } from '../../scene/kit';
 import { MOON, SUN } from './bake';
 import { STEEP } from './sheets';
 
@@ -55,10 +56,10 @@ export function skyMaterial(focus: IUniform<number>): ShaderMaterial {
         float bank = smoothstep(.50, .68, n) * smoothstep(.015, .07, d.y) * (1. - smoothstep(.16, .42, d.y));
         vec3 cloud = mix(vec3(.018, .021, .040), vec3(.075, .048, .070), w) + vec3(.34, .115, .085) * pow(w, 5.) * smoothstep(.62, .35, low) * exp(-d.y * 6.);
         c = mix(c, cloud, bank * .8);
-        // A thin crescent, its back to the night.
+        // A thin crescent, its lit side towards the light below the horizon (mx runs to the left of whoever looks at it).
         vec3 mx = normalize(cross(vec3(0., 1., 0.), MOON)), my = cross(MOON, mx);
         vec2 m = vec2(dot(d, mx), dot(d, my)) / .031; float r = length(m), e = fwidth(r) + 1e-4, front = step(0., dot(d, MOON));
-        vec2 lit = vec2(.80, -.60); float disc = 1. - smoothstep(1. - e, 1. + e, r), dark = smoothstep(.93 - e, .93 + e, length(m + lit * .36));
+        vec2 lit = vec2(-.80, -.60); float disc = 1. - smoothstep(1. - e, 1. + e, r), dark = smoothstep(.93 - e, .93 + e, length(m + lit * .36));
         c += front * (vec3(.8, .76, .68) * .050 * exp(-max(r - 1., 0.) * .55) + vec3(.5, .45, .55) * .018 * disc);
         c = mix(c, vec3(1.55, 1.42, 1.2), front * disc * dark);
         c *= 1. - .72 * focus;
@@ -85,7 +86,7 @@ export function skylight(renderer: WebGLRenderer): Texture {
       }`,
   });
   scene.add(new Mesh(geometry, material));
-  const gen = new PMREMGenerator(renderer), t = gen.fromScene(scene, 0.02, 0.1, 50).texture;
+  const gen = new PMREMGenerator(renderer), t = pictureOf(gen.fromScene(scene, 0.02, 0.1, 50));
   gen.dispose(); geometry.dispose(); material.dispose();
   return t;
 }

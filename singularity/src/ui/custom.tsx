@@ -11,7 +11,7 @@ import { set, settings, type Preset } from '../app/settings';
 import { app, openRules, sheet } from './app-context';
 import { Icon } from './icons';
 import { PieceMark, PieceTurner } from './iso';
-import { Button, Field, Question, Segmented, Sheet, Stepper, Switch } from './kit';
+import { Button, Card, Field, Question, Segmented, Sheet, Stepper, Switch } from './kit';
 import { openingTrouble, setSpare, spare } from './rules-state';
 import { boardSize, differences, gameTitle, pieceName } from './words';
 
@@ -148,8 +148,7 @@ function NoRoom() {
   if (!f || !spare.value) return null;
   const n = totalPieces(o), close = () => setSpare(false);
   return (
-    <div class="scrim centre" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <section class="card question" role="alertdialog" aria-label={t('Too many pieces for this board')}>
+    <Card class="question" role="alertdialog" label={t('Too many pieces for this board')} onClose={close}>
         <h2>{t('Too many pieces for this board')}</h2>
         <p>{f.tooMany ? t('That is more pieces than any board can hold.') : t("{n} pieces a side won't fit in {rows} rows, {cols} squares wide.", { n, rows: f.rows, cols: o.cols })} {t("The game can't start until they fit.")}</p>
         <div class="actions column">
@@ -157,8 +156,7 @@ function NoRoom() {
           {f.fitsInHalf && <Button onClick={() => apply(change(change(o, 'opening', o.opening === 'standard' ? 'shuffled' : o.opening, Math.random), 'openingDepth', 'half', Math.random))}>{t('Start them anywhere in their half')}</Button>}
           <Button onClick={() => { close(); document.getElementById('custom-pieces')?.scrollIntoView({ behavior: 'smooth' }); }}>{t('Take some pieces out')}</Button>
         </div>
-      </section>
-    </div>
+    </Card>
   );
 }
 
@@ -196,7 +194,8 @@ export function Custom() {
             <Spots kind="hole" />
           </Rule>
         </section>
-        <section><h3>{t('Opening')}</h3><Choice id="opening" />{o.opening !== 'standard' && <Choice id="openingDepth" />}</section>
+        <section><h3>{t('Opening')}</h3><Choice id="opening" />{o.opening !== 'standard' && <Choice id="openingDepth" />}
+          {o.opening === 'shuffled' && !trouble && <div class="actions"><Button size="small" icon="dice" onClick={() => app().deal()}>{t('Random')}</Button></div>}</section>
         <KeepRules options={o} />
       </Sheet>
       <NoRoom />
@@ -207,11 +206,9 @@ export function Custom() {
 
 function PieceCard({ type, onClose }: { type: PieceType; onClose(): void }) {
   return (
-    <div class="scrim centre" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section class="card piece-card" role="dialog" aria-label={pieceName(type)} tabIndex={-1} ref={(el) => { el?.focus(); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+    <Card class="piece-card" label={pieceName(type)} onClose={onClose}>
         <PieceTurner type={type} /><h2>{pieceName(type)}</h2><p>{text(type)}{PIVOT_CAPABLE.includes(type) ? ` ${t('It can pivot.')}` : ''}</p>
         <Button icon="close" label={t('Close')} kind="bare" class="corner" onClick={onClose} />
-      </section>
-    </div>
+    </Card>
   );
 }

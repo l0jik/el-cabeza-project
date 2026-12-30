@@ -5,7 +5,7 @@ import { goalRow, type Piece, type PieceType, type Player, type Ruleset } from '
 import type { Step } from '../../game/match';
 import { Bin, disposeTree, lamps, type Lighting } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
-import type { MarkerSkin, WorldContext, WorldScene } from '../../scene/world';
+import type { MarkerSkin, RoomObject, WorldContext, WorldScene } from '../../scene/world';
 import { Effects, type Event } from './effects';
 import { hole, opening, slab, type SlabParts } from './ink';
 import { Pieces, type PieceStyle } from './pieces';
@@ -76,11 +76,14 @@ export async function build(ctx: WorldContext, d: Direction): Promise<WorldScene
     effects.show(event, layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), p.w * Q, p.h * Q);
     ctx.wake(0.1);
   };
+  // The name on the page is the name of the rules in play, so it opens them.
+  const heading: RoomObject = { id: 'heading', label: 'Rules', act: 'rules' };
   return {
     root, pieces: d.standing, marker: d.marker, setBoard,
     piece: (p) => pieces.make(p),
-    hole: () => hole(d.hole),
+    hole: (_at, i) => hole(d.hole, i > 1),
     gap: () => opening(cross),
+    object: (ray) => (sheet.onTitle(ray) ? heading : null),
     onPieces(all) {
       const classic = all.length <= 10 && all.every((p) => CLASSIC.includes(p.type));
       if (classic === army) return;

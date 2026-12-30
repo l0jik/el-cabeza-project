@@ -57,8 +57,13 @@ export class Daylight {
     scene.fog = this.fog;
     this.frame(layout, shadowSize);
     this.#apply();
-    scene.environment = this.#env(hour);
   }
+
+  /** Paints what glass sees. Left until the hour is known, so that only one is painted. */
+  ready(): void {
+    if (!this.#seen) { this.#seen = true; this.scene.environment = this.#env(this.hour); }
+  }
+  #seen = false;
 
   /** Fits the shadows to the board and the first row of houses round it. */
   frame(layout: Layout, shadowSize: number): void {
@@ -69,11 +74,12 @@ export class Daylight {
 
   go(hour: HourId, at: 'once' | 'slowly'): void {
     if (hour === this.hour) return;
+    if (!this.#seen) at = 'once';
     this.hour = hour;
     this.#from = this.#now;
     this.#to = LOOKS[hour];
     this.#t = at === 'once' ? 1 : 0;
-    if (at === 'once') { this.#now = this.#to; this.#apply(); this.scene.environment = this.#env(hour); }
+    if (at === 'once') { this.#now = this.#to; this.#apply(); if (this.#seen) this.scene.environment = this.#env(hour); }
   }
 
   /** True while the light is still moving. */

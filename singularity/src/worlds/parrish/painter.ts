@@ -9,6 +9,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer,
 } from 'three';
+import { Q } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
 import { BLUR, BRIGHT, COPY, DEVELOP, ECHO, FINISH, FLOW, OIL, SCREEN, SKY, STROKE_FRAGMENT, STROKE_VERTEX } from './glsl';
 import type { Look, Rgb } from './looks';
@@ -33,6 +34,8 @@ const LAYERS: readonly Layer[] = [
 /** Pixels per CSS pixel, and the footage's share of the canvas. */
 const FINE: Record<Tier, { most: number; share: number }> = { low: { most: 1, share: 0.55 }, mid: { most: 1.25, share: 0.62 }, high: { most: 1.5, share: 0.72 } };
 const LEAST = 0.7;
+/** A square must be this many pixels wide on the canvas, and in the footage, or a big board loses its checks; under FULL its strokes shrink with it. */
+const SQUARE = 14, SHOT = 11, FULL = 42;
 
 type Pass = 'sky' | 'develop' | 'flow' | 'oil' | 'echo' | 'bright' | 'blur' | 'copy' | 'finish';
 const v3 = (c: Rgb) => new Vector3(...c);
@@ -62,7 +65,10 @@ export class Painter {
   #box = new Vector4(0, 0, 1, 1);
   #ratio: number;
   #slow = 0; #easy = 0;
+  /** Where even the coarsest picture comes late, the paintings themselves come slower: 1 to 2. */
+  #pace = 1;
   #css = new Vector2();
+  #square = 30; #share = 0;
   #shot = new Matrix4();
 
   constructor(r: WebGLRenderer, look: Look, tier: Tier, still: boolean) {
@@ -108,7 +114,7 @@ export class Painter {
         vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, depthTest: false, depthWrite: false, transparent: true,
         blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
         uniforms: {
-          oil, flow, view, size, seed, scale, accents, origin: value(new Vector2()), columns: value(1), spacing: value(1), layer: value(i + 1),
+          oil, flow, view, size, seed, scale: value(1), accents, origin: value(new Vector2()), columns: value(1), spacing: value(1), layer: value(i + 1),
           stroke: value(new Vector2(...layer.stroke)), where: value(new Vector2(...layer.where)), keep: value(new Vector3(...layer.keep, 0)),
           tolerance: value(layer.tolerance), jitter: value(layer.jitter), diagonal: value(layer.diagonal), accent: value(layer.accent), boil: value(still ? 0 : layer.boil),
           bend: value(layer.bend), wander: value(layer.wander), alpha: value(layer.alpha), knife: value(layer.knife ? 1 : 0), stay: value(layer.board ? 0 : 1),
@@ -129,15 +135,18 @@ export class Painter {
 
   /** True when the next painting should begin. */
   due(now: number, moving: boolean): boolean {
-    return this.#step === 0 && now - this.#begun >= (moving || this.#still ? MOVING_MS : REST_MS) - 6;
+    return this.#step === 0 && now - this.#begun >= (moving || this.#still ? MOVING_MS : REST_MS) * this.#pace - 6;
   }
   get painting(): boolean { return this.#step > 0; }
   get blank(): boolean { return this.#finished < 0; }
   /** Milliseconds until the next painting at rest. */
-  rest(now: number): number { return Math.max(1, this.#begun + REST_MS - now); }
+  rest(now: number): number { return Math.max(1, this.#begun + REST_MS * this.#pace - now); }
 
   /** Sets up a painting: shoots the footage. `corners` bound the board and everything on it. */
   begin(scene: Scene, camera: PerspectiveCamera, corners: readonly Vector3[], now: number, time: number): void {
+    // How wide a square is in the middle of the board, in CSS pixels.
+    this.#r.getSize(this.#css);
+    this.#square = (this.#css.y * camera.projectionMatrix.elements[5]! * Q) / 2 / Math.max(1, camera.position.length());
     this.#fit();
     // Echoes live on the picture plane, so they are dropped when the view itself moves.
     const held = this.#shot.equals(camera.matrixWorld);
@@ -193,13 +202,17 @@ export class Painter {
 
   finish(): void { while (this.#step) this.carryOn(); }
 
-  /** Paints more coarsely when frames come late, and finer again when there is time. */
+  /** `gap` is from one frame to the next that followed at once. Paints more coarsely when frames come late, and finer again when there is time. */
   judge(gap: number): void {
     if (this.#still || gap > 400) return;
     this.#slow = gap > 34 ? this.#slow + 1 : Math.max(0, this.#slow - 0.5);
     this.#easy = gap < 20 ? this.#easy + gap : 0;
-    if (this.#slow > 14 && this.#ratio > LEAST) { this.#ratio = Math.max(LEAST, this.#ratio - 0.15); this.#slow = 0; } else if (this.#easy > 6000) {
-      this.#ratio = Math.min(devicePixelRatio || 1, FINE[this.#tier].most, this.#ratio + 0.1); this.#easy = 0;
+    if (this.#slow > 14) {
+      if (this.#ratio > LEAST) this.#ratio = Math.max(LEAST, this.#ratio - 0.15); else this.#pace = Math.min(2, this.#pace + 0.25);
+      this.#slow = 0;
+    } else if (this.#easy > 6000) {
+      if (this.#pace > 1) this.#pace = Math.max(1, this.#pace - 0.25); else this.#ratio = Math.min(devicePixelRatio || 1, FINE[this.#tier].most, this.#ratio + 0.1);
+      this.#easy = 0;
     }
   }
 
@@ -218,12 +231,14 @@ export class Painter {
   }
 
   #fit(): void {
-    this.#r.getSize(this.#css);
-    const w = Math.max(2, Math.round(this.#css.x * this.#ratio)), h = Math.max(2, Math.round(this.#css.y * this.#ratio));
-    if (this.#size.value.x === w && this.#size.value.y === h) return;
+    // In steps, so that a slow zoom does not make new plates for every picture.
+    const step = (x: number) => Math.min(1, Math.ceil(x * 5) / 5), ratio = Math.max(this.#ratio, step(SQUARE / this.#square)), share = Math.max(FINE[this.#tier].share, step(SHOT / (this.#square * ratio)));
+    const w = Math.max(2, Math.round(this.#css.x * ratio)), h = Math.max(2, Math.round(this.#css.y * ratio));
+    if (this.#size.value.x === w && this.#size.value.y === h && this.#share === share) return;
+    this.#share = share;
     this.#size.value.set(w, h);
     this.#scale.value = Math.max(0.6, Math.min(w, h) / 900);
-    const { share } = FINE[this.#tier], pw = Math.max(2, Math.round(w * share)), ph = Math.max(2, Math.round(h * share));
+    const pw = Math.max(2, Math.round(w * share)), ph = Math.max(2, Math.round(h * share));
     const cut = (t: WebGLRenderTarget, k: number) => t.setSize(Math.max(2, Math.round(pw * k)), Math.max(2, Math.round(ph * k)));
     for (const t of [this.#footage, this.#view, this.#oil]) t.setSize(pw, ph);
     cut(this.#sky, 0.4); cut(this.#flow, 0.5); cut(this.#echoA, 0.5); cut(this.#echoB, 0.5); cut(this.#glowA, 0.35); cut(this.#glowB, 0.35);
@@ -242,12 +257,14 @@ export class Painter {
       const x = Math.min(1, Math.max(0, (corner.x + 1) / 2)), y = Math.min(1, Math.max(0, (corner.y + 1) / 2));
       box.set(Math.min(box.x, x), Math.min(box.y, y), Math.max(box.z, x), Math.max(box.w, y));
     }
+    const scale = this.#scale.value, fine = scale * Math.max(0.4, Math.min(1, (this.#square * h) / this.#css.y / (FULL * scale)));
     for (const { layer, mesh } of this.#brush) {
-      const s = layer.spacing * this.#scale.value, [x0, y0, x1, y1] = layer.board ? [box.x, box.y, box.z, box.w] : [0, 0, 1, 1];
+      // Closer together too, but not by as much: there is only so much time.
+      const s = layer.spacing * (layer.board ? Math.sqrt(fine * scale) : scale), [x0, y0, x1, y1] = layer.board ? [box.x, box.y, box.z, box.w] : [0, 0, 1, 1];
       const c0 = Math.floor((x0 * w) / s) - 1, r0 = Math.floor((y0 * h) / s) - 1, columns = Math.max(1, Math.ceil((x1 * w) / s) + 1 - c0), rows = Math.max(1, Math.ceil((y1 * h) / s) + 1 - r0);
       const u = mesh.material.uniforms;
       (u['origin']!.value as Vector2).set(c0, r0);
-      u['columns']!.value = columns; u['spacing']!.value = s;
+      u['columns']!.value = columns; u['spacing']!.value = s; u['scale']!.value = layer.board ? fine : scale;
       mesh.geometry.instanceCount = columns * rows;
     }
   }

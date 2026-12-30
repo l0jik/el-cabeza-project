@@ -44,7 +44,7 @@ export const plano: World = {
   },
   swatch: ['#1d4c8a', '#eef6ff', '#2a5d9e', '#ff8f73'],
   light: 'place', tone: 'none', exposure: 1, camera: { maxPitch: 1.25 },
-  voice: { substance: 'paper', room: { seconds: 0.5, level: 0.14, tone: 0.6 }, ambience: 'city' },
+  voice: { substance: 'paper', manner: 'drawing', room: { seconds: 0.5, level: 0.14, tone: 0.6 }, ambience: 'city' },
 
   async create(ctx): Promise<WorldScene> {
     await Promise.all([document.fonts.load("40px 'Architects Daughter'"), document.fonts.load("600 40px 'IBM Plex Mono'")]);

@@ -16,21 +16,23 @@ import '@fontsource/courier-prime/latin-700.css';
 import '@fontsource/caprasimo/latin-400.css';
 import {
   BoxGeometry, Color, Fog, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector2,
-  MirroredRepeatWrapping, type BufferGeometry,
+  MirroredRepeatWrapping, type BufferGeometry, type Ray,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bin, castShadows, lamps, painted, seeded, studio } from '../../scene/kit';
 import { SLAB, type Layout } from '../../scene/layout';
-import type { World, WorldContext, WorldScene } from '../../scene/world';
+import type { RoomObject, World, WorldContext, WorldScene } from '../../scene/world';
 import { printAtlas, type Atlas } from './atlas';
 import { BadTube, ceilingTiles, floorTiles, Televisions, WallClock } from './live';
 import { Mesher } from './mesher';
 import { AISLE, BACK, CEIL, EAST, FLOOR, FOG, FRONT, LAMP, TILE } from './plan';
+import { Dust } from './dust';
 import { buildStore } from './store';
+import { Stroll } from './stroll';
 import { plank, woodMarker, woodSet } from './wood';
+import { voice } from './voice';
 import couple from './assets/ad-couple.jpg';
 import boxArt from './assets/box-art.jpg';
-import reel from './assets/reel-2-coupon-gloss-reverie.opus';
 
 const FACES = ['800 20px "Libre Franklin"', '900 20px "Libre Franklin"', '700 20px "Libre Franklin"', '600 20px "Libre Franklin"', 'italic 800 20px "Libre Franklin"', '700 20px "Bodoni Moda"', 'italic 500 20px "Bodoni Moda"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '400 20px "Caprasimo"'];
 const pause = () => new Promise<void>((r) => { setTimeout(r); });
@@ -48,7 +50,7 @@ const tienda: World = {
   swatch: ['#6b3a1e', '#b4451f', '#e07b22', '#e9b23a'],
   light: 'place', exposure: 1.15,
   camera: { pitch: 1.05, tallPitch: 1.1, maxPitch: 1.38, zoomMin: 4.5, free: { reach: 40, low: -13, high: 30, zoomMax: 78 }, room: { radius: 74, pitch: 1.31 }, clearance: 0.6 },
-  voice: { substance: 'wood', room: { seconds: 2.6, level: 0.22, tone: 0.35 }, ambience: 'store', loop: { url: reel, level: 0.14 } },
+  voice,
   async create(ctx) {
     const fonts = Promise.all(FACES.map((f) => document.fonts.load(f))).catch(() => []);
     const [c, b] = await Promise.all([picture(couple), picture(boxArt), Promise.race([fonts, new Promise((r) => { setTimeout(r, 2500); })])]);
@@ -107,13 +109,13 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
   root.add(standee);
 
   // --------------------------------------------------------------- the table
-  const grain = bin.add(painted(1024, 512, (g) => g.drawImage(plank({ light: '#6b4429', dark: '#3f2614', figure: '#523320', rings: 19 }, 51), 0, 0)));
+  const veneer = await plank({ light: '#6b4429', dark: '#3f2614', figure: '#523320', rings: 19 }, 51), grain = bin.add(painted(1024, 512, (g) => g.drawImage(veneer, 0, 0)));
   grain.wrapS = grain.wrapT = MirroredRepeatWrapping;
   const formica = bin.add(new MeshStandardMaterial({ map: grain, roughness: 0.46, envMapIntensity: 0.5 }));
   const metal = bin.add(new MeshStandardMaterial({ color: 0xcfcdc6, metalness: 0.9, roughness: 0.2, envMapIntensity: 1.7 }));
   const paper = bin.add(low ? new MeshStandardMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.7, envMapIntensity: 0.35 }) : new MeshPhysicalMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.62, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.45 }));
   await pause();
-  const wood = woodSet(ctx.layout, ctx.rules, { tier, select: 0xffc22e }), table = new Group();
+  const wood = await woodSet(ctx.layout, ctx.rules, { tier, select: 0xffc22e }), table = new Group();
   root.add(wood.root, table);
   const setTable = (l: Layout) => {
     for (const c of [...table.children]) { (c as Mesh).geometry.dispose(); c.removeFromParent(); }
@@ -133,12 +135,33 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
   };
   setTable(ctx.layout);
 
+  const dust = new Dust(), stroll = new Stroll(ctx.camera), still = ctx.reducedMotion;
+  root.add(dust.mesh);
+  let layout = ctx.layout;
+  const rulesOn: RoomObject = { id: 'papers', label: 'Rules', act: 'rules' }, lampsOn: RoomObject = { id: 'lamps', label: 'Lights low', act: 'focus' };
+  const sound: RoomObject = { id: 'records', label: 'Sound', act: 'sound' }, worldsOn: RoomObject = { id: 'televisions', label: 'Choose a world', act: 'worlds' };
+
   let timer = 0, seen = 1, dim = 1, focus = 1;
   return {
     root, pieces: 'solid', piece: wood.piece, hole: wood.hole, gap: wood.gap, marker: woodMarker(ctx.reducedMotion),
-    setBoard(l, rules) { wood.setBoard(l, rules); setTable(l); },
+    setBoard(l, rules) { layout = l; wood.setBoard(l, rules); setTable(l); },
+    onTurn(player) { if (player) stroll.end(); else if (!still) stroll.ready(); },
+    onLand(step) { if (!still && !step.crushes && dust.land(step, layout)) ctx.wake(1); },
+    onCrush(step) { if (!still) { dust.crush(step, layout); ctx.wake(1); } },
+    /** The card and the boxed sets tell the rules; the sets by the records show other places; the lamps overhead go low. */
+    object(ray) {
+      const x = layout.slabX / 2, z = Math.min(9.4, layout.slabZ - 1) / 2 + 0.3, { origin: o, direction: d } = ray;
+      if (enters(ray, x + 1.4, -SLAB, -z, x + 6.7, -SLAB + 2.3, z) || enters(ray, -x - 4.3, -SLAB, -2, -x - 1.9, -SLAB + 2.6, 2)) return rulesOn;
+      if (d.z > 0 && enters(ray, 26, FLOOR + 1, 54.6, 60, FLOOR + 23.5, 62)) return worldsOn;
+      if (enters(ray, 40, FLOOR, 42, 64, FLOOR + 12, 54)) return sound;
+      if (d.y <= 0.02 || !ceiling.visible) return null;
+      // Is it one of the fixtures that is met, and near enough to be meant?
+      const t = (CEIL - o.y) / d.y, off = (v: number, step: number) => Math.abs(((((v + step / 2) % step) + step) % step) - step / 2);
+      return t < 330 && off(o.x + d.x * t, LAMP.dx) < LAMP.w / 2 && off(o.z + d.z * t, LAMP.dz) < LAMP.d / 2 ? lampsOn : null;
+    },
     setFocus(on) { focus = on ? 0.42 : 1; ctx.wake(0.6); },
     update(dt, time) {
+      const strolling = stroll.update(dt), dusty = dust.update(dt);
       if (lens.far !== 1300) { lens.far = 1300; lens.updateProjectionMatrix(); }
       // From above the ceiling the store is open, like a doll's house.
       ceiling.visible = tube.root.visible = lens.position.y < CEIL - 3;
@@ -155,8 +178,8 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
         (scene.fog as Fog).color.set(FOG.color).multiplyScalar(dim); (scene.background as Color).set(FOG.color).multiplyScalar(dim);
       }
       clock.update();
-      const flicker = ctx.reducedMotion ? 60 : tube.update(time), news = sets.update(time, ctx.reducedMotion);
-      const busy = seen !== was || seen !== want || dim !== focus || (flicker === 0 && ceiling.visible);
+      const flicker = still ? 60 : tube.update(time), news = sets.update(time, still, lens, low ? 0.24 : 0.12);
+      const busy = strolling || dusty || seen !== was || seen !== want || dim !== focus || (flicker === 0 && ceiling.visible);
       clearTimeout(timer);
       if (!busy) { const next = Math.min(news || 60, ceiling.visible ? Math.max(1, flicker) : 60, 60); timer = window.setTimeout(() => ctx.wake(), next * 1000); }
       return busy;
@@ -165,12 +188,19 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
       clearTimeout(timer);
       lens.far = 400; lens.updateProjectionMatrix();
       for (const c of table.children) (c as Mesh).geometry.dispose();
-      wood.dispose();
+      wood.dispose(); dust.dispose();
       // Its shadow map is a render target, which only the lamp itself lets go of.
       light.key.dispose();
       bin.dispose();
     },
   };
+}
+
+/** Does a ray meet this box? */
+function enters({ origin: o, direction: d }: Ray, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+  let near = 0, far = Infinity;
+  for (const [p, v, a, b] of [[o.x, d.x, x0, x1], [o.y, d.y, y0, y1], [o.z, d.z, z0, z1]] as const) { const i = (a - p) / (v || 1e-9), k = (b - p) / (v || 1e-9); near = Math.max(near, Math.min(i, k)); far = Math.min(far, Math.max(i, k)); }
+  return near <= far;
 }
 
 /** Printed ink a season under fluorescent light: a little of the colour has gone, and what is left leans warm. */

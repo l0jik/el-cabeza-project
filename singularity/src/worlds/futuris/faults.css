@@ -1,0 +1,11 @@
+/* The name as a cathode tube holds it: fine lines through large letters, a hair of fringe, and three ways to fail. */
+[data-tube] .wordmark { text-shadow: .6px 0 rgb(77 232 255 / .55), -.6px 0 rgb(255 255 255 / .28); }
+[data-tube] .wordmark.big { -webkit-mask-image: repeating-linear-gradient(#000 0 2px, rgb(0 0 0 / .62) 2px 3px); mask-image: repeating-linear-gradient(#000 0 2px, rgb(0 0 0 / .62) 2px 3px); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-tube-fault='dip'] .wordmark { animation: tube-dip .8s linear; }
+  [data-tube-fault='tear'] .wordmark { animation: tube-tear .18s steps(1); }
+  [data-tube-fault='word'] .wordmark > span:last-child, [data-tube-fault='word'] .head .wordmark { animation: tube-word .85s ease; }
+}
+@keyframes tube-dip { 0%, 100% { opacity: 1; } 8% { opacity: .35; } 20% { opacity: .9; } 30%, 52% { opacity: .25; } 66% { opacity: 1; } }
+@keyframes tube-tear { 0% { transform: translateX(3px) skewX(-6deg); clip-path: inset(0 0 45% 0); } 40% { transform: translateX(-3px); clip-path: inset(38% 0 0 0); } 70% { transform: translateX(1px); } }
+@keyframes tube-word { 0%, 100% { opacity: 1; } 24%, 60% { opacity: .15; } }

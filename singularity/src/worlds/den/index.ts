@@ -9,14 +9,23 @@ import type { Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
 import { castShadows, LEGACY } from '../../scene/kit';
 import type { Layout } from '../../scene/layout';
-import type { World, WorldScene } from '../../scene/world';
+import type { RoomObject, World, WorldScene } from '../../scene/world';
 import { CEIL, FLOOR, LAMPS, PIT, RX, RZ, SWAGS } from './light';
 import { house, pit, stepAside } from './room';
 import { flames, glows, hands, picture, pictures, roomMaterial, wetGlass, type Mood } from './surfaces';
 import { CoffeeTable, tableWidth } from './table';
-import { blockLook, Board, Dust, pocket, sawn } from './wood';
-import fireside from './assets/fire.opus';
+import { enters, hinge, Stereo, Television, things, Visits, type Thing } from './things';
+import { blockLook, Board, pocket, sawn } from './wood';
+import { voice } from './voice';
+import { Dust } from '../tienda/dust';
 import sheet from './assets/table.webp';
+
+/** How far the aim may leave the board: as far as the book beside the armchair. */
+const REACH = 76;
+/** At rest the fire, the rain and the steam are drawn at half pace: slower than a hand needs, and no eye can tell. */
+const PACE_MS = 24;
+/** Where only the steam over the mug can be seen, as from above the board, a slower pace still does. */
+const STEAM_MS = 80;
 
 const den: World = {
   id: 'den', name: 'The Den',
@@ -33,10 +42,10 @@ const den: World = {
   light: 'place', exposure: 1.15,
   camera: {
     pitch: 0.98, tallPitch: 0.9, maxPitch: 1.42, zoomMin: 5, clearance: 0.6,
-    free: { reach: 70, low: -6, high: 30, zoomMax: 140 }, room: { radius: 118, pitch: 0.78 },
+    free: { reach: REACH, low: -6, high: 30, zoomMax: 140 }, room: { radius: 118, pitch: 0.78 },
     walls: { x: RX - 9, z: RZ - 9, low: PIT + 1.5, high: CEIL - 4.2 },
   },
-  voice: { substance: 'wood', room: { seconds: 0.6, level: 0.22, tone: 0.5 }, ambience: 'room', loop: { url: fireside, level: 0.12 } },
+  voice,
 
   async create(ctx): Promise<WorldScene> {
     const { tier, renderer } = ctx, root = new Group(), rooms = new Group(), time = { value: 8 }, mood: Mood = { dim: { value: 1 }, fire: { value: 1 } };
@@ -46,10 +55,11 @@ const den: World = {
     sunk.add(rooms);
     root.add(sunk);
     const place = (o: Mesh, side: string) => { o.userData['side'] = side; rooms.add(o); return o; };
-    for (const [side, m] of fixed.meshes) place(m, side);
+    // Parts that move are named after the wall they stand by: 'wallS:arm'.
+    for (const [name, m] of fixed.meshes) place(m, name.split(':')[0]!);
     place(flames(0, FLOOR + 3.6, -RZ + 3.2, tier === 'low' ? 2 : 4, time, mood), 'wallN');
-    const window = place(wetGlass(48, 40, time, mood), 'wallE'), [long, short] = hands(material);
-    window.position.set(RX + 0.3, FLOOR + 20, 0);
+    const pane = place(wetGlass(48, 40, time, mood), 'wallE'), [long, short] = hands(material);
+    pane.position.set(RX + 0.3, FLOOR + 20, 0);
     for (const [i, h] of [short, long].entries()) place(h, 'wallN').position.set(0, FLOOR + 34, -RZ + 5.62 + i * 0.04);
     rooms.add(glows([
       ...SWAGS.map((l) => ({ at: l.at, size: 26, color: 0xff8c30, level: 0.9 })),
@@ -57,6 +67,15 @@ const den: World = {
       { at: new Vector3(66, FLOOR + 29, -31), size: 18, color: 0xffb060, level: 0.6 },
       { at: new Vector3(0, FLOOR + 8, -RZ + 6), size: 40, color: 0xff6418, level: 0.75, fire: true },
     ], mood));
+
+    const still = ctx.reducedMotion, moving = (name: string) => fixed.meshes.get(`wallS:${name}`)!;
+    const television = new Television(mood, still, () => ctx.wake()), stereo = new Stereo(mood, moving('platter'), moving('arm'), still), visits = new Visits(ctx.camera, REACH);
+    television.root.userData['side'] = 'wallS';
+    place(stereo.lid, 'wallS');
+    const about: Thing[] = things({ visits, television }), power = moving('power');
+    hinge(power, -51.75, FLOOR + 10.6, 0);
+    const shown: Record<string, boolean> = {}, home: RoomObject = { id: 'home', label: 'Back to the board', act: () => { visits.leave(); ctx.wake(); } };
+    const papers: RoomObject = { id: 'papers', label: 'Rules', act: 'rules' };
 
     // The two globes over the pit light the board, one stronger; the room itself gives the rest.
     const key = new DirectionalLight(0xffe2bd, 1.05 * LEGACY), other = new DirectionalLight(0xffc894, 0.3 * LEGACY), sky = new HemisphereLight(0xffe0bc, 0x4a2c18, 0.07 * LEGACY), air = new AmbientLight(0xffe6cc, 0.02 * LEGACY);
@@ -96,12 +115,13 @@ const den: World = {
     const target = gen.fromScene(mirror, 0.012, 0.5, 300, { size: tier === 'low' ? 128 : 256, position: new Vector3(0, 2, 0) });
     gen.dispose();
     sunk.add(rooms);
+    sunk.add(television.root);
     ctx.scene.environment = target.texture;
     ctx.scene.environmentIntensity = 0.8;
 
     // What moves by itself, and where it is: it only asks for frames while it can be seen.
-    const alive = [new Sphere(new Vector3(0, FLOOR + 9, -RZ + 3), 9), new Sphere(new Vector3(RX, FLOOR + 20, 0), 26)], view = new Frustum(), m4 = new Matrix4();
-    let focus = 0, goal = 0, glow = 0, tint = new Color(0xffffff), minute = -1;
+    const steam = new Sphere(table.steam, 1.6), alive = [new Sphere(new Vector3(0, FLOOR + 9, -RZ + 3), 9), new Sphere(new Vector3(RX, FLOOR + 20, 0), 26)], view = new Frustum(), m4 = new Matrix4();
+    let focus = 0, wanted = 0, glow = 0, timer = 0, tint = new Color(0xffffff), minute = -1;
     const tell = (): void => {
       const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60;
       if (d.getMinutes() === minute) return;
@@ -137,10 +157,18 @@ const den: World = {
         const t = time.value;
         mood.fire.value = 0.92 + 0.07 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 13.1 + 1.3) + 0.05 * Math.sin(t * 2.1);
         stepAside(rooms, camera, half);
+        for (const o of rooms.children) shown[o.userData['side'] as string] = o.visible;
+        television.root.visible = shown['wallS'] ?? true;
+        visits.check();
         let busy = table.shades.update(dt);
         if (dust.update(dt)) busy = true;
+        if (television.update(dt)) busy = true;
+        if (stereo.update(dt, visits.at === 'stereo')) busy = true;
+        power.rotation.z = television.on ? -0.75 : 0.9;
+        // The lights come up while something across the room is being looked at.
+        const goal = visits.at ? 0 : wanted;
         if (focus !== goal || glow > 0) {
-          focus = Math.abs(goal - focus) < 0.004 ? goal : focus + (goal - focus) * (1 - Math.exp(-dt * (ctx.reducedMotion ? 20 : 4)));
+          focus = Math.abs(goal - focus) < 0.004 ? goal : focus + (goal - focus) * (1 - Math.exp(-dt * (still ? 20 : 4)));
           glow = Math.max(0, glow - dt / 2.6);
           const e = focus * focus * (3 - 2 * focus), lift = Math.sin(Math.PI * glow) ** 2;
           mood.dim.value = 1 - 0.93 * e;
@@ -152,21 +180,35 @@ const den: World = {
           busy = true;
         }
         view.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-        return busy || (!ctx.reducedMotion && focus < 0.5 && alive.some((s) => view.intersectsSphere(s)));
+        clearTimeout(timer);
+        if (!busy && !still && focus < 0.5) {
+          const pace = alive.some((s) => view.intersectsSphere(s)) ? PACE_MS : view.intersectsSphere(steam) ? STEAM_MS : 0;
+          if (pace) timer = window.setTimeout(() => ctx.wake(), pace);
+        }
+        return busy;
       },
       onPieces: (pieces) => table.shades.pieces(pieces, layout, 'now'),
       onCarry: (id) => table.shades.lift(id),
       onLift(step: Step) { table.shades.lift(step.id); for (const p of step.pushes) table.shades.lift(p.id); },
-      onLand(step: Step) { table.shades.pieces(step.after, layout, 'soon'); },
-      onCrush(step) { if (ctx.reducedMotion) return; const [x, , z] = layout.rest(step.to); dust.puff(x, z); ctx.wake(1); },
+      onLand(step: Step) { table.shades.pieces(step.after, layout, 'soon'); if (!still && !step.crushes && dust.land(step, layout)) ctx.wake(1); },
+      onCrush(step) { if (still) return; dust.crush(step, layout); ctx.wake(1); },
       onWin(winner) { tint = winning[winner]; glow = 1; ctx.wake(3); },
-      setFocus(on) { goal = on ? 1 : 0; ctx.wake(1.5); },
+      setFocus(on) { wanted = on ? 1 : 0; ctx.wake(1.5); },
+      object(ray) {
+        let first = Infinity, found: RoomObject | null = null;
+        for (const b of table.papers) if (enters(ray, b) < first) { first = enters(ray, b); found = papers; }
+        for (const t of about) { const d = shown[t.side] === false ? Infinity : enters(ray, t.box); if (d < first) { first = d; found = t.object; } }
+        // Not through the furniture.
+        if (found) for (const f of fixed.furniture) if (enters(ray, f) < first - 1.5) { found = null; break; }
+        return found ?? (visits.at ? home : null);
+      },
       dispose() {
         gone = true;
-        clearInterval(clock);
+        if (visits.at) visits.leave();
+        clearInterval(clock); clearTimeout(timer);
         for (const o of rooms.children) { const m = o as Mesh; m.geometry.dispose(); if (m.material !== material) (m.material as typeof material).dispose(); }
         material.dispose(); map.dispose(); target.dispose();
-        board.dispose(); table.dispose(); dust.dispose();
+        board.dispose(); table.dispose(); dust.dispose(); television.dispose(); stereo.dispose();
         for (const l of [key, other]) l.dispose();
       },
     };

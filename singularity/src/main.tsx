@@ -2,46 +2,72 @@ import { effect } from '@preact/signals';
 import { render } from 'preact';
 import { engine } from './audio/engine';
 import { Session } from './app/session';
+import { keepAwake } from './app/awake';
 import { settings } from './app/settings';
-import { speak, t } from './i18n';
+import { LANGUAGES, speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
 import { App } from './ui/App';
 import { openRules, provide, sheet } from './ui/app-context';
-import { followNote } from './ui/play';
+import { followNote, fps } from './ui/play';
 import { wear } from './ui/skin';
 import { loadWorld } from './worlds';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-const wanted = settings.value.quality, stage = new Stage(canvas, wanted === 'auto' ? guessTier() : wanted);
+const asked = new URLSearchParams(location.search), given = asked.get('quality'), tier = (['low', 'mid', 'high'] as const).find((q) => q === given);
+const wanted = tier ?? settings.value.quality;
+const speaks = LANGUAGES.find((l) => l.id === asked.get('lang'))?.id ?? settings.value.language;
+let stage: Stage;
+try { stage = new Stage(canvas, wanted === 'auto' ? guessTier() : wanted); } catch (e) {
+  // Nothing can be drawn at all: say so in plain words, where there would have been a blank page.
+  await speak(speaks);
+  render(<main class="no-picture"><h1>El Cabeza</h1><p role="alert">{t("This browser can't draw in three dimensions. Turn on hardware acceleration in its settings, or try another browser.")}</p></main>, document.getElementById('ui')!);
+  throw e;
+}
 const session = new Session(stage, engine());
 const gestures = new Gestures(canvas, stage.rig, session, () => stage.wake());
 provide(session);
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 effect(() => {
-  const { motion, invertTilt, levels } = settings.value, still = motion === 'reduced' || (motion === 'auto' && calm.matches);
+  const { motion, invertTilt, levels, quality } = settings.value, still = motion === 'reduced' || (motion === 'auto' && calm.matches);
   stage.reducedMotion = stage.rig.reducedMotion = still;
   document.documentElement.classList.toggle('calm', still);
   gestures.invertTilt = invertTilt;
+  stage.tier = tier ?? (quality === 'auto' ? guessTier() : quality);
   session.sound.setLevels(levels);
 });
 effect(() => { const w = session.world.value; if (w) wear(w); });
+effect(() => {
+  const of = `${session.world.value?.id}.`, mine = Object.entries(settings.value.worldOptions).filter(([k]) => k.startsWith(of)).map(([k, v]) => [k.slice(of.length), v]);
+  session.sound.setOptions(Object.fromEntries(mine));
+});
+effect(() => { session.sound.setAlive(session.phase.value === 'play' || session.phase.value === 'replay'); });
+effect(() => { session.sound.setTension(session.held.value ? 1 : session.danger.value ? 0.6 : 0); });
+keepAwake(() => session.phase.peek() === 'play' || session.phase.peek() === 'replay');
 session.opens = (what) => { if (what === 'rules') openRules(); else sheet.value = what === 'worlds' ? 'worlds' : 'settings'; };
+fps.value = asked.has('fps');
 effect(() => { const o = session.object.value; canvas.title = o ? t(o.label) : ''; });
 stage.onFrame = (dt) => { session.sound.setNearness(stage.rig.nearness); if (session.frame(dt)) stage.wake(); followNote(); };
 // Browsers keep sound shut until a touch, on whatever it falls.
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => session.sound.unlock(), { capture: true });
-stage.onLost = (lost) => { session.failure.value = lost ? 'lost' : null; };
+// What was painted on the graphics card itself, reflections above all, is gone for good: the world is built again.
+stage.onLost = (lost) => { const w = session.world.value; session.failure.value = lost ? 'lost' : null; if (!lost && w) void session.enter(w); };
 document.addEventListener('visibilitychange', () => { stage.paused = document.hidden; session.sound.suspend(document.hidden); if (!document.hidden) stage.wake(); });
 
-await speak(settings.value.language);
-const asked = new URLSearchParams(location.search), id = asked.get('world') ?? settings.value.world;
-const world = loadWorld(id).then((w) => { wear(w); return session.enter(w); }).catch((e) => { console.error(e); session.failure.value = 'world'; });
+// What a link may ask for, some of it in the original game's words. It holds for this visit.
+await speak(speaks);
+const OLD: Record<string, string> = { neon: 'futuris', bauhaus: 'monolith' }, link = (asked.get('world') ?? asked.get('theme'))?.replace(/^lab-/, ''), id = link ? OLD[link] ?? link : settings.value.world;
+const world = loadWorld(id).then(async (w) => {
+  wear(w);
+  await session.enter(w);
+  const time = asked.get('time');
+  if (time) { stage.worldScene?.options?.find((o) => o.id === 'time')?.set(time); stage.wake(1); }
+}).catch((e) => { console.error(e); session.failure.value = 'world'; });
 // `?still` is the board alone, for taking pictures of the worlds.
 if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); } else {
   render(<App />, document.getElementById('ui')!);
-  void world.then(() => { session.resume(); });
+  void world.then(() => { if (!session.resume() && asked.has('nova')) sheet.value = 'custom'; });
 }
 
 if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singularity: { stage, session, settings } });

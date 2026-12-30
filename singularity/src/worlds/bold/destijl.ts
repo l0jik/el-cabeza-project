@@ -13,7 +13,7 @@ import { Bin, lamps, studio } from '../../scene/kit';
 import { MARGIN, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
-import { bars, clearOut, Flash, flashes, markAtlas, Marks, paintedBoxes, sign, targets, type Slab } from './parts';
+import { bars, clearOut, Flash, flashes, markAtlas, Marks, paintedBoxes, sign, Stand, type Slab } from './parts';
 
 const RED = '#d7261e', BLUE = '#1b3fa0', YELLOW = '#f2c914', BLACK = '#0e0e0e', WHITE = '#f6f5f0', PAGE = '#f1efe8', GREY = '#d9dcdd';
 
@@ -41,7 +41,6 @@ export const destijl: World = {
     ], 0.01));
     // Lamps add up to exactly one on what faces up, so every flat field shows the colour it was mixed as.
     const light = lamps({ ambient: [0xffffff, 0.3], hemisphere: [0xffffff, 0xc9c9c9, 0.27], key: [0xffffff, 0.5], fill: [0xffffff, 0.09] }, layout, ctx.shadowSize);
-    bin.add(targets(light, envMap));
     root.add(light, board);
 
     const flat = bin.add(new MeshLambertMaterial({ vertexColors: true })), black = bin.add(new MeshStandardMaterial({ color: BLACK, roughness: 0.35, envMap, envMapIntensity: 0.12 }));
@@ -82,6 +81,10 @@ export const destijl: World = {
     };
     setBoard(layout, ctx.rules);
 
+    const stand = bin.add(new Stand(root, 0.052, `
+      // A yellow field in black structure.
+      float d = sdBox(p, h + .2);
+      return vec4(mix(vec3(.0044), vec3(.88, .58, .007), fill(d + .055)), fill(d));`));
     const flash = bin.add(new Flash(root, `
       // The field answers in four steps, like everything here.
       float s = floor(t * 5.) / 4.; vec3 c = kind > .5 ? vec3(.68, .02, .013) : vec3(.88, .58, .007);
@@ -93,7 +96,7 @@ export const destijl: World = {
       piece(p) {
         const look = solidLook(p, { body: enamel[p.owner]!, edge: 0.018, detail: 2, outline: { color: BLACK, width: 0.016 }, select: YELLOW });
         const free = p.type === 'cabeza' ? marks.attach(p, look.mesh) : null, drop = look.dispose;
-        return { ...look, dispose() { free?.(); drop(); } };
+        return { ...look, highlight(level) { look.highlight!(level); stand.under(look.mesh, p, level); }, dispose() { stand.under(look.mesh, p, 0); free?.(); drop(); } };
       },
       marker: {
         // A field within a field. To crush, the yellow turns red and black structure divides it.
@@ -110,8 +113,8 @@ export const destijl: World = {
         arrow: { dark: 0xf2c914, light: 0xf2c914 },
       },
       gap: () => new Mesh(paintedBoxes([{ y: -0.04, w: 1, h: 0.05, d: 1, color: BLACK }]), flat),
-      hole: () => sign(BLACK, YELLOW),
-      update: (dt) => { marks.update(); return flash.update(dt); },
+      hole: (_at, i) => sign(i, BLACK, [YELLOW, WHITE], i > 1 ? BLACK : undefined),
+      update: (dt) => { marks.update(); stand.update(); return flash.update(dt); },
       ...flashes(flash, () => layout, ctx.wake),
       dispose() { clearOut(board); bin.dispose(); },
     };

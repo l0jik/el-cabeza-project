@@ -49,6 +49,27 @@ export class Tape {
     }
   }
 
+  /** A tone that rises and falls again over its length, loudest at `top` (0..1). Nothing strikes it. */
+  swell(at: number, seconds: number, hz: number, gain: number, top: number): void {
+    const { data, rate } = this, start = Math.round(at * rate), n = Math.min(data.length - start, Math.round(seconds * rate)), w = (2 * Math.PI * hz) / rate, k = 2 * Math.cos(w);
+    let a = 0, b = -Math.sin(w);
+    for (let i = 0; i < n; i++) { const x = i / n, e = x < top ? x / top : (1 - x) / (1 - top); data[start + i]! += gain * e * e * (3 - 2 * e) * a; const c = k * a - b; b = a; a = c; }
+  }
+
+  /** A plucked tone whose pitch follows `hz` over 0..1 of its length. `tones` are its harmonics' levels. */
+  sing(at: number, seconds: number, hz: (x: number) => number, gain: number, tones: readonly number[]): void {
+    const { data, rate } = this, start = Math.round(at * rate), n = Math.min(data.length - start, Math.round(seconds * rate));
+    let turn = 0, step = 0;
+    for (let i = 0; i < n; i++) {
+      const x = i / n;
+      if (i % 32 === 0) step = (2 * Math.PI * hz(x)) / rate;
+      turn += step;
+      let sum = 0;
+      for (let k = 0; k < tones.length; k++) sum += tones[k]! * Math.sin(turn * (k + 1));
+      data[start + i]! += gain * sum * Math.min(1, i / (0.012 * rate)) * Math.exp(-3.2 * x) * Math.min(1, (1 - x) * 8);
+    }
+  }
+
   /**
    * Noise through a state-variable filter. `env` and `hz` run over 0..1 of its length.
    * The filter's own loss is made up, so `gain` is about the level whatever the band.

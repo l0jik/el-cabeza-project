@@ -41,7 +41,7 @@ export class Gestures {
   #grip: Grip | null = null;
   #side = 1;
   #hold: { ms: number; t0: number; raf: number } | null = null;
-  #pinch: { span: number; radius: number; mid: { x: number; y: number }; anchor: { x: number; z: number } | null; angle: number; theta: number; twist: boolean; t0: number; most: number; trail: [number, number][] } | null = null;
+  #pinch: { span: number; radius: number; mid: { x: number; y: number }; anchor: { x: number; z: number } | null; angle: number; theta: number; twist: boolean; t0: number; most: number; told: boolean; /** Sideways, and how much the fingers came apart: a pinch or a pull is no stroke. */ across: number; spread: number; now: number; raf: number; trail: [at: number, y: number][] } | null = null;
   #lastTwoTap = 0;
   #four: { t: number; ok: boolean } | null = null;
   #off = new AbortController();
@@ -53,7 +53,7 @@ export class Gestures {
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => el.addEventListener(k, f, { signal: this.#off.signal, passive: false });
     on('pointerdown', this.#down); on('pointermove', this.#move); on('pointerup', this.#up);
     on('pointercancel', this.#cancel); on('pointerleave', (e) => { if (e.pointerType === 'mouse' && !this.#fingers.size) hands.leave(); });
-    on('wheel', this.#wheel); on('contextmenu', (e) => e.preventDefault());
+    on('wheel', this.#wheel); on('contextmenu', this.#menu);
     el.style.touchAction = 'none';
   }
 
@@ -114,7 +114,8 @@ export class Gestures {
         return;
       }
       case 'pan': this.rig.pan(dx, dy); this.wake(); return;
-      case 'pinch': this.#pinching(e.timeStamp); return;
+      // Each finger reports by itself: read between the two, a quick pull looks like a twist. So once a frame, when both have.
+      case 'pinch': { const p = this.#pinch; if (p) { p.now = e.timeStamp; p.raf ||= requestAnimationFrame(() => { if (p === this.#pinch) this.#pinching(p.now); }); } return; }
       default:
     }
   };
@@ -135,6 +136,7 @@ export class Gestures {
     const f = this.#fingers.get(e.pointerId);
     if (!f) return;
     const { x, y } = this.#at(e);
+    if (this.#pinch?.raf) { cancelAnimationFrame(this.#pinch.raf); this.#pinching(this.#pinch.now); }
     this.#fingers.delete(e.pointerId);
     this.#stopHold();
     const mode = this.#mode;
@@ -200,18 +202,20 @@ export class Gestures {
   #startPinch(t: number): void {
     const { mid, span, angle } = this.#two();
     this.#mode = 'pinch';
-    this.#pinch = { span, radius: this.rig.goal.radius, mid, anchor: this.rig.ground(mid.x, mid.y, this.rig.goal), angle, theta: this.rig.goal.theta, twist: false, t0: t, most: 0, trail: [[t, mid.y]] };
-    this.hands.moved();
+    this.#pinch = { span, radius: this.rig.goal.radius, mid, anchor: this.rig.ground(mid.x, mid.y, this.rig.goal), angle, theta: this.rig.goal.theta, twist: false, t0: t, most: 0, told: false, across: 0, spread: 0, now: t, raf: 0, trail: [[t, mid.y]] };
   }
 
   #pinching(t: number): void {
     const p = this.#pinch;
     if (!p || this.#fingers.size !== 2) return;
+    p.raf = 0;
     const { mid, span, angle } = this.#two(), ratio = p.span / span, rig = this.rig;
-    p.most = Math.max(p.most, Math.hypot(mid.x - p.mid.x, mid.y - p.mid.y), Math.abs(span - p.span));
+    p.most = Math.max(p.most, Math.hypot(mid.x - p.mid.x, mid.y - p.mid.y), Math.abs(span - p.span), (Math.abs(Math.atan2(Math.sin(angle - p.angle), Math.cos(angle - p.angle))) * span) / 2);
+    p.across = Math.abs(mid.x - p.mid.x); p.spread = Math.max(p.spread, Math.abs(span - p.span));
     p.trail.push([t, mid.y]);
     if (p.trail.length > 20) p.trail.shift();
     if (p.most < 4) return;
+    if (!p.told) { p.told = true; this.hands.moved(); }
     rig.touched = true;
     // Measured from where the pinch began, not step by step, or jitter would ratchet.
     rig.goal.radius = clamp(p.radius * (ratio > 1 ? ratio ** 1.8 : ratio), rig.limits.zoomMin, rig.zoomMax);
@@ -234,8 +238,18 @@ export class Gestures {
     // A quick stroke of two fingers together: up for the player's view, down for the view from above.
     const last = p.trail.at(-1)!, early = p.trail.find(([at]) => last[0] - at <= 100) ?? p.trail[0]!;
     const dy = last[1] - p.trail[0]![1], speed = Math.abs(last[1] - early[1]) / Math.max(1, last[0] - early[0]);
-    if (took < 350 && Math.abs(dy) > 70 && speed > 0.7) this.hands.look(dy < 0 ? 'player' : 'top');
+    if (took < 350 && Math.abs(dy) > 70 && speed > 0.7 && Math.abs(dy) > 1.5 * p.across && p.spread < Math.max(40, p.span / 4)) this.hands.look(dy < 0 ? 'player' : 'top');
   }
+
+  /** Two fingers tapped twice on a trackpad, or a double right-click, do what two fingers do on a screen. */
+  #menu = (e: MouseEvent): void => {
+    e.preventDefault();
+    if ((e as PointerEvent).pointerType === 'touch') return;
+    const again = e.timeStamp - this.#lastMenu < 400;
+    this.#lastMenu = again ? -1e9 : e.timeStamp;
+    if (again) this.hands.toggleFullscreen();
+  };
+  #lastMenu = -1e9;
 
   #wheel = (e: WheelEvent): void => {
     e.preventDefault();

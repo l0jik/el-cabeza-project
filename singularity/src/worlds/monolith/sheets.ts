@@ -14,7 +14,7 @@ export const STEEP = 1.5;
 const slope = (d: number): number => clamp(Math.round((d / STEEP) * 127.5 + 127.5), 0, 255);
 
 /** Value noise that tiles, 0..1. */
-function tile(size: number, cells: number, octaves: number, random: () => number): Float32Array {
+export function tile(size: number, cells: number, octaves: number, random: () => number): Float32Array {
   const out = new Float32Array(size * size);
   let amp = 1, total = 0;
   for (let o = 0, n = cells; o < octaves; o++, n *= 2, amp *= 0.5) {

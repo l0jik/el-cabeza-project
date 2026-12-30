@@ -4,15 +4,15 @@
  */
 import { MATTER, type Matter } from './substances';
 import { between, clamp, mix, Tape, type Rand } from './synth';
-import type { Voice } from './voice';
+import type { Timbre as Voice } from './voice';
 
 export interface Note { at: number; make(rate: number, rand: Rand): Float32Array<ArrayBuffer> }
 export type Score = readonly Note[];
 
 /** Loudness aimed at, in dB (see Tape.finish), before levels and room. One place, so substances stay level with each other. */
-const LOUD = { land: -26, seat: -35, roll: -41.5, slide: -39, crush: -21.5, crack: -25, bounce: -33, through: -27.5, breath: -36.5, select: -32.5, refuse: -31.5, turn: -34, danger: -34.5, tick: -42.5, win: -27.5 } as const;
+export const LOUD = { land: -26, seat: -35, roll: -41.5, slide: -39, crush: -21.5, crack: -25, bounce: -33, through: -27.5, breath: -36.5, select: -32.5, drop: -37, refuse: -31.5, turn: -34, danger: -34.5, tick: -42.5, win: -27.5 } as const;
 /** A heavier piece is louder too, but mostly it is lower and longer. */
-const heavier = (cubes: number): number => 1.7 * Math.log2(cubes);
+export const heavier = (cubes: number): number => 1.7 * Math.log2(cubes);
 const cubesOf = (n: number): number => clamp(Math.round(n), 1, 8);
 const jitter = (rand: Rand, by: number): number => 1 + by * (rand() * 2 - 1);
 
@@ -57,6 +57,7 @@ export function landing(v: Voice, cubes: number, area: number, drop: boolean, ea
 export function moving(v: Voice, cubes: number, ms: number, slide: boolean): Score {
   const m = MATTER[v.substance], heard = slide ? 1 : m.roll * (v.roll ?? 1), n = cubesOf(cubes);
   if (heard <= 0) return [];
+  if (v.manner === 'drawing') return [{ at: 0, make: pencil(clamp(ms / 1000, 0.08, 4), (slide ? LOUD.slide : LOUD.roll) + heavier(n)) }];
   return [{ at: 0, make(rate, rand) {
     const seconds = clamp(ms / 1000, 0.08, 4), { rub, body } = m, t = new Tape(rate, seconds + 0.03, rand);
     const speed = (x: number): number => 1 - Math.abs(2 * x - 1), low = (v.pitch ?? 1) * n ** -0.33;
@@ -74,6 +75,7 @@ export function moving(v: Voice, cubes: number, ms: number, slide: boolean): Sco
 }
 
 export function crushing(v: Voice): Score {
+  if (v.manner === 'drawing') return [{ at: 0, make: stamp(LOUD.crush) }];
   const m = MATTER[v.substance], low = v.pitch ?? 1, { crack } = m;
   const out: Note[] = [{ at: 0, make(rate, rand) {
     const t = new Tape(rate, 0.05 + Math.max(m.thud.tau * 12, m.body.tau * 9), rand), hz = m.body.hz * low * 0.55;
@@ -140,15 +142,42 @@ export function warning(v: Voice): Score {
 }
 
 /** A finger on the piece: the smallest contact it can make. */
-export function touching(v: Voice): Score {
-  const m = MATTER[v.substance], p = v.pitch ?? 1;
+export function touching(v: Voice, down = false): Score {
+  const m = MATTER[v.substance], p = (v.pitch ?? 1) * (down ? 0.86 : 1), loud = down ? LOUD.drop : LOUD.select;
+  if (v.manner === 'typewriter') return [{ at: 0, make: key(loud) }];
+  if (v.manner === 'drawing') return [{ at: 0, make: pencil(0.05, loud) }];
   return [{ at: 0, make(rate, rand) {
     const t = new Tape(rate, 0.02 + m.body.tau * 5, rand);
     strike(t, m, 0, m.body.hz * p * 1.12 * jitter(rand, 0.02), 0.6, m.contact / 1000, 1);
     t.thump(0, m.thud.from * p, m.thud.to * p, m.thud.gain * 0.1, m.thud.tau * 0.5);
-    return t.finish(LOUD.select, 0.35);
+    return t.finish(loud, 0.35);
   } }];
 }
+
+/** A typewriter's key: the type on the paper, the lever behind it, the platen under both. */
+const key = (loud: number): Note['make'] => (rate, rand) => {
+  const t = new Tape(rate, 0.12, rand), away = (x: number): number => Math.min(1, x * 40) * (1 - x) ** 3;
+  t.hiss(0, 0.035, 'band', () => between(3200, 4100, rand()), 1.4, 0.4, away);
+  t.hiss(0.012, 0.055, 'band', () => 900, 1.6, 0.26, away);
+  t.thump(0, 175, 150, 0.4, 0.014);
+  return t.finish(loud, 0.4);
+};
+/** Graphite over paper that has a grain. */
+const pencil = (seconds: number, loud: number): Note['make'] => (rate, rand) => {
+  const t = new Tape(rate, seconds + 0.03, rand), grain = Array.from({ length: Math.ceil(seconds * 90) + 2 }, () => 0.35 + 0.65 * rand());
+  const f = between(2300, 3100, rand());
+  t.hiss(0, seconds, 'band', (x) => f * mix(0.85, 1.15, x), 0.9, 0.2, (x) => Math.min(1, x * 14, (1 - x) * 8) * grain[Math.floor(x * (grain.length - 2))]!);
+  t.thump(0, 260, 200, 0.05, 0.008);
+  return t.finish(loud, 0.3);
+};
+/** A rubber stamp: the pad gives, the desk under it answers. */
+const stamp = (loud: number): Note['make'] => (rate, rand) => {
+  const t = new Tape(rate, 0.32, rand);
+  t.thump(0, 128, 74, 1, 0.045, 0.02, [1, 0.4, 0.15]);
+  t.hiss(0, 0.05, 'band', () => 620, 0.7, 0.4, (x) => Math.min(1, x * 14) * (1 - x) ** 2);
+  t.hiss(0.085, 0.05, 'band', () => 1900, 0.8, 0.07, (x) => Math.min(1, x * 5) * (1 - x));
+  return t.finish(loud, 0.9);
+};
 
 /** A soft no: two dull knocks, the second a little lower. */
 export function refusal(v: Voice): Score {
@@ -174,12 +203,21 @@ export function ticking(v: Voice, on?: boolean): Score {
 /** The win: the substance's own figure. For the one who lost, only its first two notes, backwards and lower. */
 export function ending(v: Voice, mine: boolean): Score {
   const m = MATTER[v.substance], p = v.pitch ?? 1, own = (v.figure?.length ? v.figure.slice(0, 5) : m.figure).map((f) => f * (v.figure ? 1 : p));
+  if (v.manner === 'drawing' && mine) return [{ at: 0, make: stamp(LOUD.win + 1) }, { at: 0.34, make: stamp(LOUD.win + 2) }, { at: 0.72, make: bell(1568, LOUD.win - 1) }];
+  if (v.manner === 'typewriter' && mine) return [...[0, 0.11, 0.2, 0.33].map((at) => ({ at, make: key(LOUD.win - 3) })), { at: 0.62, make: bell(2093, LOUD.win - 1) }];
   const notes = mine ? own : own.slice(0, 2).reverse().map((f) => (f > 400 ? f / 2 : f)), pace = m.pace * (mine ? 1 : 1.7), last = notes.length - 1;
   const out: Note[] = notes.map((f, i) => ({ at: i * pace, make: tone(m, f, LOUD.win - (mine ? 0 : 4) - (i < last ? 2 : 0), i < last ? 1 : 1.6) }));
   // The last note settles on the one it came from.
   if (mine && notes.length > 1) out.push({ at: last * pace, make: tone(m, notes[0]!, LOUD.win - 7, 1.6) });
   return out;
 }
+
+/** The small bell on a desk or at the end of a line: struck once, and let ring. */
+const bell = (hz: number, loud: number): Note['make'] => (rate, rand) => {
+  const t = new Tape(rate, 1.6, rand);
+  for (const [ratio, g, tau] of [[1, 1, 0.34], [1.004, 0.5, 0.3], [2.76, 0.28, 0.13], [5.4, 0.1, 0.05]] as const) t.ring(0, hz * ratio, g, tau, 0.0006);
+  return t.finish(loud, 0.4);
+};
 
 // What is heard now and then in a background.
 export const drip = (): Score => [{ at: 0, make(rate, rand) {
@@ -211,8 +249,61 @@ export const steps = (): Score => [{ at: 0, make(rate, rand) {
   return t.finish(-47, 0.05);
 } }];
 
+/** A till three aisles away: keys, a bell, the drawer. */
+export const till = (): Score => [{ at: 0, make(rate, rand) {
+  const n = 4 + Math.round(rand() * 3), t = new Tape(rate, n * 0.3 + 1.6, rand), away = (x: number): number => Math.min(1, x * 20) * (1 - x) ** 3;
+  let at = 0;
+  for (let i = 0; i < n; i++) { t.hiss(at, 0.03, 'band', () => 1450, 2.5, 0.35, away); t.thump(at, 210, 170, 0.12, 0.012); at += mix(0.16, 0.32, rand()); }
+  for (const [ratio, g, tau] of [[1, 0.3, 0.3], [2.76, 0.1, 0.12], [5.4, 0.03, 0.05]] as const) t.ring(at + 0.05, 2630 * ratio * 0.72, g, tau, 0.001);
+  t.hiss(at + 0.12, 0.24, 'low', () => 800, 0.7, 0.3, (x) => Math.min(1, x * 3) * (1 - x));
+  t.thump(at + 0.34, 130, 90, 0.35, 0.03);
+  return t.finish(-48, 0.05);
+} }];
+/** Someone on the radio two rooms off: the tone that opens the line, a voice past understanding, the tone that shuts it. */
+export const radio = (): Score => [{ at: 0, make(rate, rand) {
+  const talk = mix(1.4, 3, rand()), t = new Tape(rate, talk + 1, rand), tone = (at: number, hz: number): void => t.hiss(at, 0.24, 'band', () => hz, 90, 0.16, (x) => Math.min(1, x * 12, (1 - x) * 12));
+  tone(0, 2525);
+  for (let at = 0.34; at < 0.3 + talk; at += mix(0.09, 0.2, rand())) t.hiss(at, mix(0.08, 0.2, rand()), 'band', () => between(520, 1500, rand()), 3.5, 0.25 + 0.4 * rand(), (x) => Math.sin(Math.PI * x) ** 0.7);
+  tone(talk + 0.5, 2475);
+  return t.finish(-49, 0.05);
+} }];
+/** Slow chords, one after another, that come up and go again like light behind a blind. */
+const CHORDS = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 69], [43, 50, 55, 58, 65], [45, 52, 57, 61, 64]] as const;
+const midi = (n: number): number => 440 * 2 ** ((n - 69) / 12);
+export const pad = (n = 0): Score => CHORDS[n % CHORDS.length]!.map((m, i) => ({ at: i * 0.02, make(rate, rand) {
+  const t = new Tape(rate, 9.5, rand), f = midi(m);
+  for (const [ratio, g] of [[1, 1], [2, 0.34], [3, 0.12], [4, 0.04]] as const) for (const cents of [-6, 5]) t.swell(0, 9.4, f * ratio * 2 ** ((cents + rand()) / 1200), g, 0.42);
+  return t.finish(-45 - i * 0.5, 0.06);
+} }));
+/** One string, bent with the left hand, from a window across the street. */
+const TUNES = [[62, 65, 67, 65], [69, 67, 65, 62], [57, 62, 60], [65, 67, 69, 74, 72]] as const;
+export const strings = (n = 0): Score => [{ at: 0, make(rate, rand) {
+  const tune = TUNES[(n * 3 + Math.floor(rand() * 2)) % TUNES.length]!, t = new Tape(rate, tune.length * 0.95 + 2.6, rand);
+  let at = 0;
+  for (const m of tune) {
+    const f = midi(m), up = rand() < 0.5 ? 1.0595 : 1.122, long = mix(1.3, 2.1, rand()), bend = (x: number): number => f * mix(1, up, clamp((x - 0.18) * 6, 0, 1) * clamp((0.62 - x) * 6, 0, 1)) * (1 + 0.006 * Math.sin(x * long * 2 * Math.PI * 5.4) * clamp(x * 3 - 0.6, 0, 1));
+    t.sing(at, long, bend, 0.5, [1, 0.26, 0.09]);
+    t.hiss(at, 0.03, 'band', () => 2100, 1, 0.08, (x) => (1 - x) ** 2);
+    at += mix(0.55, 1.15, rand());
+  }
+  return t.finish(-44, 0.08);
+} }];
+/** Two seconds of a wall clock, to go round. */
+export const ticktock = (): Score => [{ at: 0, make(rate, rand) {
+  const t = new Tape(rate, 2, rand), away = (x: number): number => Math.min(1, x * 30) * (1 - x) ** 3;
+  t.hiss(0, 0.022, 'band', () => 1900, 5, 0.5, away); t.hiss(0, 0.03, 'band', () => 690, 2, 0.32, away);
+  t.hiss(1, 0.03, 'band', () => 1350, 4, 0.52, away); t.hiss(1, 0.045, 'band', () => 520, 2, 0.4, away);
+  return t.finish(-46, 0.07);
+} }];
+/** On the hour: the four phrases of the melody, without the strokes. */
+export const chimes = (): Score => [[4, 2, 0, -5], [0, 2, 4, 0], [4, 0, 2, -5], [-5, 2, 4, 0]].map((phrase, k) => ({ at: k * 3.43, make(rate, rand) {
+  const t = new Tape(rate, 5.2, rand);
+  phrase.forEach((step, i) => { const f = 659.26 * 2 ** (step / 12); for (const [ratio, g, tau] of [[1, 1, 0.5], [2, 0.42, 0.3], [2.98, 0.16, 0.16], [5.1, 0.05, 0.06]] as const) t.ring(i * 0.62, f * ratio, g, tau * (i === 3 ? 1.5 : 1), 0.002); });
+  return t.finish(-43, 0.08);
+} }));
+
 /** By name, so that a worker can be asked for them. */
-export const SCORES = { landing, moving, crushing, passage, touching, refusal, turnCue, warning, ticking, ending, drip, misfire, settling, relay, steps };
+export const SCORES = { landing, moving, crushing, passage, touching, refusal, turnCue, warning, ticking, ending, drip, misfire, settling, relay, steps, till, radio, pad, strings, ticktock, chimes };
 type Scores = typeof SCORES;
 /** A score's name and what it needs to know. */
 export type Ask = { [K in keyof Scores]: [K, ...Parameters<Scores[K]>] }[keyof Scores];

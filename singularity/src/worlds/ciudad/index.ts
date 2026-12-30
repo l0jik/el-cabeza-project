@@ -13,14 +13,16 @@ import type { Step } from '../../game/match';
 import { disposeTree } from '../../scene/kit';
 import { Q, type Layout } from '../../scene/layout';
 import type { World, WorldScene } from '../../scene/world';
-import golden from './assets/city-golden.mp3';
 import { Builder } from './buildings';
 import { buildCity, trafficMaterial, type City, type Sight } from './city';
+import { StreetClocks } from './dial';
 import { District } from './district';
 import { Daylight, type HourId } from './hours';
 import { clock } from './life';
 import { hour, masonry } from './massing';
+import { breathe, gently } from './pace';
 import { plano } from './plano';
+import { voice } from './voice';
 
 const HOURS: { value: HourId; label: string }[] = [
   { value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'golden', label: 'Golden hour' },
@@ -40,7 +42,7 @@ const ciudad: World = {
   },
   swatch: ['#f0cfa4', '#46566a', '#f1efe9', '#e8b81b'],
   light: 'place', exposure: 0.92, camera: { maxPitch: 1.32, clearance: 1.1, zoomMin: 5 },
-  voice: { substance: 'concrete', pitch: 0.95, room: { seconds: 1.1, level: 0.18, tone: 0.55 }, loop: { url: golden, level: 0.16 }, ambience: 'city' },
+  voice,
 
   async create(ctx): Promise<WorldScene> {
     await Promise.all([document.fonts.load('700 40px Overpass'), document.fonts.load('800 40px Overpass')]);
@@ -51,11 +53,24 @@ const ciudad: World = {
     const stone = masonry({ hour: dial, roughness: 0.88, dusk: 0.62, level: 1.7 }), traffic = trafficMaterial(dial, ticking), builder = new Builder(dial);
     const district = new District(dial, stone, traffic, ticking, ctx.tier), dust = new Dust();
     root.add(district.root, dust.mesh);
-    await pause();
+    await breathe();
     district.setBoard(ctx.layout, ctx.rules);
-    await pause();
-    let layout = ctx.layout, city: City = buildCity(layout, ctx.tier, dial, sight, traffic, stone);
-    root.add(city.root);
+    await breathe();
+    let layout = ctx.layout, city: City | null = null, raised = 0;
+    /** Builds the city round the board. For another size of board it stands aside until the new one is up. */
+    const raise = async () => {
+      const turn = ++raised;
+      if (city) { city.root.removeFromParent(); city.dispose(); city = null; }
+      const made = await gently(buildCity(layout, ctx.tier, dial, sight, traffic, stone), () => turn === raised);
+      if (!made) return;
+      root.add((city = made).root);
+      ctx.reshade();
+    };
+    await raise();
+    const clocks = new StreetClocks(stone, dial.night);
+    clocks.stand(layout); clocks.set(day.hour, true);
+    root.add(clocks.root);
+    const choose = (h: HourId) => { day.go(h, ctx.reducedMotion ? 'once' : 'slowly'); builder.dusk(day.night); dial.night.value = day.night; clocks.set(h, ctx.reducedMotion); ctx.wake(2.6); };
 
     const land = (step: Step) => {
       const p = step.to;
@@ -66,16 +81,16 @@ const ciudad: World = {
     const focus = sight.focus.value;
     return {
       root, pieces: 'upright',
-      piece: (p) => builder.look(p),
+      // On a large board every building is far off.
+      piece: (p) => builder.look(p, layout.span > 15),
       setBoard(l, rules) {
         const resized = l.rows !== layout.rows || l.cols !== layout.cols;
         layout = l;
         district.setBoard(l, rules);
         if (!resized) return;
-        city.root.removeFromParent(); city.dispose();
-        city = buildCity(l, ctx.tier, dial, sight, traffic, stone);
-        root.add(city.root);
+        clocks.stand(l);
         day.frame(l, ctx.shadowSize);
+        void raise();
       },
       hole: (_at, index) => district.station(index),
       gap: () => district.pit(),
@@ -99,7 +114,8 @@ const ciudad: World = {
         arrow: { dark: 0xffd23a, light: 0xffd23a },
       },
       update(dt) {
-        const still = ctx.reducedMotion, moving = day.update(still ? 9 : dt), pose = ctx.camera.pose;
+        day.ready();
+        const still = ctx.reducedMotion, turning = clocks.update(still ? 9 : dt), moving = day.update(still ? 9 : dt), pose = ctx.camera.pose;
         if (moving) { dial.night.value = day.night; builder.dusk(day.night); ctx.reshade(); }
         ctx.renderer.toneMappingExposure = day.exposure;
         // Lights go out over a long night, two in a hundred each minute, but never all of them.
@@ -114,30 +130,26 @@ const ciudad: World = {
         sight.lens.value = 1 - Math.min(1, Math.max(0, (past - 1.5) / 3)) ** 2;
         sight.reach.value = pose.radius;
         day.fog.near = pose.radius + 4; day.fog.far = pose.radius + (day.hour === 'overcast' ? 46 : 60);
-        return !still || moving;
+        return !still || moving || turning;
       },
       onLift: () => district.hold(),
       onLand: land,
       onCrush: (step) => { if (!ctx.reducedMotion) dust.puff(layout, step.to, day.night, 2); },
       onPieces: (pieces: readonly Piece[]) => district.settle(pieces),
+      // The hour is known by now.
+      onTurn: () => day.ready(),
+      object: (ray) => (clocks.hit(ray) ? { id: 'clock', label: 'Time of day', act: () => choose(HOURS[(HOURS.findIndex((h) => h.value === day.hour) + 1) % HOURS.length]!.value) } : null),
       options: [{
         id: 'time', label: 'Time of day', choices: HOURS,
         get value() { return day.hour; },
-        set(value) {
-          if (!HOURS.some((h) => h.value === value)) return;
-          day.go(value as HourId, ctx.reducedMotion ? 'once' : 'slowly');
-          ctx.wake(2.6);
-        },
+        set(value) { if (HOURS.some((h) => h.value === value)) choose(value as HourId); },
       }],
-      dispose() { district.dispose(); city.dispose(); builder.dispose(); dust.dispose(); day.dispose(); stone.dispose(); traffic.dispose(); disposeTree(root); },
+      dispose() { raised++; district.dispose(); city?.dispose(); clocks.dispose(); builder.dispose(); dust.dispose(); day.dispose(); stone.dispose(); traffic.dispose(); disposeTree(root); },
     };
   },
 };
 
 export const worlds: Record<string, World> = { ciudad, plano };
-
-/** Lets the page breathe between two long steps. */
-const pause = () => new Promise<void>((r) => setTimeout(r));
 
 /** Dust kicked up round a building as it comes down: one instanced quad, moved on the graphics chip. */
 class Dust {

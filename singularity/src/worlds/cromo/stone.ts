@@ -59,16 +59,19 @@ export class Stone {
   readonly #body: MeshStandardMaterial;
   readonly #sides: MeshStandardMaterial;
   readonly #depth = { value: 10 };
+  /** Pattern widths per scene unit. */
+  readonly #spread = { value: 0.083 };
 
-  constructor(readonly uniforms: StoneUniforms) {
-    const { uniforms: u } = this, texture = this.#bin.add(shungite());
-    const shared = (s: WebGLProgramParametersWithUniforms) => { Object.assign(s.uniforms, u, { grain: { value: texture } }); WORLD_VERTEX(s); };
+  constructor(readonly uniforms: StoneUniforms, texture: Texture) {
+    const { uniforms: u } = this;
+    this.#bin.add(texture);
+    const shared = (s: WebGLProgramParametersWithUniforms) => { Object.assign(s.uniforms, u, { grain: { value: texture }, spread: this.#spread }); WORLD_VERTEX(s); };
 
     this.#gloss = this.#bin.add(new MeshStandardMaterial({ color: 0x1c1d20, metalness: 1, roughness: 0.13, depthWrite: false }));
     this.#gloss.onBeforeCompile = (s) => {
       shared(s);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; ${GRID_GLSL}`)
-        .replace('#include <roughnessmap_fragment>', `float cloud = texture2D(grain, vAt.xz * .083).r; float roughnessFactor = roughness + .08 * (1. - cloud);`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float spread; ${GRID_GLSL}`)
+        .replace('#include <roughnessmap_fragment>', `vec4 cloud = texture2D(grain, vAt.xz * spread + .5); float roughnessFactor = roughness + .06 * (1. - cloud.r) + .10 * cloud.b;`)
         .replace('#include <normal_fragment_maps>', ENGRAVE)
         // Lamps would burn a spot into the polish; only soft boxes may show in it.
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= .08;');
@@ -77,14 +80,15 @@ export class Stone {
     this.#body = this.#bin.add(new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.62, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     this.#body.onBeforeCompile = (s) => {
       shared(s);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float time; uniform vec4 hits[${RINGS}]; uniform vec4 sweep; ${GRID_GLSL}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float spread; uniform float time; uniform vec4 hits[${RINGS}]; uniform vec4 sweep; ${GRID_GLSL}`)
         .replace('#include <normal_fragment_maps>', ENGRAVE)
         // The room is the lower layer's business; this one has only the lamps.
         .replace('#include <envmap_physical_pars_fragment>', 'vec3 getIBLIrradiance(vec3 n) { return vec3(.10); } vec3 getIBLRadiance(vec3 v, vec3 n, float r) { return vec3(0.); }')
         .replace('#include <map_fragment>', `
-          vec4 a = texture2D(grain, vAt.xz * .083), b = texture2D(grain, vAt.zx * .31 + .37);
-          float vein = .62 * a.r + .38 * b.r, fleck = texture2D(grain, vAt.xz * .42).g;
-          diffuseColor.rgb = vec3(.020, .021, .024) * (.5 + 1.3 * vein * vein) + vec3(.16, .165, .18) * fleck;`)
+          // One block, one pattern: the cloud and the hairlines span the slab whatever its size and never repeat on it.
+          vec4 a = texture2D(grain, vAt.xz * spread + .5); float close = texture2D(grain, vAt.zx * .17 + .37).r;
+          float vein = .72 * a.r + .28 * close, fleck = texture2D(grain, vAt.xz * .42).g, crack = a.b * (.35 + .65 * close);
+          diffuseColor.rgb = vec3(.0195, .020, .0218) * (.62 + .85 * vein * vein) + vec3(.16, .165, .18) * fleck + vec3(.058, .060, .065) * crack;`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= .25;')
         .replace('#include <emissivemap_fragment>', `
           // The far edge of each cut holds a hairline of light, whichever way it is seen; the frame a firmer one.
@@ -124,6 +128,7 @@ export class Stone {
     this.root.traverse((o) => (o as Mesh).geometry?.dispose());
     this.root.clear();
     this.uniforms.size.value.set(l.cols, l.rows);
+    this.#spread.value = 0.96 / l.span;
     const depth = (this.#depth.value = l.span), top = () => new PlaneGeometry(l.slabX, l.slabZ).rotateX(-Math.PI / 2);
     const gloss = new Mesh(top(), this.#gloss), body = new Mesh(top(), this.#body);
     gloss.renderOrder = -20;
@@ -141,15 +146,25 @@ export class Stone {
   dispose(): void { this.root.traverse((o) => (o as Mesh).geometry?.dispose()); this.#bin.dispose(); }
 }
 
-/** Shungite: cloudy near-black with a scatter of silver. Red is the cloud, green the flecks. */
-function shungite(): Texture {
-  const random = seeded(29), n = 512, cloud = noiseField(n, 5, 6, random), t = painted(n, n, (g) => {
-    pixels(g, n, n, (_x, _y, i) => [Math.min(255, Math.max(0, (cloud[i]! - 0.5) * 2.1 + 0.5) * 255), 0, 0]);
+/** Shungite: softly cloudy near-black, a scatter of silver, a few hairlines where it once cracked and healed. Red, green, blue. */
+export async function shungite(): Promise<Texture> {
+  const random = seeded(29), n = 1024, half = n / 2, pause = () => new Promise<void>((r) => setTimeout(r));
+  const cloud = noiseField(half, 3, 5, random);
+  await pause();
+  const bend = noiseField(half, 2, 6, random);
+  await pause();
+  const t = painted(n, n, (g) => {
+    const small = document.createElement('canvas'), at = (v: number) => Math.min(255, Math.max(0, v * 255));
+    small.width = small.height = half;
+    pixels(small.getContext('2d')!, half, half, (_x, _y, i) => [at((cloud[i]! - 0.5) * 1.7 + 0.5), 0, at((1 - Math.min(Math.abs(bend[i]! - 0.51), Math.abs(bend[i]! - 0.42)) * 170) * Math.max(0, cloud[i]! * 3 - 0.9))]);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(small, 0, 0, n, n);
     g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 620; i++) {
       g.fillStyle = `rgb(0,${Math.round(40 + 215 * random() ** 3)},0)`;
-      g.fillRect(Math.floor(random() * n), Math.floor(random() * n), random() < 0.12 ? 2 : 1, 1);
+      g.fillRect(Math.floor(random() * n), Math.floor(random() * n), random() < 0.2 ? 2 : 1, random() < 0.2 ? 2 : 1);
     }
   }, { data: true, repeat: true });
+  await pause();
   return t;
 }

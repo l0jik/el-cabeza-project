@@ -16,13 +16,16 @@ import { Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared as sharedGeometry } from '../../scene/looks';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { DROPS, NOISE } from '../noir/material';
+import { pool } from '../noir/pool';
 import { beams, film, rain, sky, steam } from '../noir/weather';
 import { glassBlock, glassDisc } from './blocks';
 import { buildCity, DROP, HALF, type Shared } from './city';
-import rainLoop from './assets/rain.opus';
+import { voice } from './voice';
 import signSheet from './assets/signs.webp';
 
 const PINK = 0xff3dbb, CYAN = 0x23e6ff, HITS = 4, LID = -0.004;
+/** How far down the city is when the slab comes out of the clouds, and how long it takes to be among the towers. */
+const ABOVE = 34, DESCENT = 3.4;
 const GLASS: Record<Player, { deep: number; glow: number; tube: number; level: number; fill: number }> = {
   dark: { deep: 0x04303c, glow: 0x0f9ec0, tube: 0x7ff2ff, level: 0.62, fill: 0.075 },
   light: { deep: 0x8a1462, glow: 0xff3fae, tube: 0xffc4ea, level: 0.8, fill: 0.17 },
@@ -43,7 +46,7 @@ const lluvia: World = {
   light: 'place',
   exposure: 1.1,
   camera: { maxPitch: 1.42, zoomMin: 5, clearance: 0.5 },
-  voice: { substance: 'glass', pitch: 0.9, room: { seconds: 4.2, level: 0.3, tone: 0.35 }, loop: { url: rainLoop, level: 0.06 }, ambience: 'rain' },
+  voice,
 
   async create(ctx): Promise<WorldScene> {
     const bin = new Bin(), root = new Group(), low = ctx.tier === 'low', random = seeded(61);
@@ -115,6 +118,11 @@ const lluvia: World = {
     const glass = { dark: bin.add(glassMaterial(GLASS.dark, time)), light: bin.add(glassMaterial(GLASS.light, time)) };
     const image = low ? null : { dark: bin.add(reflection(GLASS.dark, uniforms)), light: bin.add(reflection(GLASS.light, uniforms)) };
 
+    // The way down: the slab stands still for the eye, so the board can be played at once, and the city rises round it.
+    // Nothing waits for it, and touching a piece brings the rest of it in under half a second.
+    let fallen = ctx.reducedMotion ? 1 : 0, hurry = 1;
+    const descend = (dt: number) => { fallen = Math.min(1, fallen + (dt * hurry) / DESCENT); const left = (1 - fallen) ** 3; distant.position.y = -ABOVE * left * shared.scale.value; };
+    descend(0);
     let layout = ctx.layout, next = 0, struck = -9, thunder = 18 + random() * 20;
     const strike = (after = 0) => { if (!ctx.reducedMotion) struck = time.value + after; };
     const splash = (step: Step) => {
@@ -139,13 +147,14 @@ const lluvia: World = {
           m.renderOrder = 2;
           mesh.add(m);
         }
-        const halo = new MeshBasicMaterial({ color: 0xffffff, side: BackSide, toneMapped: false }), shell = new Mesh(bodyGeometry(p, { edge: 0.05, detail: 2, grow: 0.045 }), halo);
-        shell.visible = false;
-        mesh.add(shell);
+        // Chosen: a white tube outside its own, with dark between them, and its light thrown on the wet.
+        const rule = (grow: number, color: number) => { const o = new Mesh(bodyGeometry(p, { edge: 0.05, detail: 2, grow }), new MeshBasicMaterial({ color, side: BackSide, toneMapped: false })); o.visible = false; mesh.add(o); return o; };
+        const gap = rule(0.032, 0x05040a), shell = rule(0.07, 0xffffff), glow = pool(p, p.owner === 'dark' ? 0x7ff2ff : 0xffa8e2, 0.01);
+        mesh.add(glow);
         return {
-          mesh, materials: [halo],
-          highlight(l) { shell.visible = l > 0; halo.color.setScalar(l === 2 ? 1 : 0.4); },
-          dispose() { release(geometry); release(shell.geometry); halo.dispose(); },
+          mesh, materials: [shell.material],
+          highlight(l) { gap.visible = shell.visible = l > 0; shell.material.color.setScalar(l === 2 ? 1 : 0.4); glow.shine(l === 2 ? 0.55 : l * 0.18); },
+          dispose() { release(geometry); for (const o of [gap, shell]) { release(o.geometry); o.material.dispose(); } glow.geometry.dispose(); glow.material.dispose(); },
         };
       },
       marker: {
@@ -160,11 +169,12 @@ const lluvia: World = {
           return vec4(mix(c, vec3(1.), max(tube, inner) * (.04 + .4 * hot)), max(max(tube, inner), halo + fill) * breath * mix(.92, 1., hot));`,
         arrow: { dark: CYAN, light: 0xff7fd6 },
       },
-      hole: () => drain(time),
+      hole: (_at, i) => drain(time, i > 1),
       gap: () => shaft(side),
       update(dt) {
         const t = (time.value += dt);
         if (ctx.reducedMotion) return false;
+        if (fallen < 1) descend(dt);
         thunder -= dt;
         if (thunder < 0) { strike(); thunder = 26 + random() * 45; }
         const flare = (u: number) => (u < 0 || u > 1 ? 0 : u < 0.15 ? u / 0.15 : (1 - u) / 0.85), level = flare((t - struck) / 0.22) + 0.7 * flare((t - struck - 0.24) / 0.22);
@@ -172,6 +182,7 @@ const lluvia: World = {
         hemisphere.intensity = LEGACY * 0.4 * (1 + 2 * level);
         return true;
       },
+      onLift() { hurry = 9; },
       onLand: splash,
       onCrush() { strike(0.02); },
       onWin() { strike(0.35); },
@@ -283,20 +294,20 @@ function asphalt(uniforms: Record<string, IUniform>): MeshStandardMaterial {
   return m;
 }
 
-/** A black hole: a storm drain, the rain going down it in a lit spiral. */
-function drain(time: { value: number }): Group {
+/** A black hole: a storm drain, the rain going down it in a lit spiral. The second pair is amber, and goes down in rings. */
+function drain(time: { value: number }, second: boolean): Group {
   const g = new Group(), r = 0.4 * Q, deep = 0.8;
   const cone = new Mesh(new CylinderGeometry(r, 0.04, deep, 48, 10, true).translate(0, -deep / 2, 0), new ShaderMaterial({
     side: BackSide, uniforms: { time }, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float time; varying vec3 vP;
       void main() {
-        float d = -vP.y / ${deep.toFixed(2)}, a = atan(vP.z, vP.x) / 6.2832, s = fract(a * 3. + pow(d, .55) * 2.6 - time * .3), w = min(.3, fwidth(pow(d, .55)) * 2.6 + .01), v = smoothstep(.34 - w, .34 + w, abs(s - .5));
-        vec3 c = mix(vec3(.2, .03, .5), vec3(.02, .55, .8), pow(1. - d, 2.));
+        float d = -vP.y / ${deep.toFixed(2)}, a = atan(vP.z, vP.x) / 6.2832, s = fract(${second ? '' : 'a * 3. + '}pow(d, .55) * 2.6 - time * .3), w = min(.3, fwidth(pow(d, .55)) * 2.6 + .01), v = smoothstep(.34 - w, .34 + w, abs(s - .5));
+        vec3 c = ${second ? 'mix(vec3(.5, .06, .02), vec3(.95, .5, .06), pow(1. - d, 2.))' : 'mix(vec3(.2, .03, .5), vec3(.02, .55, .8), pow(1. - d, 2.))'};
         gl_FragColor = vec4(c * (v * 1.1 + .05) * pow(1. - d, 1.2), 1.);
         #include <colorspace_fragment>
       }`,
   }));
-  const ring = new Mesh(tubeRing(r + 0.02, 0.018), new MeshBasicMaterial({ color: 0x9a6bff }));
+  const ring = new Mesh(tubeRing(r + 0.02, 0.018), new MeshBasicMaterial({ color: second ? 0xffb347 : 0x9a6bff }));
   ring.position.y = 0.012;
   g.add(cone, ring);
   return g;

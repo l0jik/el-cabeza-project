@@ -13,6 +13,8 @@ const TOP = '#2f64a6', LIT = '#245592', SHADE = '#1a447c', ROAD = '#164076', PON
 const CARS = ['#e8f1fc', '#e8f1fc', '#e8f1fc', '#cfe2f7', '#ffe08a'], PEOPLE = ['#eef6ff', '#eef6ff', '#eef6ff', '#ffd9a0', '#bfe0ff', '#ffb8a8'];
 /** Half a carriageway, a walk. */
 const RW = 0.5, SW = 0.3;
+/** Where cars run: clear of the names lettered down the middle of the streets. */
+const LANE = 0.265;
 
 export interface Plan { root: Group; turn(away: boolean): void; dispose(): void }
 
@@ -62,10 +64,10 @@ export function drawPlan(layout: Layout, tier: Tier, s: Sheet, pen: ShaderMateri
       flat(x + (e > 0 ? RW + 0.08 : -RW - 0.42), z + k, x + (e > 0 ? RW + 0.42 : -RW - 0.08), z + k + 0.07, INK, y);
     }
     ink.line([x + e * 0.02, y, z + e * (RW + 0.5)], [x + e * RW, y, z + e * (RW + 0.5)], 0.028);
-    arrow(x + e * 0.19, z + e * (RW + 1), 0, -e);
+    arrow(x + e * LANE, z + e * (RW + 1), 0, -e);
     if (z === TRAM) continue;
     ink.line([x + e * (RW + 0.5), y, z - e * 0.02], [x + e * (RW + 0.5), y, z - e * RW], 0.028);
-    arrow(x + e * (RW + 1), z - e * 0.19, -e, 0);
+    arrow(x + e * (RW + 1), z - e * LANE, -e, 0);
   }
   function arrow(x: number, z: number, dx: number, dz: number): void {
     const nx = -dz, nz = dx, p = (a: number, b: number): [number, number, number] => [x + dx * a + nx * b, y, z + dz * a + nz * b];
@@ -98,7 +100,7 @@ export function drawPlan(layout: Layout, tier: Tier, s: Sheet, pen: ShaderMateri
   word('MERCADO', -midX, EZ * 0.8, 0.4, { hand: true, spacing: 0.06 });
   word('RAMBLA DEL TRAM', EX * 0.25, TRAM - 0.32, 0.27, { hand: true, spacing: 0.08 });
   word('TRAM ONLY', EX * 0.62, TRAM + 0.33, 0.17, { spacing: 0.06 });
-  word('PLAZA DE LA CABEZA', 0, EZ + 0.16, 0.17, { spacing: 0.1 });
+  word('PLAZA DE LA CABEZA', 0, EZ + 0.11, 0.17, { spacing: 0.1 });
 
   // Dimension strings, as on any plan: the board across and down, a street.
   const dim = (ax: number, az: number, bx: number, bz: number, off: number, text: string) => {
@@ -166,6 +168,8 @@ export function drawPlan(layout: Layout, tier: Tier, s: Sheet, pen: ShaderMateri
     trees.push(x, z, k, random());
     ink.ellipse(x, y, z, k * 0.72, k * 0.72, 20, 0.009, 0.42, true);
   };
+  // No tree on the plaza's name.
+  taken.push([-1.5, EZ, 1.5, EZ + 0.18]);
   const gap = low ? 2.2 : 1.6;
   for (const c of NS) for (let z = -RZ + 0.6; z < RZ; z += gap) if (!EW.some((e) => Math.abs(z - e) < RW + SW + 0.2)) for (const e of [-1, 1]) tree(c + e * (RW + SW - 0.08), z, 0.22);
   for (const c of EW) for (let x = -RX + 0.6; x < RX; x += gap) if (!NS.some((e) => Math.abs(x - e) < RW + SW + 0.2)) for (const e of [-1, 1]) tree(x, c + e * (RW + SW - 0.08), 0.22);
@@ -181,10 +185,10 @@ export function drawPlan(layout: Layout, tier: Tier, s: Sheet, pen: ShaderMateri
     // e = 1 travels towards +z or +x, on the right-hand side of the street.
     const side = ns ? -e : e, at = (off: number): { from: [number, number]; to: [number, number] } => (ns ? { from: [c + side * off, -e * end], to: [c + side * off, e * end] } : { from: [-e * end, c + side * off], to: [e * end, c + side * off] });
     const tram = !ns && c === TRAM;
-    if (!tram) { const speed = rr(0.55, 0.75); cars.lane({ ...at(0.19), y: 0, speed, gap: 2.7 * thin }, CARS); if (random() < 0.7) vans.lane({ ...at(0.19), y: 0, speed, gap: 17 }, CARS); }
-    bikes.lane({ ...at(tram ? 0.36 : 0.44), y: 0, speed: rr(0.2, 0.28), gap: 2 * thin }, PEOPLE);
+    if (!tram) { const speed = rr(0.55, 0.75); cars.lane({ ...at(LANE), y: 0, speed, gap: 2.7 * thin }, CARS); if (random() < 0.7) vans.lane({ ...at(LANE), y: 0, speed, gap: 17 }, CARS); }
+    bikes.lane({ ...at(tram ? 0.46 : 0.44), y: 0, speed: rr(0.2, 0.28), gap: 2 * thin }, PEOPLE);
     people.lane({ ...at(RW + 0.09), y: 0, speed: rr(0.055, 0.08), gap: 0.62 * thin }, PEOPLE);
-    people.lane({ ...at(-RW - 0.2), y: 0, speed: rr(0.055, 0.08), gap: 0.62 * thin }, PEOPLE);
+    people.lane({ ...at(-RW - 0.035), y: 0, speed: rr(0.055, 0.08), gap: 0.62 * thin }, PEOPLE);
   }
   people.ring(px, pz, prx + 0.55, prz + 0.45, 0, 0.26, 9, PEOPLE); people.ring(px, pz, prx + 0.48, prz + 0.38, 0, -0.2, 6, PEOPLE);
   const still = (x: number, z: number) => { if (free(x, z, 0.03)) people.still(x, z, 0, random() * 6.28, PEOPLE); };

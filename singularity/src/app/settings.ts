@@ -4,6 +4,7 @@ import type { Level } from '../ai/levels';
 import type { Player } from '../core/types';
 import { CLASSIC_OPTIONS, normalise, type GameOptions } from '../game/options';
 import type { SavedSetOut } from '../game/setout';
+import { oldSettings } from './heirlooms';
 import { DEFAULT_LEVELS, type Levels } from '../audio/sounds';
 
 export type Language = 'en' | 'es' | 'vi';
@@ -26,6 +27,10 @@ export interface Settings {
   checkAlert: boolean;
   /** The player has ended a turn by holding a piece, so the ring can close sooner. */
   holdLearned: boolean;
+  /** Has answered once whether actions left over are meant to be. */
+  endAsked: boolean;
+  /** Has played a game to its end, or been through the first lesson. */
+  taught: boolean;
   levels: Levels;
   motion: 'auto' | 'reduced' | 'full';
   quality: 'auto' | 'low' | 'mid' | 'high';
@@ -38,9 +43,10 @@ const languages: readonly Language[] = ['en', 'es', 'vi'];
 
 const defaults = (): Settings => ({
   world: 'den', worldOptions: {},
-  language: languages.find((l) => typeof navigator !== 'undefined' && navigator.languages?.some((n) => n.startsWith(l))) ?? 'en',
+  // The browser's own order counts: most people have English somewhere further down their list.
+  language: (typeof navigator !== 'undefined' ? navigator.languages ?? [] : []).map((n) => languages.find((l) => n.toLowerCase().split('-')[0] === l)).find(Boolean) ?? 'en',
   computer: 'dark', level: 'medium', first: 'light', options: CLASSIC_OPTIONS, presets: [], recent: [], lastSetOut: null,
-  pieceGuide: true, whyNot: true, checkAlert: true, holdLearned: false,
+  pieceGuide: true, whyNot: true, checkAlert: true, holdLearned: false, endAsked: false, taught: false,
   levels: DEFAULT_LEVELS, motion: 'auto', quality: 'auto', invertTilt: false, stats: false,
 });
 
@@ -55,9 +61,9 @@ export function readSettings(text: string | null): Settings {
   try { raw = JSON.parse(text ?? '{}') ?? {}; } catch { /* start again */ }
   const one = <T,>(v: unknown, of: readonly T[], or: T): T => (of.includes(v as T) ? (v as T) : or);
   const out = { ...base };
-  for (const k of ['pieceGuide', 'whyNot', 'checkAlert', 'holdLearned', 'invertTilt', 'stats'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k]!;
+  for (const k of ['pieceGuide', 'whyNot', 'checkAlert', 'holdLearned', 'endAsked', 'taught', 'invertTilt', 'stats'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k]!;
   if (typeof raw.world === 'string') out.world = raw.world;
-  if (raw.worldOptions && typeof raw.worldOptions === 'object') out.worldOptions = raw.worldOptions;
+  if (raw.worldOptions && typeof raw.worldOptions === 'object') out.worldOptions = Object.fromEntries(Object.entries(raw.worldOptions).filter(([, v]) => typeof v === 'string'));
   out.language = one(raw.language, languages, base.language);
   out.computer = one<Player | null>(raw.computer, ['dark', 'light', null], base.computer);
   out.level = one(raw.level, ['easy', 'medium', 'hard'] as const, base.level);
@@ -65,7 +71,7 @@ export function readSettings(text: string | null): Settings {
   out.motion = one(raw.motion, ['auto', 'reduced', 'full'] as const, 'auto');
   out.quality = one(raw.quality, ['auto', 'low', 'mid', 'high'] as const, 'auto');
   if (raw.options) out.options = normalise(raw.options).options;
-  if (Array.isArray(raw.presets)) out.presets = raw.presets.filter((p) => p && typeof p.name === 'string').map((p) => ({ id: String(p.id), name: p.name, options: normalise(p.options).options }));
+  if (Array.isArray(raw.presets)) out.presets = raw.presets.filter((p) => p && typeof p.name === 'string').slice(0, 200).map((p) => ({ id: String(p.id), name: p.name.slice(0, 60), options: normalise(p.options).options }));
   if (Array.isArray(raw.recent)) out.recent = raw.recent.slice(0, 6).map((o) => normalise(o).options);
   if (raw.lastSetOut && typeof raw.lastSetOut === 'object') out.lastSetOut = raw.lastSetOut;
   if (raw.levels) for (const k of Object.keys(out.levels) as (keyof Levels)[]) {
@@ -75,6 +81,6 @@ export function readSettings(text: string | null): Settings {
   return out;
 }
 
-export const settings = signal<Settings>(readSettings(store.get(KEY)));
+export const settings = signal<Settings>(readSettings(store.get(KEY) ?? oldSettings(store.get)));
 export const set = (patch: Partial<Settings>): void => { settings.value = { ...settings.value, ...patch }; };
 effect(() => store.set(KEY, JSON.stringify(settings.value)));

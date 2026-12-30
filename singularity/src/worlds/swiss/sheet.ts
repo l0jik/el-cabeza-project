@@ -2,7 +2,7 @@
  * What is printed round the board. The camera goes round the board, but a page is read the
  * right way up: once the reader has come round a corner, the page fades and is set again for them.
  */
-import { Group, Mesh, type Object3D } from 'three';
+import { Group, Mesh, type Object3D, type Ray } from 'three';
 import type { Bin } from '../../scene/kit';
 import { clamp } from '../../scene/ease';
 import { SLAB, type Layout } from '../../scene/layout';
@@ -42,6 +42,7 @@ export class Sheet {
   readonly #inks;
   readonly #parts: Mesh[];
   #set = '';
+  #title: Page['title'] = [0, 0, 0, 0];
   #alpha = 1;
   #dim = 1;
   #dimTo = 1;
@@ -90,10 +91,18 @@ export class Sheet {
       quarter: q, tall: this.camera.tall, room: this.#room(), w: side ? slabZ : slabX, d: side ? slabX : slabZ, cols, rows, name: this.name,
       across: q === 1 || q === 2 ? [...across].reverse() : across, down: q >= 2 ? [...down].reverse() : down,
     });
+    this.#title = ground.title;
     [...ground.geometries(), ...board.geometries()].forEach((g, i) => { const m = this.#parts[i]!; m.geometry.dispose(); m.geometry = g; m.visible = g.index!.count > 0; });
     this.root.rotation.y = (q * Math.PI) / 2;
     this.#set = this.#key;
     this.onTurn?.(q);
+  }
+
+  /** Does the ray meet the page at the game's name, give or take a finger's breadth? */
+  onTitle({ origin: o, direction: d }: Ray): boolean {
+    if (d.y > -1e-4) return false;
+    const far = (-SLAB - o.y) / d.y, x = o.x + d.x * far, z = o.z + d.z * far, a = (this.quarter * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a), u = x * c - z * s, v = x * s + z * c, t = this.#title;
+    return u > t[0] - 0.3 && u < t[2] + 0.3 && v > t[1] - 0.3 && v < t[3] + 0.3;
   }
 
   /** Sets the page again at once, for a new board or name. */

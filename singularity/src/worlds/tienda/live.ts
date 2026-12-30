@@ -1,17 +1,44 @@
 /** What moves in the store: the evening news on five sets, the clock, one tube that will not strike. */
-import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace } from 'three';
+import { Box3, CanvasTexture, Color, DoubleSide, Frustum, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { painted } from '../../scene/kit';
 import { letter } from './atlas';
 import { BACK, CEIL, FLOOR, LAMP } from './plan';
 
-const CRAWL = [
-  'APOLLO AND SOYUZ CREWS SHAKE HANDS IN ORBIT; SOUP EXCHANGED, FLAVOR UNDISCLOSED', 'VIKING 1 LANDER REPORTS MARS "POLITE BUT DISTANT"', 'PET ROCK SALES PASS ONE MILLION; ROCKS DECLINE TO COMMENT',
-  'ALTAIR 8800 HOME COMPUTER SOLD BY MAIL: DOES NOTHING, VERY QUICKLY', 'FIRST BAR CODE SCANNED, ON A PACK OF GUM IN OHIO; GUM ACCEPTS', 'LOCH NESS EXPEDITION FAILS TO FIND MONSTER; MONSTER FAILS TO FIND EXPEDITION',
-  'ARECIBO BEAMS MESSAGE TO STAR CLUSTER M13; REPLY DUE IN 50,000 YEARS, PLEASE STAND BY', 'PUZZLE CUBE INVENTED IN BUDAPEST; INVENTOR STILL WORKING ON IT', 'WEATHER: TOMORROW, MORE OF TODAY',
-  'LOCAL STORE STOCKS NEW GAME "OF UNPARALLELED INVENTION"; BOARD SAID TO BE WATCHING SHOPPERS',
-].join('  •  ');
-const STORIES = [['MARS', '#b4522c'], ['IN ORBIT', '#2f4f5e'], ['LOCH NESS', '#4e7c78'], ['THE STARS', '#1f2a4a'], ['GAMES', '#6b4329']] as const;
+const CRAWL = `
+APOLLO AND SOYUZ CREWS SHAKE HANDS IN ORBIT; SOUP EXCHANGED, FLAVOR UNDISCLOSED
+VIKING 1 LANDER REPORTS MARS "POLITE BUT DISTANT"
+CONCORDE BEGINS SUPERSONIC SERVICE; SOME PASSENGERS ARRIVE BEFORE THEY LEAVE, COMPLAIN
+PET ROCK SALES PASS ONE MILLION; ROCKS DECLINE TO COMMENT
+8,000 CLAY SOLDIERS UNEARTHED IN CHINA; NONE WILL SAY WHO SENT THEM
+"LUCY" FOUND IN ETHIOPIA, 3.2 MILLION YEARS OLD, STILL LOOKS WONDERFUL
+ALTAIR 8800 HOME COMPUTER SOLD BY MAIL: DOES NOTHING, VERY QUICKLY
+FIRST BAR CODE SCANNED, ON A PACK OF GUM IN OHIO; GUM ACCEPTS
+SKYLAB CREW HOME AFTER 84 DAYS; SAYS THE DISPUTE WAS MOSTLY ABOUT CHORES
+NATIONAL SPEED LIMIT NOW 55; CARS REPORTED SULKING IN DRIVEWAYS
+OIL EMBARGO LIFTED; GAS LINES DISPERSE, SOME MOTORISTS STAY OUT OF HABIT
+STREAKING CRAZE PEAKS; OFFICIALS URGE CITIZENS TO SLOW DOWN AND DRESS
+LOCH NESS EXPEDITION FAILS TO FIND MONSTER; MONSTER FAILS TO FIND EXPEDITION
+ARECIBO BEAMS MESSAGE TO STAR CLUSTER M13; REPLY DUE IN 50,000 YEARS, PLEASE STAND BY
+MARINER 10 PHOTOGRAPHS MERCURY: HOT, CRATERED, "FRANKLY A LOT LIKE HERE"
+VENERA 9 SENDS FIRST PICTURE FROM THE SURFACE OF VENUS; ROCKS UNIMPRESSED
+SUEZ CANAL REOPENS; SHIPS STRANDED THERE SINCE 1967 ASK WHAT THEY MISSED
+PUZZLE CUBE INVENTED IN BUDAPEST; INVENTOR STILL WORKING ON IT
+PONG ARRIVES IN THE LIVING ROOM; FAMILIES REPORT PERSISTENT BOUNCING
+CN TOWER COMPLETED IN TORONTO; RESIDENTS INSIST IT IS STILL GROWING
+CB RADIO CRAZE: MILLIONS SAY "BREAKER ONE-NINE", NOBODY ASKS ABOUT ONE THROUGH EIGHTEEN
+COMET KOHOUTEK A NO-SHOW; ASTRONOMERS CALL IT SHY
+SPACE SHUTTLE NAMED ENTERPRISE; CANNOT GO TO SPACE, SAYS IT IS FINE WITH THAT
+KING TUT'S TREASURES BEGIN U.S. TOUR; PHARAOH REQUESTS A WINDOW SEAT
+VIDEO HOME SYSTEM DEBUTS IN JAPAN: NOW YOU CAN WATCH THIS AGAIN
+BEACHES EMPTY NATIONWIDE AFTER SHARK PICTURE; SHARKS ISSUE STATEMENT
+NATION TURNS 200, ASKS FOR NO FUSS
+"THE HUSTLE" TOPS CHARTS; NATION DANCES IN STRAIGHT LINES
+LEISURE SUIT SALES SOAR; POLYESTER RESERVES AT RECORD LOW
+WEATHER: TOMORROW, MORE OF TODAY
+LOCAL STORE STOCKS NEW GAME "OF UNPARALLELED INVENTION"; BOARD SAID TO BE WATCHING SHOPPERS`.trim().split('\n').join('  •  ');
+const STORIES = [['MARS', '#b4522c'], ['IN ORBIT', '#2f4f5e'], ['LOCH NESS', '#4e7c78'], ['THE STARS', '#1f2a4a'], ['SHARKS', '#2f6f86'], ['TORONTO', '#7a5a3a'], ['GAMES', '#6b4329']] as const;
+const view = new Frustum(), m4 = new Matrix4();
 const W = 256, H = 192, SHOT = 7;
 
 /** The sets, all on channel 4. Repainted a few times a second, and only while somebody can see them. */
@@ -19,8 +46,8 @@ export class Televisions {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   #canvas = document.createElement('canvas');
   #picture: CanvasTexture;
-  #seen = false;
   #painted = -9;
+  readonly #boxes: Box3[];
   constructor(at: readonly (readonly [x: number, y: number, z: number, w: number, h: number])[], turn: number) {
     this.#canvas.width = W; this.#canvas.height = H;
     this.#picture = new CanvasTexture(this.#canvas);
@@ -43,15 +70,19 @@ export class Televisions {
           #include <colorspace_fragment>
         }`,
     }));
-    this.mesh.onBeforeRender = () => { this.#seen = true; };
+    this.#boxes = at.map(([x, y, z, w, h]) => new Box3(new Vector3(x - w / 2, y - h / 2, z - 0.1), new Vector3(x + w / 2, y + h / 2, z + 0.1)));
   }
   /** Seconds until it wants to be drawn again; 0 for never, when no one is looking. */
-  update(time: number, still: boolean): number {
-    const seen = this.#seen, u = this.mesh.material.uniforms;
-    this.#seen = false;
+  update(time: number, still: boolean, lens: PerspectiveCamera, pace: number): number {
+    // They face the crossing, so from behind them there is nothing to see either.
+    view.setFromProjectionMatrix(m4.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse));
+    let seen = false;
+    for (const b of this.#boxes) if (lens.position.z < b.min.z && view.intersectsBox(b)) seen = true;
+    if (!seen) return 0;
+    const u = this.mesh.material.uniforms;
     u['time']!.value = still ? 0 : time;
-    if (time - this.#painted > (still ? 60 : 0.24)) { this.#paint(still ? 1 : time); this.#painted = time; }
-    return seen && !still ? 0.3 : 0;
+    if (time - this.#painted > (still ? 60 : pace * 0.8)) { this.#paint(still ? 1 : time); this.#painted = time; }
+    return still ? 0 : pace;
   }
   #paint(t: number): void {
     const g = this.#canvas.getContext('2d')!, shot = Math.floor(t / SHOT), into = (t % SHOT) / SHOT, [title, tint] = STORIES[Math.floor(shot / 2) % STORIES.length]!, full = shot % 4 === 3;
@@ -85,6 +116,8 @@ function story(g: CanvasRenderingContext2D, title: string, x: number, y: number,
   else if (title === 'IN ORBIT') { disc('#7d95a6', 0, 1.1, 0.9); g.fillStyle = '#efe4cb'; g.fillRect(x - 0.7 * s, y - 0.3 * s, 1.4 * s, 0.32 * s); g.fillStyle = '#d3a13b'; g.fillRect(x - 0.2 * s, y - 0.7 * s, 0.14 * s, 1.1 * s); g.fillRect(x + 0.3 * s, y - 0.7 * s, 0.14 * s, 1.1 * s); }
   else if (title === 'LOCH NESS') { g.strokeStyle = '#1b2a28'; g.lineWidth = 0.22 * s; for (const [a, k] of [[-0.6, 0.35], [0.1, 0.3], [0.7, 0.2]] as const) { g.beginPath(); g.arc(x + a * s, y + 0.4 * s, k * s, Math.PI, 0); g.stroke(); } g.beginPath(); g.moveTo(x - 1.05 * s, y + 0.4 * s); g.lineTo(x - 1.1 * s, y - 0.6 * s); g.lineTo(x - 0.75 * s, y - 0.62 * s); g.stroke(); }
   else if (title === 'THE STARS') { g.fillStyle = '#f3e3b5'; for (let i = 0; i < 22; i++) g.fillRect(x + s * Math.sin(i * 7.3) * 1.3, y + s * Math.cos(i * 4.1) * 0.9, 2, 2); disc('#efe4cb', 0, 0.75, 0.35); }
+  else if (title === 'SHARKS') { g.fillStyle = '#20313a'; g.beginPath(); g.moveTo(x - 0.5 * s, y + 0.3 * s); g.quadraticCurveTo(x - 0.1 * s, y - 0.7 * s, x + 0.4 * s, y - 0.8 * s); g.quadraticCurveTo(x + 0.15 * s, y - 0.2 * s, x + 0.4 * s, y + 0.3 * s); g.fill(); g.fillStyle = '#9fc4cc'; for (let i = 0; i < 3; i++) g.fillRect(x - (1.1 - 0.15 * i) * s, y + (0.34 + 0.2 * i) * s, (2.2 - 0.3 * i) * s, 0.08 * s); }
+  else if (title === 'TORONTO') { g.fillStyle = '#efe4cb'; g.beginPath(); g.moveTo(x - 0.16 * s, y + s); g.lineTo(x - 0.04 * s, y - 0.9 * s); g.lineTo(x + 0.04 * s, y - 0.9 * s); g.lineTo(x + 0.16 * s, y + s); g.fill(); g.beginPath(); g.ellipse(x, y - 0.25 * s, 0.3 * s, 0.12 * s, 0, 0, 7); g.fill(); g.fillStyle = '#3a2a1c'; for (const [a, k] of [[-1, 0.5], [-0.65, 0.75], [0.35, 0.6], [0.75, 0.4]] as const) g.fillRect(x + a * s, y + (1 - k) * s, 0.3 * s, k * s); }
   else { g.fillStyle = '#b8935e'; g.fillRect(x - 0.9 * s, y - 0.6 * s, 1.8 * s, 1.2 * s); g.fillStyle = '#4a2c1c'; for (let i = 0; i < 24; i++) if ((i + Math.floor(i / 6)) % 2) g.fillRect(x + (-0.9 + 0.3 * (i % 6)) * s, y + (-0.6 + 0.3 * Math.floor(i / 6)) * s, 0.3 * s, 0.3 * s); }
 }
 

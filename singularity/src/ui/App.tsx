@@ -5,7 +5,8 @@ import { settings } from '../app/settings';
 import { app, sheet } from './app-context';
 import { press } from './commands';
 import { Custom } from './custom';
-import { Corner, EndGame, Failure, Guide, Head, HoldRing, Notes, ReplayBar, Result, Stats, TurnBar } from './play';
+import { Corner, EndGame, Failure, fps, Guide, Head, HoldRing, Notes, ReplayBar, Result, Spare, Stats, TurnBar } from './play';
+import { Lesson } from './lesson';
 import { Rules } from './rules';
 import { Setup, SetOutBar } from './setup';
 import { Menu, Moves, SettingsSheet, Watch, Worlds } from './sheets';
@@ -43,9 +44,11 @@ function useInsets(ref: { current: HTMLElement | null }): void {
         const r = resting(p);
         // A sheet arrives with a slide; measure where it will rest.
         if (!r.width) continue;
-        if (r.width < w * 0.6 && (r.height > h * 0.6 || h < 480)) { if (r.left < w / 2) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
+        if (r.width < w * 0.8 && (r.height > h * 0.6 || (h < 480 && r.width < w * 0.6))) { if (r.left + r.right < w) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
       }
       i.bottom = Math.min(i.bottom, h * 0.68);
+      // On a phone held upright the board leaves what height there is to the words above it, and sits by the thumb.
+      if (w <= 640 && app().phase.peek() === 'play') i.top = Math.max(i.top, Math.min(150, h - i.bottom - w * 1.06));
       app().stage.resize(w, h, i);
       app().reframe();
     };
@@ -72,14 +75,14 @@ export function App() {
       <div class="chrome" inert={bare || !!open}>
         {phase === 'setup' ? <Setup /> : <><Head /><Corner /></>}
         {phase === 'setout' && <SetOutBar />}
-        {phase === 'play' && <><Guide /><TurnBar /></>}
+        {phase === 'play' && <><Guide /><Lesson /><TurnBar /></>}
         {phase === 'over' && <Result />}
         {phase === 'replay' && <ReplayBar />}
       </div>
       <Notes /><HoldRing />
-      {settings.value.stats && <Stats />}
+      {(settings.value.stats || fps.value) && <Stats />}
       {open === 'menu' && <Menu />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'settings' && <SettingsSheet />}
-      {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}
+      {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}{open === 'spare' && <Spare />}
       <Failure />
     </div>
   );

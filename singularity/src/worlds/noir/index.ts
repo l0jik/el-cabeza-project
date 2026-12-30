@@ -20,9 +20,10 @@ import { AVENUE, buildCity, type City } from './city';
 import { parked, Traffic } from './cars';
 import { M, Mason } from './mason';
 import { blocks, blocksMirror, ground, HITS, makeShared, masonry, masonryMirror, NOIR_FOG } from './material';
+import { pool } from './pool';
 import { printSheet } from './print';
 import { beams, film, halos, rain, sky, steam } from './weather';
-import rainLoop from './assets/rain.opus';
+import { voice } from './voice';
 
 const PIT = 0.9, AIR = 0.021;
 
@@ -41,7 +42,7 @@ const noir: World = {
   light: 'place',
   exposure: 1.05,
   camera: { maxPitch: 1.42, zoomMin: 5, free: { reach: 26, low: -0.4, high: 6, zoomMax: 48 }, clearance: 0.45 },
-  voice: { substance: 'stone', pitch: 0.92, room: { seconds: 1.6, level: 0.2, tone: 0.3 }, loop: { url: rainLoop, level: 0.19 }, ambience: 'rain' },
+  voice,
 
   async create(ctx): Promise<WorldScene> {
     const bin = new Bin(), root = new Group(), shared = makeShared(), low = ctx.tier === 'low', random = seeded(41);
@@ -136,23 +137,25 @@ const noir: World = {
     return {
       root, pieces: 'upright', setBoard,
       piece(p): PieceLook {
-        const mesh = new Group(), cabeza = p.type === 'cabeza', geometry = cabeza ? stand(p.owner) : building(p, signed(p));
-        const body = new Mesh(geometry, wall);
+        // On a large board every building is far off, and as plain as its image in the street always is.
+        const mesh = new Group(), cabeza = p.type === 'cabeza', sign = signed(p), plain = layout.span > 15, geometry = cabeza ? stand(p.owner) : building(p, sign, plain);
+        const body = new Mesh(geometry, wall), painted = cabeza || plain || !wallMirror ? geometry : building(p, sign, true);
         body.castShadow = body.receiveShadow = true;
         mesh.add(body);
         if (wallMirror) {
-          const image = new Mesh(geometry, wallMirror);
+          const image = new Mesh(painted, wallMirror);
           image.frustumCulled = false;
           image.renderOrder = 1;
           mesh.add(image);
         }
-        const outline = new MeshBasicMaterial({ color: 0xffffff, side: BackSide, toneMapped: false }), shell = new Mesh(bodyGeometry(p, { edge: 0.02, detail: 1, grow: 0.045 }), outline);
-        shell.visible = false;
-        mesh.add(shell);
+        // Chosen: a double rule round it, like a title card's, that reads against pale stone and black brick, and a lamp's light at its foot.
+        const rule = (grow: number, color: number) => { const o = new Mesh(bodyGeometry(p, { edge: 0.02, detail: 1, grow }), new MeshBasicMaterial({ color, side: BackSide, toneMapped: false })); o.visible = false; mesh.add(o); return o; };
+        const gap = rule(0.026, 0x000000), shell = rule(0.066, 0xffffff), glow = pool(p, 0xffffff, 0.014);
+        mesh.add(glow);
         return {
-          mesh, materials: [outline],
-          highlight(l) { shell.visible = l > 0; outline.color.setScalar(l === 2 ? 1 : 0.42); },
-          dispose() { if (!cabeza) geometry.dispose(); release(shell.geometry); outline.dispose(); },
+          mesh, materials: [shell.material],
+          highlight(l) { gap.visible = shell.visible = l > 0; shell.material.color.setScalar(l === 2 ? 1 : 0.42); glow.shine(l === 2 ? 0.5 : l * 0.16); },
+          dispose() { if (!cabeza) geometry.dispose(); if (painted !== geometry) painted.dispose(); for (const o of [gap, shell]) { release(o.geometry); o.material.dispose(); } glow.geometry.dispose(); glow.material.dispose(); },
         };
       },
       marker: {
@@ -169,7 +172,7 @@ const noir: World = {
           return vec4(c, max(max(pool * in1, edge), x) * mix(.92, 1., hot));`,
         arrow: { dark: 0xc8c8c8, light: 0xffffff },
       },
-      hole: () => vortex(shared.time),
+      hole: (_at, i) => vortex(shared.time, i > 1),
       gap: () => cellar(masonry(shared)),
       update(dt) {
         const t = (shared.time.value += dt);
@@ -210,16 +213,16 @@ function grainMap(): DataTexture {
   return t;
 }
 
-/** A black hole: the street drains away in a slow black and white spiral. */
-function vortex(time: { value: number }): Group {
+/** A black hole: the street drains away in a slow black and white spiral; at the second pair, in rings lit from below, so its mouth is dark. */
+function vortex(time: { value: number }, second: boolean): Group {
   const g = new Group(), r = 0.4 * Q;
   const cone = new Mesh(new CylinderGeometry(r, 0.05, PIT, 48, 12, true).translate(0, -PIT / 2, 0), new ShaderMaterial({
     side: BackSide, uniforms: { time }, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float time; varying vec3 vP;
       void main() {
-        float d = -vP.y / ${PIT.toFixed(2)}, a = atan(vP.z, vP.x) / 6.2832, s = fract(a * 2. + pow(d, .6) * 3.4 - time * .16), w = min(.3, fwidth(pow(d, .6)) * 3.4 + .01);
+        float d = -vP.y / ${PIT.toFixed(2)}, a = atan(vP.z, vP.x) / 6.2832, s = fract(${second ? '' : 'a * 2. + '}pow(d, .6) * 3.4 - time * .16), w = min(.3, fwidth(pow(d, .6)) * 3.4 + .01);
         float band = smoothstep(.25 - w, .25 + w, abs(s - .5));
-        gl_FragColor = vec4(vec3(mix(.012, .82, band) * pow(1. - d, 1.7)), 1.);
+        gl_FragColor = vec4(vec3(${second ? 'mix(.004, .6, band) * d' : 'mix(.012, .82, band) * pow(1. - d, 1.7)'}), 1.);
         #include <colorspace_fragment>
       }`,
   }));

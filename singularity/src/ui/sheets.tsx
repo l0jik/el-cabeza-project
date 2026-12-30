@@ -1,7 +1,7 @@
 /** Menu, worlds, settings, moves, and watching a replay. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
-import { turnNotation, toLogText, type NotedTurn } from '../game/record';
+import { decodeReplay, turnNotation, toLogText, type NotedTurn, type Replay } from '../game/record';
 import { readSettings, set, settings, store, type Settings } from '../app/settings';
 import type { Levels } from '../audio/sounds';
 import { count, LANGUAGES, speak, t } from '../i18n';
@@ -63,7 +63,20 @@ export function Worlds() {
   );
 }
 
-export const FADERS: readonly { id: keyof Levels; label: string }[] = [{ id: 'all', label: 'All sounds' }, { id: 'pieces', label: 'Pieces' }, { id: 'ambience', label: 'The place' }, { id: 'interface', label: 'Signals' }];
+export const FADERS: readonly { id: keyof Levels; label: string }[] = [{ id: 'all', label: 'All sounds' }, { id: 'pieces', label: 'Pieces' }, { id: 'ambience', label: 'The place' }, { id: 'music', label: 'Music' }, { id: 'interface', label: 'Signals' }];
+
+/** What is on, in a world that has music. */
+function NowPlaying() {
+  const { music } = app().sound, now = music.now.value, track = now?.tracks[now.index];
+  if (!now || !track) return null;
+  return (
+    <div class="row now-playing"><span class="row-text"><b>{track.title}</b>{track.by && <small>{track.by}</small>}</span>
+      {now.tracks.length > 1 && <Button kind="bare" icon="back" label={t('The one before')} onClick={() => music.back()} />}
+      <Button kind="bare" icon={now.playing ? 'pause' : 'play'} label={now.playing ? t('Pause the music') : t('Play the music')} onClick={() => music.toggle()} />
+      {now.tracks.length > 1 && <Button kind="bare" icon="next" label={t('The next one')} onClick={() => music.next()} />}
+    </div>
+  );
+}
 
 export function SettingsSheet() {
   const s = app(), v = settings.value, [note, setNote] = useState(''), [asked, setAsked] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
@@ -88,7 +101,7 @@ export function SettingsSheet() {
   };
   return (
     <Sheet title={t('Settings')} onClose={close}>
-      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={v.levels[f.id]} onChange={(n) => set({ levels: { ...settings.value.levels, [f.id]: n } })} />)}</section>
+      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={v.levels[f.id]} onChange={(n) => set({ levels: { ...settings.value.levels, [f.id]: n } })} />)}<NowPlaying /></section>
       <section><h3>{t('Help on the board')}</h3>
         <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />
         <Switch label={t('Piece guide')} text={t('Says what the piece you chose can do.')} on={v.pieceGuide} onChange={(pieceGuide) => set({ pieceGuide })} />
@@ -143,10 +156,17 @@ export const TROUBLE: Record<string, string> = {
 };
 export function Watch() {
   const s = app(), [text, setText] = useState(''), [bad, setBad] = useState(''), here = s.match.turns.length > 0;
-  const go = (code?: string) => { const why = s.watch(code); if (why) setBad(t(TROUBLE[why] ?? TROUBLE['no-moves']!)); else close(); };
+  const kept = useMemo(() => { const code = s.last, r = code ? decodeReplay(code) : null; return code && r && !('error' in r && !('turns' in r)) ? { code, r: r as Replay } : null; }, []);
+  const go = (code?: string) => {
+    const why = s.watch(code);
+    if (why) { setBad(t(TROUBLE[why] ?? TROUBLE['no-moves']!)); return; }
+    close();
+    if (s.cut !== null) s.say(t("Turn {n} doesn't fit the rules. The turns before it can be watched.", { n: s.cut + 1 }), 6000);
+  };
   return (
     <Sheet title={t('Watch a replay')} onClose={close} foot={<Button kind="solid" disabled={!text.trim()} onClick={() => go(text)}>{t('Watch')}</Button>}>
       {here && <button type="button" class="link-row" onClick={() => go()}><Icon name="play" /><span class="row-text"><b>{t('The game on the board')}</b><small>{count(s.match.turns.length, '{n} turn', '{n} turns')}</small></span><Icon name="next" /></button>}
+      {kept && !(here && !s.match.playing) && <button type="button" class="link-row" onClick={() => go(kept.code)}><Icon name="moves" /><span class="row-text"><b>{t('The last finished game')}</b><small>{resultLine(kept.r.result, s.world.value, kept.r.meta.you ?? null).title} · {count(kept.r.turns.length, '{n} turn', '{n} turns')}</small></span><Icon name="next" /></button>}
       <label class="field"><span class="row-text"><b>{t('Or paste a move log')}</b><small>{t('Logs copied from the original El Cabeza work too.')}{s.phase.value === 'play' && here ? ` ${t('Watching another game ends the one on the board.')}` : ''}</small></span>
         <textarea rows={6} spellcheck={false} value={text} onInput={(e) => { setText(e.currentTarget.value); setBad(''); }} /></label>
       {bad && <p class="warning" role="alert"><Icon name="danger" size={16} />{bad}</p>}

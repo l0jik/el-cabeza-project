@@ -74,6 +74,11 @@ export class Cues {
     return m;
   }
 
+  #cross(at: Square, layout: Layout): Mesh[] {
+    const x = layout.x(at.col + 0.5), z = layout.z(at.row + 0.5), y = (this.heightAt?.(x, z) ?? 0) + 0.018;
+    return [1, -1].map((s) => { const bar = flat(new PlaneGeometry(0.4 * Q, 0.06 * Q).rotateX(-Math.PI / 2), RED, 0.6, 4, true); bar.rotation.y = (s * Math.PI) / 4; bar.position.set(x, y, z); return bar; });
+  }
+
   squares(slot: Slot, list: readonly { at: Square; color: number; alpha: number }[], layout: Layout): void {
     this.#put(slot, list.map((s) => this.#square({ ...s.at, w: 1, h: 1 }, layout, s.color, s.alpha)));
   }
@@ -81,7 +86,8 @@ export class Cues {
   /** Each attacker's way to the Cabeza, and the squares that would be safe. */
   danger(lines: readonly (readonly Move[])[], cabezas: readonly Piece[], escapes: readonly (Square & { safe: boolean })[], layout: Layout): void {
     const parts: Object3D[] = cabezas.map((c) => this.#square(c, layout, RED, 0.5));
-    for (const e of escapes) parts.push(this.#square({ ...e, w: 1, h: 1 }, layout, e.safe ? GREEN : RED, e.safe ? 0.42 : 0.26));
+    // Told apart by shape as well as by colour: a square to stand on, a small cross where not.
+    for (const e of escapes) if (e.safe) parts.push(this.#square({ ...e, w: 1, h: 1 }, layout, GREEN, 0.42)); else parts.push(...this.#cross(e, layout));
     for (const line of lines) {
       const last = line.at(-1);
       if (!last) continue;

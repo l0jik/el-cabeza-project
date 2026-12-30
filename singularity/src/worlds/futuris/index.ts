@@ -1,6 +1,7 @@
 /**
  * Futuris. A slab of machined glass in an empty blue-black void, and light drawn as
  * line. Pieces are smoked glass with luminous edges: you see the lattice through them.
+ * A landing goes through the lattice by weight and throws sparks to its neighbours.
  */
 import '@fontsource/chakra-petch/latin-500.css';
 import '@fontsource/chakra-petch/latin-600.css';
@@ -8,24 +9,30 @@ import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
-  MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, BoxGeometry, ShaderMaterial, Vector4,
+  BackSide, BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
+  MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, BoxGeometry, Vector3, type DirectionalLight, type HemisphereLight,
 } from 'three';
-import type { Player, Ruleset } from '../../core/types';
+import type { Piece, Player, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
-import { Bin, lamps, painted, studio } from '../../scene/kit';
+import { Bin, castShadows, lamps, painted, studio } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared } from '../../scene/looks';
 import { solidEdges } from '../../scene/solids';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
+import { Arcs, gapBetween, type Style } from './arcs';
+import { shaft, singularity } from './cuts';
+import { Faults, type Level } from './faults';
+import { Lattice } from './lattice';
+import { Scan } from './scan';
 
 const CYAN = 0x4de8ff, ORANGE = 0xff8a34;
 const GLASS: Record<Player, { color: number; roughness: number; metalness: number; emissive: number; level: number; line: number; bright: number }> = {
   dark: { color: 0x0d1116, roughness: 0.32, metalness: 0.35, emissive: CYAN, level: 0.022, line: CYAN, bright: 0.95 },
   light: { color: 0xe0ccb2, roughness: 0.42, metalness: 0.12, emissive: 0xffb454, level: 0.02, line: 0xd9661a, bright: 0.75 },
 };
-/** Landings still rippling through the lattice. */
-const RIPPLES = 4;
+const WHITE = new Color(0xffffff);
+/** How far a landing throws a spark, in scene units. */
+const REACH = 4.2;
 
 const futuris: World = {
   id: 'futuris', name: 'Futuris',
@@ -54,23 +61,32 @@ const futuris: World = {
       { color: 0xffe2c4, level: 0.6, bearing: 170, height: 40, w: 5, h: 3 },
     ]);
     ctx.scene.environmentIntensity = 0.9;
-    ctx.rig.add(lamps({
+    const lights = lamps({
       ambient: [0xffffff, 0.16], hemisphere: [0x8fd8ff, 0x05070a, 0.24], key: [0xcfe9ff, 1.02], fill: [0xf2e0cc, 0.36], back: [0xdfe8ff, 0.18],
-    }, ctx.layout, ctx.shadowSize));
+    }, ctx.layout, ctx.shadowSize);
+    ctx.rig.add(lights);
     root.add(slab);
 
-    const lattice = bin.add(latticeMaterial());
-    let time = 0, next = 0;
-    const setBoard = (layout: Layout, _rules: Ruleset) => {
+    const lattice = bin.add(new Lattice()), arcs = bin.add(new Arcs(lattice.time)), scan = bin.add(new Scan());
+    root.add(arcs.mesh);
+    const a = new Vector3(), b = new Vector3(), tints = { dark: new Color(CYAN), light: new Color(ORANGE) };
+    let layout = ctx.layout, pieces: readonly Piece[] = [], until = 0, last: Piece | null = null;
+    /** Frames for as long as something shows, however slowly they come. */
+    const show = (seconds: number) => { until = Math.max(until, lattice.time.value + seconds); ctx.wake(); };
+
+    const setBoard = (l: Layout, rules: Ruleset) => {
+      layout = l;
+      arcs.quench();
+      castShadows(lights.key, l, ctx.shadowSize);
       slab.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); });
       slab.clear();
-      lattice.uniforms['size']!.value.set(layout.cols, layout.rows);
+      lattice.setBoard(l.cols, l.rows, rules.blackHoles.map((s) => l.centre(s)));
       const body = new Mesh(new BoxGeometry(layout.slabX, SLAB, layout.slabZ), sides);
       body.position.y = -SLAB / 2;
       const top = new Mesh(new PlaneGeometry(layout.slabX, layout.slabZ).rotateX(-Math.PI / 2), face);
       top.position.y = 0.0005;
       body.receiveShadow = top.receiveShadow = true;
-      const net = new Mesh(new PlaneGeometry(layout.slabX, layout.slabZ, layout.cols * 6, layout.rows * 6).rotateX(-Math.PI / 2), lattice);
+      const net = new Mesh(new PlaneGeometry(layout.slabX, layout.slabZ, layout.cols * 6, layout.rows * 6).rotateX(-Math.PI / 2), lattice.material);
       net.position.y = 0.006;
       net.renderOrder = -10;
       const x = layout.slabX / 2, z = layout.slabZ / 2, y = -SLAB, p: number[] = [];
@@ -81,7 +97,7 @@ const futuris: World = {
       slab.add(body, top, net, edges);
     };
     const sides = bin.add(new MeshStandardMaterial({ color: 0x11151c, roughness: 0.55, metalness: 0.3 }));
-    const face = bin.add(new MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.34, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 3 }));
+    const face = bin.add(new MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.52, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 3 }));
     const rimLine = bin.add(new LineBasicMaterial({ color: 0x3f6472, transparent: true, opacity: 0.6 }));
     setBoard(ctx.layout, ctx.rules);
 
@@ -89,22 +105,56 @@ const futuris: World = {
       const g = GLASS[side];
       return [side, {
         depth: bin.add(new MeshBasicMaterial({ colorWrite: false })),
-        body: bin.add(new MeshPhysicalMaterial({
+        body: scan.through(new MeshPhysicalMaterial({
           color: g.color, roughness: g.roughness, metalness: g.metalness, emissive: g.emissive, emissiveIntensity: g.level,
           transparent: true, opacity: side === 'dark' ? 0.72 : 0.82, clearcoat: 0.5, clearcoatRoughness: 0.2, depthWrite: false,
-        })),
+        }), g.line),
       }];
     }));
 
-    const ripple = (step: Step) => {
-      const p = step.to, mass = p.vox ? p.vox.split(';').length : p.w * p.h * p.z, m = Math.log2(mass);
-      const v = (lattice.uniforms['hits']!.value as Vector4[])[next]!, c = (lattice.uniforms['tints']!.value as Vector4[])[next]!;
-      next = (next + 1) % RIPPLES;
-      v.set(ctx.layout.x(p.col + p.w / 2), ctx.layout.z(p.row + p.h / 2), time, p.type === 'cabeza' ? 0.25 : 0.55 + 0.22 * m);
-      const tint = new Color(p.owner === 'dark' ? CYAN : ORANGE);
-      c.set(tint.r, tint.g, tint.b, (Math.max(p.w, p.h) * Q) / 2);
-      ctx.wake(1.8);
+    const weigh = (p: Piece) => Math.log2(p.vox ? p.vox.split(';').length : p.w * p.h * p.z);
+    /** Through the lattice, the squares round it, and out to the nearest pieces: more of everything for more weight. */
+    const land = (step: Step) => {
+      const p = last = step.to, m = weigh(p), disc = p.type === 'cabeza';
+      pieces = step.after;
+      show(lattice.hit(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, m, disc ? 0.3 : 0.7 + 0.12 * m, tints[p.owner], !disc && !ctx.reducedMotion));
+      if (disc || ctx.reducedMotion) return;
+      const near = pieces.filter((q) => q.id !== p.id).map((q) => ({ q, d: gapBetween(p, q, layout, a, b) })).filter((n) => n.d < REACH && n.d > 0.3).sort((x, y) => x.d - y.d);
+      const count = m >= 3 ? 3 : m >= 1.5 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const other = near[i];
+        if (other) gapBetween(p, other.q, layout, a, b);
+        else {
+          // Nobody near: it runs to ground at a crossing of the lattice.
+          const right = Math.random() < 0.5, down = Math.random() < 0.5, far = 1 + Math.floor(Math.random() * (1 + m / 2));
+          a.set(layout.x(p.col + (right ? p.w : 0)) + (right ? -0.1 : 0.1), 0.1 + 0.3 * Math.random(), layout.z(p.row + (down ? p.h : 0)) + (down ? -0.1 : 0.1));
+          b.set(layout.x(p.col + (right ? p.w + far : -far)), 0.02, layout.z(p.row + (down ? p.h + far : -far)));
+          if (Math.abs(b.x) > layout.width / 2 + 0.1 || Math.abs(b.z) > layout.depth / 2 + 0.1) continue;
+        }
+        show(arcs.strike(a, b, 0, i * 0.07));
+      }
     };
+    /** What goes wrong by itself: a tube of the lattice, a slipped row, a stray arc; in full, also charge crossing the board and a look through the glass. */
+    const fail = (level: 'subtle' | 'full') => {
+      const die = Math.random(), { cols, rows } = layout, some = (n: number) => Math.floor(Math.random() * n);
+      if (level === 'full' && die < 0.12) show(lattice.stray([some(2) ? 1 : cols - 1, some(rows)], [some(cols), some(2) ? 1 : rows - 1]));
+      else if (level === 'full' && die < 0.24) show(scan.run(lattice.time.value, layout.slabZ, some(2) ? 1 : -1));
+      else if (die < 0.55 && pieces.length > 1) {
+        const p = pieces[some(pieces.length)]!, q = pieces.filter((o) => o !== p)[some(pieces.length - 1)]!;
+        if (gapBetween(p, q, layout, a, b) < 1.4 * REACH) show(arcs.strike(a, b, some(3) as Style));
+      } else if (die < 0.9) { const along = some(2) as 0 | 1; show(lattice.fail(along, 1 + some((along ? cols : rows) - 1))); } else show(lattice.fail(2, some(rows)));
+    };
+    const faults = bin.add(new Faults(!ctx.reducedMotion, fail));
+    faults.level = 'subtle';
+
+    /** The board alone, and the light on it; the pieces keep their colours. */
+    const paint = (mono: boolean) => {
+      lattice.mono = mono;
+      sides.color.set(mono ? 0x101012 : 0x11151c); face.color.set(mono ? 0x0c0c0e : 0x0b0f14); rimLine.color.set(mono ? 0x6c6c72 : 0x3f6472);
+      const [hemisphere, key, fill, back] = lights.children.filter((o) => 'color' in o && !('isAmbientLight' in o)) as (DirectionalLight & HemisphereLight)[];
+      hemisphere!.color.set(mono ? 0xd8d8de : 0x8fd8ff); key!.color.set(mono ? 0xf2f2f6 : 0xcfe9ff); fill!.color.set(mono ? 0xe2e2e8 : 0xf2e0cc); back!.color.set(mono ? 0xeceef2 : 0xdfe8ff);
+    };
+    let board = 'blue';
 
     return {
       root, pieces: 'solid', setBoard,
@@ -123,81 +173,59 @@ const futuris: World = {
         back.renderOrder = 1.1;
         mesh.add(front, body, back, lines);
         const base = new Color(g.line);
+        let halo: Mesh<BufferGeometry, MeshBasicMaterial> | null = null;
         return {
           mesh, materials: [line, inner],
-          highlight(l) { line.color.copy(base).lerp(new Color(0xffffff), l * 0.4); line.opacity = l ? 1 : g.bright; inner.opacity = 0.2 + 0.25 * l; },
-          dispose() { release(geometry); release(wire); line.dispose(); inner.dispose(); },
+          highlight(l) {
+            line.color.copy(base).lerp(WHITE, l * 0.4); line.opacity = l ? 1 : g.bright; inner.opacity = 0.2 + 0.25 * l;
+            if (l && !halo) { halo = new Mesh(bodyGeometry(p, { edge, detail: 3, grow: 0.04 }), new MeshBasicMaterial({ side: BackSide, toneMapped: false })); halo.renderOrder = 1.3; mesh.add(halo); }
+            if (!halo) return;
+            halo.visible = l > 0;
+            halo.material.color.copy(base).lerp(WHITE, 0.55).multiplyScalar(l === 2 ? 1 : 0.4);
+          },
+          dispose() { release(geometry); release(wire); line.dispose(); inner.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
         };
       },
+      hole: (_at, index) => singularity(index),
+      gap: () => shaft(),
       marker: {
-        glow: true,
-        // A targeting reticle: four brackets that slide in, blink once and lock.
+        // A targeting reticle: four brackets that slide in, blink once and lock. On a Cabeza it closes: a full frame, and a cross through it.
         glsl: `
           float t = clamp(age / .16, 0., 1.); t = t < .5 ? 16. * pow(t, 5.) : 1. - pow(-2. * t + 2., 5.) / 2.;
           vec2 q = abs(p), c = h * mix(1.1, 1., t); vec2 arm = h * .44;
-          float w = mix(.024, .034, crush), d = min(max(abs(q.x - c.x), max(q.y - c.y, c.y - arm.y - q.y)), max(abs(q.y - c.y), max(q.x - c.x, c.x - arm.x - q.x)));
+          float w = mix(.034, .04, crush), d = min(max(abs(q.x - c.x), max(q.y - c.y, c.y - arm.y - q.y)), max(abs(q.y - c.y), max(q.x - c.x, c.x - arm.x - q.x)));
+          float inside = sdBox(p, h), in2 = abs(sdBox(p, h * .74)), x = max(abs(q.x - q.y) * .7071, max(q.x, q.y) - min(h.x, h.y) * .97);
+          d = mix(d, min(d, min(in2 + .006, max(x, 0.))), crush);
           float core = line(d, w), halo = exp(-max(d, 0.) * 26.) * .5;
           float b = age > .16 && age < .30 ? 1. - .85 * sin(3.1416 * (age - .16) / .14) : 1.;
-          vec3 cyan = mix(vec3(.07, .8, 1.), vec3(1., .16, .1), crush);
-          float body = smoothstep(.02, -.02, sdBox(p, h)) * mix(.05, .16, max(hot, crush * .6));
-          return vec4(mix(cyan, vec3(1.), core * (.25 + .5 * hot)), (core * mix(.8, 1., hot) + halo * mix(.7, 1., hot) + body) * b);`,
+          vec3 tint = mix(vec3(.16, .85, 1.), vec3(1., .17, .10), crush);
+          float body = smoothstep(.02, -.02, inside) * mix(.15, .34, max(hot, crush * .8));
+          return vec4(mix(tint, vec3(1.), core * (mix(.6, .1, crush) + .4 * hot)), max(core, halo * mix(.7, 1., hot) + body) * b);`,
         arrow: { dark: CYAN, light: 0xffb454 },
       },
       update(dt) {
-        time += dt;
-        lattice.uniforms['time']!.value = time;
-        return false;
+        const now = lattice.time.value += dt;
+        arcs.tick();
+        scan.tick(now);
+        return now < until;
       },
-      onLand: ripple,
-      dispose() { bin.dispose(); slab.traverse((o) => (o as Mesh).geometry?.dispose()); },
+      onLand: land,
+      onPieces(now) { pieces = now; },
+      onWin(winner) {
+        if (ctx.reducedMotion) return;
+        if (last) show(lattice.hit(layout.x(last.col + last.w / 2), layout.z(last.row + last.h / 2), (last.w * Q) / 2, (last.h * Q) / 2, 7, 0.9, tints[winner], true));
+        show(scan.run(lattice.time.value, layout.slabZ, winner === 'light' ? -1 : 1));
+      },
+      options: [
+        { id: 'board', label: 'Board', choices: [{ value: 'blue', label: 'Blue light' }, { value: 'mono', label: 'Black and white' }], get value() { return board; }, set(v) { board = v === 'mono' ? 'mono' : 'blue'; paint(board === 'mono'); ctx.wake(); } },
+        { id: 'faults', label: 'Tube faults', choices: [{ value: 'off', label: 'Off' }, { value: 'subtle', label: 'Subtle' }, { value: 'full', label: 'Full' }], get value() { return faults.level; }, set(v) { faults.level = (v === 'off' || v === 'full' ? v : 'subtle') satisfies Level; } },
+      ],
+      dispose() { lights.key.dispose(); bin.dispose(); slab.traverse((o) => (o as Mesh).geometry?.dispose()); },
     };
   },
 };
 
 export const worlds: Record<string, World> = { futuris };
-
-/** The lattice is drawn and moved entirely on the graphics chip: a landing sends a wave through the real lines. */
-function latticeMaterial(): ShaderMaterial {
-  return new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: {
-      size: { value: { x: 10, y: 10, set(x: number, y: number) { this.x = x; this.y = y; } } }, time: { value: 0 },
-      hits: { value: Array.from({ length: RIPPLES }, () => new Vector4(0, 0, -99, 0)) }, tints: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
-    },
-    vertexShader: `
-      uniform float time; uniform vec4 hits[${RIPPLES}]; uniform vec4 tints[${RIPPLES}];
-      varying vec2 vP; varying vec4 vWave;
-      void main() {
-        vec3 p = position; vWave = vec4(0.);
-        for (int i = 0; i < ${RIPPLES}; i++) {
-          float t = time - hits[i].z;
-          if (t > 1.9) continue;
-          // Distance runs along the lattice, so the front is square like the lines that carry it.
-          vec2 q = abs(p.xz - hits[i].xy); float d = max(0., max(q.x, q.y) - tints[i].w);
-          float e = exp(-pow(d - 1.5 * t, 2.) / .13) * exp(-d / 1.1) * exp(-t / .6) * hits[i].w;
-          // Only ever up: a trough would sink through the glass.
-          p.y += .05 * e * (1. + sin(6.2832 * (d - 1.5 * t) / .34));
-          vWave += vec4(tints[i].rgb, 1.) * (e + .35 * hits[i].w * step(d, .001) * exp(-t / .22));
-        }
-        vP = position.xz;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
-      }`,
-    fragmentShader: `
-      uniform vec2 size; varying vec2 vP; varying vec4 vWave;
-      void main() {
-        vec2 g = vP / ${Q.toFixed(4)} + size * .5, r = abs(fract(g + .5) - .5) * ${Q.toFixed(4)};
-        vec2 out2 = abs(vP) - size * ${(Q / 2).toFixed(4)}; float over = max(out2.x, out2.y);
-        float d = over > 0. ? length(max(out2, 0.)) : min(r.x, r.y), a = max(fwidth(vP.x), fwidth(vP.y)) * 1.1;
-        float core = 1. - smoothstep(.008, .008 + a, d), halo = exp(-d * 20.) * .15 + exp(-d * 6.) * .018;
-        float rim = 1. - smoothstep(.016, .016 + a, abs(over));
-        if (over > 0.) { core = 0.; halo *= .8; }
-        float goal = step(size.y * .5 - 1., abs(vP.y / ${Q.toFixed(4)})) * step(over, 0.);
-        vec3 c = vec3(.10, .54, .68) * (core * .46 + halo) + vec3(.35, .75, .9) * rim * .45 + vec3(.0, .012, .018) * goal;
-        gl_FragColor = vec4(c + vWave.rgb * (core * .9 + halo * .8 + .05), 1.);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 
 function rings(): BufferGeometry {
   const out: number[] = [], r = 0.4335, y = 0.1035, n = 72;

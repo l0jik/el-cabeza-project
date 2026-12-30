@@ -12,12 +12,13 @@ import { Color, Matrix4, Vector3, type Material, type Mesh, type Object3D } from
 import type { Layout } from '../../scene/layout';
 import { castShadows, lamps, studio } from '../../scene/kit';
 import { CUBE, SLAB } from '../../scene/layout';
+import type { Voice } from '../../audio/voice';
 import type { MarkerSkin, Skin, World, WorldContext, WorldScene } from '../../scene/world';
 import { woodSet } from '../tienda/wood';
 import { ORINOCO, WATERMARK, type Look, type Rgb } from './looks';
 import { Painter, SHOWN } from './painter';
-import evening from './assets/evening.opus';
-import soundtrack from './assets/soundtrack-orinoco.opus';
+import { Ripple } from './ripple';
+import { orinoco, watermark } from './voice';
 
 const FONTS = { display: "'Cinzel', 'Cormorant Garamond', serif", text: "'Cormorant Garamond', 'Palatino Linotype', Georgia, serif", title: { weight: 500, tracking: '0.08em', upper: true }, radius: 1 } as const;
 
@@ -30,16 +31,16 @@ function markBoard(m: Material): void {
   m.customProgramCacheKey = () => `${key}|board`;
 }
 
-function parrish(id: string, name: string, about: string, look: Look, skin: Skin, swatch: string[], marker: string, loop: { url: string; level: number }): World {
+function parrish(id: string, name: string, about: string, look: Look, skin: Skin, swatch: string[], marker: string, voice: Voice): World {
   return {
     id, name, about, sides: { dark: 'Walnut', light: 'Ash' }, skin: { ...skin, plate: true }, swatch, light: 'place', exposure: 1.15,
     camera: { pitch: 1.04, tallPitch: 1.0, maxPitch: 1.36 },
-    voice: { substance: 'wood', pitch: 0.92, room: { seconds: 4.2, level: 0.55, tone: 0.45 }, ambience: 'wind', loop },
+    voice,
     create: (ctx) => createParrish(ctx, look, marker),
   };
 }
 
-function createParrish(ctx: WorldContext, look: Look, glsl: string): WorldScene {
+async function createParrish(ctx: WorldContext, look: Look, glsl: string): Promise<WorldScene> {
   const { scene, renderer } = ctx, camera = ctx.camera.camera;
   const tone = ([r, g, b]: Rgb) => new Color().setRGB(r, g, b, 'srgb');
   scene.environment = studio(renderer, tone(look.field[3]), tone(look.field[1]), [
@@ -47,9 +48,11 @@ function createParrish(ctx: WorldContext, look: Look, glsl: string): WorldScene 
   ], 0.06);
   const light = lamps({ ambient: look.ambient, hemisphere: look.hemisphere, key: look.key, fill: look.fill, back: look.back, from: [9.3, 10.8, 6.3], softness: 3 }, ctx.layout, ctx.shadowSize);
   ctx.rig.add(light);
-  const wood = woodSet(ctx.layout, ctx.rules, { tier: ctx.tier, floor: 0x120a08, select: look.select, halo: look.halo, brass: 0xe0983a });
+  const wood = await woodSet(ctx.layout, ctx.rules, { tier: ctx.tier, floor: 0x120a08, select: look.select, halo: look.halo, brass: 0xe0983a, enamel: { colors: look.rings, broad: 0.08 } });
   const painter = new Painter(renderer, look, ctx.tier, ctx.reducedMotion);
+  const ripple = new Ripple(look.ripple);
   scene.add(painter.sheet);
+  wood.root.add(ripple.mesh);
   const claim = <T extends Object3D>(root: T): T => { root.traverse((o) => { const m = (o as Mesh).material; if (m) [m].flat().forEach(markBoard); }); return root; };
   claim(wood.root);
 
@@ -58,22 +61,23 @@ function createParrish(ctx: WorldContext, look: Look, glsl: string): WorldScene 
   measure(ctx.layout);
 
   const before = new Matrix4();
-  let shade = false, timer = 0, last = 0, moving = 0;
+  let layout = ctx.layout, shade = false, timer = 0, last = 0, moving = 0;
 
   return {
     root: wood.root, pieces: 'solid', piece: wood.piece,
     marker: { glsl } satisfies MarkerSkin,
     hole: (at, i) => claim(wood.hole(at, i)),
     gap: (at) => claim(wood.gap(at)),
-    setBoard(l, rules) { wood.setBoard(l, rules); measure(l); castShadows(light.key, l, ctx.shadowSize, 3); claim(wood.root); },
+    setBoard(l, rules) { layout = l; wood.setBoard(l, rules); measure(l); castShadows(light.key, l, ctx.shadowSize, 3); claim(wood.root); },
+    onLand(step) { if (!ctx.reducedMotion && ripple.land(step, layout)) ctx.wake(0.1); },
     /** The stage draws only the sheet; the scene itself is filmed here, when a painting is due. */
-    update(_, time) {
+    update(dt, time) {
       const now = performance.now(), shadows = renderer.shadowMap;
       painter.judge(now - last);
       last = now;
       shade ||= shadows.needsUpdate;
       shadows.needsUpdate = false;
-      if (shade || !before.equals(camera.matrixWorld)) moving = now;
+      if (ripple.update(dt) || shade || !before.equals(camera.matrixWorld)) moving = now;
       before.copy(camera.matrixWorld);
       const busy = now - moving < 250;
       let painted = false;
@@ -93,6 +97,8 @@ function createParrish(ctx: WorldContext, look: Look, glsl: string): WorldScene 
         clearTimeout(timer);
         timer = window.setTimeout(() => ctx.wake(), painter.rest(now) - 8);
         camera.layers.set(SHOWN);
+        // The pause says nothing about how fast this machine is.
+        last = 0;
         return false;
       }
       camera.layers.set(SHOWN);
@@ -106,7 +112,7 @@ function createParrish(ctx: WorldContext, look: Look, glsl: string): WorldScene 
       painter.sheet.geometry.dispose();
       painter.sheet.material.dispose();
       painter.dispose();
-      wood.dispose();
+      wood.dispose(); ripple.dispose();
       // Its shadow map is a render target, which only the lamp itself lets go of.
       light.key.dispose();
     },
@@ -125,8 +131,8 @@ const paintMarker = (move: string, moveEdge: string, crush: string, crushEdge: s
 export const worlds: Record<string, World> = {
   orinoco: parrish('orinoco', 'Orinoco', 'A painting of air and light that never dries', ORINOCO, {
     page: '#0e1a3d', ink: '#1d2c5e', soft: '#4d5c8c', panel: '#f4ead5', line: '#cdb27a', accent: '#24418f', onAccent: '#f6e7c1', dark: '#5b3a2a', light: '#8a5a1e', ...FONTS, scheme: 'light',
-  }, ['#7fb0dc', '#f3ead3', '#a38fae', '#24418f'], paintMarker('vec3(.04, .22, .95)', 'vec3(.01, .03, .13)', 'vec3(.80, .06, .03)', 'vec3(.12, .01, .01)'), { url: soundtrack, level: 0.22 }),
+  }, ['#7fb0dc', '#f3ead3', '#a38fae', '#24418f'], paintMarker('vec3(.04, .22, .95)', 'vec3(.01, .03, .13)', 'vec3(.80, .06, .03)', 'vec3(.12, .01, .01)'), orinoco),
   watermark: parrish('watermark', 'Watermark', 'The same painting by candlelight, in wine and umber', WATERMARK, {
     page: '#140405', ink: '#f1e2c4', soft: '#c9a78a', panel: '#3a0f14', line: '#7d4a34', accent: '#e3cb98', onAccent: '#3a0c12', dark: '#d9805a', light: '#eccf96', ...FONTS, scheme: 'dark',
-  }, ['#2a090d', '#7a1420', '#61796f', '#e3cb98'], paintMarker('vec3(.85, .02, .04)', 'vec3(.03, .002, .004)', 'vec3(.92, .52, .10)', 'vec3(.03, .003, .004)'), { url: evening, level: 0.1 }),
+  }, ['#2a090d', '#7a1420', '#61796f', '#e3cb98'], paintMarker('vec3(.85, .02, .04)', 'vec3(.03, .002, .004)', 'vec3(.92, .52, .10)', 'vec3(.03, .003, .004)'), watermark),
 };

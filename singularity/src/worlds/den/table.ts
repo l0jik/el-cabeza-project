@@ -10,6 +10,7 @@ import { seeded } from '../../scene/kit';
 import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
 import { put, soft, turned } from './build';
+import { block, type Block } from './light';
 
 const TOP = -SLAB;
 export const tableWidth = (layout: Layout): number => layout.span + 16;
@@ -50,6 +51,8 @@ export class CoffeeTable {
   readonly #steam: ShaderMaterial;
   readonly #uniforms = { slab: { value: new Vector2() }, tiles: { value: new Vector2() }, low: { value: 0 } };
   readonly shades = new Shades();
+  /** Where it steams. */
+  readonly steam = new Vector3();
 
   constructor(sheet: HTMLImageElement, readonly tier: Tier, time: { value: number }) {
     const map = new Texture(sheet);
@@ -120,6 +123,9 @@ export class CoffeeTable {
     });
   }
 
+  /** The box and the leaflet: what can be touched on the table. */
+  papers: readonly Block[] = [];
+
   set focus(e: number) { this.#uniforms.low.value = e; }
 
   /** Lays the table round a board. */
@@ -141,6 +147,7 @@ export class CoffeeTable {
     // Beside the board there are about seven units on every side.
     const mid = layout.span / 2 + 0.6 + (width / 2 - layout.span / 2 - 0.6) / 2, blobs: Blob[] = [];
     paper(p, -mid, -width / 2, blobs);
+    this.papers = [block(5.6, 1.6, 9.8, -mid, TOP + 0.7, -width / 2 + 6.1), block(6.8, 0.5, 6, 0.9 - mid, TOP + 0.2, -width / 2 + 14.2)];
     const mug = coffee(p, mid - 0.6, width / 2 - 3.6, blobs);
     snacks(p, mid - 0.2, -width / 2 + 4.3, blobs);
     const drink = new Mesh(scotch(p, -mid + 1.2, width / 2 - 4.6, blobs), this.#glass);
@@ -152,6 +159,7 @@ export class CoffeeTable {
     steam.position.copy(mug);
     steam.renderOrder = 7;
     steam.frustumCulled = false;
+    this.steam.copy(mug);
     this.root.add(props, drink, steam, this.shades.mesh);
     this.shades.still(blobs);
   }

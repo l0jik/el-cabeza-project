@@ -51,15 +51,15 @@ const direction: Direction = {
       return;
     }
     // The name stands on its side between a red bar and a black rule, flush with the board's far edge and as large as the
-    // screen has room for where it starts; three short lines stand at the near one.
+    // screen has room for where it starts; three short lines lie across its head, where the page is widest.
     const long = (k: number) => width('archivo', name, 1.5 * k, -0.02);
     let k = 1.5;
-    while (k > 0.6 && (long(k) > r.d - 3 || 0.62 + 2.44 * k > r.room(long(k) - Z))) k -= 0.02;
+    while (k > 0.3 && (long(k) > r.d - 0.4 || 0.95 + 2.44 * k > r.room(long(k) - Z))) k -= 0.02;
     const cap = 1.5 * k, x = X + 0.55, em = 0.42 * k;
     ground.bar(x, -Z, 0.36 * k, r.d, RED);
     ground.type('archivo', name, cap, { x: x + 0.6 * k + cap, z: -Z, color: INK, align: 'right', tracking: -0.02, up: true });
-    ['TWO PLAYERS', 'ONE BOARD', 'NO CHANCE'].forEach((t, i) => ground.text(BODY, t, em, { x: x + 0.6 * k + (0.7 + 1.15 * i) * em, z: Z, color: i ? INK : RED, up: true }));
-    ground.bar(x + 0.94 * k + cap, -Z, 0.06, r.d, INK);
+    ground.bar(x + 0.94 * k + cap, -Z, 0.06, long(k), INK);
+    ['TWO PLAYERS', 'ONE BOARD', 'NO CHANCE'].forEach((t, i) => ground.text(BODY, t, em, { x, z: -Z - (1.1 + 1.15 * (2 - i)) * em, color: i ? INK : RED }));
     board.text(BODY, 'DIE NEUE TYPOGRAPHIE', 0.2, { x: -X + MARGIN, z: -Z + 0.28, color: RED });
     board.text(BODY, `PLATE ${size}`, 0.2, { x: X - MARGIN, z: -Z + 0.28, color: INK, align: 'right' });
   },
@@ -89,7 +89,7 @@ const direction: Direction = {
   },
   // Two circles that don't share a centre, after the exhibition posters.
   hole: `
-    float disc = span(r, -1., .44, px), ring = rule(length(p - vec2(.05, -.05)) - .27, .028, px);
+    float disc = span(r, -1., .44, px), in2 = length(p - vec2(.05, -.05)), ring = mix(rule(in2 - .27, .028, px), span(in2, -1., .19, px), second);
     return vec4(mix(${glsl(INK)}, ${glsl(RED)}, ring), disc);`,
   gap: () => pen(INK, 1.4),
   effects: `
@@ -134,6 +134,6 @@ export const typography: World = {
   },
   swatch: ['#f1eadb', '#141210', '#d0021b'],
   light: 'viewer', tone: 'none', exposure: 1,
-  voice: { substance: 'paper', pitch: 1, room: { seconds: 0.35, level: 0.1, tone: 0.4 }, ambience: 'none' },
+  voice: { substance: 'paper', manner: 'typewriter', pitch: 1, room: { seconds: 0.35, level: 0.1, tone: 0.4 }, ambience: 'none' },
   create: (ctx) => build(ctx, direction),
 };

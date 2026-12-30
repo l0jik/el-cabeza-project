@@ -89,6 +89,8 @@ export interface Setting { x: number; z: number; color: ColorRepresentation; ali
 export class Page {
   #flat = { at: [] as number[], tint: [] as number[], index: [] as number[] };
   #small = { at: [] as number[], tint: [] as number[], uv: [] as number[], index: [] as number[] };
+  /** What the large type covers: left, far, right, near. */
+  readonly title: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   constructor(readonly glyphs: Glyphs) {}
 
   /** A rectangle from its top left corner. */
@@ -110,6 +112,7 @@ export class Page {
       if (f.glyphs[c]?.[1]) {
         const { at, index } = glyph(face, c), flat: number[] = [];
         for (let v = 0; v < at.length; v += 3) { const a = pen + at[v]! * k, b = at[v + 1]! * k; if (o.up) flat.push(o.x - b, o.z - a); else flat.push(o.x + a, o.z - b); }
+        for (let v = 0, t = this.title; v < flat.length; v += 2) { t[0] = Math.min(t[0], flat[v]!); t[1] = Math.min(t[1], flat[v + 1]!); t[2] = Math.max(t[2], flat[v]!); t[3] = Math.max(t[3], flat[v + 1]!); }
         this.#put(flat, index, o.color, 0.001);
       }
       pen += ((f.glyphs[c]?.[0] ?? 250) + (f.kern[c + (letters[i + 1] ?? '')] ?? 0) + (o.tracking ?? 0) * 1000) * k;

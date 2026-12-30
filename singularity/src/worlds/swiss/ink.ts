@@ -119,13 +119,13 @@ export function opening(m: LineMaterial): Group {
   return g;
 }
 
-/** A black hole drawn by a few lines of GLSL: \`vec4 hole(float r, float px)\`, r in scene units. */
-export function hole(body: string): Mesh {
+/** A black hole drawn by a few lines of GLSL: \`vec4 hole(float r, float px)\`, r in scene units; `second` is 1 for the other pair. */
+export function hole(body: string, second: boolean): Mesh {
   const mesh = new Mesh(new PlaneGeometry(1.3 * Q, 1.3 * Q).rotateX(-Math.PI / 2), new ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 vP; ${RULES}
-      vec4 hole(vec2 p, float r, float px) { ${body} }
+      vec4 hole(vec2 p, float r, float px) { const float second = ${second ? '1.' : '0.'}; ${body} }
       void main() { float r = length(vP); gl_FragColor = hole(vP, r, length(vec2(dFdx(r), dFdy(r))) + 1e-5);
         #include <colorspace_fragment>
       }`,

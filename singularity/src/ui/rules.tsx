@@ -6,7 +6,8 @@ import { OPTION_TEXT, type OptionId } from '../game/options';
 import { count, t } from '../i18n';
 import { app, rulesAt, sheet } from './app-context';
 import { at, Diagram, type Demo } from './iso';
-import { Segmented, Sheet } from './kit';
+import { Button, Segmented, Sheet } from './kit';
+import { startLesson } from './lesson';
 import { boardSize, gameDifferences } from './words';
 
 interface Tile { id: string; title: string; cost?: string; text: string; demo: Demo; law?: boolean }
@@ -62,6 +63,7 @@ export function Rules() {
       <Segmented label={t('How to play')} value={tab} options={[{ value: 'basics', label: t('Basics') }, { value: 'moves', label: t('Every rule') }, { value: 'game', label: t('This game') }]} onChange={setTab} />
       {tab === 'basics' && <>
         <p class="lead">{t('Each turn you have 2 actions to spend on one piece. You must move something; you may stop early.')}</p>
+        {['setup', 'over'].includes(s.phase.value) && <div class="actions"><Button icon="player" onClick={startLesson}>{t('Learn it on the board')}</Button></div>}
         <Tiles list={BASICS} />
         <section class="how"><h3>{t('On the board')}</h3><ul>
           <li>{t('Tap a piece to choose it, then tap a lit square. Or drag it the way it should go.')}</li>

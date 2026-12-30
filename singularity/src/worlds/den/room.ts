@@ -32,17 +32,18 @@ const BULB: Surface = { color: 0xffe2b4, glow: 5 };
 
 const upright = (s: Surface): Surface => ({ ...s, along: 1 });
 
-/** What never changes: walls and furniture. */
-export async function house(material: ShaderMaterial): Promise<{ meshes: Map<string, Mesh>; blocks: Block[] }> {
+/** What never changes: walls and furniture. `furniture` is the part of `blocks` that stands about in the room. */
+export async function house(material: ShaderMaterial): Promise<{ meshes: Map<string, Mesh>; blocks: Block[]; furniture: Block[] }> {
   const b = new Builder(), solid = (...args: Parameters<typeof block>) => b.blocks.push(block(...args));
   shell(b, solid);
+  const walls = b.blocks.length;
   north(b, solid);
   east(b);
   south(b, solid);
   west(b, solid);
   middle(b, solid);
   const blocks = [...b.blocks];
-  return { meshes: await b.finish(material, [...blocks, ...ground(35.7)]), blocks };
+  return { meshes: await b.finish(material, [...blocks, ...ground(35.7)]), blocks, furniture: blocks.slice(walls) };
 }
 
 /** The room's floor as something solid, with the pit cut out of it. */
@@ -228,7 +229,10 @@ function television(b: Builder, solid: Solid): void {
   // Its gold panel: channels, power, the pilot lamp.
   const px = x - 11.75;
   add(flat(8, 14.4, '-z', px, sy, front - 0.1, 3), { pic: PIC.stereo, part: cut(862, 682, 162, 342), gloss: 0.5 });
-  for (const [dy, r] of [[3.95, 1.35], [-0.95, 1.35], [-4.4, 0.8]] as const) { add(new CylinderGeometry(r * 0.86, r, 1, 20).rotateX(-Math.PI / 2).translate(px, sy + dy, front - 0.6), BLACK); add(box(0.22, r * 1.7, 0.4, px, sy + dy, front - 1.2), CHROME); }
+  for (const [dy, r] of [[3.95, 1.35], [-0.95, 1.35], [-4.4, 0.8]] as const) {
+    const knob = (g: BufferGeometry, s: Surface) => b.add(dy < -4 ? 'wallS:power' : 'wallS', g, s);
+    knob(new CylinderGeometry(r * 0.86, r, 1, 20).rotateX(-Math.PI / 2).translate(px, sy + dy, front - 0.6), BLACK); knob(box(0.22, r * 1.7, 0.4, px, sy + dy, front - 1.2), CHROME);
+  }
   add(new SphereGeometry(0.22, 8, 6).translate(px - 2.4, sy - 4.4, front - 0.2), { color: 0x4a120a, gloss: 0.6 });
   // Rabbit ears, and somebody's holiday in a frame.
   add(soft(4, 1.2, 2.6, 0.5).translate(x + 6, yF + 24.2, z + 1), BLACK);
@@ -248,10 +252,10 @@ function hifi(b: Builder, solid: Solid): void {
   add(flat(17, 10.4, '-z', x, yF + 9, front - 0.45, 3), { pic: PIC.stereo, part: cut(0, 0, 512, 312), gloss: 0.4 });
   add(flat(14, 2.5, '-z', x, yF + 12.4, front - 0.5), { pic: PIC.stereo, part: cut(44, 16, 424, 76), glow: 0.75 });
   for (const dx of [-5.5, -2.8, 2.85, 5.5]) add(new CylinderGeometry(0.72, 0.8, 0.8, 20).rotateX(Math.PI / 2).translate(x - dx, yF + 9.2, front - 0.8), CHROME);
-  // The turntable under its smoked lid, down in the well.
+  // The turntable, down in the well. Its lid, platter and arm move (see things.ts).
   add(box(15.6, 0.7, 6.8, 16, top - 0.85, z), BLACK); add(tube(3.1, 3.1, 0.5, 13.8, top - 0.25, z, 40), CHROME);
-  add(new CircleGeometry(3, 40).rotateX(-Math.PI / 2).translate(13.8, top + 0.02, z), { pic: PIC.stereo, part: cut(8, 520, 496, 496), gloss: 0.5 });
-  add(tube(0.6, 0.7, 1, 19.8, top, z + 2.4, 14), BLACK); add(put(tube(0.1, 0.1, 5.4, 0, 0, -2.7, 8).rotateX(Math.PI / 2).translate(0, 0, -2.7), 19.8, top + 0.6, z + 2.4, 0.1), CHROME);
+  b.add('wallS:platter', new CircleGeometry(3, 40).rotateX(-Math.PI / 2).translate(13.8, top + 0.02, z), { pic: PIC.stereo, part: cut(8, 520, 496, 496), gloss: 0.5 });
+  add(tube(0.6, 0.7, 1, 19.8, top, z + 2.4, 14), BLACK); b.add('wallS:arm', tube(0.1, 0.1, 5.4, 0, 0, 0, 8).rotateX(Math.PI / 2).translate(19.8, top + 0.6, z - 0.3), CHROME); b.add('wallS:arm', box(0.34, 0.26, 0.9, 19.8, top + 0.5, z - 3), BLACK);
   add(put(soft(6.3, 0.14, 6.3, 0.05, 0, 9), 27.4, top + 0.08, z - 0.4, 0.12), { color: 0x2a160c });
   add(put(new PlaneGeometry(6.2, 6.2, 3, 3).rotateX(-Math.PI / 2).rotateY(Math.PI), 27.4, top + 0.17, z - 0.4, 0.12), { pic: PIC.stereo, part: cut(512, 0, 512, 512), gloss: 0.3 });
   add(turned([[0, 0], [1.9, 0], [2.2, 0.25], [2.25, 1], [2.1, 1.15], [1.35, 1.1], [1.1, 0.55], [0, 0.5]], 32).translate(1.8, top, z - 0.6), { color: 0xc4691a, gloss: 0.8 });

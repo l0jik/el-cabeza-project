@@ -6,12 +6,12 @@
  */
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, OrthographicCamera, Path, PlaneGeometry, Points, Scene, ShaderMaterial, Shape, ShapeGeometry, Texture, Vector2, Vector3, WebGLRenderTarget,
+  MeshStandardMaterial, OrthographicCamera, Path, PlaneGeometry, Scene, ShaderMaterial, Shape, ShapeGeometry, Texture, Vector2, Vector3, WebGLRenderTarget,
   type Object3D, type WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Piece, Player, Ruleset } from '../../core/types';
-import { hash, seeded } from '../../scene/kit';
+import { hash } from '../../scene/kit';
 import { MARGIN, Q, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { PieceLook, Tier } from '../../scene/world';
@@ -256,30 +256,4 @@ export function sawn(): Object3D {
   const g = new Group(), dusk = new Mesh(new PlaneGeometry(Q, Q).rotateX(-Math.PI / 2).translate(0, -SLAB + 0.012, 0), new MeshBasicMaterial({ color: 0x0c0603, transparent: true, opacity: 0.45, depthWrite: false }));
   g.add(wall, dusk);
   return g;
-}
-
-// -------------------------------------------------------------------- dust
-
-/** A pinch of sawdust where a piece is crushed: one draw, and only while it hangs in the air. */
-export class Dust {
-  readonly mesh: Points;
-  readonly #age = { value: 2 };
-  constructor() {
-    const g = new BufferGeometry(), n = 34, r = seeded(5), p = new Float32Array(n * 3), v = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const a = r() * 6.283, s = 0.5 + r() * 1.3; p.set([Math.cos(a) * 0.35, 0.06, Math.sin(a) * 0.35], i * 3); v.set([Math.cos(a) * s, 0.7 + r() * 1.5, Math.sin(a) * s, 0.5 + r()], i * 4); }
-    g.setAttribute('position', new BufferAttribute(p, 3)).setAttribute('fly', new BufferAttribute(v, 4));
-    this.mesh = new Points(g, new ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { age: this.#age },
-      vertexShader: `attribute vec4 fly; uniform float age; varying float vA;
-        void main() { float t = age, slow = (1. - exp(-3.5 * t)) / 3.5; vec3 p = position + vec3(fly.x, 0., fly.z) * slow * 2.; p.y = max(.02, p.y + fly.y * slow * 2.4 - 1.5 * t * t);
-          vA = smoothstep(.8, .35, t); vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; gl_PointSize = 32. * fly.w * projectionMatrix[1][1] / -e.z; }`,
-      fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(.36, .19, .08, vA * smoothstep(.5, .15, d));
-        #include <colorspace_fragment>
-      }`,
-    }));
-    this.mesh.visible = this.mesh.frustumCulled = false;
-  }
-  puff(x: number, z: number): void { this.mesh.position.set(x, 0, z); this.#age.value = 0; this.mesh.visible = true; }
-  update(dt: number): boolean { if (!this.mesh.visible) return false; this.#age.value += dt; return (this.mesh.visible = this.#age.value < 0.8); }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as ShaderMaterial).dispose(); }
 }

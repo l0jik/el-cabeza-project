@@ -36,6 +36,8 @@ export interface WoodOptions {
   select?: number;
   halo?: number;
   brass?: number;
+  /** The enamel that tells two pairs of black holes apart, and how broad it is laid. */
+  enamel?: { colors: readonly [number, number]; broad: number };
 }
 
 export interface WoodSet {
@@ -47,8 +49,8 @@ export interface WoodSet {
   dispose(): void;
 }
 
-/** A plank sawn from a log: the rings of a real trunk, cut along its length near the heart. */
-export function plank(t: Timber, seed: number, w = 1024, h = 512): HTMLCanvasElement {
+/** A plank sawn from a log: the rings of a real trunk, cut along its length near the heart. Sawn a strip at a time, so that the page goes on answering. */
+export async function plank(t: Timber, seed: number, w = 1024, h = 512): Promise<HTMLCanvasElement> {
   const r = seeded(seed), size = 256, n = noiseField(size, 8, 4, r), fine = noiseField(size, 64, 2, r);
   const at = (f: Float32Array, x: number, y: number) => {
     const x0 = Math.floor(x), y0 = Math.floor(y), a = x - x0, b = y - y0, i = (y0 & 255) * size, j = ((y0 + 1) & 255) * size, k = x0 & 255, l = (x0 + 1) & 255;
@@ -58,24 +60,28 @@ export function plank(t: Timber, seed: number, w = 1024, h = 512): HTMLCanvasEle
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!, image = g.createImageData(w, h), out = image.data;
-  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
-    const warp = at(n, x * 0.09, y * 0.22) - 0.5, y1 = (y - heart) / h + warp * 0.3 + 0.03 * Math.sin(x * 0.006 + seed);
-    const rad = Math.sqrt(y1 * y1 + 0.028 + 0.05 * at(n, x * 0.05 + 80, 9)) * t.rings, ring = rad - Math.floor(rad);
-    const late = Math.min(1, Math.max(0, (ring - 0.45) / 0.4)) * (1 - Math.min(1, Math.max(0, (ring - 0.88) / 0.12)));
-    const fibre = at(fine, x * 0.035, y * 0.9) * 0.6 + at(fine, x * 0.012 + 40, y * 0.35) * 0.4;
-    const pore = at(fine, x * 0.11 + 9, y * 1.7) > 0.72 ? 0.2 : 0, streak = Math.max(0, at(n, x * 0.025 + 30, y * 0.3 + 120) - 0.5) * 1.6;
-    const k = Math.min(1, Math.max(0, late * 0.46 + (fibre - 0.5) * 0.9 + pore + 0.06));
-    for (let i = 0; i < 3; i++) { const v = A[i]! + (B[i]! - A[i]!) * k; out[o + i] = v + (C[i]! - v) * streak; }
-    out[o + 3] = 255;
+  let since = performance.now();
+  for (let y = 0, o = 0; y < h; y++) {
+    if (performance.now() - since > 12) { await new Promise((r) => { setTimeout(r); }); since = performance.now(); }
+    for (let x = 0; x < w; x++, o += 4) {
+      const warp = at(n, x * 0.09, y * 0.22) - 0.5, y1 = (y - heart) / h + warp * 0.3 + 0.03 * Math.sin(x * 0.006 + seed);
+      const rad = Math.sqrt(y1 * y1 + 0.028 + 0.05 * at(n, x * 0.05 + 80, 9)) * t.rings, ring = rad - Math.floor(rad);
+      const late = Math.min(1, Math.max(0, (ring - 0.45) / 0.4)) * (1 - Math.min(1, Math.max(0, (ring - 0.88) / 0.12)));
+      const fibre = at(fine, x * 0.035, y * 0.9) * 0.6 + at(fine, x * 0.012 + 40, y * 0.35) * 0.4;
+      const pore = at(fine, x * 0.11 + 9, y * 1.7) > 0.72 ? 0.2 : 0, streak = Math.max(0, at(n, x * 0.025 + 30, y * 0.3 + 120) - 0.5) * 1.6;
+      const k = Math.min(1, Math.max(0, late * 0.46 + (fibre - 0.5) * 0.9 + pore + 0.06));
+      for (let i = 0; i < 3; i++) { const v = A[i]! + (B[i]! - A[i]!) * k; out[o + i] = v + (C[i]! - v) * streak; }
+      out[o + 3] = 255;
+    }
   }
   g.putImageData(image, 0, 0);
   return c;
 }
 
-export function woodSet(layout: Layout, rules: Ruleset, o: WoodOptions): WoodSet {
+export async function woodSet(layout: Layout, rules: Ruleset, o: WoodOptions): Promise<WoodSet> {
   const bin = new Bin(), root = new Group(), slab = new Group(), plain = o.tier === 'low';
   root.add(slab);
-  const maple = plank(MAPLE, 11), walnut = plank(WALNUT, 23), frame = plank(FRAME, 37);
+  const maple = await plank(MAPLE, 11), walnut = await plank(WALNUT, 23), frame = await plank(FRAME, 37);
   const top = bin.add(plain
     ? new MeshStandardMaterial({ roughness: 0.42, envMapIntensity: 0.55 })
     : new MeshPhysicalMaterial({ roughness: 1, clearcoat: 0.36, clearcoatRoughness: 0.34, envMapIntensity: 0.36 }));
@@ -97,7 +103,7 @@ export function woodSet(layout: Layout, rules: Ruleset, o: WoodOptions): WoodSet
   const well = new MeshStandardMaterial({ color: 0x020101, roughness: 1, envMapIntensity: 0 });
   const under = new MeshStandardMaterial({ color: o.floor ?? 0, roughness: 1, envMapIntensity: 0.1 });
   for (const m of [ply, felt, well, under]) bin.add(m);
-  const enamel = ENAMEL.map((color) => bin.add(new MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.1, envMapIntensity: 0.9 })));
+  const broad = o.enamel?.broad ?? 0.03, enamel = (o.enamel?.colors ?? ENAMEL).map((color) => bin.add(new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: o.enamel ? 0.35 : 0, roughness: 0.25, metalness: 0.1, envMapIntensity: 0.9 })));
   let here = rules, pictures: CanvasTexture[] = [];
 
   const setBoard = (l: Layout, now: Ruleset) => {
@@ -149,7 +155,7 @@ export function woodSet(layout: Layout, rules: Ruleset, o: WoodOptions): WoodSet
       wall.receiveShadow = ring.castShadow = ring.receiveShadow = true;
       g.add(wall, floor, ring);
       if (here.blackHoles.length > 2) {
-        const band = new Mesh(new TorusGeometry(POCKET - 0.04, 0.03, 10, 56).rotateX(Math.PI / 2).scale(1, 0.6, 1), enamel[index >> 1]!);
+        const band = new Mesh(new TorusGeometry(POCKET - 0.01 - broad, broad, 10, 56).rotateX(Math.PI / 2).scale(1, 0.018 / broad, 1), enamel[index >> 1]!);
         band.position.y = -0.004;
         g.add(band);
       }

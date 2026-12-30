@@ -16,13 +16,14 @@ import type { Piece, PieceType, Player, Ruleset } from '../../core/types';
 import { Bin, castShadows, hash, LEGACY } from '../../scene/kit';
 import { CUBE, DISC, Q, type Layout } from '../../scene/layout';
 import { attitude } from '../../scene/orient';
-import type { PieceLook, World, WorldScene } from '../../scene/world';
-import { bake, cast, roomOf, SUN, type Cast, type Ground, type Size } from './bake';
+import type { PieceLook, RoomObject, World, WorldScene } from '../../scene/world';
+import { bake, cast, MOON, roomOf, SUN, type Cast, type Ground, type Size } from './bake';
 import { Dust } from './dust';
 import type { Tris } from './ground';
 import type { Land } from './land';
 import type { Surface, V3 } from './rock';
 import { groundUniforms, rockMaterial, sheetTexture, skylight, skyMaterial } from './shade';
+import { voice } from './voice';
 
 /** The camera's room grows with the board; the land is planned to stay clear of it. */
 const walls = { x: 24, z: 24, low: 0.9, high: 120 };
@@ -59,7 +60,7 @@ const monolith: World = {
   swatch: ['#2b2f3a', '#7a5f66', '#c99a6a', '#e8e0cf'],
   light: 'place', exposure: 1,
   camera: { pitch: 1.21, tallPitch: 1, maxPitch: 1.45, free: { reach: 20, low: -0.5, high: 6, zoomMax: 60 }, walls, clearance: 0.9 },
-  voice: { substance: 'stone', pitch: 0.72, room: { seconds: 1.6, level: 0.24, tone: 0.3 }, ambience: 'none' },
+  voice,
 
   async create(ctx): Promise<WorldScene> {
     const bin = new Bin(), root = new Group(), ground = new Group(), rocks = new Group(), u = groundUniforms(), fine = ctx.tier === 'low' ? 0.7 : 1;
@@ -69,7 +70,7 @@ const monolith: World = {
     root.add(ground, rocks);
 
     // ------------------------------------------------------------ light
-    const heavens = ctx.scene.environment = skylight(ctx.renderer);
+    ctx.scene.environment = skylight(ctx.renderer);
     ctx.scene.environmentIntensity = 1;
     const key = new DirectionalLight(0xffd9b8, 1.15 * LEGACY), cool = new DirectionalLight(0xc9cede, 0.24 * LEGACY), aim = new Vector3(...SUN);
     key.position.copy(aim).multiplyScalar(26);
@@ -188,8 +189,10 @@ const monolith: World = {
       void bake('land', size(l), signal).then(show(raise)).catch(dropped);
     };
 
+    const moon: RoomObject = { id: 'moon', label: 'Lights low', act: 'focus' }, moonward = new Vector3(...MOON);
     return {
       root, pieces: 'solid', setBoard,
+      object: (ray) => (ray.direction.dot(moonward) > 0.9988 ? moon : null),
       piece(p): PieceLook {
         let c = cuts.get(p.id);
         if (!c) cuts.set(p.id, (c = { geometry: geometryOf(cast(castOf(p.type, p.owner, p.id), fine)), users: 0 }));
@@ -217,8 +220,8 @@ const monolith: World = {
         };
       },
       marker: { glsl: HEARTH, animated: !ctx.reducedMotion, arrow: { dark: 0xffb070, light: 0xffb070 } },
-      hole: () => shaft(true),
-      gap: () => shaft(false),
+      hole: (_at, i) => shaft(i > 1 ? 'cold' : 'burning'),
+      gap: () => shaft(),
       onPieces(list) { pieces = list; footing(); },
       onLift(step) { pieces = step.before.filter((p) => p.id !== step.id); footing(); embers(null); },
       onLand(step) {
@@ -228,11 +231,11 @@ const monolith: World = {
       },
       onCrush(step) {
         const v = step.before.find((p) => p.id === step.crushes);
-        if (v) { const [x, z] = layout.centre(v); dust.puff(x, z, 0.45, 0.45, 1.3, 'crush', v.owner); ctx.wake(1.6); }
+        if (v && !ctx.reducedMotion) { const [x, z] = layout.centre(v); dust.puff(x, z, 0.45, 0.45, 1.3, 'crush', v.owner); ctx.wake(1.6); }
       },
       onWin(winner) {
         const c = pieces.find((p) => p.type === 'cabeza' && p.owner === winner);
-        if (c) { const [x, z] = layout.centre(c); dust.puff(x, z, 0.5, 0.5, 1.6, 'crush', winner); ctx.wake(1.6); }
+        if (c && !ctx.reducedMotion) { const [x, z] = layout.centre(c); dust.puff(x, z, 0.5, 0.5, 1.6, 'crush', winner); ctx.wake(1.6); }
       },
       setFocus(on) { u.focus.value = on ? 1 : 0; ctx.wake(); },
       update: (dt) => dust.update(dt),
@@ -243,7 +246,6 @@ const monolith: World = {
         textures.forEach((t) => t.dispose());
         bin.dispose();
         key.dispose();
-        heavens.renderTarget?.dispose();
         for (const g of [ground, rocks]) g.children.forEach((o) => (o as Mesh).geometry.dispose());
       },
     };
@@ -306,15 +308,15 @@ function shellMaterial(): ShaderMaterial {
   });
 }
 
-/** Under a cut-away square: walls going down into nothing. The floor's own shader opens the way to it. */
-function shaft(hole: boolean): Object3D {
+/** Under a cut-away square: walls going down into nothing. The floor's own shader opens the way to it. A second pair of holes is lit pale, not red. */
+function shaft(hole?: 'burning' | 'cold'): Object3D {
   const g = new Group(), r = hole ? 0.47 : (Q * 1.02) / Math.SQRT2, wall = new Mesh(new CylinderGeometry(r, r * (hole ? 0.92 : 0.86), 2.4, hole ? 40 : 4, 6, true).rotateY(hole ? 0 : Math.PI / 4), new ShaderMaterial({
     side: BackSide, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vP; ${'float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }'}
       void main() {
         float down = 1.2 - vP.y, a = atan(vP.z, vP.x), rock = .5 + .5 * n(vec2(a * 5., down * 9.)) + .3 * n(vec2(a * 17., down * 22.));
         float lit = .35 + .65 * max(0., -dot(normalize(vP.xz), normalize(vec2(${SUN[0].toFixed(3)}, ${SUN[2].toFixed(3)}))));
-        vec3 c = ${hole ? 'vec3(.9, .23, .05) * exp(-down * 7.) * (.5 + rock) + vec3(.02, .008, .006) * exp(-down * 2.)' : 'vec3(.24, .17, .13) * rock * lit * exp(-down * 2.6)'};
+        vec3 c = ${hole ? `${hole === 'cold' ? 'vec3(.3, .55, .72)' : 'vec3(.9, .23, .05)'} * exp(-down * 7.) * (.5 + rock) + vec3(.02, .008, .006) * exp(-down * 2.)` : 'vec3(.24, .17, .13) * rock * lit * exp(-down * 2.6)'};
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -332,7 +334,7 @@ function shaft(hole: boolean): Object3D {
       fragmentShader: `varying vec2 vP; void main() {
         float r = length(vP), a = atan(vP.y, vP.x), e = r - .465 - .012 * sin(a * 7.) - .008 * sin(a * 13. + 1.);
         float hot = exp(-abs(e) * 30.), glow = exp(-max(e, 0.) * 11.) * (1. - smoothstep(.08, .18, e));
-        gl_FragColor = vec4(mix(vec3(.95, .22, .05), vec3(1., .62, .30), hot), step(.36, r) * max(hot * .95, glow * .5));
+        gl_FragColor = vec4(${hole === 'cold' ? 'mix(vec3(.3, .6, .8), vec3(.86, .96, 1.), hot)' : 'mix(vec3(.95, .22, .05), vec3(1., .62, .30), hot)'}, step(.36, r) * max(hot * .95, glow * .5));
         #include <colorspace_fragment>
       }`,
     }));

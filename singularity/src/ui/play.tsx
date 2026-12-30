@@ -2,13 +2,15 @@
 import { computed, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { count, t } from '../i18n';
-import { settings } from '../app/settings';
+import { set, settings } from '../app/settings';
 import { SPEEDS } from '../app/session';
+import type { Danger } from '../ai/worker';
 import { app, openRules, sheet } from './app-context';
 import { canEnd, command, endTurn } from './commands';
 import { KeepRules } from './custom';
 import { Icon } from './icons';
-import { Button, Question } from './kit';
+import { Button, Card, Question } from './kit';
+import { lesson } from './lesson';
 import { gameDifferences, guide, moveLine, pieceName, resultLine, sideName, whyNot } from './words';
 
 const title = computed(() => { void app().pieces.value; const m = app().match; return gameDifferences(app().rules.value, m.opening); });
@@ -40,6 +42,12 @@ function Dots() {
   return <span class="dots" role="img" aria-label={count(left, '{n} action left', '{n} actions left')}>{Array.from({ length: budget }, (_, i) => <i key={i} class={i < left ? '' : 'spent'} />)}</span>;
 }
 
+/** What to do about it, from what the Cabeza can still reach. */
+function advice(d: Danger): string {
+  const ways = Object.values(d.escapes).flat();
+  return ways.some((e) => e.safe) ? t('Step to a green square, or block its way.') : ways.length ? t('No square you can reach is safe: block its way.') : t('Block its way, or crush it.');
+}
+
 export function TurnBar() {
   const s = app(), { player, steps, left } = s.turn.value, w = s.world.value, computer = settings.value.computer, theirs = player === computer, sel = s.selected.value, held = s.held.value, danger = s.danger.value;
   const mine = computer ? t('Your turn') : t('{side} to move', { side: sideName(w, player) });
@@ -47,13 +55,13 @@ export function TurnBar() {
   const cabeza = danger && danger.threats[0], attacker = cabeza && s.match.piece(cabeza.attacker);
   const line = held ? t('End the turn like this, or take the move back?')
     : theirs ? sideName(w, player)
-      : attacker && danger ? t('Their {piece} could crush your Cabeza next turn.', { piece: pieceName(attacker.type) })
+      : attacker && danger ? `${new Set(danger.threats.map((x) => x.attacker)).size > 1 ? t('Several of their pieces could crush your Cabeza next turn.') : t('Their {piece} could crush your Cabeza next turn.', { piece: pieceName(attacker.type) })} ${advice(danger)}`
         : steps && left > 0 ? t('Move again, or hold the piece to end your turn.')
           : sel ? pieceName(sel.type) : t('Choose a piece');
   return (
     <section class={`panel bar turn ${held || (danger && !theirs) ? 'warn' : ''}`} data-panel aria-label={t('This turn')}>
       <span class={`side ${player} ${s.thinking.value ? 'thinking' : ''}`} aria-hidden="true" />
-      <p aria-live="polite"><b>{lead}{!theirs && !held && <Dots />}</b><span>{line}</span></p>
+      <p aria-live="polite"><b>{lead}{!theirs && !held && <Dots />}</b><span>{line}{danger && !theirs && <> <button type="button" class="inline" disabled={s.moving.value} onClick={() => { void s.showDanger(); }}>{t('Show me')}</button></>}</span></p>
       <div class="buttons">
         <Button icon="undo" label={command('undo').label()} shortcut={navigator.platform.includes('Mac') ? '⌘Z' : 'Ctrl Z'} disabled={!s.canUndo.value} onClick={() => s.undo()} />
         <Button class="end-turn" kind={steps && !theirs ? 'solid' : 'line'} disabled={!canEnd()} onClick={endTurn}>{held ? t('End anyway') : t('End turn')}</Button>
@@ -65,7 +73,7 @@ export function TurnBar() {
 /** What the chosen piece can do. */
 export function Guide() {
   const s = app(), p = s.selected.value, aimed = s.aimed.value;
-  if (!p || !settings.value.pieceGuide || s.phase.value !== 'play' || s.turn.value.player === settings.value.computer || s.note.value?.kind === 'whynot') return null;
+  if (!p || !settings.value.pieceGuide || s.phase.value !== 'play' || s.turn.value.player === settings.value.computer || s.note.value?.kind === 'whynot' || lesson.value) return null;
   return (
     <aside class="guide quiet" key={p.type}>
       <h2>{pieceName(p.type)}</h2><p>{guide(p, s.rules.value.laws)}</p>
@@ -89,9 +97,9 @@ export function Notes() {
   if (n.kind === 'whynot') {
     const p = s.match.piece(n.id), at = spot.value;
     if (!p || !at) return null;
-    const { title: head, text } = whyNot(n.reason, p, w), wide = Math.min(300, innerWidth - 24), x = Math.max(12, Math.min(innerWidth - wide - 12, at.x - wide / 2)), below = at.y < 230;
+    const { title: head, text } = whyNot(n.reason, p, w), wide = Math.min(300, innerWidth - 24), low = innerHeight < 480, x = Math.max(12, Math.min(innerWidth - wide - 12, low ? (at.x > innerWidth / 2 ? at.x - wide - 30 : at.x + 30) : at.x - wide / 2)), below = at.y < 230;
     return (
-      <div class={`why ${below ? 'below' : ''}`} role="status" style={{ width: `${wide}px`, transform: `translate(${x}px, ${at.y}px)`, '--tip': `${at.x - x}px` }}>
+      <div class={`why ${low ? 'beside' : below ? 'below' : ''}`} role="status" style={{ width: `${wide}px`, transform: `translate(${x}px, ${low ? Math.max(56, Math.min(innerHeight - 170, at.y - 60)) : at.y}px)`, '--tip': `${at.x - x}px` }}>
         <div><h2>{head}</h2><p>{text}</p><Button kind="bare" size="small" icon="close" label={t('Close')} onClick={() => s.dismiss()} /></div>
       </div>
     );
@@ -121,7 +129,7 @@ export function Result() {
         <Button kind="solid" onClick={() => s.playAgain()}>{t('Play again')}</Button>
         <Button onClick={() => s.newGame()}>{t('New game')}</Button>
         {s.canUndo.value && <Button icon="undo" label={t('Undo move')} onClick={() => s.undo()} />}
-        <Button icon="play" label={t('Watch it again')} onClick={() => { s.watch(); }} />
+        <Button icon="play" label={t('Watch it again')} disabled={!turns} onClick={() => { s.watch(); }} />
         <Button icon="moves" label={t('Moves')} onClick={() => { sheet.value = 'moves'; }} />
       </div>
       <KeepRules options={settings.value.options} />
@@ -154,6 +162,12 @@ export function EndGame() {
   return <Question title={t('End this game?')} text={t('It stops where it stands, with no winner. The moves are kept until the next game.')} yes={t('End game')} no={t('Keep playing')} danger onNo={close} onYes={() => { close(); app().endGame(); }} />;
 }
 
+/** Asked once: actions left over are easily missed at first. */
+export function Spare() {
+  const close = () => { sheet.value = null; }, { left } = app().turn.value;
+  return <Question title={count(left, 'You still have {n} action left', 'You still have {n} actions left')} text={t('You can move the same piece again, or end your turn here. This is only asked once.')} yes={t('End turn')} no={t('Keep playing')} onNo={() => { set({ endAsked: true }); close(); }} onYes={() => { set({ endAsked: true }); close(); app().endTurn(); }} />;
+}
+
 export const FAIL = {
   world: { title: "This world wouldn't open", text: 'The game is safe. Try again, or choose another world.' },
   computer: { title: 'The computer lost its thread', text: 'Nothing on the board has changed.' },
@@ -164,16 +178,18 @@ export function Failure() {
   if (!f || !(f in FAIL)) return null;
   const k = f as keyof typeof FAIL, text = FAIL[k];
   return (
-    <div class="scrim centre"><section class="card question" role="alertdialog" aria-label={t(text.title)}>
+    <Card class="question" role="alertdialog" label={t(text.title)} onClose={() => { if (k === 'world') s.failure.value = null; }}>
       <h2>{t(text.title)}</h2><p>{t(text.text)}</p>
       <div class="actions">
         {k === 'world' && <Button onClick={() => { s.failure.value = null; sheet.value = 'worlds'; }}>{t('Choose a world')}</Button>}
         <Button kind="solid" onClick={() => { if (k === 'computer') s.retryComputer(); else location.reload(); }}>{k === 'computer' ? t('Try again') : t('Reload')}</Button>
       </div>
-    </section></div>
+    </Card>
   );
 }
 
+/** Asked for by the link, for this visit. */
+export const fps = signal(false);
 /** Frames per second and cost, for the curious. */
 export function Stats() {
   const ref = useRef<HTMLPreElement>(null);

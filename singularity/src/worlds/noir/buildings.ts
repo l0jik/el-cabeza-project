@@ -21,11 +21,13 @@ const SIDES = [
 
 type Face = (u: number, v: number, out: number) => V3;
 
-export function building(p: Piece, sign: boolean): BufferGeometry {
+/** `plain`: the same building, its openings painted on, for its image in the wet street and for boards seen from far off. */
+export function building(p: Piece, sign: boolean, plain = false): BufferGeometry {
   const m = new Mason(), s = STONE[p.owner], random = seeded(hash(`${p.id}|${p.type}`)), { list, has } = cubesOf(p);
   const X = (p.w * CUBE) / 2, Y = (p.z * CUBE) / 2, Z = (p.h * CUBE) / 2;
   const busy = 0.26 + random() * 0.14, tall = p.z * CUBE;
   let hung = false;
+  m.plain = plain;
 
   for (const [x, y, z] of list) {
     m.at = [(x + 0.5) * CUBE - X, y * CUBE - Y, (z + 0.5) * CUBE - Z];
@@ -53,7 +55,7 @@ export function building(p: Piece, sign: boolean): BufferGeometry {
 
 /** One cube's worth of wall: four floors of four bays, every window a real opening with a sill and a lintel. */
 function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, number], street: boolean, busy: number, random: () => number, [col, row]: [number, number]): void {
-  const w = 0.5 * BAY, x0 = (BAY - w) / 2, deep = 0.026, up = (v: number): V3 => [0, v, 0], along = (v: number): V3 => [u[0] * v, 0, u[2] * v], inward: V3 = [-n[0] * deep, 0, -n[2] * deep];
+  const w = 0.5 * BAY, x0 = (BAY - w) / 2, deep = m.plain ? 0 : 0.026, up = (v: number): V3 => [0, v, 0], along = (v: number): V3 => [u[0] * v, 0, u[2] * v], inward: V3 = [-n[0] * deep, 0, -n[2] * deep];
   const patch = (a: number, b: number, v0: number, v1: number, tint: number | [number, number] = s.wall, kind = s.kind, out = 0) => {
     if (b - a > 1e-5 && v1 - v0 > 1e-5) m.quad(at(a, v0, out), along(b - a), up(v1 - v0), tint, kind, [col * CUBE + a, row * CUBE + v0, col * CUBE + b, row * CUBE + v1]);
   };
@@ -78,9 +80,11 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
     for (let b = 0; b < BAYS; b++) {
       const a = b * BAY - CUBE / 2 + x0, c = a + w, h = v1 - v0, r = random(), lit = r < busy ? 1 : 0;
       m.quad([...at(a, v0, 0)].map((v, i) => v + inward[i]!) as unknown as V3, along(w), up(h), s.frame, M.window, [0, 0, 1, 1], random() * 0.999 + lit);
-      m.quad(at(a, v0, 0), inward, up(h), s.wall * 0.45);
-      m.quad(at(c, v0, -deep), [-inward[0], 0, -inward[2]], up(h), s.wall * 0.6);
-      m.quad(at(a, v1, -deep), along(w), [-inward[0], 0, -inward[2]], s.wall * 0.2);
+      if (!m.plain) {
+        m.quad(at(a, v0, 0), inward, up(h), s.wall * 0.45);
+        m.quad(at(c, v0, -deep), [-inward[0], 0, -inward[2]], up(h), s.wall * 0.6);
+        m.quad(at(a, v1, -deep), along(w), [-inward[0], 0, -inward[2]], s.wall * 0.2);
+      }
       ledge(m, at, u, n, a - 0.012, c + 0.012, v0 - 0.016, 0.016, 0.016, s.trim);
       ledge(m, at, u, n, a - 0.018, c + 0.018, v1, 0.024, 0.006, s.trim * 0.86);
     }
@@ -93,6 +97,7 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
 function ledge(m: Mason, at: Face, u: V3, n: V3, a: number, b: number, v: number, h: number, out: number, tint: number): void {
   const along: V3 = [u[0] * (b - a), 0, u[2] * (b - a)], back: V3 = [-n[0] * out, 0, -n[2] * out], front: V3 = [n[0] * out, 0, n[2] * out];
   m.quad(at(a, v, out), along, [0, h, 0], tint);
+  if (m.plain) return;
   m.quad(at(a, v + h, out), along, back, tint);
   m.quad(at(a, v, 0), along, front, tint * 0.3);
   m.quad(at(a, v, 0), front, [0, h, 0], tint * 0.8);
@@ -106,7 +111,7 @@ function quoins(m: Mason, s: Stone, at: Face, u: V3, n: V3, corner: number, way:
     const l = i % 2 ? 0.036 : 0.06, a = way > 0 ? corner - l : corner;
     m.quad(at(a, i * h + 0.004, 0.004), [u[0] * l, 0, u[2] * l], [0, h - 0.008, 0], s.trim * (s.kind === M.brick ? 0.95 : 1.05));
     const edge = way > 0 ? a : a + l;
-    m.quad(at(edge, i * h + 0.004, way > 0 ? 0 : 0.004), [n[0] * 0.004 * way, 0, n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.4);
+    if (!m.plain) m.quad(at(edge, i * h + 0.004, way > 0 ? 0 : 0.004), [n[0] * 0.004 * way, 0, n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.4);
   }
 }
 
@@ -122,7 +127,7 @@ function cornice(m: Mason, s: Stone, at: Face, u: V3, n: V3, ends: [number, numb
   for (let i = 0; i < 12; i++) {
     const a = ((i + 0.25) / 12) * CUBE - CUBE / 2;
     m.quad(at(a, CUBE - 0.038, 0.02), [u[0] * 0.036, 0, u[2] * 0.036], [0, 0.02, 0], s.trim);
-    m.quad(at(a, CUBE - 0.038, 0.008), [u[0] * 0.036, 0, u[2] * 0.036], [n[0] * 0.012, 0, n[2] * 0.012], s.trim * 0.4);
+    if (!m.plain) m.quad(at(a, CUBE - 0.038, 0.008), [u[0] * 0.036, 0, u[2] * 0.036], [n[0] * 0.012, 0, n[2] * 0.012], s.trim * 0.4);
   }
   run(CUBE - 0.038, 0.02, 0.008, s.trim * 0.18);
   const lip = run(CUBE - 0.018, 0.022, out, s.cornice);
@@ -141,7 +146,7 @@ function roofs(m: Mason, s: Stone, p: Piece, tops: readonly [number, number, num
   for (const c of tops) {
     m.at = [(c[0] + 0.5) * CUBE - X, (c[1] + 1) * CUBE - Y - 0.012, (c[2] + 0.5) * CUBE - Z];
     const side = random() < 0.5 ? -1 : 1, end = random() < 0.5 ? -1 : 1, r = random();
-    if (c === tank && (p.z > 1 || p.w * p.h > 1 || p.owner === 'light')) waterTank(m, side * 0.13, end * 0.12, 1, s);
+    if (c === tank && (p.z > 1 || p.w * p.h > 1 || p.owner === 'light')) waterTank(m, side * 0.13, end * 0.12, 1, s, !m.plain);
     else if (r < 0.55) {
       m.box(side * 0.2, 0, end * 0.16, 0.2, 0.13, 0.15, s.wall * 1.1, s.kind, false, s.roof * 1.3, M.plain);
       m.box(side * 0.2, 0.13, end * 0.16, 0.22, 0.012, 0.17, s.trim * 0.8, M.plain, true);
@@ -191,7 +196,7 @@ function escape(m: Mason, s: Stone, list: readonly [number, number, number][], h
     m.quad(at(-w, y - 0.006, 0), [u[0] * 2 * w, 0, u[2] * 2 * w], [n[0] * d, 0, n[2] * d], iron);
     m.quad(at(-w, y - 0.006, d), [u[0] * 2 * w, 0, u[2] * 2 * w], [0, 0.008, 0], iron * 2);
     m.bar(at(-w, y + 0.06, d), at(w, y + 0.06, d), t, iron * 2);
-    for (let i = 0; i <= 6; i++) m.bar(at(-w + (i * w) / 3, y, d), at(-w + (i * w) / 3, y + 0.06, d), t * 0.7, iron * 2);
+    if (!m.plain) for (let i = 0; i <= 6; i++) m.bar(at(-w + (i * w) / 3, y, d), at(-w + (i * w) / 3, y + 0.06, d), t * 0.7, iron * 2);
     for (const e of [-w, w]) m.bar(at(e, y + 0.06, 0), at(e, y + 0.06, d), t, iron * 2);
     if (f < floors - 1) m.bar(at(-way * w * 0.8, y, d * 0.6), at(way * w * 0.8, y + BAY, d * 0.6), 0.012, iron * 1.5);
   }

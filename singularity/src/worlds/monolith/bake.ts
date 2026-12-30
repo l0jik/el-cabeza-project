@@ -7,7 +7,7 @@ import { chiselled, grain, wear, type Sheet } from './sheets';
 
 /** Towards the light: the last of the dusk, behind Dark's end and a little to Light's right. */
 export const SUN: V3 = (() => { const v = [0.52, 0.66, -0.78], l = Math.hypot(...v); return v.map((c) => c / l) as unknown as V3; })();
-export const MOON: V3 = (() => { const v = [0.34, 0.15, -0.94], l = Math.hypot(...v); return v.map((c) => c / l) as unknown as V3; })();
+export const MOON: V3 = (() => { const v = [0.34, 0.09, -0.94], l = Math.hypot(...v); return v.map((c) => c / l) as unknown as V3; })();
 
 export interface Size { rows: number; cols: number; /** Detail, 0.6 to 1. */ fine: number; /** Largest side of a sheet. */ sheet: number }
 export interface Cast { key: string; cells: readonly V3[] | null; stone: StoneName; seed: number }

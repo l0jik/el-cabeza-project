@@ -100,7 +100,10 @@ export class District {
   #streets(g: CanvasRenderingContext2D, k: number): void {
     const l = this.#layout, { rows, cols } = l, W = l.slabX * k, H = l.slabZ * k, random = seeded(11), X = (c: number) => (l.x(c) + l.slabX / 2) * k, Z = (r: number) => (l.z(r) + l.slabZ / 2) * k;
     g.fillStyle = '#31353e'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < (W * H) / 60; i++) { g.fillStyle = random() < 0.3 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; g.fillRect(random() * W, random() * H, 1.5, 1.5); }
+    // The grit is one small sheet of it, laid like tiles: grain by grain it took longer than all the rest.
+    const grit = document.createElement('canvas'), n = (grit.width = grit.height = 256), speck = grit.getContext('2d')!;
+    for (let i = 0; i < (n * n) / 60; i++) { speck.fillStyle = random() < 0.3 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; speck.fillRect(random() * n, random() * n, 1.5, 1.5); }
+    g.fillStyle = g.createPattern(grit, 'repeat')!; g.fillRect(0, 0, W, H);
     // Worn wheel tracks and the odd patch.
     for (let i = 0; i < rows * cols * 0.5; i++) { g.fillStyle = `rgba(${random() < 0.5 ? '20,21,25' : '70,72,78'},.22)`; const r = Math.floor(random() * (rows + 1)), c = random() * cols; g.fillRect(X(c), Z(r) - 0.07 * k, 0.3 * k * (0.5 + random()), 0.06 * k); }
     g.fillStyle = '#d8d0c0';

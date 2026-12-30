@@ -128,18 +128,41 @@ export interface Panes {
   tint?: (bay: number, floor: number) => ColorRepresentation | undefined;
 }
 
+/** Numbers per corner: position, normal, colour, uv, window, surface. */
+const STRIDE = 18, PLAN = [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['uv', 9, 2], ['win', 11, 4], ['surf', 15, 3]] as const;
+/** Working space, handed on when a geometry is finished, so that building one leaves little behind. */
+interface Room { data: Float32Array; index: Uint32Array }
+const spare: Room[] = [], NONE: Room = { data: new Float32Array(0), index: new Uint32Array(0) };
+
 /** Lays quads. Colours are given as sRGB and kept linear, as three wants vertex colours. */
 export class Mason {
-  #pos: number[] = []; #nor: number[] = []; #col: number[] = []; #uv: number[] = []; #win: number[] = []; #surf: number[] = []; #index: number[] = [];
+  #room = NONE;
+  #n = 0;
+  #i = 0;
   #paint = new Map<ColorRepresentation, Color>();
   /** Applied to what is laid from now on. */
   win: readonly [number, number, number, number] = [0, 0, 0, 1];
   glass = 0;
   /** Lit from within at night, 0..1. */
   glow = 0;
+  /** Seen only from far off: openings are painted on, and what stands out from a wall has a face and a top. */
+  plain = false;
   constructor(public seed = 0) {}
 
-  get triangles(): number { return this.#index.length / 3; }
+  get triangles(): number { return this.#i / 3; }
+
+  #grow(corners: number, entries: number): void {
+    if (this.#room === NONE) this.#room = spare.pop() ?? { data: new Float32Array(STRIDE * 4096), index: new Uint32Array(8192) };
+    const r = this.#room;
+    if ((this.#n + corners) * STRIDE > r.data.length) { const d = new Float32Array(Math.max(r.data.length * 2, (this.#n + corners) * STRIDE)); d.set(r.data); r.data = d; }
+    if (this.#i + entries > r.index.length) { const d = new Uint32Array(Math.max(r.index.length * 2, this.#i + entries)); d.set(r.index); r.index = d; }
+  }
+  #corner(p: V3, x: number, y: number, z: number, k: Color, u: number, v: number): void {
+    const d = this.#room.data, w = this.win;
+    let o = this.#n++ * STRIDE;
+    d[o++] = p[0]; d[o++] = p[1]; d[o++] = p[2]; d[o++] = x; d[o++] = y; d[o++] = z; d[o++] = k.r; d[o++] = k.g; d[o++] = k.b; d[o++] = u; d[o++] = v;
+    d[o++] = w[0]; d[o++] = w[1]; d[o++] = w[2]; d[o++] = w[3]; d[o++] = this.glass; d[o++] = this.glow; d[o] = this.seed;
+  }
 
   paint(c: ColorRepresentation): Color {
     let p = this.#paint.get(c);
@@ -148,15 +171,14 @@ export class Mason {
   }
   /** Corners anticlockwise as seen from the front. */
   quad(a: V3, b: V3, c: V3, d: V3, color: ColorRepresentation, uv: readonly [number, number, number, number] = [0, 0, 1, 1]): void {
-    const n = this.#pos.length / 3, k = this.paint(color);
+    this.#grow(4, 6);
+    const n = this.#n, k = this.paint(color), t = this.#room.index;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    const len = Math.hypot(x, y, z) || 1;
+    const len = Math.sqrt(x * x + y * y + z * z) || 1;
     x /= len; y /= len; z /= len;
-    this.#pos.push(...a, ...b, ...c, ...d);
-    for (let i = 0; i < 4; i++) { this.#nor.push(x, y, z); this.#col.push(k.r, k.g, k.b); this.#win.push(...this.win); this.#surf.push(this.glass, this.glow, this.seed); }
-    this.#uv.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]);
-    this.#index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.#corner(a, x, y, z, k, uv[0], uv[1]); this.#corner(b, x, y, z, k, uv[2], uv[1]); this.#corner(c, x, y, z, k, uv[2], uv[3]); this.#corner(d, x, y, z, k, uv[0], uv[3]);
+    t[this.#i++] = n; t[this.#i++] = n + 1; t[this.#i++] = n + 2; t[this.#i++] = n; t[this.#i++] = n + 2; t[this.#i++] = n + 3;
   }
   /** Axis-aligned block. `sides` picks faces by letter: x X y Y z Z (capital = the positive side). */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: ColorRepresentation, sides = 'xXYzZ'): void {
@@ -188,6 +210,7 @@ export class Mason {
   bar(w: Wall, a0: number, b0: number, a1: number, b1: number, out0: number, out1: number, color: ColorRepresentation): void {
     const p = (a: number, b: number, o: number) => this.on(w, a, b, o);
     this.panel(w, a0, b0, a1, b1, color, out1);
+    if (this.plain) { this.quad(p(a0, b1, out1), p(a1, b1, out1), p(a1, b1, out0), p(a0, b1, out0), color); return; }
     this.quad(p(a0, b0, out0), p(a0, b0, out1), p(a0, b1, out1), p(a0, b1, out0), color);
     this.quad(p(a1, b0, out1), p(a1, b0, out0), p(a1, b1, out0), p(a1, b1, out1), color);
     this.quad(p(a0, b1, out1), p(a1, b1, out1), p(a1, b1, out0), p(a0, b1, out0), color);
@@ -195,6 +218,7 @@ export class Mason {
   }
   /** The four sides of an opening between two depths. */
   reveal(w: Wall, a0: number, b0: number, a1: number, b1: number, front: number, back: number, color: ColorRepresentation): void {
+    if (this.plain) return;
     const p = (a: number, b: number, o: number) => this.on(w, a, b, o);
     this.quad(p(a0, b0, front), p(a1, b0, front), p(a1, b0, back), p(a0, b0, back), color);
     this.quad(p(a0, b1, back), p(a1, b1, back), p(a1, b1, front), p(a0, b1, front), color);
@@ -211,7 +235,7 @@ export class Mason {
   }
   /** A wall of windows really set into it. Storeys and bays are numbered alike all round the building. */
   panes(w: Wall, o: Panes): void {
-    const unit = o.unit ?? CUBE, from = o.from ?? 0, to = o.to ?? w.height, cw = unit / o.bays, ch = unit / o.floors, shift = o.shift ?? 0, back = shift - o.depth;
+    const unit = o.unit ?? CUBE, from = o.from ?? 0, to = o.to ?? w.height, cw = unit / o.bays, ch = unit / o.floors, shift = o.shift ?? 0, back = this.plain ? shift : shift - o.depth;
     const nx = Math.max(1, Math.round(w.width / cw)), ny = Math.max(1, Math.round((to - from) / ch)), sx = w.width / nx, sy = (to - from) / ny;
     const [pl, pb, pr, pt] = o.pane, total = Math.max(nx, Math.round((w.across * CUBE) / cw)), across0 = Math.round((w.first * CUBE) / cw), floor0 = Math.round((w.level * CUBE + from) / ch);
     const reveal = o.reveal ?? new Color(o.wall).multiplyScalar(0.62);
@@ -252,24 +276,32 @@ export class Mason {
 
   /** Any other solid, put in place and painted one colour. */
   solid(g: BufferGeometry, at: Matrix4, color: ColorRepresentation | ((x: number, y: number, z: number) => Color)): void {
-    const n = this.#pos.length / 3, p = g.getAttribute('position'), q = g.getAttribute('normal'), v = new Vector3(), turn = new Matrix3().getNormalMatrix(at), flat = typeof color === 'function' ? null : this.paint(color);
+    this.#grow(g.getAttribute('position').count, g.index?.count ?? g.getAttribute('position').count);
+    const n = this.#n, t = this.#room.index, at3: [number, number, number] = [0, 0, 0], p = g.getAttribute('position'), q = g.getAttribute('normal'), v = new Vector3(), turn = new Matrix3().getNormalMatrix(at), flat = typeof color === 'function' ? null : this.paint(color);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       const k = flat ?? (color as (x: number, y: number, z: number) => Color)(v.x, v.y, v.z);
       v.applyMatrix4(at);
-      this.#pos.push(v.x, v.y, v.z);
+      at3[0] = v.x; at3[1] = v.y; at3[2] = v.z;
       v.fromBufferAttribute(q, i).applyMatrix3(turn).normalize();
-      this.#nor.push(v.x, v.y, v.z);
-      this.#col.push(k.r, k.g, k.b); this.#uv.push(0, 0); this.#win.push(...this.win); this.#surf.push(this.glass, this.glow, this.seed);
+      this.#corner(at3, v.x, v.y, v.z, k, 0, 0);
     }
-    if (g.index) for (let i = 0; i < g.index.count; i++) this.#index.push(n + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.#index.push(n + i);
+    if (g.index) for (let i = 0; i < g.index.count; i++) t[this.#i++] = n + g.index.getX(i); else for (let i = 0; i < p.count; i++) t[this.#i++] = n + i;
   }
 
+  /** Hands over what was laid. The mason starts afresh. */
   geometry(): BufferGeometry {
-    const g = new BufferGeometry(), set = (name: string, list: number[], n: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), n)), count = this.#pos.length / 3;
-    set('position', this.#pos, 3); set('normal', this.#nor, 3); set('color', this.#col, 3); set('uv', this.#uv, 2); set('win', this.#win, 4); set('surf', this.#surf, 3);
-    g.setIndex(new BufferAttribute(count > 65535 ? new Uint32Array(this.#index) : new Uint16Array(this.#index), 1));
+    const g = new BufferGeometry(), count = this.#n, { data, index } = this.#room;
+    for (const [name, from, size] of PLAN) {
+      const out = new Float32Array(count * size);
+      for (let i = 0, o = from, k = 0; i < count; i++, o += STRIDE) for (let j = 0; j < size; j++) out[k++] = data[o + j]!;
+      g.setAttribute(name, new BufferAttribute(out, size));
+    }
+    g.setIndex(new BufferAttribute(count > 65535 ? index.slice(0, this.#i) : Uint16Array.from(index.subarray(0, this.#i)), 1));
     g.computeBoundingSphere();
+    this.#n = this.#i = 0;
+    if (this.#room !== NONE && spare.length < 2 && data.length < 1e6) spare.push(this.#room);
+    this.#room = NONE;
     return g;
   }
 }

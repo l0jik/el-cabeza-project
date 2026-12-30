@@ -16,26 +16,34 @@ const step01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : smooth(x));
 const SEGMENTS: Record<Tier, number> = { low: 200, mid: 260, high: 300 };
 
 export class Terrain {
-  readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
+  mesh!: Mesh<BufferGeometry, MeshStandardMaterial>;
+  /** How dark the plain is round the board; 1 is as it was. */
+  readonly dim = { value: 1 };
   readonly #n: number;
   /** Rows of vertices stand close together by the board and spread out towards the hills. */
   readonly #xs: Float32Array;
   readonly #base: Float32Array;
   /** 1 on the board, 0 a little way off. */
   readonly #level: Float32Array;
-  readonly #height: Float32Array;
+  #height!: Float32Array;
   #from = Infinity;
   #to = 0;
 
-  constructor(readonly layout: Layout, tier: Tier, sun: Vector3, ground: Texture) {
+  constructor(readonly layout: Layout, readonly tier: Tier) {
     const n = (this.#n = SEGMENTS[tier] + 1), near = Math.max(NEAR, layout.span * 0.72), xs = (this.#xs = new Float32Array(n));
+    this.#base = new Float32Array(n * n);
+    this.#level = new Float32Array(n * n);
     for (let i = 0; i < n; i++) { const u = (2 * i) / (n - 1) - 1, a = Math.abs(u); xs[i] = Math.sign(u) * (near * a + (EXTENT - near) * a ** 3); }
-    const h = (this.#base = new Float32Array(n * n)), bright = new Float32Array(n * n), level = (this.#level = new Float32Array(n * n));
+  }
+
+  /** The heavy part, in short steps: run it through to the end before anything else is asked. */
+  *build(sun: Vector3, ground: Texture): Generator<void> {
+    const n = this.#n, xs = this.#xs, h = this.#base, level = this.#level, { layout, tier } = this, bright = new Float32Array(n * n);
     const random = seeded(4242), range = (a: number, b: number) => a + (b - a) * random();
 
     const swells = [[38, 0.42], [17, 0.2], [9, 0.09], [5, 0.035], [3, 0.012]].map(([length, size]) => { const a = range(0, 6.283); return [Math.cos(a) * 6.283 / length!, Math.sin(a) * 6.283 / length!, range(0, 6.283), size!] as const; });
     const swell = (x: number, z: number) => { let v = 0; for (const [a, b, phase, size] of swells) v += size * Math.sin(x * a + z * b + phase); return v; };
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    for (let j = 0, k = 0; j < n; j++, yield) for (let i = 0; i < n; i++, k++) {
       const x = xs[i]!, z = xs[j]!, a = Math.atan2(z, x), far = step01((Math.hypot(x, z) - 26) / 34);
       h[k] = swell(x, z) + far * (2.1 + 1.7 * Math.sin(a * 5 + 1.3) * Math.sin(a * 3.1 + 0.4) + 0.7 * Math.sin(a * 13 + 0.7) + 0.6 * swell(x * 0.23, z * 0.23));
       bright[k] = 1 + 0.1 * swell(x * 0.6 + 13, z * 0.6 - 7);
@@ -55,10 +63,11 @@ export class Terrain {
       const byBoard = k < close, away = byBoard ? 24 * Math.sqrt(random()) : range(24, 66), a = random() * 6.283;
       const r = 0.26 + (byBoard ? (away < 12 ? 1.4 : 3.2) : 6) * random() ** 3.2, depth = r * range(0.18, 0.3);
       crater(Math.cos(a) * away, Math.sin(a) * away, r, depth, depth * 0.3, random() < 0.2 ? range(0.12, 0.26) : 0, 0.05);
+      yield;
     }
 
     // The board, levelled: no swell and no crater but a low roll and a few old ones worn shallow.
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    for (let j = 0, k = 0; j < n; j++, yield) for (let i = 0; i < n; i++, k++) {
       const x = xs[i]!, z = xs[j]!, off = step01((Math.max(Math.abs(x) - layout.width / 2, Math.abs(z) - layout.depth / 2) - 0.5) / 3.4);
       level[k] = 1 - off;
       h[k] = h[k]! * off + (1 - off) * ROLL * (0.7 * Math.sin(x * 0.9 + 1.1 * Math.sin(z * 0.43) + 0.4) * Math.sin(z * 0.77 + 0.9 * Math.sin(x * 0.51) + 2) + 0.3 * Math.sin(x * 2.1 + z * 1.3));
@@ -73,7 +82,7 @@ export class Terrain {
 
     // Craters and hills throw long shadows, and a hillside never moves: worked out once, for every point.
     const lit = new Float32Array(n * n), reach = 26, rise = sun.y / Math.hypot(sun.x, sun.z), ux = sun.x / Math.hypot(sun.x, sun.z), uz = sun.z / Math.hypot(sun.x, sun.z);
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    for (let j = 0, k = 0; j < n; j++, yield) for (let i = 0; i < n; i++, k++) {
       if (level[k] === 1) { lit[k] = 1; continue; }
       const x = xs[i]!, z = xs[j]!;
       let open = 1;
@@ -86,18 +95,21 @@ export class Terrain {
     }
 
     const pos = new Float32Array(n * n * 3), look = new Float32Array(n * n * 2), index = new Uint32Array((n - 1) ** 2 * 6);
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    for (let j = 0, k = 0; j < n; j++, yield) for (let i = 0; i < n; i++, k++) {
       pos[k * 3] = xs[i]!; pos[k * 3 + 1] = h[k]!; pos[k * 3 + 2] = xs[j]!;
       look[k * 2] = Math.max(0.6, Math.min(1.35, bright[k]!)); look[k * 2 + 1] = lit[k]!;
     }
-    for (let j = 0, o = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++, o += 6) { const a = j * n + i; index.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], o); }
+    for (let j = 0, o = 0; j < n - 1; j++, yield) for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i;
+      index[o++] = a; index[o++] = a + n; index[o++] = a + 1; index[o++] = a + 1; index[o++] = a + n; index[o++] = a + n + 1;
+    }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3).setUsage(DynamicDrawUsage));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(n * n * 3), 3).setUsage(DynamicDrawUsage));
     g.setAttribute('look', new BufferAttribute(look, 2));
     g.setIndex(new BufferAttribute(index, 1));
-    this.mesh = new Mesh(g, regolith(layout, ground));
-    this.#normals(0, n - 1);
+    this.mesh = new Mesh(g, regolith(layout, ground, this.dim));
+    for (let j = 0; j < n; j++, yield) this.#normals(j, j);
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = -5;
     this.mesh.frustumCulled = false;
@@ -156,15 +168,15 @@ export class Terrain {
 }
 
 /** Dust from one tiling photograph-like map (red, green: slope; blue: brightness), the board's marks drawn over it. */
-function regolith(layout: Layout, ground: Texture): MeshStandardMaterial {
+function regolith(layout: Layout, ground: Texture, dim: { value: number }): MeshStandardMaterial {
   // Drawn a hair further off than it is, so nothing laid flat on the board sinks into its roll.
   const m = new MeshStandardMaterial({ color: 0x838280, roughness: 0.96, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 700 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { ground: { value: ground }, size: { value: new Vector2(layout.cols, layout.rows) } });
+    Object.assign(s.uniforms, { ground: { value: ground }, dim, size: { value: new Vector2(layout.cols, layout.rows) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 look; varying vec2 vLook; varying vec3 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = look; vAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D ground; uniform vec2 size; varying vec2 vLook; varying vec3 vAt; const float Q = ${Q.toFixed(4)};`)
+      uniform sampler2D ground; uniform vec2 size; uniform float dim; varying vec2 vLook; varying vec3 vAt; const float Q = ${Q.toFixed(4)};`)
       .replace('#include <map_fragment>', `
         vec2 p = vAt.xz; float px = length(fwidth(p)) + 1e-5, away = length(vViewPosition);
         // Three scales, turned against each other, so the tile never shows.
@@ -173,6 +185,7 @@ function regolith(layout: Layout, ground: Texture): MeshStandardMaterial {
         vec2 slope = vec2(sa.x, -sa.y) * 1.05 + vec2(sb.y, sb.x) * .9 + vec2(sc.x + sc.y, sc.x - sc.y) * .45;
         float tone = 1. + (a.b - .5) * 1. + (b.b - .5) * 1.1 + (c.b - .5) * 1.;
         diffuseColor.rgb *= vLook.x * tone;
+        { vec2 o = abs(p) - size * Q * .5; diffuseColor.rgb *= mix(1., dim, smoothstep(0., 1.6, length(max(o, 0.)))); }
         vec2 grid = p / Q + size * .5, edge = abs(p) - size * Q * .5; float out_ = max(edge.x, edge.y);
         vec2 l = abs(fract(grid + .5) - .5) * Q; vec2 near = clamp(floor(grid + .5), vec2(0.), size); float stud = length(p - (near - size * .5) * Q);
         // Trodden, swept a little paler, and worn where feet and wheels have crossed the paint.

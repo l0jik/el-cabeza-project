@@ -2,14 +2,19 @@
  * Where sounds are made: the notes of a score, their echo in the room, and long noises. It
  * runs in a worker (worker.ts); without one it does the same between frames, in small pieces.
  */
-import { SCORES, type Ask } from './scores';
+import { cutTo, type Clip, type Strike } from './recorded';
+import { SCORES, type Ask, type Score } from './scores';
 import { sliced } from './slices';
 import { echo, noise, roomSeconds, turn, type Colour, type Room } from './space';
 import type { Rand } from './synth';
 
 export type Samples = Float32Array<ArrayBuffer>;
+/** Strikes from recordings the bench was given, brought to a loudness in dB. */
+export interface Recorded { strikes: readonly Strike[]; loud: number }
 export type Order =
-  | { sound: Ask; rate: number; echo?: { room: Room; level: number } }
+  /** Recordings to cut from; they take the place of the last ones. */
+  | { clips: readonly (Clip & { url: string })[] }
+  | { sound: Ask | Recorded; rate: number; echo?: { room: Room; level: number } }
   | { noise: Colour; seconds: number; rate: number }
   /** Nothing is heard of this: it readies a room, and the code that makes the first real sound. */
   | { ready: readonly Ask[]; rate: number; room?: Room };
@@ -27,11 +32,14 @@ export class Bench {
   #room = '';
   readonly #spectra = new Map<number, Spectrum>();
   #impulse: [Samples, Samples] | null = null;
+  readonly #clips = new Map<string, Clip>();
 
   constructor(readonly rand: Rand = Math.random) {}
 
   make(order: Order, reply: (r: Reply) => void, wanted: () => boolean = () => true): void {
-    const { rand } = this, { rate } = order, done = (): void => reply({ done: true });
+    const { rand } = this, done = (): void => reply({ done: true });
+    if ('clips' in order) { this.#clips.clear(); for (const c of order.clips) this.#clips.set(c.url, c); done(); return; }
+    const { rate } = order;
     if ('noise' in order) {
       const out = new Float32Array(Math.round(order.seconds * rate));
       void sliced(() => noise(out, rate, order.noise, rand), wanted).then((ok) => { if (ok) reply({ noise: out }); done(); });
@@ -45,7 +53,7 @@ export class Bench {
       }, wanted).then(done);
       return;
     }
-    const score = write(order.sound), notes: { note: Samples; at: number }[] = [];
+    const { sound } = order, score: Score = 'strikes' in sound ? [{ at: 0, make: (hz, r) => cutTo(sound.strikes, this.#clips, sound.loud, hz, r) }] : write(sound), notes: { note: Samples; at: number }[] = [];
     // The first note at once, whatever else is going on: something has just touched the board.
     const now = score.filter((n) => n.at === 0), later = score.filter((n) => n.at > 0), self = this;
     for (const n of now) { const note = n.make(rate, rand); notes.push({ note, at: n.at }); }
