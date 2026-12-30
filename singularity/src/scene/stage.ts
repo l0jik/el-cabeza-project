@@ -3,7 +3,9 @@
  * something asked for it, redraws shadows only when something that casts one moved,
  * and gives up resolution before it gives up smoothness.
  */
-import { ACESFilmicToneMapping, Color, Group, NoToneMapping, PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import {
+  ACESFilmicToneMapping, Color, Group, NoToneMapping, PCFShadowMap, Scene, WebGLRenderer, LinearFilter, Texture,
+} from 'three';
 import type { Ruleset } from '../core/types';
 import { disposeTree } from './kit';
 import { Layout } from './layout';
@@ -81,6 +83,8 @@ export class Stage {
     this.renderer.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = world.exposure ?? 1.15;
     scene.background ??= new Color(world.skin.page);
+    // A backdrop is stretched over the screen, never seen at a slant: anything finer is wasted on every pixel.
+    if (scene.background instanceof Texture && !(scene.background as { isCubeTexture?: boolean }).isCubeTexture) { const b = scene.background; b.anisotropy = 1; b.generateMipmaps = false; b.minFilter = LinearFilter; b.needsUpdate = true; }
     this.table = new Table(scene, made, layout, rules);
     this.shade();
     this.wake(0.5);

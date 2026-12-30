@@ -41,3 +41,4 @@ if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight
 }
 
 if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singularity: { stage, session, settings } });
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

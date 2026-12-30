@@ -55,7 +55,7 @@ export function Worlds() {
         return list.length ? <section key={shelf}><h3>{t(SHELVES[shelf])}</h3><div class="worlds">
           {list.map((w) => (
             <button type="button" key={w.id} class={`world ${busy === w.id ? 'busy' : ''}`} aria-pressed={w.id === now?.id} disabled={!!busy} onClick={() => { s.sound.tick(); void go(w.id); }}>
-              {pictures[`./thumbs/${w.id}.webp`] ? <img src={pictures[`./thumbs/${w.id}.webp`]} alt="" loading="lazy" width={320} height={200} /> : <i />}<span>{w.name}</span>
+              {pictures[`./thumbs/${w.id}.webp`] ? <img src={pictures[`./thumbs/${w.id}.webp`]} alt="" loading="lazy" width={320} height={200} /> : <i />}<span>{t(w.name)}</span>
             </button>
           ))}</div></section> : null;
       })}
@@ -97,7 +97,7 @@ export function SettingsSheet() {
       <section><h3>{t('Language')}</h3><Segmented label={t('Language')} value={v.language} options={LANGUAGES.map((l) => ({ value: l.id, label: l.name }))} onChange={(language) => { set({ language }); void speak(language); }} /></section>
       <section><h3>{t('Picture and movement')}</h3>
         <Field label={t('Movement')}><Segmented label={t('Movement')} value={v.motion} options={[{ value: 'auto', label: t('As my device') }, { value: 'full', label: t('Full') }, { value: 'reduced', label: t('Calm') }]} onChange={(motion) => set({ motion })} /></Field>
-        <Field label={t('Detail')} text={t('A change shows when the next world opens.')}><Segmented label={t('Detail')} value={v.quality} options={[{ value: 'auto', label: t('Automatic') }, { value: 'low', label: t('Light') }, { value: 'mid', label: t('Medium') }, { value: 'high', label: t('Full') }]} onChange={(quality) => set({ quality })} /></Field>
+        <Field label={t('Detail')} text={t('A change shows when the next world opens.')}><Segmented label={t('Detail')} value={v.quality} options={[{ value: 'auto', label: t('Automatic') }, { value: 'low', label: t('Low') }, { value: 'mid', label: t('Medium') }, { value: 'high', label: t('Full') }]} onChange={(quality) => set({ quality })} /></Field>
         <Switch label={t('Reverse tilt')} text={t('Dragging down tips the board the other way.')} on={v.invertTilt} onChange={(invertTilt) => set({ invertTilt })} />
         <Switch label={t('Show frame rate')} on={v.stats} onChange={(stats) => set({ stats })} />
       </section>

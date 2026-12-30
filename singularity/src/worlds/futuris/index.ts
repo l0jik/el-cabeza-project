@@ -22,7 +22,7 @@ import type { PieceLook, World, WorldScene } from '../../scene/world';
 const CYAN = 0x4de8ff, ORANGE = 0xff8a34;
 const GLASS: Record<Player, { color: number; roughness: number; metalness: number; emissive: number; level: number; line: number; bright: number }> = {
   dark: { color: 0x0d1116, roughness: 0.32, metalness: 0.35, emissive: CYAN, level: 0.022, line: CYAN, bright: 0.95 },
-  light: { color: 0x8f9aa4, roughness: 0.36, metalness: 0.3, emissive: 0xffb454, level: 0.02, line: 0xd9661a, bright: 0.75 },
+  light: { color: 0xcfc4b8, roughness: 0.42, metalness: 0.12, emissive: 0xffb454, level: 0.02, line: 0xd9661a, bright: 0.75 },
 };
 /** Landings still rippling through the lattice. */
 const RIPPLES = 4;
@@ -81,7 +81,7 @@ const futuris: World = {
       slab.add(body, top, net, edges);
     };
     const sides = bin.add(new MeshStandardMaterial({ color: 0x11151c, roughness: 0.55, metalness: 0.3 }));
-    const face = bin.add(new MeshPhysicalMaterial({ color: 0x0b0f14, roughness: 0.5, clearcoat: 0.65, clearcoatRoughness: 0.15, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 3 }));
+    const face = bin.add(new MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.34, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 3 }));
     const rimLine = bin.add(new LineBasicMaterial({ color: 0x3f6472, transparent: true, opacity: 0.6 }));
     setBoard(ctx.layout, ctx.rules);
 

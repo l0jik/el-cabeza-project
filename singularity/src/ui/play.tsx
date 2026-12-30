@@ -137,7 +137,7 @@ export function ReplayBar() {
     <section class="panel bar replay" data-panel aria-label={t('Replay')}>
       <div class="buttons">
         <Button kind="bare" icon="back" label={t('One move back')} disabled={!p.step} onClick={() => { void s.stepReplay(-1); }} />
-        <Button kind="solid" icon={p.playing ? 'pause' : 'play'} label={p.playing ? t('Pause') : t('Play')} onClick={() => s.playReplay(!p.playing)} />
+        <Button kind="solid" icon={p.playing ? 'pause' : 'play'} label={p.playing ? t('Pause') : t('Resume')} onClick={() => s.playReplay(!p.playing)} />
         <Button kind="bare" icon="next" label={t('One move on')} disabled={p.step >= p.total} onClick={() => { void s.stepReplay(1); }} />
       </div>
       <label class="scrub"><input type="range" min={0} max={p.total} value={p.step} aria-label={t('Move')} style={{ '--v': p.total ? p.step / p.total : 0 }} onInput={(e) => s.seek(Number(e.currentTarget.value))} /><small>{p.step ? t('Turn {n} of {total}', { n: p.turn, total: p.turns }) : t('The opening')}</small></label>

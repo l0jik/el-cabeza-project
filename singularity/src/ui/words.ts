@@ -62,14 +62,14 @@ export function whyNot(reason: Reason, piece: Piece, w: World | null): { title: 
     const why = reason.opa && !push ? t('An Opa move costs {cost} actions.', { cost })
       : push ? (reason.kind === 'slide' ? t('Sliding here pushes {pushed}: {cost} actions (slide {base}, push {push}).', { pushed: names(pushed), cost, base, push }) : t('Rolling here pushes {pushed}: {cost} actions (roll {base}, push {push}).', { pushed: names(pushed), cost, base, push }))
         : reason.whole ? t('Its cheapest move costs {cost} actions.', { cost }) : reason.kind === 'slide' ? t('A slide costs {cost} actions.', { cost }) : t('This move costs {cost} actions.', { cost });
-    const have = left <= 0 ? t('You have none left.') : count(left, 'You have {n} left.', 'You have {n} left.');
+    const have = left <= 0 ? t('You have none left.') : t('You have {n} left.', { n: left });
     return say(t('Not enough actions'), [why, have, reason.firstTurnShort ? t("The game's first turn has one action fewer.") : ''].filter(Boolean).join(' '));
   }
   switch (reason.code) {
     case 'heavy': return say(t("Can't push {pushed}", { pushed: names(reason.pushed) }), [
       reason.line ? t("With the pieces behind it, that's {mass} cubes, and your {piece} has {cubes}.", { mass: reason.mass, piece: me, cubes: reason.cubes })
         : reason.pushed.length > 1 ? t('Together they have {mass} cubes, and your {piece} has {cubes}.', { mass: reason.mass, piece: me, cubes: reason.cubes })
-          : reason.mass === reason.cubes ? t('It has {mass} cubes, as many as your {piece}.', { mass: reason.mass, piece: me }) : t("It has {mass} cubes, more than your {piece}'s {cubes}.", { mass: reason.mass, piece: me, cubes: reason.cubes }),
+          : reason.mass === reason.cubes ? count(reason.mass, 'It has one cube, as many as your {piece}.', 'It has {n} cubes, as many as your {piece}.', { piece: me }) : t("It has {mass} cubes, more than your {piece}'s {cubes}.", { mass: reason.mass, piece: me, cubes: reason.cubes }),
       t('A piece can only push pieces with fewer cubes, all together.')].join(' '));
     case 'own': return say(inTheWay(reason.blockers), t("In this game a push moves only the other side's pieces."));
     case 'inTheWay': return say(inTheWay(reason.blockers), reason.why === 'cabeza' ? t('A Cabeza only steps onto open squares.') : reason.why === 'slidesOnly' ? t('In this game only a slide pushes, never a roll.') : t("Pieces can't be pushed in this game."));

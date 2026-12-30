@@ -72,7 +72,7 @@ function Spots({ kind }: { kind: SpotKind }) {
           return <button type="button" key={k} tabIndex={-1} aria-label={`${row + 1}, ${col + 1}`} aria-pressed={n !== undefined} class={`${kind} ${taken.has(k) ? 'other' : ''} ${n !== undefined ? 'on' : ''}`} onClick={() => tap(row, col)}>{kind === 'hole' && n !== undefined && o.holeSets > 1 ? Math.floor(n / 2) + 1 : ''}</button>;
         })}
       </div>
-      <div class="actions"><Button size="small" icon="dice" onClick={() => { setWhy(''); apply(rerollSpots({ ...o, [field]: [] }, kind, Math.random)); }}>{t('Anywhere')}</Button><small aria-live="polite">{why || text(field)}</small></div>
+      <div class="actions"><Button size="small" icon="dice" onClick={() => { setWhy(''); apply(rerollSpots({ ...o, [field]: [] }, kind, Math.random)); }}>{t('Random')}</Button><small aria-live="polite">{why || text(field)}</small></div>
     </div>
   );
 }
@@ -138,7 +138,7 @@ function Remembered() {
       {chip('classic', t('The classic game'), CLASSIC_OPTIONS)}
       {presets.map((p) => chip(p.id, p.name, p.options, () => setGone(p)))}
       {fresh.map((r, i) => chip(`r${i}`, suggestName(r), r))}
-      {gone && <Question title={t('Let go of “{name}”?', { name: gone.name })} text={t("It's no longer a saved preset, in any world.")} yes={t('Let it go')} no={t('Keep it')} onNo={() => setGone(null)} onYes={() => { set({ presets: settings.value.presets.filter((p) => p !== gone) }); setGone(null); }} />}
+      {gone && <Question title={t('Let go of “{name}”?', { name: gone.name })} text={t("It will no longer be a saved preset, in any world.")} yes={t('Let it go')} no={t('Keep it')} onNo={() => setGone(null)} onYes={() => { set({ presets: settings.value.presets.filter((p) => p !== gone) }); setGone(null); }} />}
     </section>
   );
 }
@@ -151,7 +151,7 @@ function NoRoom() {
     <div class="scrim centre" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <section class="card question" role="alertdialog" aria-label={t('Too many pieces for this board')}>
         <h2>{t('Too many pieces for this board')}</h2>
-        <p>{f.tooMany ? t('That is more pieces than any board can hold.') : t('{n} pieces a side won’t fit in {rows} rows, {cols} squares wide.', { n, rows: f.rows, cols: o.cols })} {t("The game can't start until they fit.")}</p>
+        <p>{f.tooMany ? t('That is more pieces than any board can hold.') : t("{n} pieces a side won't fit in {rows} rows, {cols} squares wide.", { n, rows: f.rows, cols: o.cols })} {t("The game can't start until they fit.")}</p>
         <div class="actions column">
           {f.narrowest !== null && f.narrowest > o.cols && <Button kind="solid" onClick={() => put('cols', f.narrowest!)}>{t('Make the board {n} wide', { n: f.narrowest })}</Button>}
           {f.fitsInHalf && <Button onClick={() => apply(change(change(o, 'opening', o.opening === 'standard' ? 'shuffled' : o.opening, Math.random), 'openingDepth', 'half', Math.random))}>{t('Start them anywhere in their half')}</Button>}
