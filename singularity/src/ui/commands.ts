@@ -42,6 +42,7 @@ export const COMMANDS: readonly Command[] = [
   { id: 'full', group: 'view', icon: 'full', label: () => t('Full screen'), shown: () => document.fullscreenEnabled, run: () => app().toggleFullscreen() },
 
   { id: 'worlds', group: 'more', icon: 'world', keys: 'KeyW', label: () => t('World'), tip: () => t('Carry this game somewhere else.'), stays: true, run: () => { sheet.value = 'worlds'; } },
+  { id: 'woods', group: 'more', icon: 'wood', label: () => t('Wood of the pieces'), tip: () => t('Fifteen exotic woods, for either side.'), shown: () => !!app().world.value?.wooden, stays: true, run: () => { sheet.value = 'woods'; } },
   { id: 'music', group: 'more', icon: 'sound', keys: 'KeyM', label: () => (app().sound.music.now.value?.playing ? t('Pause the music') : t('Play the music')), shown: () => !!app().sound.music.now.value, stays: true, run: () => app().sound.music.toggle() },
   { id: 'rules', group: 'more', icon: 'rules', keys: 'KeyR', label: () => t('How to play'), stays: true, run: () => openRules() },
   { id: 'settings', group: 'more', icon: 'settings', label: () => t('Settings'), stays: true, run: () => { sheet.value = 'settings'; } },

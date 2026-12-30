@@ -13,6 +13,8 @@ import type { Piece, Player, Ruleset, Square } from '../../core/types';
 import { Bin, hash, noiseField, painted, seeded } from '../../scene/kit';
 import { MARGIN, Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, solidLook } from '../../scene/looks';
+import { timberLook } from '../../scene/timber';
+import { woodById, type Woods } from '../../scene/woods';
 import type { MarkerSkin, PieceLook, Tier } from '../../scene/world';
 
 export type Timber = { light: string; dark: string; figure: string; rings: number };
@@ -33,6 +35,8 @@ export interface WoodOptions {
   tier: Tier;
   /** Floor of a square cut out of the board, where there is no table under it. */
   floor?: number;
+  /** What the pieces are cut from, if the player chose something else. */
+  woods?(): Woods;
   /** Colour and width of the line round a chosen piece. */
   select?: number;
   halo?: number;
@@ -128,6 +132,8 @@ export async function woodSet(layout: Layout, rules: Ruleset, o: WoodOptions): P
   return {
     root, setBoard,
     piece(p) {
+      const chosen = woodById(o.woods?.()[p.owner]);
+      if (chosen) return timberLook(p, o.tier, chosen, { select: o.select ?? 0xffc22e, halo: o.halo ?? 0.045, env: 0.6 });
       const body = blocks[p.owner].clone(), r = seeded(hash(p.id)), b = BLOCK[p.owner];
       body.onBeforeCompile = blocks[p.owner].onBeforeCompile;
       body.customProgramCacheKey = blocks[p.owner].customProgramCacheKey;

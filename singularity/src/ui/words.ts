@@ -7,9 +7,10 @@ import { OPTION_TEXT, effective, isClassic, summary, type GameOptions, type Opti
 import type { Brief, Reason, Trouble } from '../game/whynot';
 import { count, list, t } from '../i18n';
 import type { World } from '../scene/world';
+import { sidesOf } from '../app/woods';
 
 export const pieceName = (type: PieceType): string => t(PIECE_NAMES[type].name);
-export const sideName = (w: World | null, p: Player): string => t(w?.sides[p] ?? (p === 'dark' ? 'Dark' : 'Light'));
+export const sideName = (w: World | null, p: Player): string => t((w && sidesOf(w)[p]) ?? (p === 'dark' ? 'Dark' : 'Light'));
 export const gameTitle = (o: GameOptions): string => (isClassic(o) ? 'El Cabeza' : 'Cabeza Nova');
 export const boardSize = (r: Pick<Ruleset, 'rows' | 'cols'>): string => `${r.cols} × ${r.rows}`;
 

@@ -56,3 +56,7 @@ Look from the player's view, from above, from a low angle, close up, on a phone 
 - `skin.plate: true` when words can't be read straight on the scene.
 - The stage frees `root`, lights and their shadow maps, `scene.environment` and `scene.background` when a world is left. `pictureOf(target)` in the kit ties a render target to its texture.
 - A world that draws at its own pace (a timer that calls `ctx.wake()`) no longer counts as slow.
+
+## Wooden pieces
+
+A world with `wooden: true` lets the player choose what its pieces are cut from. It asks `ctx.woods()` for every piece it makes and hands a chosen wood to `timberLook` (`src/scene/timber.ts`); with none chosen it uses its own. `Table.remake` makes one side's pieces anew when the choice changes. A new wood is one entry in `src/scene/woods.ts`, its name and origin in `src/i18n`, and a picture from `node scripts/woods.mjs`.

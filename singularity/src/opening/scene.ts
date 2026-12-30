@@ -1,21 +1,23 @@
 /**
  * The opening: the wooden set of the den on a plain floor. Every piece rolls in, knocks against
  * the board, tips itself up over the edge and takes its square. All of it is a pure function of
- * time, and it says beforehand what will be heard and when. If Cabeza Nova is chosen, black holes
- * open in the board and other pieces come out of them.
+ * time, and it says beforehand what will be heard and when. If Cabeza Nova is chosen, the board
+ * stretches until it bursts into a bigger one, black holes open in it, other pieces come out of
+ * them, and the Opa slides.
  *
  * Paths are written for the light side, which comes from +z; the dark side's are the same, turned half round.
  */
-import { CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
+import { CircleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Ask } from '../audio/scores';
 import type { Piece, Ruleset } from '../core/types';
 import { classicOpening } from '../game/setup';
-import { clamp, quad, smooth } from '../scene/ease';
-import { CUBE, DISC, Layout, SLAB } from '../scene/layout';
+import { clamp, lerp, quad, smooth } from '../scene/ease';
+import { CUBE, DISC, Layout, Q, SLAB } from '../scene/layout';
 import type { Tier } from '../scene/world';
 import { blockLook, Board, pocket } from '../worlds/den/wood';
 import { FIRST, HOP, hopAt, hops, NEXT, type Pose } from './hops';
+import { BIG, inward, POP, settle, slid, SLIDDEN, SLIDE, strain, STRETCH, TOSS } from './growth';
 import type { Mix } from './mix';
 
 /** Something heard: `ease` in dB below its usual loudness; what lands on the floor is duller than what lands on the board. */
@@ -134,11 +136,15 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
   const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
   gen.dispose(); room.dispose();
   scene.environment = light.texture; scene.environmentIntensity = 0.32;
-  const board = new Board(renderer, tier);
+  const board = new Board(renderer, tier), wide = new Layout(BIG.rows, BIG.cols), grown = new Board(renderer, tier), big = new Group();
   board.set(layout, plain);
-  scene.add(sun, new HemisphereLight(0xeef4fa, 0x4a625c, 1.25), ground, board.root);
+  // The bigger board waits unseen with all that is in it, so that nothing has to be made ready when it is asked for.
+  grown.set(wide, { ...plain, ...BIG, blackHoles: mix.holes });
+  big.add(grown.root); big.visible = false;
+  scene.add(sun, new HemisphereLight(0xeef4fa, 0x4a625c, 1.25), ground, board.root, big);
 
   const cues: Cue[] = [], later: Cue[] = [], looks: { dispose(): void }[] = [];
+  const places = classicOpening(BIG.rows, BIG.cols);
   const runs = classicOpening(SIZE, SIZE).map((p) => {
     const dark = p.owner === 'dark', { path, from } = cast(dark ? across(p) : p, layout), look = blockLook(p, tier), o: Object3D = look.mesh, [x] = layout.rest(p);
     looks.push(look); scene.add(o);
@@ -149,31 +155,35 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
       if (!dark) for (const c of leg.cue ?? []) if ((c.first ? at : t) > 0.05) cues.push({ at: c.first ? at : t, ask: c.ask, ease: c.ease ?? 0, pan: (x / layout.width) * 0.5, on: c.on ?? 'board' });
       return { leg, at, till: t };
     });
-    return { piece: p, o, legs, dark };
+    const after = places.find((q) => q.id === p.id)!, size = p.vox ? p.vox.split(';').length : p.w * p.h * p.z, was = layout.rest(p), then = wide.rest(after), pan = (then[0] / wide.width) * 0.5;
+    if (!dark) later.push({ at: POP + TOSS, ask: ['landing', WOOD, size, 1, true], ease: 5, pan, on: 'board' });
+    if (!dark && p.type === 'opa') for (const from of [SLIDE.out, SLIDE.home]) later.push({ at: POP + from, ask: ['moving', WOOD, size, SLIDE.takes * 1000, true], ease: -3, pan, on: 'board' });
+    return { piece: p, o, legs, dark, was, then, toss: p.type === 'opa' ? 0.45 : 0.9 };
   });
+  // The board groans, and gives.
+  for (const [at, ms, ease] of [[0.1, 220, 3], [0.46, 260, 1], [0.88, 460, -1]] as const) later.push({ at, ask: ['moving', { ...WOOD, pitch: 0.6 }, 8, ms, true], ease, pan: 0, on: 'board' });
+  later.push({ at: POP, ask: ['landing', { ...WOOD, pitch: 0.7 }, 8, 4, true], ease: -1, pan: 0, on: 'board' });
 
-  // Cabeza Nova waits unseen, so that nothing has to be made ready when it is asked for.
   const holes = mix.holes.map((s, i) => {
-    const [x, z] = layout.centre(s), rim = pocket(i >> 1), plug = new Mesh(new CircleGeometry(0.42, 48).rotateX(-RIGHT), (board.root.children[0] as Mesh).material), at = plug.geometry.getAttribute('position'), uv = plug.geometry.getAttribute('uv') as BufferAttribute;
-    for (let k = 0; k < at.count; k++) uv.setXY(k, (x + at.getX(k)) / layout.slabX + 0.5, 0.5 - (z + at.getZ(k)) / layout.slabZ);
+    const [x, z] = wide.centre(s), rim = pocket(i >> 1), plug = new Mesh(new CircleGeometry(0.42, 48).rotateX(-RIGHT), (grown.root.children[0] as Mesh).material), at = plug.geometry.getAttribute('position'), uv = plug.geometry.getAttribute('uv') as BufferAttribute;
+    for (let k = 0; k < at.count; k++) uv.setXY(k, (x + at.getX(k)) / wide.slabX + 0.5, 0.5 - (z + at.getZ(k)) / wide.slabZ);
     rim.position.set(x, 0, z); plug.position.set(x, 0, z); plug.receiveShadow = true;
-    rim.visible = plug.visible = false;
-    scene.add(rim, plug);
-    if (i % 2 === 0) later.push({ at: i * EACH, ask: ['passage', WOOD], ease: 7, pan: 0, on: 'board' });
+    big.add(rim, plug);
+    if (i % 2 === 0) later.push({ at: POP + i * EACH, ask: ['passage', WOOD], ease: 7, pan: 0, on: 'board' });
     return { rim, plug, from: i * EACH };
   });
-  const guests = hops(mix.guests, mix.holes, layout).map((hop) => {
+  const guests = hops(mix.guests, mix.holes, wide).map((hop) => {
     const { piece: p, to, from } = hop, look = blockLook(p, tier), o: Object3D = look.mesh;
     looks.push(look); scene.add(o); o.visible = false;
-    later.push({ at: from + HOP, ask: ['landing', WOOD, p.vox ? p.vox.split(';').length : p.w * p.h * p.z, 1, true], ease: p.owner === 'dark' ? 5 : 2, pan: (to.x / layout.width) * 0.5, on: 'board' });
+    later.push({ at: POP + from + HOP, ask: ['landing', WOOD, p.vox ? p.vox.split(';').length : p.w * p.h * p.z, 1, true], ease: p.owner === 'dark' ? 5 : 2, pan: (to.x / wide.width) * 0.5, on: 'board' });
     return { piece: p, o, hop };
   });
   cues.sort((a, b) => a.at - b.at);
 
-  let near = 1, bored = false;
+  let near = 1;
   const pose: Pose = { p: new Vector3(), q: new Quaternion(), size: 1 };
   return {
-    scene, camera, cues, later, pieces: runs, guests, novaEnds: FIRST + (guests.length - 1) * NEXT + HOP,
+    scene, camera, cues, later, pieces: runs, guests, novaEnds: POP + Math.max(FIRST + (guests.length - 1) * NEXT + HOP, SLIDDEN),
     fit: (a) => { near = Math.max(0.86, 1.2 / Math.min(a, 1.4)) * (a < 0.8 ? 0.94 : 1); },
     at: (t, nova = null) => {
       for (const { o, legs, dark } of runs) {
@@ -181,23 +191,37 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
         now.leg.put(clamp((t - now.at) / (now.till - now.at)), o.position, o.quaternion);
         if (dark) { o.position.x *= -1; o.position.z *= -1; o.quaternion.premultiply(HALF); }
       }
-      if (nova !== null) {
-        if (!bored) { bored = true; board.set(layout, { ...plain, blackHoles: mix.holes }); }
+      const since = nova === null ? -1 : nova - POP, burst = since >= 0;
+      board.root.visible = !burst; big.visible = burst;
+      for (const { o } of guests) o.visible = false;
+      if (nova === null) board.root.scale.setScalar(1);
+      else if (!burst) {
+        const x = strain(nova), z = strain(nova, 0.06);
+        board.root.scale.set(x, 1, z);
+        for (const { o, was } of runs) { o.position.set(was[0] * x, was[1], was[2] * z); }
+      } else {
+        const x = settle(since, (STRETCH * layout.slabX) / wide.slabX), z = settle(since, (STRETCH * layout.slabZ) / wide.slabZ), up = clamp(since / TOSS), on = smooth(up);
+        big.scale.set(x, 1, z);
+        // Everybody is thrown up a little, and comes down on a square of the new board.
+        for (const { o, piece, was, then, toss } of runs) o.position.set(lerp(was[0] * STRETCH, then[0] * x, on), was[1] + 4 * toss * up * (1 - up), lerp(was[2] * STRETCH, then[2] * z, on) + slid(piece, since) * Q * inward(piece));
         for (const { rim, plug, from } of holes) {
-          const u = clamp((nova - from) / OPEN);
+          const u = clamp((since - from) / OPEN);
           plug.visible = u < 1; plug.position.y = -0.36 * u * u; plug.scale.setScalar(1 - 0.12 * u);
           rim.visible = u > 0; rim.position.y = -0.09 * (1 - smooth(clamp(u * 1.3)));
         }
-        for (const { o, hop } of guests) { o.visible = hopAt(hop, nova, pose); o.position.copy(pose.p); o.quaternion.copy(pose.q); o.scale.setScalar(pose.size); }
+        for (const { o, hop } of guests) { o.visible = hopAt(hop, since, pose); o.position.set(pose.p.x * x, pose.p.y, pose.p.z * z); o.quaternion.copy(pose.q); o.scale.setScalar(pose.size); }
       }
-      const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + 0.03 * smooth(clamp((t - 5) / (RESTS - 5))), up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near;
+      // The picture draws back to make room for it.
+      const room = 1 + 0.34 * (nova === null ? 0 : smooth(clamp((nova - 0.15) / 1.35))), fog = scene.fog as Fog;
+      fog.near = 34 * room * Math.max(1, near); fog.far = 70 * room * Math.max(1, near);
+      const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + 0.03 * smooth(clamp((t - 5) / (RESTS - 5))), up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near * room;
       camera.position.set(Math.sin(a) * Math.cos(up) * d, Math.sin(up) * d, Math.cos(a) * Math.cos(up) * d);
       camera.lookAt(0, 0.2, 0);
     },
     dispose: () => {
       for (const l of looks) l.dispose();
       for (const { rim, plug } of holes) { plug.geometry.dispose(); rim.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); if (m.material) (m.material as MeshStandardMaterial).dispose(); }); }
-      ground.geometry.dispose(); ground.material.dispose(); board.dispose(); light.dispose(); sun.dispose();
+      ground.geometry.dispose(); ground.material.dispose(); board.dispose(); grown.dispose(); light.dispose(); sun.dispose();
     },
   };
 }

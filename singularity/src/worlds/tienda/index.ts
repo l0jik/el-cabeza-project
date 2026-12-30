@@ -41,7 +41,7 @@ const picture = async (url: string) => { const i = new Image(); i.src = url; awa
 const tienda: World = {
   id: 'tienda', name: 'Big Glutts',
   about: "Everyone's favorite department store",
-  sides: { dark: 'Walnut', light: 'Ash' },
+  sides: { dark: 'Walnut', light: 'Ash' }, wooden: true,
   skin: {
     plate: true,
     page: '#2b2219', ink: '#2e2118', soft: '#5f4f3f', panel: '#ece1c6', line: '#b9a67f', accent: '#a8321f', onAccent: '#f6eeda', dark: '#4a2c1c', light: '#96651c',
@@ -115,7 +115,7 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
   const metal = bin.add(new MeshStandardMaterial({ color: 0xcfcdc6, metalness: 0.9, roughness: 0.2, envMapIntensity: 1.7 }));
   const paper = bin.add(low ? new MeshStandardMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.7, envMapIntensity: 0.35 }) : new MeshPhysicalMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.62, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.45 }));
   await breathe();
-  const wood = await woodSet(ctx.layout, ctx.rules, { tier, select: 0xffc22e }), table = new Group();
+  const wood = await woodSet(ctx.layout, ctx.rules, { tier, woods: ctx.woods, select: 0xffc22e }), table = new Group();
   root.add(wood.root, table);
   const setTable = (l: Layout) => {
     for (const c of [...table.children]) { (c as Mesh).geometry.dispose(); c.removeFromParent(); }

@@ -1,4 +1,5 @@
 /** Everything the player chose and would like to find again. One versioned value; storage may be blocked. */
+import { OWN_WOODS, woodById, type Woods } from '../scene/woods';
 import { effect, signal } from '@preact/signals';
 import type { Level } from '../ai/levels';
 import type { Player } from '../core/types';
@@ -13,6 +14,8 @@ export interface Preset { id: string; name: string; options: GameOptions }
 export interface Settings {
   world: string;
   worldOptions: Record<string, string>;
+  /** What each side's pieces are cut from in the wooden worlds; null for each world's own. */
+  woods: Woods;
   language: Language;
   /** The computer's side, or null for two people at one board. */
   computer: Player | null;
@@ -44,7 +47,7 @@ const KEY = 'singularity:settings';
 const languages: readonly Language[] = ['en', 'es', 'vi'];
 
 const defaults = (): Settings => ({
-  world: 'den', worldOptions: {},
+  world: 'den', worldOptions: {}, woods: OWN_WOODS,
   // The browser's own order counts: most people have English somewhere further down their list.
   language: (typeof navigator !== 'undefined' ? navigator.languages ?? [] : []).map((n) => languages.find((l) => n.toLowerCase().split('-')[0] === l)).find(Boolean) ?? 'en',
   computer: 'dark', level: 'medium', first: 'light', options: CLASSIC_OPTIONS, presets: [], recent: [], lastSetOut: null,
@@ -66,6 +69,7 @@ export function readSettings(text: string | null): Settings {
   for (const k of ['pieceGuide', 'whyNot', 'checkAlert', 'holdLearned', 'endAsked', 'taught', 'invertTilt', 'stats'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k]!;
   if (typeof raw.world === 'string') out.world = raw.world;
   if (raw.worldOptions && typeof raw.worldOptions === 'object') out.worldOptions = Object.fromEntries(Object.entries(raw.worldOptions).filter(([, v]) => typeof v === 'string'));
+  if (raw.woods && typeof raw.woods === 'object') { const dark = woodById(raw.woods.dark)?.id ?? null, light = woodById(raw.woods.light)?.id ?? null; out.woods = { dark, light: light === dark ? null : light }; }
   out.language = one(raw.language, languages, base.language);
   out.computer = one<Player | null>(raw.computer, ['dark', 'light', null], base.computer);
   out.level = one(raw.level, ['easy', 'medium', 'hard'] as const, base.level);
@@ -84,6 +88,8 @@ export function readSettings(text: string | null): Settings {
   return out;
 }
 
+/** Silenced for this visit, whatever the levels are. */
+export const hushed = signal(false);
 export const settings = signal<Settings>(readSettings(store.get(KEY) ?? oldSettings(store.get)));
 export const set = (patch: Partial<Settings>): void => { settings.value = { ...settings.value, ...patch }; };
 effect(() => store.set(KEY, JSON.stringify(settings.value)));

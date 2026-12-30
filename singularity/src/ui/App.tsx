@@ -1,3 +1,4 @@
+import { WoodsSheet } from './woods';
 import { useSignalEffect } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
@@ -88,7 +89,7 @@ export function App() {
       </div>
       <Notes /><HoldRing />
       {(settings.value.stats || fps.value) && <Stats />}
-      {open === 'menu' && <Menu />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'settings' && <SettingsSheet />}
+      {open === 'menu' && <Menu />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'woods' && <WoodsSheet />}{open === 'settings' && <SettingsSheet />}
       {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}{open === 'spare' && <Spare />}
       <Failure />
     </div>

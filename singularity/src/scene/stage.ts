@@ -11,6 +11,7 @@ import { disposeTree } from './kit';
 import { Layout } from './layout';
 import { DEFAULT_LIMITS, Rig, type Insets } from './rig';
 import { Table } from './table';
+import { OWN_WOODS, type Woods } from './woods';
 import type { Tier, World, WorldScene } from './world';
 
 const TIERS: Record<Tier, { most: number; least: number; shadow: number; slant: number }> = {
@@ -101,6 +102,7 @@ export class Stage {
   /** Worlds being built just now. */
   #building = 0;
   #layout = new Layout(10, 10);
+  woods: Woods = OWN_WOODS;
 
   constructor(readonly canvas: HTMLCanvasElement, tier: Tier = guessTier()) {
     this.tier = tier;
@@ -127,7 +129,7 @@ export class Stage {
     try {
       const made = await world.create({
         renderer: this.renderer, scene, rig: follow, camera: this.rig, layout, rules, tier: this.tier, shadowSize: TIERS[this.tier].shadow,
-        reducedMotion: this.reducedMotion, wake: (s) => this.wake(s), reshade: () => this.shade(),
+        reducedMotion: this.reducedMotion, woods: () => this.woods, wake: (s) => this.wake(s), reshade: () => this.shade(),
       });
       const table = turn === this.#loading ? new Table(scene, made, layout, rules) : null;
       if (table) {

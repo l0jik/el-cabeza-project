@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { engine } from './audio/engine';
 import { Session } from './app/session';
 import { keepAwake } from './app/awake';
-import { settings } from './app/settings';
+import { hushed, settings } from './app/settings';
 import { LANGUAGES, speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
@@ -13,7 +13,8 @@ import { openRules, provide, sheet } from './ui/app-context';
 import { resumeLesson } from './ui/lesson';
 import { followNote, fps } from './ui/play';
 import { wear } from './ui/skin';
-import { loadWorld } from './worlds';
+import { coloursOf } from './app/woods';
+import { loadWorld, worldById } from './worlds';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const asked = new URLSearchParams(location.search), given = asked.get('quality'), tier = (['low', 'mid', 'high'] as const).find((q) => q === given);
@@ -37,9 +38,15 @@ effect(() => {
   document.documentElement.classList.toggle('calm', still);
   gestures.invertTilt = invertTilt;
   stage.tier = tier ?? (quality === 'auto' ? guessTier() : quality);
-  session.sound.setLevels(levels);
+  session.sound.setLevels(hushed.value ? { ...levels, all: 0 } : levels);
 });
-effect(() => { const w = session.world.value; if (w) wear(w); });
+effect(() => { const w = session.world.value; if (w) { wear(w); const c = coloursOf(w), { style } = document.documentElement; style.setProperty('--dark', c.dark); style.setProperty('--light', c.light); } });
+effect(() => {
+  const { woods } = settings.value, was = stage.woods;
+  stage.woods = woods;
+  if (!stage.world?.wooden) return;
+  for (const side of ['dark', 'light'] as const) if (woods[side] !== was[side]) { stage.table?.remake(side); stage.wake(0.3); }
+});
 effect(() => {
   const of = `${session.world.value?.id}.`, mine = Object.entries(settings.value.worldOptions).filter(([k]) => k.startsWith(of)).map(([k, v]) => [k.slice(of.length), v]);
   session.sound.setOptions(Object.fromEntries(mine));
@@ -83,15 +90,15 @@ else if (['world', 'theme', 'nova'].some((k) => asked.has(k))) goStraight(); els
   at.className = 'before';
   try {
     const [{ Opening }, { novaMix }] = await Promise.all([import('./opening/Opening'), import('./opening/mix')]), mix = novaMix(Math.random);
-    const enter = async (way: Way): Promise<void> => {
+    const enter = async (way: Way, elsewhere: boolean): Promise<void> => {
       await build();
       const failed = session.failure.peek();
-      // Whoever wants to read the rules or go elsewhere takes the game along.
+      // Whoever wants to read the rules takes the game along.
       if (way !== 'classic' && way !== 'nova') session.resume();
       resumeLesson();
       if (way === 'classic') session.playClassic(); else if (way === 'nova') session.playNova(mix.options);
       if (failed) session.failure.value = failed;
-      if (way === 'learn') openRules(); else if (way === 'world') sheet.value = 'worlds';
+      if (way === 'learn') openRules(); else if (elsewhere) sheet.value = 'worlds';
       showApp();
       // A few pictures drawn out of sight: the first ones are the slow ones.
       for (let i = 0; i < 3; i++) await new Promise((next) => requestAnimationFrame(next));
@@ -99,7 +106,7 @@ else if (['world', 'theme', 'nova'].some((k) => asked.has(k))) goStraight(); els
       at.className = '';
       session.sound.unlock();
     };
-    render(<Opening tier={stage.tier} mix={mix} still={stage.reducedMotion} unfinished={session.unfinished} idle={() => void build()} enter={enter} left={() => { render(null, at); at.remove(); }} />, at);
+    render(<Opening tier={stage.tier} mix={mix} still={stage.reducedMotion} unfinished={session.unfinished} world={worldById(id).name} idle={() => void build()} enter={enter} left={() => { render(null, at); at.remove(); }} />, at);
   } catch (e) { console.error(e); opening = false; at.remove(); goStraight(); }
 }
 function goStraight(): void {

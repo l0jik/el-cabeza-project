@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Woods</title><style>html,body{margin:0;background:#26221f;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { studio } from '/src/scene/kit.ts';
+import { timberLook } from '/src/scene/timber.ts';
+import { WOODS } from '/src/scene/woods.ts';
+import { blockLook } from '/src/worlds/den/wood.ts';
+const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(renderer.domElement);
+renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
+const scene = new Scene(); scene.background = new Color('#2b2623');
+scene.environment = studio(renderer, new Color('#8a8078'), new Color('#2a2420'), [{ color: new Color('#fff2e0'), level: 3, bearing: 40, height: 50, w: 6, h: 4 }, { color: new Color('#cfdcff'), level: 1.2, bearing: -110, height: 25, w: 8, h: 3 }], 0.05);
+const sun = new DirectionalLight('#ffe6c4', 2.4); sun.position.set(-4, 7, 5); sun.castShadow = true; sun.shadow.mapSize.setScalar(2048); sun.shadow.radius = 5; scene.add(sun, new HemisphereLight('#cfd8ff', '#5a4a3a', 0.5));
+const floor = new Mesh(new PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#3a332e', roughness: .9 })); floor.receiveShadow = true; scene.add(floor);
+const C = .87, looks = [];
+window.wood = { ids: ['own-dark', 'own-light', ...WOODS.map((w) => w.id)], show(id, w, h) {
+  for (const l of looks.splice(0)) { l.mesh.removeFromParent(); l.dispose(); }
+  const put = (p, x, z, turn) => { const wood = WOODS.find((v) => v.id === id), l = wood ? timberLook(p, 'high', wood, { select: 0xffc22e }) : blockLook({ ...p, owner: id.slice(4) }, 'high'); l.mesh.position.set(x, p.type === 'cabeza' ? .1033 : p.z * C / 2, z); l.mesh.rotation.y = turn; l.mesh.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); scene.add(l.mesh); looks.push(l); };
+  put({ id: 'light-chato', owner: 'light', type: 'chato', row: 0, col: 0, w: 3, h: 1, z: 2 }, 0, 0, .5);
+  put({ id: 'light-flaco', owner: 'light', type: 'turrito', row: 0, col: 0, w: 1, h: 1, z: 1 }, -.55, 1.35, .15);
+  put({ id: 'light-cabeza', owner: 'light', type: 'cabeza', row: 0, col: 0, w: 1, h: 1, z: 1 }, .85, 1.45, 0);
+  const cam = new PerspectiveCamera(24, w / h, .1, 60); const near = w / h > 1.4; cam.position.set(1.4, near ? 3.6 : 4.2, near ? 6 : 7.6); cam.lookAt(near ? .05 : 0, .62, .35);
+  renderer.setSize(w, h); renderer.render(scene, cam);
+} };
+</script>

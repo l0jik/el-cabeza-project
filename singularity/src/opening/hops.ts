@@ -4,13 +4,14 @@ import type { Piece, Square } from '../core/types';
 import { classicOpening } from '../game/setup';
 import { clamp, smooth } from '../scene/ease';
 import { CUBE, Q, type Layout } from '../scene/layout';
+import { inward, slid } from './growth';
 
-/** Seconds: the first one's start, from one to the next, and in the air. */
+/** Seconds after the board has burst: the first one's start, from one to the next, and in the air. */
 export const FIRST = 0.42, NEXT = 0.12, HOP = 0.62;
 export interface Hop { piece: Piece; from: number; hole: Vector3; to: Vector3; axis: Vector3; high: number }
 export interface Pose { p: Vector3; q: Quaternion; size: number }
 
-/** Where it is, `t` seconds after Cabeza Nova was chosen. False while it is still in the hole. */
+/** Where it is, `t` seconds after the board burst. False while it is still in the hole. */
 export function hopAt(h: Hop, t: number, out: Pose): boolean {
   const u = clamp((t - h.from) / HOP), on = smooth(clamp((u - 0.12) / 0.8));
   out.size = 0.1 + 0.9 * smooth(clamp((u - 0.06) / 0.5));
@@ -40,7 +41,7 @@ function clash(a: Body, b: Body, from: number, enough: number): number {
 }
 
 export function hops(guests: readonly Piece[], holes: readonly Square[], layout: Layout): Hop[] {
-  const still = (p: Piece): Body => { const rest = new Vector3(...layout.rest(p)), at = cubes(p).map((c) => c.add(rest)); return () => ({ at, size: 1 }); };
+  const still = (p: Piece): Body => { const rest = new Vector3(...layout.rest(p)), at = cubes(p).map((c) => c.add(rest)); return (t) => { const off = slid(p, t) * Q * inward(p); return { at: off ? at.map((c) => c.clone().setZ(c.z + off)) : at, size: 1 }; }; };
   const there: Body[] = classicOpening(layout.rows, layout.cols).map(still), mouths = holes.map((s) => { const [x, z] = layout.centre(s); return new Vector3(x, 0, z); });
   return guests.map((piece, i) => {
     const to = new Vector3(...layout.rest(piece)), from = FIRST + i * NEXT;

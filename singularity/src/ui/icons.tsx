@@ -13,6 +13,8 @@ const P: Record<string, string> = {
   room: 'M3 8l7-4 7 4v9H3zM7 17v-5h6v5',
   focus: 'M10 3v2M10 15v2M3 10h2M15 10h2M7 10a3 3 0 106 0 3 3 0 10-6 0',
   world: 'M3 10a7 7 0 1014 0 7 7 0 10-14 0M3 10h14M10 3c2.500 2 2.500 12 0 14M10 3c-2.500 2-2.500 12 0 14',
+  // A block with its grain, and the rings at its end.
+  wood: 'M3 7l3-3h11l-3 3zM3 7h11v9H3zM14 7l3-3v9l-3 3M3 10.500c4-1.500 7 1 11 0M3 13.500c4-1.500 7 1 11 0',
   // A block tipping over its edge.
   rules: 'M4 16h12M4 16v-6h6v6M11.500 13.500l3.200-5.500-5.200-3',
   custom: 'M3 6h6M13 6h4M9 4v4M3 14h2M9 14h8M5 12v4M9 4h4v4H9M5 12h4v4H5',

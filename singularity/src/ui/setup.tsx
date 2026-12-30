@@ -49,6 +49,9 @@ export function Setup() {
         <button type="button" class="link-row" onClick={() => { sheet.value = 'worlds'; }}>
           <Icon name="world" /><span class="row-text"><b>{t('World')}</b><small>{w ? t(w.name) : '…'}</small></span><Icon name="next" />
         </button>
+        {w?.wooden && <button type="button" class="link-row" data-row="woods" onClick={() => { sheet.value = 'woods'; }}>
+          <Icon name="wood" /><span class="row-text"><b>{t('Wood of the pieces')}</b><small>{sideName(w, 'light')} · {sideName(w, 'dark')}</small></span><Icon name="next" />
+        </button>}
         {!settings.value.taught && <button type="button" class="link-row" onClick={startLesson}>
           <Icon name="player" /><span class="row-text"><b>{t('First time here?')}</b><small>{t('Learn it on the board, in one short round.')}</small></span><Icon name="next" />
         </button>}

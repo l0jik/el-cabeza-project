@@ -4,7 +4,8 @@ import { CREDITS } from '../audio/credits';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
 import { decodeReplay, turnNotation, toLogText, type NotedTurn, type Replay } from '../game/record';
-import { readSettings, set, settings, store, type Settings } from '../app/settings';
+import { hushed, readSettings, set, settings, store, type Settings } from '../app/settings';
+import { sidesOf } from '../app/woods';
 import type { Levels } from '../audio/sounds';
 import { count, LANGUAGES, speak, t } from '../i18n';
 import { AVAILABLE, loadWorld, type Shelf } from '../worlds';
@@ -53,6 +54,7 @@ export function Worlds() {
     <Sheet title={t('World')} onClose={close} wide>
       {now && <p class="lead">{t(now.about)}</p>}
       {opts.map((o) => <Field key={o.id} label={t(o.label)}><Segmented label={t(o.label)} value={o.value} options={o.choices.map((c) => ({ value: c.value, label: t(c.label) }))} onChange={(v) => { o.set(v); set({ worldOptions: { ...settings.value.worldOptions, [`${now!.id}.${o.id}`]: v } }); s.stage.shade(); s.stage.wake(1); again((n) => n + 1); }} /></Field>)}
+      {now?.wooden && <button type="button" class="link-row" data-row="woods" onClick={() => { sheet.value = 'woods'; }}><Icon name="wood" /><span class="row-text"><b>{t('Wood of the pieces')}</b><small>{sideName(now, 'light')} · {sideName(now, 'dark')}</small></span><Icon name="next" /></button>}
       {(Object.keys(SHELVES) as Shelf[]).map((shelf) => {
         const list = AVAILABLE.filter((w) => w.shelf === shelf);
         return list.length ? <section key={shelf}><h3>{t(SHELVES[shelf])}</h3><div class="worlds">
@@ -99,7 +101,7 @@ export function SettingsSheet() {
   };
   return (
     <Sheet title={t('Settings')} onClose={close}>
-      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={v.levels[f.id]} onChange={(n) => set({ levels: { ...settings.value.levels, [f.id]: n } })} />)}<NowPlaying /></section>
+      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={f.id === 'all' && hushed.value ? 0 : v.levels[f.id]} onChange={(n) => { if (f.id === 'all') hushed.value = false; set({ levels: { ...settings.value.levels, [f.id]: n } }); }} />)}<NowPlaying /></section>
       <section><h3>{t('Help on the board')}</h3>
         <Field label={t('Places a piece can go')} text={t('Outlines show where the piece you chose can land. All also lights the squares it can reach in several steps. You can tap any place it can reach this turn, even with Off, which draws nothing.')}><Segmented label={t('Places a piece can go')} value={v.marks} options={[{ value: 'all', label: t('All') }, { value: 'next', label: t('Next step') }, { value: 'none', label: t('Off') }]} onChange={(marks) => s.setMarks(marks)} /></Field>
         <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer. Red arrows show how, and red crosses the squares that are no safer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />
@@ -131,7 +133,7 @@ export function SettingsSheet() {
 const noted = (n: NotedTurn) => (n.pieces.map((p) => `${pieceName(p.type)} ${p.moves.map((m) => `${m.kind === 'slide' ? '⇢' : ''}${m.arrow}${m.crushes ? ' ×' : ''}${m.pushes.length ? '›' : ''}${m.teleports ? '◌' : ''}`).join(' ')}`).join(', ')) + (n.won === 'goal' ? ' ✦' : '');
 
 export function logText(): string {
-  const s = app(), w = s.world.value, names = { dark: w?.sides.dark ?? 'Dark', light: w?.sides.light ?? 'Light' }, r = resultLine(s.status.value, w, null);
+  const s = app(), w = s.world.value, names = w ? sidesOf(w) : { dark: 'Dark', light: 'Light' }, r = resultLine(s.status.value, w, null);
   return toLogText(s.match, { ...names, result: s.match.playing ? '' : `${r.title}. ${r.why}`, code: t('Replay code (paste the whole log into Watch a replay):') }, { ...(s.you.value && { you: s.you.value }), ...(w && { world: w.id }), at: Date.now() });
 }
 

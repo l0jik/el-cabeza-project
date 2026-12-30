@@ -33,7 +33,7 @@ function markBoard(m: Material): void {
 
 function parrish(id: string, name: string, about: string, look: Look, skin: Skin, swatch: string[], marker: string, voice: Voice): World {
   return {
-    id, name, about, sides: { dark: 'Walnut', light: 'Ash' }, skin: { ...skin, plate: true }, swatch, light: 'place', exposure: 1.15,
+    id, name, about, wooden: true, sides: { dark: 'Walnut', light: 'Ash' }, skin: { ...skin, plate: true }, swatch, light: 'place', exposure: 1.15,
     camera: { pitch: 1.04, tallPitch: 1.0, maxPitch: 1.36 },
     voice,
     create: (ctx) => createParrish(ctx, look, marker),
@@ -48,7 +48,7 @@ async function createParrish(ctx: WorldContext, look: Look, glsl: string): Promi
   ], 0.06);
   const light = lamps({ ambient: look.ambient, hemisphere: look.hemisphere, key: look.key, fill: look.fill, back: look.back, from: [9.3, 10.8, 6.3], softness: 3 }, ctx.layout, ctx.shadowSize);
   ctx.rig.add(light);
-  const wood = await woodSet(ctx.layout, ctx.rules, { tier: ctx.tier, floor: 0x120a08, select: look.select, halo: look.halo, brass: 0xe0983a, enamel: { colors: look.rings, broad: 0.08 } });
+  const wood = await woodSet(ctx.layout, ctx.rules, { tier: ctx.tier, woods: ctx.woods, floor: 0x120a08, select: look.select, halo: look.halo, brass: 0xe0983a, enamel: { colors: look.rings, broad: 0.08 } });
   const painter = new Painter(renderer, look, ctx.tier, ctx.reducedMotion);
   const ripple = new Ripple(look.ripple);
   scene.add(painter.sheet);

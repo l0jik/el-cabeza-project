@@ -123,6 +123,19 @@ export class Table {
     return a;
   }
 
+  /** Makes one side's pieces anew where they stand, after its looks have changed. */
+  remake(owner: Piece['owner']): void {
+    for (const a of this.#actors.values()) if (a.piece.owner === owner) {
+      a.look.dispose();
+      a.root.clear();
+      // Cut as it was first set down: the way it lies now is in its turning.
+      a.look = this.#world.piece(a.born);
+      a.root.add(a.look.mesh);
+      a.look.highlight?.(a.level);
+    }
+    this.stale = true;
+  }
+
   #remove(a: Actor): void {
     a.root.removeFromParent();
     a.look.dispose();

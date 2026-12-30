@@ -149,9 +149,12 @@ function geometry(pos: number[], nor: number[], uv: number[], index: number[]): 
   return g;
 }
 
+/** How round the Cabeza's rim is, as a part of the roundness of the blocks' edges: it is so low that the same looks like a pebble. The owner chose this one of ten. */
+export const RIM = 0.4;
+
 /** The Cabeza: a low disc with a rounded rim. */
-export function discGeometry({ edge = 0.03, detail = 3, grow = 0, segments = 56 }: SolidOptions & { segments?: number } = {}): BufferGeometry {
-  const r = DISC.radius + grow, y = DISC.height / 2 + grow, e = edge + grow, profile = [new Vector2(0, -y)];
+export function discGeometry({ edge = 0.05, detail = 3, grow = 0, segments = 56, rim = RIM }: SolidOptions & { segments?: number; rim?: number } = {}): BufferGeometry {
+  const r = DISC.radius + grow, y = DISC.height / 2 + grow, e = edge * rim + grow, profile = [new Vector2(0, -y)];
   for (const [cy, from] of [[-(y - e), -Math.PI / 2], [y - e, 0]] as const) {
     for (let k = 0; k <= 2 * detail; k++) {
       const a = from + (Math.PI / 2) * (k / (2 * detail));

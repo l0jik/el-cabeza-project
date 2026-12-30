@@ -1,4 +1,5 @@
 /** Every sentence the game says has a Spanish and a Vietnamese one, and the tables hold nothing else. */
+import { WOODS } from '../src/scene/woods';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -79,6 +80,7 @@ const keys = new Set([
   ...tabled('play.tsx', 'FAIL'), ...tabled('setup.tsx', 'LEVEL_TEXT'),
   ...tabled('rules.tsx', 'BASICS', ['title', 'text', 'price']), ...tabled('rules.tsx', 'MOVES', ['title', 'text']),
   ...await worldStrings(),
+  ...WOODS.flatMap((w) => [w.name, w.from]),
   'Dark', 'Light', // sideName(), before a world is there
   'Record player', '8-track', // where a track is played
   ...CREDITS.flatMap((c) => [c.what, ...[c.by, c.licence].filter((x) => !/\.com|\.org|^CC/.test(x) && !c.title), ...(c.title ? [c.licence, c.by].filter((x) => /recorded|confirm|domain|permission|^Made/.test(x)) : [])]),

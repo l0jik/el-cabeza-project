@@ -9,27 +9,32 @@ import './opening.css';
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { NoToneMapping, PCFShadowMap, WebGLRenderer } from 'three';
-import { set, settings } from '../app/settings';
+import { hushed, set, settings } from '../app/settings';
+import { DEFAULT_LEVELS } from '../audio/sounds';
+import { Icon } from '../ui/icons';
 import { language, LANGUAGES, speak, t } from '../i18n';
 import type { Tier } from '../scene/world';
 import type { Mix } from './mix';
 import { ARRIVED, opening, RESTS } from './scene';
 import { OpeningSound } from './sound';
 
-export type Way = 'continue' | 'classic' | 'nova' | 'learn' | 'world';
+export type Game = 'classic' | 'nova';
+export type Way = 'continue' | 'learn' | Game;
 export interface Doors {
   tier: Tier; mix: Mix; still: boolean;
   /** A game was left unfinished. */
   unfinished: boolean;
   /** Everything has stopped moving: a good moment to get the world ready. */
   idle(): void;
-  /** Makes the game ready behind this screen. */
-  enter(way: Way): Promise<void>;
+  /** Where the game will be played, as things are. */
+  world: string;
+  /** Makes the game ready behind this screen; `elsewhere` opens on the choice of worlds. */
+  enter(way: Way, elsewhere: boolean): Promise<void>;
   /** This screen is gone. */
   left(): void;
 }
 
-/** Seconds until the name, and until the ways in; what a tap in between does to the clock; how long Nova is looked at. */
+/** Seconds until the name, and until the ways in; what a tap in between does to the clock; how long Nova is looked at before anything else is begun. */
 const NAMED = 4.2, READY = ARRIVED + 0.15, HURRY = 8, LOOK = 0.4;
 /** Lying down, a phone has no room for the board between the names and the buttons. */
 const FLAT = '(max-height: 520px) and (min-width: 560px)';
@@ -39,7 +44,11 @@ class Player {
   readonly named = signal(false);
   readonly ready = signal(false);
   readonly drawn = signal(false);
-  readonly mute = signal(false);
+  /** No sound may be made before the first touch: it all waits for that. */
+  readonly waiting = signal(false);
+  /** The game picked, while there is still a world to choose. */
+  readonly picked = signal<Game | null>(null);
+  /** The way out of here. */
   readonly chosen = signal<Way | null>(null);
   /** The picture has faded; then the whole screen does. */
   readonly dark = signal(false);
@@ -50,7 +59,8 @@ class Player {
   #began = Infinity;
   #last = 0;
   #hurried = false;
-  #nova: { began: number; done: () => void } | null = null;
+  #nova: number | null = null;
+  #begin: (() => void) | null = null;
   #resized = true;
   #asked = false;
   #idle = false;
@@ -70,7 +80,7 @@ class Player {
     this.#renderer.shadowMap.enabled = true; this.#renderer.shadowMap.type = PCFShadowMap; this.#renderer.toneMapping = NoToneMapping;
     this.#renderer.debug.checkShaderErrors = import.meta.env.DEV;
     // Lost for good, what was painted on the card itself goes with it: the screen does without a picture.
-    canvas.addEventListener('webglcontextlost', () => { if (!this.#over) { this.drawn.value = false; this.#scene = null; this.#rest(); this.#nova?.done(); } }, { signal: until });
+    canvas.addEventListener('webglcontextlost', () => { if (!this.#over) { this.drawn.value = false; this.#scene = null; this.#begin?.(); this.#rest(); } }, { signal: until });
     const sizes = new ResizeObserver(() => { this.#resized = true; this.#wake(); });
     for (const e of [root, ...root.querySelectorAll('h1, .ways')]) sizes.observe(e);
     until.addEventListener('abort', () => sizes.disconnect());
@@ -85,15 +95,21 @@ class Player {
     // What Cabeza Nova will need is made ready with the rest: it must not stall when it is asked for.
     await Promise.all([this.sound.prepare(scene.cues, scene.later), this.sound.unlock(), r.compileAsync(scene.scene, scene.camera).catch(() => {}), Promise.race([document.fonts.ready, pause(800)])]);
     if (this.#over || !this.#scene) return;
-    this.mute.value = !this.doors.still && this.sound.wanted && !this.sound.open;
     // The first picture is slow to draw. The clock starts once it is really there, or the beginning would be missed.
     this.#size();
     r.render(scene.scene, scene.camera);
     { const gl = r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
     await new Promise((next) => requestAnimationFrame(next));
     if (this.#over || !this.#scene) return;
+    // It is made to be heard. A browser that keeps quiet until it is touched is waited for.
+    if (!this.doors.still && this.sound.wanted && !this.sound.open && !hushed.peek()) {
+      this.drawn.value = this.waiting.value = true;
+      await new Promise<void>((next) => { this.#begin = next; });
+      this.#begin = null; this.waiting.value = false;
+      if (this.#over || !this.#scene) return;
+    }
     this.#began = this.#last = performance.now();
-    if (this.doors.still) { this.#began -= 60_000; this.#rest(); } else this.sound.play('arrival', 0);
+    if (this.doors.still) { this.#began -= 60_000; this.#rest(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
     if (document.hidden) this.#look(false);
     this.#wake();
   }
@@ -119,14 +135,15 @@ class Player {
     if (this.#over || !this.#scene || this.#away) return;
     if (this.#hurried && !this.ready.peek()) this.#began -= Math.max(0, now - this.#last) * (HURRY - 1);
     this.#last = now;
-    const at = Math.max(0, now - this.#began) / 1000, nova = this.#nova ? Math.max(0, now - this.#nova.began) / 1000 : null;
+    const at = Math.max(0, now - this.#began) / 1000, nova = this.#nova === null ? null : Math.max(0, now - this.#nova) / 1000;
     if (this.#resized) this.#size();
     this.#scene.at(at, nova);
     this.#renderer!.render(this.#scene.scene, this.#scene.camera);
     this.drawn.value = true;
     if (at > NAMED) this.named.value = true;
-    if (at > READY && !this.ready.peek()) { this.#rest(); if (this.#hurried) this.sound.play('arrival', at); }
-    if (nova !== null && nova > this.#scene.novaEnds + LOOK) this.#nova!.done();
+    if (at > READY && !this.ready.peek()) { this.#rest(); if (this.#hurried && !hushed.peek()) this.sound.play('arrival', at); }
+    // A good moment for the world, if it was not made while there was nothing to see here.
+    if (nova !== null && nova > this.#scene.novaEnds + LOOK) this.doors.idle();
     // Once everything stands still there is nothing to draw.
     if (at < RESTS || (nova !== null && nova < this.#scene.novaEnds + LOOK)) this.#wake();
   };
@@ -138,47 +155,70 @@ class Player {
     if (!this.#away) return;
     const gone = now - this.#away;
     this.#away = 0;
-    this.#began += gone; this.#last += gone; if (this.#nova) this.#nova.began += gone;
+    this.#began += gone; this.#last += gone; if (this.#nova !== null) this.#nova += gone;
     this.#wake();
-    if (this.doors.still || this.chosen.peek() || this.#began === Infinity) return;
-    // After a call, say, a phone may want to be asked again.
-    void this.sound.unlock().then((open) => {
-      if (this.#over || this.#away || this.chosen.peek()) return;
-      if (open) this.sound.play('arrival', (performance.now() - this.#began) / 1000); else this.mute.value = this.sound.wanted;
-    });
+    if (!this.doors.still && this.#began !== Infinity) void this.#hear();
   }
 
-  /** A tap on nothing chooses nothing, but nobody has to wait. */
+  /** Sound from wherever everything is by now. */
+  async #hear(): Promise<void> {
+    if (!(await this.sound.unlock(2000)) || this.#over || this.#away || this.dark.peek() || hushed.peek() || this.#began === Infinity) return;
+    this.sound.stop();
+    const now = performance.now();
+    this.sound.play('arrival', (now - this.#began) / 1000);
+    if (this.#nova !== null) this.sound.play('nova', (now - this.#nova) / 1000);
+  }
+
+  /** The loudspeaker in the corner. What it silences stays silent in the game, for this visit. */
+  toggle(): void {
+    if (!hushed.peek() && this.sound.wanted) { hushed.value = true; this.sound.stop(); } else {
+      hushed.value = false;
+      if (!this.sound.wanted) set({ levels: { ...settings.value.levels, all: DEFAULT_LEVELS.all } });
+      void this.#hear();
+    }
+    this.#begin?.();
+  }
+
+  /** A tap on nothing chooses nothing, but nobody has to wait. The very first one lets the sound in. */
   hurry(): void {
+    if (this.#begin) { const go = this.#begin; void this.sound.unlock(1500).then(go); return; }
     if (this.#began === Infinity || this.ready.peek() || this.#hurried) return;
     this.#hurried = true;
     this.sound.stop();
   }
 
-  /** From the beginning, now that there may be sound. */
-  async again(): Promise<void> {
-    if (!(await this.sound.unlock(2000)) || this.chosen.peek() || !this.#scene) return;
-    this.mute.value = false;
-    this.#hurried = false;
-    this.sound.stop();
-    this.named.value = this.ready.value = false;
-    this.#began = this.#last = performance.now();
-    this.sound.play('arrival', 0);
+  /** The game is picked; Cabeza Nova shows what is new in it. */
+  pick(game: Game): void {
+    if (this.chosen.peek() || this.picked.peek()) return;
+    this.picked.value = game;
+    if (game === 'classic' || !this.#scene || this.doors.still) return;
+    this.#nova = performance.now();
+    void this.sound.unlock(2000).then((open) => { if (open && this.#nova !== null && !this.dark.peek() && !hushed.peek()) this.sound.play('nova', (performance.now() - this.#nova) / 1000); });
     this.#wake();
   }
+  /** Back to the choice of games, on the board they both begin with. */
+  async back(): Promise<void> {
+    if (this.chosen.peek() || !this.picked.peek() || this.dark.peek()) return;
+    if (this.#nova !== null) {
+      this.dark.value = true;
+      this.sound.stop(0.3);
+      await pause(360);
+      this.#nova = null;
+      if (this.#over || !this.#scene) return;
+      this.#scene.at(RESTS); this.#renderer!.render(this.#scene.scene, this.#scene.camera);
+      this.#began = Math.min(this.#began, performance.now() - RESTS * 1000);
+      this.dark.value = false;
+    }
+    this.picked.value = null;
+  }
 
-  async choose(way: Way): Promise<void> {
+  async leave(way: Way, elsewhere = false): Promise<void> {
     if (this.chosen.peek()) return;
     this.chosen.value = way;
-    this.mute.value = false;
-    if (way === 'nova' && this.#scene && !this.doors.still) {
-      void this.sound.unlock(2000).then((open) => { if (open && this.#nova && !this.dark.peek()) this.sound.play('nova', (performance.now() - this.#nova.began) / 1000); });
-      await new Promise<void>((done) => { this.#nova = { began: performance.now(), done }; this.#wake(); });
-    }
     this.dark.value = true;
     this.sound.stop(0.9);
     await pause(360);
-    await this.doors.enter(way);
+    await this.doors.enter(way, elsewhere);
     this.gone.value = true;
     await pause(560);
     this.dispose();
@@ -188,6 +228,7 @@ class Player {
   dispose(): void {
     if (this.#over) return;
     this.#over = true;
+    this.#begin?.();
     this.#off.abort();
     this.sound.close();
     this.#scene?.dispose(); this.#scene = null;
@@ -201,7 +242,8 @@ const SHORT = { en: 'EN', es: 'ES', vi: 'VI' } as const;
 const player = signal<Player | null>(null);
 
 export function Opening(doors: Doors) {
-  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), p = player.value, chosen = p?.chosen.value ?? null, ready = !!p?.ready.value && !chosen;
+  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), ways = useRef<HTMLDivElement>(null), first = useRef<HTMLButtonElement>(null);
+  const p = player.value, chosen = p?.chosen.value ?? null, picked = p?.picked.value ?? null, ready = !!p?.ready.value && !chosen, nova = picked === 'nova', quiet = hushed.value || settings.value.levels.all === 0;
   useEffect(() => {
     const made = (player.value = new Player(root.current!, canvas.current!, doors));
     if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { opening: made });
@@ -209,24 +251,32 @@ export function Opening(doors: Doors) {
     addEventListener('keydown', key);
     return () => { removeEventListener('keydown', key); made.dispose(); player.value = null; };
   }, []);
-  const way = (id: Way, name: string, text?: string) => <button type="button" class={text ? 'game' : 'link'} data-way={id} onClick={() => void p?.choose(id)}>{name}{text && <small>{text}</small>}</button>;
+  // The keyboard goes along to the next question.
+  useEffect(() => { if (picked) first.current?.focus({ preventScroll: true }); }, [picked]);
+  // There is less to choose from the second time. The board must not move for that.
+  const hold = () => { ways.current!.style.minHeight = `${ways.current!.offsetHeight}px`; };
+  const door = (id: string, name: string, text: string | null, go: () => void, ref?: typeof first) => <button key={id} ref={ref} type="button" class={text === null ? 'link' : 'game'} data-way={id} onClick={go}>{name}{text !== null && <small>{text}</small>}</button>;
   return (
-    <main ref={root} class={`opening ${p?.drawn.value ? 'drawn' : ''} ${p?.named.value ? 'named' : ''} ${ready ? 'ready' : ''} ${chosen === 'nova' ? 'nova' : ''} ${p?.dark.value ? 'dark' : ''} ${p?.gone.value ? 'gone' : ''}`} onClick={(e) => { if (!(e.target as Element).closest('button')) p?.hurry(); }}>
+    <main ref={root} class={`opening ${p?.drawn.value ? 'drawn' : ''} ${p?.named.value ? 'named' : ''} ${ready ? 'ready' : ''} ${nova ? 'nova' : ''} ${p?.dark.value ? 'dark' : ''} ${p?.gone.value ? 'gone' : ''}`} onClick={(e) => { if (!(e.target as Element).closest('button')) p?.hurry(); }}>
       <canvas ref={canvas} aria-hidden="true" />
-      <h1 aria-label={chosen === 'nova' ? 'Cabeza Nova' : 'El Cabeza'}><span aria-hidden="true">El Cabeza</span><span aria-hidden="true">Cabeza Nova</span></h1>
-      <div class="ways" inert={!ready}>
-        <nav aria-label={t('Start')}>
-          {doors.unfinished && way('continue', t('Continue'), t('Your game is as you left it.'))}
-          {way('classic', 'El Cabeza', t('The classic game'))}
-          {way('nova', 'Cabeza Nova', t('New pieces, new rules'))}
-          {way('learn', t('How to play'))}
-          {way('world', t('Choose a world'))}
-        </nav>
+      <h1 aria-label={nova ? 'Cabeza Nova' : 'El Cabeza'}><span aria-hidden="true">El Cabeza</span><span aria-hidden="true">Cabeza Nova</span></h1>
+      <div class="ways" ref={ways} inert={!ready}>
+        {picked ? <nav key="where" aria-label={t('World')}>
+          {door('play', t('Play'), nova ? t('New pieces, new rules') : t('The classic game'), () => void p?.leave(picked), first)}
+          {door('world', t('Choose a world'), t(doors.world), () => void p?.leave(picked, true))}
+          {door('back', t('Back'), null, () => void p?.back())}
+        </nav> : <nav key="what" aria-label={t('Start')}>
+          {doors.unfinished && door('continue', t('Continue'), t('Your game is as you left it.'), () => void p?.leave('continue'))}
+          {door('classic', 'El Cabeza', t('The classic game'), () => { hold(); p?.pick('classic'); })}
+          {door('nova', 'Cabeza Nova', t('New pieces, new rules'), () => { hold(); p?.pick('nova'); })}
+          {door('learn', t('How to play'), null, () => void p?.leave('learn'))}
+        </nav>}
         <div class="tongues" role="group" aria-label={t('Language')}>
           {LANGUAGES.map((l) => <button type="button" key={l.id} lang={l.id} aria-label={l.name} aria-pressed={language.value === l.id} onClick={() => { set({ language: l.id }); void speak(l.id); }}>{SHORT[l.id]}</button>)}
         </div>
       </div>
-      {p?.mute.value && !chosen && <button type="button" class="hear" onClick={() => void p.again()}>{t('Play with sound')}</button>}
+      {p?.waiting.value && <button type="button" class="begin" onClick={() => p.hurry()}>{t('Tap to begin')}</button>}
+      {!chosen && <button type="button" class="speaker" aria-label={t('Sound')} aria-pressed={!quiet} onClick={() => p?.toggle()}><Icon name={quiet ? 'mute' : 'sound'} size={22} /></button>}
     </main>
   );
 }

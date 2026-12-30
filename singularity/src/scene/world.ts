@@ -12,6 +12,7 @@ import type { Step } from '../game/match';
 import type { Voice } from '../audio/voice';
 import type { Layout } from './layout';
 import type { CameraLimits, Rig } from './rig';
+import type { Woods } from './woods';
 
 export type Tier = 'low' | 'mid' | 'high';
 
@@ -47,6 +48,8 @@ export interface World {
   /** One line that says what it is, for the chooser. */
   about: string;
   sides: Record<Player, string>;
+  /** Its pieces are wooden, and the player may choose the wood. */
+  wooden?: true;
   skin: Skin;
   /** Two to four colours for the chooser's swatch until its picture is loaded. */
   swatch: string[];
@@ -70,6 +73,8 @@ export interface WorldContext {
   tier: Tier;
   shadowSize: number;
   reducedMotion: boolean;
+  /** What each side's pieces are cut from, in a world with wooden ones; null for the world's own. Asked afresh for every piece made. */
+  woods(): Woods;
   /** Ask for frames for this many seconds more (0 = just one). */
   wake(seconds?: number): void;
   /** Ask for the shadows to be drawn again, after something other than a piece moved. */

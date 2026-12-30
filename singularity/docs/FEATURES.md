@@ -392,7 +392,7 @@ How this was checked: the old source was searched for state, click and key handl
 
 | ID | Behaviour | Cat | Spec | Status |
 |---|---|---|---|---|
-| APP-001 | Title screen: Begin or Continue, languages, Other realities | 4 | 04 s11; 20 s4.6 | **tested**: The opening (`src/opening`): the set climbs onto its board, then El Cabeza, Cabeza Nova, Continue, how to play, worlds and languages. Browser tests opening, ways and back |
+| APP-001 | Title screen: Begin or Continue, languages, Other realities | 4 | 04 s11; 20 s4.6 | **tested**: The opening (`src/opening`): the set climbs onto its board, then El Cabeza, Cabeza Nova, Continue, how to play and languages; the worlds once a game is picked. It starts with sound, after one tap where a browser asks for one, and a loudspeaker in the corner silences it. Cabeza Nova stretches the board to 13 × 14, opens its holes and slides an Opa. Browser tests opening, ways and back |
 | APP-002 | Every world's unfinished game kept and resumed | 1 | 06 s3 | partial: One game follows the player, not one per world |
 | APP-003 | Only some worlds kept their game | 7 | 06 s3 | **tested**: The one game is kept in any world |
 | APP-004 | Back asks before leaving, and keeps the game | 4 | 06 s4 | partial: Leaves without asking; the game is kept |
@@ -434,3 +434,4 @@ How this was checked: the old source was searched for state, click and key handl
 | APP-040 | Legacy sound, fit and shove formats beyond one import | 6 | 03 s1; 03 s12 | dropped: Only the settings import remains |
 | APP-041 | Fallbacks for devices without WebGL2 | 6 | 13 s3.5 | dropped: Plain message instead, see APP-022 |
 | APP-042 | Removed features that must stay out (Elementarism, move costs, wheel flick and so on) | 6 | 20 s5.1 | dropped: Kept out on purpose; no full audit |
+| APP-043 | Fifteen exotic woods for the pieces of the Den, Big Glutts, Orinoco and Watermark, for each side (new) | 8 | owner's request | **tested**: Worked out in the shader through the solid (`src/scene/timber.ts`, `woods.ts`); every wood seen close up; unit and browser tests woods |

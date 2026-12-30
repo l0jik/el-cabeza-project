@@ -30,7 +30,7 @@ const STEAM_MS = 80;
 const den: World = {
   id: 'den', name: 'The Den',
   about: 'A wet night in 1975: the fire, the lamps, the game',
-  sides: { dark: 'Walnut', light: 'Ash' },
+  sides: { dark: 'Walnut', light: 'Ash' }, wooden: true,
   skin: {
     plate: true,
     page: '#1a120b', ink: '#2b1d12', soft: '#6b5338', panel: '#f3e7cd', line: '#d3bf98', accent: '#b0461a', onAccent: '#fff4e2',
@@ -135,7 +135,7 @@ const den: World = {
     const winning = { dark: new Color(0xff9a50), light: new Color(0xffe2a0) }, plain = new Color(0xffe2bd);
     return {
       root, pieces: 'solid',
-      piece: (p) => blockLook(p, tier),
+      piece: (p) => blockLook(p, tier, ctx.woods()),
       setBoard: (l, r) => { void setBoard(l, r); },
       hole: (_at, i) => pocket(Math.floor(i / 2)),
       gap: () => sawn(),

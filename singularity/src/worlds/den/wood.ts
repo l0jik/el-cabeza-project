@@ -14,6 +14,8 @@ import type { Piece, Player, Ruleset } from '../../core/types';
 import { hash } from '../../scene/kit';
 import { MARGIN, Q, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
+import { timberLook } from '../../scene/timber';
+import { OWN_WOODS, woodById, type Woods } from '../../scene/woods';
 import type { PieceLook, Tier } from '../../scene/world';
 import { soft, turned } from './build';
 
@@ -51,7 +53,9 @@ export const SELECT = 0xffc22e;
 /** Grain runs the length of a block. The columns turn the block's own axes into the log's. */
 const LIE = { x: [1, 0, 0, 0, 1, 0, 0, 0, 1], y: [0, 1, 0, 1, 0, 0, 0, 0, 1], z: [0, 0, 1, 0, 1, 0, 1, 0, 0] } as const;
 
-export function blockLook(p: Piece, tier: Tier): PieceLook {
+export function blockLook(p: Piece, tier: Tier, woods: Woods = OWN_WOODS): PieceLook {
+  const chosen = woodById(woods[p.owner]);
+  if (chosen) return timberLook(p, tier, chosen, { select: SELECT });
   const w = BLOCK[p.owner], id = hash(p.id), long = p.type === 'cabeza' ? 'x' : p.z > Math.max(p.w, p.h) ? 'y' : p.h > p.w ? 'z' : 'x';
   const at = new Vector3(((id & 255) / 255) * 9, (((id >> 8) & 255) / 255) * 1.7 - 0.4, (((id >> 16) & 255) / 255) * 1.7), lie = new Matrix3().fromArray(LIE[long]);
   const body: MeshStandardMaterial = tier === 'low'

@@ -3,6 +3,7 @@
  * selected, and what the interface should say. The rules live in Match, the picture in
  * Stage; this decides who may do what, when.
  */
+import { sidesOf } from './woods';
 import { batch, computed, signal } from '@preact/signals';
 import { LEVELS, type Level } from '../ai/levels';
 import { Brains, Cancelled } from '../ai/client';
@@ -1093,7 +1094,7 @@ export class Session implements Hands {
     let m = this.match;
     this.cut = null;
     if (text !== undefined) {
-      const w = this.world.value, r = decodeReplay(text, w ? [w.sides] : []);
+      const w = this.world.value, r = decodeReplay(text, w ? [sidesOf(w), w.sides] : []);
       if ('error' in r && !('turns' in r)) return r.error;
       const game = r as Exclude<typeof r, { error: unknown }>;
       if (game.turns.length < game.total) this.cut = game.turns.length;
