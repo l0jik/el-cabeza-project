@@ -1,4 +1,4 @@
 # Openings
 
-Ideas for the opening screen, to be watched and chosen between. Not part of the game: once one is chosen it moves into `src/` and this folder goes.
+The opening screen as it was chosen (the wooden set climbing onto its board on a plain floor), with three ways to tell of Cabeza Nova. Not part of the game yet: once one is chosen it moves into `src/` and this folder goes.
 Build with `npx vite build -c openings/vite.config.ts` (into `dist-openings/`).

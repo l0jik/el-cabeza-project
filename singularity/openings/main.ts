@@ -1,96 +1,105 @@
-/** Ideas for the opening screen, to be watched and chosen between. The blocks and the way they roll are the game's own. */
-import '@fontsource/jost/500.css';
-import '@fontsource/jost/600.css';
-import '@fontsource/jost/400.css';
-import { NoToneMapping, PCFSoftShadowMap, WebGLRenderer } from 'three';
-import land from '../../assets/title/title-land-720.mp4';
-import tall from '../../assets/title/title-720.mp4';
-import { board, roll, word, type Opening } from './scenes';
+/** The opening screen, with three ways to tell of Cabeza Nova, to be watched and chosen between. */
+import '@fontsource/jost/latin-400.css';
+import '@fontsource/jost/latin-500.css';
+import '@fontsource/jost/latin-600.css';
+import { NoToneMapping, PCFShadowMap, WebGLRenderer } from 'three';
+import { arrival, type Nova, type Opening } from './arrival';
+import { Clatter } from './clatter';
 
-interface Idea { id: string; name: string; about: string; kind: 'scene' | 'film' | 'views'; ground: string; ink: string; on: string; /** Seconds until the name, and until the buttons. */ named: number; ready: number; make?: () => Opening }
-const IDEAS: Idea[] = [
-  { id: 'board', name: '1. Setting up', about: 'The pieces roll in and take their places on a plain board that belongs to no world.', kind: 'scene', ground: '#3c5a55', ink: '#fbf8f1', on: '#24403b', named: 3.2, ready: 5.6, make: board },
-  { id: 'roll', name: '2. One block', about: 'A single tall block rolls on and on across an empty floor. The quietest one.', kind: 'scene', ground: '#e4dfd4', ink: '#1d1b19', on: '#f3efe6', named: .5, ready: 2, make: roll },
-  { id: 'word', name: '3. The name', about: 'Rows of cubes roll in from both sides and stop as the name of the game.', kind: 'scene', ground: '#a63a2b', ink: '#fdf3e4', on: '#8a2c20', named: 4.2, ready: 4.8, make: word },
-  { id: 'views', name: '4. The worlds', about: 'The same opening position, seen in one world after another.', kind: 'views', ground: '#111', ink: '#ffffff', on: '#161616', named: .4, ready: 1.6 },
-  { id: 'film', name: '5. The original', about: "The first game's own title film: the board turns into the emblem, then the name.", kind: 'film', ground: '#2b2018', ink: '#ebcb93', on: '#241a10', named: 0, ready: 6.9 },
+const WAYS: { id: Nova; name: string; about: string }[] = [
+  { id: 'names', name: 'A. Two names', about: 'Nothing is added to the scene. You are asked which game you want.' },
+  { id: 'pieces', name: 'B. New pieces', about: 'Two Nova pieces, an Arco Chico and a Cruce, climb on last, and the second name appears.' },
+  { id: 'holes', name: 'C. Black holes', about: 'Once everyone is in place, two black holes open in the board, and the second name appears.' },
 ];
-const WORLDS = [['den', 'The Den'], ['swiss', 'Swiss Design'], ['luna', 'Luna'], ['cromo', 'Cromo'], ['destijl', 'De Stijl'], ['monolith', 'Monolith'], ['futuris', 'Futuris'], ['ciudad', 'Ciudad']] as const;
-const pictures = import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
+/** Seconds until the first name. */
+const NAMED = 4.4, FLAT = '(max-height: 520px) and (min-width: 560px)';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const screen = $('screen'), canvas = $<HTMLCanvasElement>('scene'), film = $<HTMLVideoElement>('film'), views = $('views'), where = $('where'), still = matchMedia('(prefers-reduced-motion: reduce)');
-let renderer: WebGLRenderer | null = null, now: { idea: Idea; scene: Opening | null } | null = null, began = 0, run = 0, timers: number[] = [];
+const screen = $('screen'), canvas = $<HTMLCanvasElement>('scene'), where = $('where'), again = $('again'), still = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = new Clatter(), draws = (): WebGLRenderer => {
+  try { return new WebGLRenderer({ canvas, antialias: true }); } catch (e) {
+    // No picture here, but the names and the ways in are there all the same.
+    screen.classList.add('named', 'nova', 'ready');
+    throw e;
+  }
+}, renderer = draws();
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.toneMapping = NoToneMapping;
+let now: { way: (typeof WAYS)[number]; scene: Opening; began: number } | null = null, run = 0, timers: number[] = [];
 const after = (s: number, f: () => void) => timers.push(window.setTimeout(f, s * 1000));
 
+/** Set when the window has changed; the next frame sees to it, so that no empty picture is ever shown. */
+let resized = false, drawnAt: number | null = null;
 function size(): void {
-  if (!renderer || !now?.scene) return;
-  const w = screen.clientWidth, h = screen.clientHeight;
+  resized = false;
+  if (!now) return;
+  const w = screen.clientWidth, h = screen.clientHeight, { camera } = now.scene;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
-  // The picture keeps clear of the name above it and the buttons below; its floor runs on behind them.
-  const top = now.idea.id === 'board' ? $('title').querySelector('h1')!.offsetHeight + 40 : 0, low = $('title').querySelector('nav')!.offsetHeight + 36, { camera } = now.scene;
-  camera.aspect = w / (h - top - low);
-  camera.setViewOffset(w, h - top - low, 0, -top, w, h);
+  // The board keeps clear of the names above it and the buttons below; its floor runs on behind them.
+  // Lying down, a phone has no room for that: there they stand at the left and the board has the rest.
+  const flat = matchMedia(FLAT).matches, left = flat ? $('start').offsetWidth + 24 : 0, top = flat ? 0 : document.querySelector('h1')!.offsetHeight + 26, low = flat ? 0 : $('start').offsetHeight + 8, free = Math.max(120, h - top - low);
+  camera.aspect = (w - left) / free;
+  camera.setViewOffset(w - left, free, -left, -top, w, h);
   now.scene.fit(camera.aspect);
 }
 
-function show(idea: Idea): void {
+/** Whoever asks for less motion sees it finished, unless they press play. */
+async function show(way: (typeof WAYS)[number], asked = false): Promise<void> {
   const mine = ++run;
   timers.forEach(clearTimeout); timers = [];
-  now?.scene?.dispose(); film.pause(); views.replaceChildren(); where.textContent = '';
+  sound.stop();
+  now?.scene.dispose(); now = null; drawnAt = null; where.textContent = '';
   screen.className = 'fresh'; void screen.offsetWidth; screen.className = '';
-  screen.dataset['kind'] = idea.kind; screen.dataset['id'] = idea.id;
-  for (const [k, v] of [['ground', idea.ground], ['ink', idea.ink], ['on', idea.on]] as const) screen.style.setProperty(`--${k}`, v);
-  $('about').textContent = idea.about;
-  for (const b of $('tabs').children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset['id'] === idea.id));
-  now = { idea, scene: null };
-  const soon = still.matches ? 0 : 1;
-  after(idea.named * soon, () => screen.classList.add('named'));
-  after(idea.ready * soon, () => screen.classList.add('ready'));
-  if (idea.make) {
-    if (!renderer) { renderer = new WebGLRenderer({ canvas, antialias: true }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap; renderer.toneMapping = NoToneMapping; }
-    now.scene = idea.make(); began = performance.now(); size();
-    const frame = (t: number) => {
-      if (mine !== run || !now?.scene) return;
-      now.scene.at(still.matches ? 60 : Math.max(0, t - began) / 1000);
-      renderer!.render(now.scene.scene, now.scene.camera);
-      if (!still.matches) requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  } else if (idea.kind === 'film') {
-    const shape = screen.clientWidth / screen.clientHeight;
-    screen.dataset['shape'] = shape < 0.8 ? 'tall' : shape < 1.5 ? 'mid' : 'wide';
-    film.src = shape >= 0.8 ? land : tall;
-    film.ontimeupdate = () => { if (film.currentTime >= 11.8) film.currentTime = 8.5; };
-    film.onloadedmetadata = () => { if (still.matches) film.currentTime = 9; };
-    if (!still.matches) void film.play().catch(() => {});
-  } else {
-    const side = screen.clientWidth > screen.clientHeight ? 'l' : 'p';
-    let i = 0;
-    const next = () => {
-      const [id, name] = WORLDS[i++ % WORLDS.length]!, box = document.createElement('div'), img = new Image();
-      img.alt = ''; img.src = pictures[`./pictures/${side}-${id}.webp`]!; box.append(img); views.append(box);
-      void img.decode().catch(() => {}).then(() => {
-        if (mine !== run) return;
-        void box.offsetWidth; box.classList.add('on'); where.textContent = name;
-        after(2, () => { while (views.children.length > 1) views.firstChild!.remove(); });
-        if (!still.matches) after(4.6, next);
-      });
-    };
-    next();
-  }
+  screen.dataset['id'] = way.id;
+  $('about').textContent = way.about;
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset['id'] === way.id));
+  const scene = arrival(renderer, way.id);
+  now = { way, scene, began: Infinity };
+  size();
+  scene.at(0);
+  await Promise.all([sound.prepare(scene.cues), renderer.compileAsync(scene.scene, scene.camera).catch(() => {}), document.fonts.ready]);
+  if (mine !== run) return;
+  // The first picture is slow to draw. The clock starts once it is really there, or the beginning would be missed.
+  size();
+  renderer.render(scene.scene, scene.camera);
+  { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+  await new Promise((next) => requestAnimationFrame(next));
+  if (mine !== run) return;
+  const quiet = still.matches && !asked, began = (now.began = performance.now()), ready = way.id === 'names' ? 6.2 : scene.nova + 0.7;
+  if (!quiet) sound.play(0);
+  for (const [s, name] of [[NAMED, 'named'], [scene.nova - 0.2, 'nova'], [ready, 'ready']] as const) after(quiet ? 0 : s, () => screen.classList.add(name));
+  const frame = (t: number) => {
+    if (mine !== run) return;
+    if (resized) size();
+    scene.at(quiet ? 60 : Math.max(0, t - began) / 1000);
+    renderer.render(scene.scene, scene.camera);
+    screen.classList.add('drawn');
+    drawnAt = quiet ? 60 : null;
+    if (!quiet) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
-for (const idea of IDEAS) {
+for (const way of WAYS) {
   const b = document.createElement('button');
-  b.type = 'button'; b.role = 'tab'; b.dataset['id'] = idea.id; b.setAttribute('aria-label', idea.name); { const [n, ...rest] = idea.name.split('. '), span = document.createElement('span'); span.textContent = rest.join('. '); b.append(n!, span); } b.onclick = () => { history.replaceState(null, '', `#${idea.id}`); show(idea); };
+  b.type = 'button'; b.role = 'tab'; b.dataset['id'] = way.id; b.textContent = way.name;
+  b.onclick = () => { history.replaceState(null, '', `#${way.id}`); void sound.unlock().then(heard); void show(way); };
   $('tabs').append(b);
 }
+const heard = (): void => { if (sound.open) again.textContent = 'Play again'; };
+again.onclick = () => { void sound.unlock().then(() => { heard(); if (now) void show(now.way, true); }); };
 const say = (text: string) => { where.textContent = text; after(3.5, () => { if (where.textContent === text) where.textContent = ''; }); };
-$('go-play').onclick = () => say('In the game, this opens the new game page.');
+$('go-classic').onclick = () => say('In the game, this sets up the classic game.');
+$('go-nova').onclick = () => say('In the game, this opens the choice of pieces, boards and rules.');
 $('go-world').onclick = () => say('In the game, this opens the worlds.');
 $('go-learn').onclick = () => say('In the game, this starts the lesson.');
-$('again').onclick = () => { if (now) show(now.idea); };
-new ResizeObserver(size).observe(screen);
-show(IDEAS.find((i) => `#${i.id}` === location.hash) ?? IDEAS[0]!);
+new ResizeObserver(() => { resized = true; if (now && drawnAt !== null) { size(); now.scene.at(drawnAt); renderer.render(now.scene.scene, now.scene.camera); } }).observe(screen);
+// Left while it plays, it starts over on coming back; the picture stands still meanwhile and the sound would not.
+document.addEventListener('visibilitychange', () => {
+  if (!now || drawnAt !== null) return;
+  if (document.hidden) sound.stop(); else if (performance.now() - now.began < (now.scene.nova + 2) * 1000 || now.began === Infinity) void show(now.way);
+});
+canvas.addEventListener('webglcontextrestored', () => { if (now) void show(now.way); });
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { openings: { now: () => now, renderer, sound } });
+void sound.unlock().then(heard);
+void show(WAYS.find((w) => `#${w.id}` === location.hash) ?? WAYS[1]!);
