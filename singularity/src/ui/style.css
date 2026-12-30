@@ -287,3 +287,11 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
   .result { left: auto; right: max(14px, env(safe-area-inset-right)); translate: none; width: 280px; }
 }
 @media (max-height: 480px) and (min-width: 641px) { .guide { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(var(--top) + 50px); width: 210px; } .guide h2 { font-size: 17px; } }
+
+.now-playing { flex-wrap: wrap; }
+.tracks { flex-basis: 100%; display: grid; margin-top: 4px; }
+.tracks button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 40px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; text-align: start; }
+.tracks button[aria-pressed='true'] { font-weight: 650; background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.about summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.credits { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; }
+.credits a { color: inherit; }

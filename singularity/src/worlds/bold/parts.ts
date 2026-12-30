@@ -361,7 +361,7 @@ export function sign(index: number, black: ColorRepresentation, rings: readonly 
 export function mist(fog: Fog, distance: number, from: number, to: number): void { fog.near = distance + from; fog.far = distance + to; }
 
 /** Lets the browser draw between two pieces of heavy painting. */
-export const breathe = (): Promise<void> => new Promise((r) => { setTimeout(r); });
+export { breathe } from '../../scene/pace';
 
 /** Empties a group and frees its geometry; materials live elsewhere. */
 export function clearOut(g: Group): void {

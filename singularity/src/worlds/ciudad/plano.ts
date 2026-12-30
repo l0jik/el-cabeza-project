@@ -3,6 +3,7 @@
  * plaza on the plan, the pieces are massing models with their elevations drawn on, legal
  * moves are red pencil. Everything drawn is a line in ink.ts, crisp at any distance.
  */
+import { breathe } from '../../scene/pace';
 import '@fontsource/architects-daughter/400.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
@@ -81,7 +82,7 @@ export const plano: World = {
       board.add(plaza, shadow, drawing.ink.mesh(pen), text);
     };
     setBoard(layout, ctx.rules);
-    await new Promise<void>((r) => setTimeout(r));
+    await breathe();
     let plan = drawPlan(layout, ctx.tier, paper, pen, ticking);
     root.add(plan.root);
 

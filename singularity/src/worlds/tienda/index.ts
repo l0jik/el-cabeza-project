@@ -3,6 +3,7 @@
  * seven on a weeknight. The game is the demonstration set on a table where the aisles
  * cross. Flat fluorescent light, faded print, long aisles going off into haze.
  */
+import { breathe } from '../../scene/pace';
 import '@fontsource/libre-franklin/latin-500.css';
 import '@fontsource/libre-franklin/latin-600.css';
 import '@fontsource/libre-franklin/latin-700.css';
@@ -35,7 +36,6 @@ import couple from './assets/ad-couple.jpg';
 import boxArt from './assets/box-art.jpg';
 
 const FACES = ['800 20px "Libre Franklin"', '900 20px "Libre Franklin"', '700 20px "Libre Franklin"', '600 20px "Libre Franklin"', 'italic 800 20px "Libre Franklin"', '700 20px "Bodoni Moda"', 'italic 500 20px "Bodoni Moda"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '400 20px "Caprasimo"'];
-const pause = () => new Promise<void>((r) => { setTimeout(r); });
 const picture = async (url: string) => { const i = new Image(); i.src = url; await i.decode(); return i; };
 
 const tienda: World = {
@@ -55,7 +55,7 @@ const tienda: World = {
     const fonts = Promise.all(FACES.map((f) => document.fonts.load(f))).catch(() => []);
     const [c, b] = await Promise.all([picture(couple), picture(boxArt), Promise.race([fonts, new Promise((r) => { setTimeout(r, 2500); })])]);
     const atlas = printAtlas({ couple: c, box: b }, ctx.tier === 'low');
-    await pause();
+    await breathe();
     return createTienda(ctx, atlas);
   },
 };
@@ -80,7 +80,7 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
   // ---------------------------------------------------------------- the room
   const { room, shade } = buildStore(atlas, low ? 4 : 7, { low: 130, mid: 230, high: 320 }[tier]);
   bin.add(room); bin.add(shade);
-  await pause();
+  await breathe();
   const print = bin.add(faded(new MeshBasicMaterial({ map: atlas.texture, vertexColors: true, toneMapped: false })));
   const store = new Mesh(room, print);
   const random = seeded(12), tiles = bin.add(floorTiles(random, low ? 512 : 1024)), above = bin.add(ceilingTiles(random, low ? 256 : 512));
@@ -114,7 +114,7 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
   const formica = bin.add(new MeshStandardMaterial({ map: grain, roughness: 0.46, envMapIntensity: 0.5 }));
   const metal = bin.add(new MeshStandardMaterial({ color: 0xcfcdc6, metalness: 0.9, roughness: 0.2, envMapIntensity: 1.7 }));
   const paper = bin.add(low ? new MeshStandardMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.7, envMapIntensity: 0.35 }) : new MeshPhysicalMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.62, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.45 }));
-  await pause();
+  await breathe();
   const wood = await woodSet(ctx.layout, ctx.rules, { tier, select: 0xffc22e }), table = new Group();
   root.add(wood.root, table);
   const setTable = (l: Layout) => {

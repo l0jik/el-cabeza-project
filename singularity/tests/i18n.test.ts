@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CREDITS } from '../src/audio/credits';
 import { PIECE_NAMES } from '../src/core/pieces';
 import { OPTION_TEXT } from '../src/game/options';
 import type { Table } from '../src/i18n';
@@ -61,16 +62,16 @@ async function worldStrings(): Promise<string[]> {
     const w = await loadWorld(id).catch((e: Error) => { if (e.message.startsWith('No world')) return null; throw e; });
     if (w) out.push(name, w.name, w.about, w.sides.dark, w.sides.light);
   }
-  // Their options are only there once a world is built.
+  // Their options, and the things in them that can be touched, are only there once a world is built.
   for (const f of [...new Set(AVAILABLE.map((w) => w.from))].flatMap((w) => files(`worlds/${w}`))) {
     const code = readFileSync(f, 'utf8');
-    if (/\b(?:WorldOption|choices)\b/.test(code)) out.push(...[...code.matchAll(new RegExp(`\\blabel: (${STRING})`, 'g'))].map((m) => unquote(m[1]!)));
+    if (/\b(?:WorldOption|RoomObject|choices)\b/.test(code)) out.push(...[...code.matchAll(new RegExp(`\\blabel: (${STRING})`, 'g'))].map((m) => unquote(m[1]!)));
   }
   return out;
 }
 
 const keys = new Set([
-  ...['ui', 'app', 'interaction', 'scene'].flatMap(files).flatMap((f) => spoken(readFileSync(f, 'utf8'))),
+  ...['ui', 'app', 'interaction', 'scene'].flatMap(files).concat(join(SRC, 'main.tsx')).flatMap((f) => spoken(readFileSync(f, 'utf8'))),
   ...Object.values(PIECE_NAMES).map((p) => p.name),
   ...Object.values(OPTION_TEXT).flatMap((o) => [o, ...Object.values(o.values ?? {})]).flatMap((x) => [x.label, x.text ?? '']),
   ...tabled('words.ts', 'COMPASS'), ...tabled('custom.tsx', 'WARN'), ...tabled('custom.tsx', 'PROBLEM'),
@@ -79,6 +80,8 @@ const keys = new Set([
   ...tabled('rules.tsx', 'BASICS', ['title', 'text']), ...tabled('rules.tsx', 'MOVES', ['title', 'text']),
   ...await worldStrings(),
   'Dark', 'Light', // sideName(), before a world is there
+  'Record player', '8-track', // where a track is played
+  ...CREDITS.flatMap((c) => [c.what, ...[c.by, c.licence].filter((x) => !/\.com|\.org|^CC/.test(x) && !c.title), ...(c.title ? [c.licence, c.by].filter((x) => /recorded|confirm|domain|^Made/.test(x)) : [])]),
 ].filter((k) => /\p{L}/u.test(k)));
 
 const holes = (s: string): string => [...new Set(s.match(/\{\w+\}/g))].sort().join(' ');

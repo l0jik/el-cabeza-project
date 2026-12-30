@@ -29,7 +29,8 @@ export class Stroll {
       this.rig.touched = true;
       Object.assign(this.#last, goal);
     }
-    if (!this.#home) return false;
+    // Whatever is not asked for as the world opens is not a first visit any more.
+    if (!this.#home) { this.#over = true; return false; }
     const l = this.#last;
     if (Math.abs(goal.theta - l.theta) + Math.abs(goal.phi - l.phi) + Math.abs(goal.radius - l.radius) + Math.abs(goal.x - l.x) + Math.abs(goal.y - l.y) + Math.abs(goal.z - l.z) > 1e-6) { this.end(); return false; }
     this.#t += dt;

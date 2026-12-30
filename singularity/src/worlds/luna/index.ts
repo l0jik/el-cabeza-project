@@ -2,6 +2,7 @@
  * Luna. The game as a moon base: the board is levelled ground, every piece a building, each side's
  * joined by inflatable corridors that are laid again after every move. A low sun, long shadows, the Earth.
  */
+import { breathe } from '../../scene/pace';
 import '@fontsource/jost/400.css';
 import '@fontsource/jost/600.css';
 import '@fontsource/ibm-plex-sans/400.css';
@@ -88,7 +89,7 @@ const luna: World = {
       if (!same) { const all = lay(l); while (!all.next().done); }
     };
     // On the way in there is something else on the screen, which must keep moving.
-    for (let all = lay(layout), from = performance.now(); !all.next().done;) if (performance.now() - from > 12) { await new Promise((r) => setTimeout(r)); from = performance.now(); }
+    for (let all = lay(layout), from = performance.now(); !all.next().done;) if (performance.now() - from > 12) { await breathe(); from = performance.now(); }
 
     /** The ground, the corridors and the roofs, as the pieces now stand. */
     const settle = (now: readonly Piece[], at_once: boolean) => {

@@ -9,6 +9,7 @@ import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
 import { App } from './ui/App';
 import { openRules, provide, sheet } from './ui/app-context';
+import { resumeLesson } from './ui/lesson';
 import { followNote, fps } from './ui/play';
 import { wear } from './ui/skin';
 import { loadWorld } from './worlds';
@@ -42,7 +43,9 @@ effect(() => {
   const of = `${session.world.value?.id}.`, mine = Object.entries(settings.value.worldOptions).filter(([k]) => k.startsWith(of)).map(([k, v]) => [k.slice(of.length), v]);
   session.sound.setOptions(Object.fromEntries(mine));
 });
-effect(() => { session.sound.setAlive(session.phase.value === 'play' || session.phase.value === 'replay'); });
+let last = session.phase.peek();
+// An ending taken back brings the place back sooner than a new game does.
+effect(() => { const p = session.phase.value; session.sound.setAlive(p === 'play' || p === 'replay', last === 'over'); last = p; });
 effect(() => { session.sound.setTension(session.held.value ? 1 : session.danger.value ? 0.6 : 0); });
 keepAwake(() => session.phase.peek() === 'play' || session.phase.peek() === 'replay');
 session.opens = (what) => { if (what === 'rules') openRules(); else sheet.value = what === 'worlds' ? 'worlds' : 'settings'; };
@@ -67,8 +70,12 @@ const world = loadWorld(id).then(async (w) => {
 // `?still` is the board alone, for taking pictures of the worlds.
 if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); } else {
   render(<App />, document.getElementById('ui')!);
-  void world.then(() => { if (!session.resume() && asked.has('nova')) sheet.value = 'custom'; });
+  void world.then(() => { const resumed = session.resume(); resumeLesson(); if (!resumed && asked.has('nova')) sheet.value = 'custom'; });
 }
 
 if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singularity: { stage, session, settings } });
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // What came before the worker was there to keep it is named to it afterwards, so that one visit is enough. Not the music.
+  void Promise.all([navigator.serviceWorker.ready, world]).then(([r]) => r.active?.postMessage([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.endsWith('.mp3'))]));
+}

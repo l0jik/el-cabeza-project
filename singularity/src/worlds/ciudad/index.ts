@@ -20,7 +20,7 @@ import { District } from './district';
 import { Daylight, type HourId } from './hours';
 import { clock } from './life';
 import { hour, masonry } from './massing';
-import { breathe, gently } from './pace';
+import { breathe, gently } from '../../scene/pace';
 import { plano } from './plano';
 import { voice } from './voice';
 

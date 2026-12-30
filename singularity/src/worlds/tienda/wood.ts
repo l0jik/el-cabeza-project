@@ -3,6 +3,7 @@
  * latches, and blocks of walnut and olive ash cut from the solid. The blocks' grain is
  * worked out in the block's own space, so end grain shows rings and turns with a roll.
  */
+import { breathe } from '../../scene/pace';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, BackSide, Group, Mesh,
   MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, TorusGeometry, Vector3, type Object3D,
@@ -62,7 +63,7 @@ export async function plank(t: Timber, seed: number, w = 1024, h = 512): Promise
   const g = c.getContext('2d')!, image = g.createImageData(w, h), out = image.data;
   let since = performance.now();
   for (let y = 0, o = 0; y < h; y++) {
-    if (performance.now() - since > 12) { await new Promise((r) => { setTimeout(r); }); since = performance.now(); }
+    if (performance.now() - since > 12) { await breathe(); since = performance.now(); }
     for (let x = 0; x < w; x++, o += 4) {
       const warp = at(n, x * 0.09, y * 0.22) - 0.5, y1 = (y - heart) / h + warp * 0.3 + 0.03 * Math.sin(x * 0.006 + seed);
       const rad = Math.sqrt(y1 * y1 + 0.028 + 0.05 * at(n, x * 0.05 + 80, 9)) * t.rings, ring = rad - Math.floor(rad);

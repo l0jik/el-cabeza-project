@@ -13,6 +13,8 @@ export interface CameraLimits {
   pitch: number;
   tallPitch: number;
   maxPitch: number;
+  /** Height the player's view looks at on a wide screen, so that a place shows its sky. */
+  aim: number;
   zoomMin: number;
   /** For a world with a room round the board: how far the aim may wander from the board. */
   free: { reach: number; low: number; high: number; zoomMax: number } | null;
@@ -25,7 +27,7 @@ export interface CameraLimits {
 }
 
 export const DEFAULT_LIMITS: CameraLimits = {
-  pitch: 0.86, tallPitch: 0.86, maxPitch: 1.3, zoomMin: 7, free: null, room: null, walls: null, clearance: 0.5,
+  pitch: 0.86, tallPitch: 0.86, maxPitch: 1.3, aim: 0, zoomMin: 7, free: null, room: null, walls: null, clearance: 0.5,
 };
 
 export interface Pose { theta: number; phi: number; radius: number; x: number; y: number; z: number }
@@ -208,11 +210,11 @@ export class Rig {
   // ------------------------------------------------------------- framing
 
   /** Smallest distance at which the board, pieces included, fills `share` of the free screen. */
-  fit(theta: number, phi: number, share: number, height = TALLEST): number {
+  fit(theta: number, phi: number, share: number, height = TALLEST, y = 0): number {
     const { w, h } = this.#size, i = this.#insets, fw = Math.max(80, w - i.left - i.right), fh = Math.max(80, h - i.top - i.bottom);
     const X = this.#layout.slabX / 2 + this.over, Z = this.#layout.slabZ / 2 + this.over, cx = i.left + fw / 2, cy = i.top + fh / 2;
     const ok = (radius: number) => {
-      this.#place(this.#scratch, { theta, phi, radius, x: 0, y: 0, z: 0 });
+      this.#place(this.#scratch, { theta, phi, radius, x: 0, y, z: 0 });
       for (const x of [-X, X]) for (const z of [-Z, Z]) for (const y of [0, height]) {
         v.set(x, y, z).applyMatrix4(this.#scratch.matrixWorldInverse);
         if (v.z > -0.5) return false;
@@ -231,8 +233,8 @@ export class Rig {
     const theta = side === null ? this.goal.theta : side === 'dark' ? Math.PI : 0, at = { x: 0, y: 0, z: 0 };
     if (view === 'room' && this.limits.room) return { theta: this.goal.theta, phi: this.limits.room.pitch, radius: this.limits.room.radius, ...at };
     if (view === 'top') return { theta, phi: FLAT, radius: this.fit(theta, FLAT, this.tall ? 0.94 : 0.84), ...at };
-    const phi = this.playerPitch;
-    return { theta, phi, radius: this.fit(theta, phi, this.tall ? 1.02 : 0.86), ...at };
+    const phi = this.playerPitch, y = this.tall ? 0 : this.limits.aim;
+    return { theta, phi, radius: this.fit(theta, phi, this.tall ? 1.02 : 0.86, TALLEST, y), ...at, y };
   }
 
   show(view: View, side: Player | null, how: 'glide' | 'cut' | 'ease' = 'glide'): void {

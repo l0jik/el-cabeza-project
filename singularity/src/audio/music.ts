@@ -27,6 +27,8 @@ export class Jukebox implements Player {
   #index = 0;
   /** The track in the element, which keeps its place there. */
   #loaded = '';
+  /** Tracks in a row that could not be had: after a round of them it stops asking. */
+  #failed = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   /** `onChange` hears whether music is out in the room. */
@@ -53,11 +55,11 @@ export class Jukebox implements Player {
   alive(on: boolean, seconds: number): void { this.#alive = on; if (!on) this.#asked = false; this.#follow(seconds); }
   audible(on: boolean): void { if (on !== this.#audible) { this.#audible = on; this.#follow(PAUSE); } }
 
-  toggle(): void { if (this.#playing) this.#paused = true; else { this.#paused = false; this.#asked = true; } this.#follow(PAUSE); }
+  toggle(): void { if (this.#playing) this.#paused = true; else { this.#paused = false; this.#asked = true; this.#failed = 0; } this.#follow(PAUSE); }
   choose(index: number): void {
     const url = this.#music?.tracks[index]?.url;
     if (!url) return;
-    this.#asked = true; this.#paused = false; this.#index = index;
+    this.#asked = true; this.#paused = false; this.#failed = 0; this.#index = index;
     if (url === this.#loaded) this.#el!.currentTime = 0;
     this.#follow(PAUSE);
   }
@@ -101,7 +103,14 @@ export class Jukebox implements Player {
       this.#state = 'quiet'; this.onChange(false);
       this.#timer = setTimeout(() => { el.currentTime = 0; this.#index = this.#beside(1); this.#follow(); }, mix(a, b, Math.random()) * 1000);
     };
-    el.addEventListener('ended', over); el.addEventListener('error', over);
+    el.addEventListener('playing', () => { this.#failed = 0; });
+    el.addEventListener('ended', over);
+    el.addEventListener('error', () => {
+      this.#loaded = '';
+      if (++this.#failed < (this.#music?.tracks.length ?? 0)) { over(); return; }
+      if (this.#state === 'on') { this.#state = 'quiet'; this.onChange(false); }
+      this.#paused = true; this.#follow();
+    });
     return el;
   }
 

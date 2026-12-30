@@ -1,7 +1,7 @@
 /** A first game with somebody at your elbow: a real one, against the easy computer, with a line at each step until the first round is over. */
 import { effect, signal } from '@preact/signals';
 import { t } from '../i18n';
-import { set, settings } from '../app/settings';
+import { set, settings, store } from '../app/settings';
 import { CLASSIC_OPTIONS } from '../game/options';
 import { app, sheet } from './app-context';
 import { Button } from './kit';
@@ -18,24 +18,34 @@ function now(): Step {
 }
 
 let stop = () => {};
-export function startLesson(): void {
-  const { options, computer, level, first } = settings.value, s = app();
+const BEFORE = 'singularity:before-lesson';
+/** Afterwards everything is as it was chosen before, even if the page was opened anew in between. */
+function follow(): void {
+  const s = app();
   stop();
-  sheet.value = null;
-  if (s.phase.peek() !== 'setup') s.newGame();
-  set({ taught: true, endAsked: true, options: CLASSIC_OPTIONS, computer: 'dark', level: 'easy', first: 'light' });
-  s.deal();
-  s.begin();
-  lesson.value = 'choose';
-  // Afterwards everything is as it was chosen before.
   stop = effect(() => {
     if (s.phase.value === 'play') { if (lesson.peek()) lesson.value = now(); return; }
     lesson.value = null;
     if (s.phase.value !== 'setup') return;
     stop();
-    set({ options, computer, level, first });
-    s.deal();
+    const was = JSON.parse(store.get(BEFORE) ?? 'null') as Partial<typeof settings.value> | null;
+    store.set(BEFORE, null);
+    if (was) { set(was); s.deal(); }
   });
+}
+export function resumeLesson(): void { if (store.get(BEFORE)) follow(); }
+
+export function startLesson(): void {
+  const { options, computer, level, first } = settings.value, s = app();
+  stop();
+  sheet.value = null;
+  if (s.phase.peek() !== 'setup') s.newGame();
+  store.set(BEFORE, JSON.stringify({ options, computer, level, first }));
+  set({ taught: true, endAsked: true, options: CLASSIC_OPTIONS, computer: 'dark', level: 'easy', first: 'light' });
+  s.deal();
+  s.begin();
+  lesson.value = 'choose';
+  follow();
 }
 
 export function Lesson() {

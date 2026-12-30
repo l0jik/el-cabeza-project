@@ -3,6 +3,7 @@
  * The top is drawn in two layers with the pieces' mirror images between them: first what
  * the polish reflects of the room, then the images (steel.ts), then the stone's own light on top.
  */
+import { breathe } from '../../scene/pace';
 import {
   AdditiveBlending, BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2, Vector4,
   type Texture, type WebGLProgramParametersWithUniforms,
@@ -148,11 +149,11 @@ export class Stone {
 
 /** Shungite: softly cloudy near-black, a scatter of silver, a few hairlines where it once cracked and healed. Red, green, blue. */
 export async function shungite(): Promise<Texture> {
-  const random = seeded(29), n = 1024, half = n / 2, pause = () => new Promise<void>((r) => setTimeout(r));
+  const random = seeded(29), n = 1024, half = n / 2;
   const cloud = noiseField(half, 3, 5, random);
-  await pause();
+  await breathe();
   const bend = noiseField(half, 2, 6, random);
-  await pause();
+  await breathe();
   const t = painted(n, n, (g) => {
     const small = document.createElement('canvas'), at = (v: number) => Math.min(255, Math.max(0, v * 255));
     small.width = small.height = half;
@@ -165,6 +166,6 @@ export async function shungite(): Promise<Texture> {
       g.fillRect(Math.floor(random() * n), Math.floor(random() * n), random() < 0.2 ? 2 : 1, random() < 0.2 ? 2 : 1);
     }
   }, { data: true, repeat: true });
-  await pause();
+  await breathe();
   return t;
 }

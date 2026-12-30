@@ -1,4 +1,5 @@
 /** Menu, worlds, settings, moves, and watching a replay. */
+import { CREDITS } from '../audio/credits';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
 import { decodeReplay, turnNotation, toLogText, type NotedTurn, type Replay } from '../game/record';
@@ -74,6 +75,7 @@ function NowPlaying() {
       {now.tracks.length > 1 && <Button kind="bare" icon="back" label={t('The one before')} onClick={() => music.back()} />}
       <Button kind="bare" icon={now.playing ? 'pause' : 'play'} label={now.playing ? t('Pause the music') : t('Play the music')} onClick={() => music.toggle()} />
       {now.tracks.length > 1 && <Button kind="bare" icon="next" label={t('The next one')} onClick={() => music.next()} />}
+      {now.tracks.length > 1 && <div class="tracks">{now.tracks.map((x, i) => <button type="button" key={x.url} aria-pressed={i === now.index} onClick={() => music.choose(i)}><span>{x.title}</span>{x.on && <small>{t(x.on)}</small>}</button>)}</div>}
     </div>
   );
 }
@@ -123,6 +125,7 @@ export function SettingsSheet() {
       <section class="about"><h3>{t('About')}</h3>
         <p>{t('El Cabeza was made by Enrique Lindenbaum and Jaime Poniachik before 1977 and published in Argentina in Revista Humor y Juegos in 1987. It is played with its basic rules alone; every other rule here was added later.')}</p>
         <p>{t('This is an unofficial, non-commercial implementation of El Cabeza, the game by Enrique Lindenbaum and Jaime Poniachik, and is not affiliated with or endorsed by them, by Revista Humor y Juegos, or by anyone holding rights in the original game. Music and recordings by others belong to their respective owners; no endorsement by them is implied.')}</p>
+        <details><summary>{t('Recordings and music')}</summary><ul class="credits">{CREDITS.map((c, i) => <li key={i}>{t(c.what)}: {c.title && <><cite>{c.title}</cite>, </>}{t(c.by)}. {c.link ? <a href={c.link} target="_blank" rel="noopener">{t(c.licence)}</a> : t(c.licence)}</li>)}</ul></details>
       </section>
     </Sheet>
   );

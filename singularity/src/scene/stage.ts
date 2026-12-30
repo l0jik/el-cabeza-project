@@ -4,7 +4,7 @@
  * and gives up resolution before it gives up smoothness.
  */
 import {
-  ACESFilmicToneMapping, Color, Group, NoToneMapping, PCFShadowMap, Scene, WebGLRenderer, LinearFilter, Texture,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, NoToneMapping, PCFShadowMap, Scene, Texture, WebGLRenderer,
 } from 'three';
 import type { Ruleset } from '../core/types';
 import { disposeTree } from './kit';
@@ -18,6 +18,20 @@ const TIERS: Record<Tier, { most: number; least: number; shadow: number }> = {
   mid: { most: 1.75, least: 1, shadow: 2048 },
   high: { most: 2, least: 1, shadow: 2048 },
 };
+
+/**
+ * The first thing to cast a shadow in every scene: nothing at all, with a picture on it. Three keeps
+ * one material for all shadows, with the last picture it was given, and would hand the picture of a
+ * world that is gone back to the graphics card. Shared, so it is never disposed with a scene.
+ */
+const FIRST = (() => {
+  const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3)).setAttribute('uv', new BufferAttribute(new Float32Array(6), 2));
+  const map = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), first = new Mesh(shape, new MeshBasicMaterial({ map }));
+  map.needsUpdate = true;
+  first.castShadow = true;
+  first.frustumCulled = false;
+  return first;
+})();
 
 export interface FrameStats { fps: number; worst: number; cpu: number; calls: number; triangles: number; ratio: number; geometries: number; textures: number }
 
@@ -48,7 +62,11 @@ export class Stage {
   #easy = 0;
   #frames: number[] = [];
   #cpu = 0;
+  /** Milliseconds between the last two frames drawn one straight after the other. */
+  #gap = 0;
   #loading = 0;
+  /** Worlds being built just now. */
+  #building = 0;
   #layout = new Layout(10, 10);
 
   constructor(readonly canvas: HTMLCanvasElement, tier: Tier = guessTier()) {
@@ -59,6 +77,8 @@ export class Stage {
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
+    // Asking the driver whether a shader is sound makes everything wait for it.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.rig = new Rig(this.#layout);
     this.#ratio = Math.min(devicePixelRatio || 1, TIERS[tier].most);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onLost?.(true); });
@@ -69,31 +89,47 @@ export class Stage {
   async enter(world: World, rules: Ruleset): Promise<boolean> {
     const turn = ++this.#loading, layout = new Layout(rules.rows, rules.cols), scene = new Scene(), follow = new Group();
     scene.add(follow);
-    const made = await world.create({
-      renderer: this.renderer, scene, rig: follow, camera: this.rig, layout, rules, tier: this.tier, shadowSize: TIERS[this.tier].shadow,
-      reducedMotion: this.reducedMotion, wake: (s) => this.wake(s), reshade: () => this.shade(),
-    });
-    if (turn !== this.#loading) { made.dispose(); disposeTree(scene); return false; }
-    this.leave();
-    this.world = world;
-    this.worldScene = made;
-    this.scene = scene;
-    this.#follow = follow;
-    this.#layout = this.rig.layout = layout;
-    this.rig.limits = { ...DEFAULT_LIMITS, ...world.camera };
-    this.rig.roomView = false;
-    this.renderer.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = world.exposure ?? 1.15;
-    scene.background ??= new Color(world.skin.page);
-    // A backdrop is stretched over the screen, never seen at a slant: anything finer is wasted on every pixel.
-    if (scene.background instanceof Texture && !(scene.background as { isCubeTexture?: boolean }).isCubeTexture) { const b = scene.background; b.anisotropy = 1; b.generateMipmaps = false; b.minFilter = LinearFilter; b.needsUpdate = true; }
-    this.table = new Table(scene, made, layout, rules);
-    this.shade();
-    this.wake(0.5);
-    return true;
+    this.#building++;
+    try {
+      const made = await world.create({
+        renderer: this.renderer, scene, rig: follow, camera: this.rig, layout, rules, tier: this.tier, shadowSize: TIERS[this.tier].shadow,
+        reducedMotion: this.reducedMotion, wake: (s) => this.wake(s), reshade: () => this.shade(),
+      });
+      const table = turn === this.#loading ? new Table(scene, made, layout, rules) : null;
+      if (table) {
+        // Shaders are linked while the old world is still up, so the new one appears at once and whole.
+        const r = this.renderer, was = r.toneMapping;
+        r.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
+        const ready = r.compileAsync(scene, this.rig.camera).catch(() => {});
+        r.toneMapping = was;
+        await ready;
+      }
+      if (!table || turn !== this.#loading) { if (table) table.dispose(); else made.dispose(); disposeTree(scene); return false; }
+      this.leave();
+      scene.add(FIRST);
+      // Shadows are drawn in the order things were added.
+      scene.children.unshift(scene.children.pop()!);
+      this.world = world;
+      this.worldScene = made;
+      this.scene = scene;
+      this.#follow = follow;
+      this.#layout = this.rig.layout = layout;
+      this.rig.limits = { ...DEFAULT_LIMITS, ...world.camera };
+      this.rig.roomView = false;
+      this.renderer.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = world.exposure ?? 1.15;
+      scene.background ??= new Color(world.skin.page);
+      // A backdrop is stretched over the screen, never seen at a slant: anything finer is wasted on every pixel.
+      if (scene.background instanceof Texture && !(scene.background as { isCubeTexture?: boolean }).isCubeTexture) { const b = scene.background; b.anisotropy = 1; b.generateMipmaps = false; b.minFilter = LinearFilter; b.needsUpdate = true; }
+      this.table = table;
+      this.shade();
+      this.wake(0.5);
+      return true;
+    } finally { this.#building--; }
   }
 
   leave(): void {
+    FIRST.removeFromParent();
     this.table?.dispose();
     this.table = null;
     if (this.world) { this.scene.environment?.dispose(); if (this.scene.background instanceof Texture) this.scene.background.dispose(); disposeTree(this.scene); }
@@ -123,7 +159,10 @@ export class Stage {
   /** Asks for a frame, or for frames over the next so many seconds. */
   wake(seconds = 0): void {
     this.#until = Math.max(this.#until, performance.now() + seconds * 1000);
-    if (!this.#asked) { this.#asked = true; requestAnimationFrame(this.#frame); }
+    if (this.#asked) return;
+    this.#asked = true;
+    // While another world is being built, a slow machine draws the old one less often, or the building never gets a turn.
+    if (this.#building && this.#gap > 40) setTimeout(() => requestAnimationFrame(this.#frame), Math.min(1000, this.#gap * 3)); else requestAnimationFrame(this.#frame);
   }
 
   #frame = (now: number): void => {
@@ -132,6 +171,7 @@ export class Stage {
     // After a rest the first frame has no past; a stalled one must not skip an animation.
     const gap = now - this.#last, resumed = gap > 250, dt = resumed ? 1 / 60 : Math.min(0.1, Math.max(0, gap / 1000));
     this.#last = now;
+    if (this.#steady && !this.#building) this.#gap = gap;
     this.#time += dt;
     const began = performance.now();
     let more = this.rig.update(dt);

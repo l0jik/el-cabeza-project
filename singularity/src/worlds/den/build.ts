@@ -1,4 +1,5 @@
 /** Shapes for the room and the things in it, gathered by group and merged, with one material for them all. */
+import { breathe } from '../../scene/pace';
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Mesh, PlaneGeometry, Vector2, Vector3,
   type ColorRepresentation, type Material,
@@ -77,7 +78,7 @@ export class Builder {
           g.setAttribute('lit', new Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
           g.setAttribute('fire', new Float32BufferAttribute(new Float32Array(n), 1));
         } else bake(g, blocks, g.userData['fine'] as boolean);
-        if (performance.now() - since > 12) { await new Promise((r) => setTimeout(r)); since = performance.now(); }
+        if (performance.now() - since > 12) { await breathe(); since = performance.now(); }
       }
       const flat = list.map((g) => { const f = g.index ? g.toNonIndexed() : g; if (f !== g) g.dispose(); return f; });
       const mesh = new Mesh(mergeGeometries(flat), material);

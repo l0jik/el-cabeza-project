@@ -131,6 +131,8 @@ export class Session implements Hands {
       if (first || this.phase.value === 'setup') rig.show('player', this.#viewer, first ? 'cut' : 'ease');
       // Whoever was looking at the old room, not at the board, would find nothing there.
       else if (inRoom || Math.hypot(rig.goal.x, rig.goal.z) > layout.span / 2) this.look(inRoom && world.camera?.room ? 'room' : 'player');
+      // A view nobody has touched becomes the new world's own.
+      else if (this.view.value && !rig.touched && this.phase.value !== 'setout') rig.show(this.view.value, this.you.value ? this.#viewer : this.#seat, 'ease');
       // After a game, or in a replay, nobody waits for a first turn.
       if (this.phase.value === 'play' || this.phase.value === 'setup') this.stage.worldScene?.onTurn?.(this.phase.value === 'play' ? this.match.player : null);
       this.stage.worldScene?.setFocus?.(this.focus.value);

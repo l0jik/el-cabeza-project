@@ -5,7 +5,7 @@ import type { Layout } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
 import { Traffic, travelling, type Clock } from './life';
 import { Mason, PLAN_GLSL, masonry, type Hour } from './massing';
-import type { Steps } from './pace';
+import type { Steps } from '../../scene/pace';
 import { CLOTHES, PAINTS, SKIN, car, lamp, person, pick, range, tree } from './props';
 
 /** Ground outside, a kerb below the board; pavements stand a little above it. */

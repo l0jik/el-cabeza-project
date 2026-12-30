@@ -2,6 +2,7 @@
  * Noir. An American city about 1947, past midnight, in the rain, on black-and-white film. The board is a
  * few wet blocks of it and the pieces are its buildings. One thing has a colour: the hotel's sign.
  */
+import { breathe } from '../../scene/pace';
 import '@fontsource/bebas-neue/400.css';
 import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/700.css';
@@ -61,7 +62,7 @@ const noir: World = {
     const hemisphere = light.children.find((o): o is HemisphereLight => o instanceof HemisphereLight)!;
     root.add(light);
 
-    await rest();
+    await breathe();
     const wall = bin.add(masonry(shared)), scenery = bin.add(masonry(shared, true)), towers = bin.add(blocks(shared));
     const wallMirror = low ? null : bin.add(masonryMirror(shared)), towersMirror = low ? null : bin.add(blocksMirror(shared));
     const floor = new Mesh(new PlaneGeometry(1, 1), bin.add(ground(shared, !low)));
@@ -199,7 +200,6 @@ const noir: World = {
 
 export const worlds: Record<string, World> = { noir };
 
-const rest = () => new Promise<void>((r) => setTimeout(r));
 
 /** Soft damp patches in red, grit in green; tiles. */
 function grainMap(): DataTexture {

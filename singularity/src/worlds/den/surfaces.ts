@@ -1,4 +1,5 @@
 /** What the room is painted with: one sheet of pictures, one material for everything, and three small living shaders. */
+import { breathe } from '../../scene/pace';
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataArrayTexture, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry,
   LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, Vector4,
@@ -31,7 +32,7 @@ export async function pictures(size: number, anisotropy: number): Promise<DataAr
       g.drawImage(img, x * CELL, y * CELL, CELL, CELL, 0, 0, size, size);
       data.set(g.getImageData(0, 0, size, size).data, i * layer);
     }
-    await new Promise((r) => setTimeout(r));
+    await breathe();
   }
   const t = new DataArrayTexture(data, size, size, i);
   t.colorSpace = SRGBColorSpace;

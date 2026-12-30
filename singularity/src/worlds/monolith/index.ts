@@ -59,7 +59,7 @@ const monolith: World = {
   },
   swatch: ['#2b2f3a', '#7a5f66', '#c99a6a', '#e8e0cf'],
   light: 'place', exposure: 1,
-  camera: { pitch: 1.21, tallPitch: 1, maxPitch: 1.45, free: { reach: 20, low: -0.5, high: 6, zoomMax: 60 }, walls, clearance: 0.9 },
+  camera: { pitch: 1.35, aim: 2.7, tallPitch: 1, maxPitch: 1.45, free: { reach: 20, low: -0.5, high: 6, zoomMax: 60 }, walls, clearance: 0.9 },
   voice,
 
   async create(ctx): Promise<WorldScene> {
