@@ -392,7 +392,7 @@ How this was checked: the old source was searched for state, click and key handl
 
 | ID | Behaviour | Cat | Spec | Status |
 |---|---|---|---|---|
-| APP-001 | Title screen: Begin or Continue, languages, Other realities | 4 | 04 s11; 20 s4.6 | **tested**: First screen seen; Continue replaced by picking up the game |
+| APP-001 | Title screen: Begin or Continue, languages, Other realities | 4 | 04 s11; 20 s4.6 | **tested**: The opening (`src/opening`): the set climbs onto its board, then El Cabeza, Cabeza Nova, Continue, how to play, worlds and languages. Browser tests opening, ways and back |
 | APP-002 | Every world's unfinished game kept and resumed | 1 | 06 s3 | partial: One game follows the player, not one per world |
 | APP-003 | Only some worlds kept their game | 7 | 06 s3 | **tested**: The one game is kept in any world |
 | APP-004 | Back asks before leaving, and keeps the game | 4 | 06 s4 | partial: Leaves without asking; the game is kept |

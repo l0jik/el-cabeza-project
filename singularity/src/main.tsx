@@ -7,6 +7,7 @@ import { settings } from './app/settings';
 import { LANGUAGES, speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
+import type { Way } from './opening/Opening';
 import { App } from './ui/App';
 import { openRules, provide, sheet } from './ui/app-context';
 import { resumeLesson } from './ui/lesson';
@@ -53,7 +54,8 @@ fps.value = asked.has('fps');
 effect(() => { const o = session.object.value; canvas.title = o ? t(o.label) : ''; });
 stage.onFrame = (dt) => { session.sound.setNearness(stage.rig.nearness); if (session.frame(dt)) stage.wake(); followNote(); };
 // Browsers keep sound shut until a touch, on whatever it falls.
-for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => session.sound.unlock(), { capture: true });
+let opening = false;
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (!opening) session.sound.unlock(); }, { capture: true });
 // What was painted on the graphics card itself, reflections above all, is gone for good: the world is built again.
 stage.onLost = (lost) => { const w = session.world.value; session.failure.value = lost ? 'lost' : null; if (!lost && w) void session.enter(w); };
 document.addEventListener('visibilitychange', () => { stage.paused = document.hidden; session.sound.suspend(document.hidden); if (!document.hidden) stage.wake(); });
@@ -61,21 +63,53 @@ document.addEventListener('visibilitychange', () => { stage.paused = document.hi
 // What a link may ask for, some of it in the original game's words. It holds for this visit.
 await speak(speaks);
 const OLD: Record<string, string> = { neon: 'futuris', bauhaus: 'monolith' }, link = (asked.get('world') ?? asked.get('theme'))?.replace(/^lab-/, ''), id = link ? OLD[link] ?? link : settings.value.world;
-const world = loadWorld(id).then(async (w) => {
-  wear(w);
+const chosen = loadWorld(id);
+chosen.then(wear, () => {});
+let built: Promise<void> | null = null, settled = (): void => {};
+const whole = new Promise<void>((r) => { settled = r; });
+/** Builds the world, once. */
+const build = (): Promise<void> => (built ??= chosen.then(async (w) => {
   await session.enter(w);
   const time = asked.get('time');
   if (time) { stage.worldScene?.options?.find((o) => o.id === 'time')?.set(time); stage.wake(1); }
-}).catch((e) => { console.error(e); session.failure.value = 'world'; });
+}).catch((e) => { console.error(e); session.failure.value = 'world'; }).finally(settled));
+const ui = document.getElementById('ui')!, showApp = (): void => render(<App />, ui);
 // `?still` is the board alone, for taking pictures of the worlds.
-if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); } else {
-  render(<App />, document.getElementById('ui')!);
-  void world.then(() => { const resumed = session.resume(); resumeLesson(); if (!resumed && asked.has('nova')) sheet.value = 'custom'; });
+if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); void build(); }
+// A link to somewhere in particular goes straight there.
+else if (['world', 'theme', 'nova'].some((k) => asked.has(k))) goStraight(); else {
+  opening = true;
+  const at = document.body.appendChild(document.createElement('div'));
+  at.className = 'before';
+  try {
+    const [{ Opening }, { novaMix }] = await Promise.all([import('./opening/Opening'), import('./opening/mix')]), mix = novaMix(Math.random);
+    const enter = async (way: Way): Promise<void> => {
+      await build();
+      const failed = session.failure.peek();
+      // Whoever wants to read the rules or go elsewhere takes the game along.
+      if (way !== 'classic' && way !== 'nova') session.resume();
+      resumeLesson();
+      if (way === 'classic') session.playClassic(); else if (way === 'nova') session.playNova(mix.options);
+      if (failed) session.failure.value = failed;
+      if (way === 'learn') openRules(); else if (way === 'world') sheet.value = 'worlds';
+      showApp();
+      // A few pictures drawn out of sight: the first ones are the slow ones.
+      for (let i = 0; i < 3; i++) await new Promise((next) => requestAnimationFrame(next));
+      opening = false;
+      at.className = '';
+      session.sound.unlock();
+    };
+    render(<Opening tier={stage.tier} mix={mix} still={stage.reducedMotion} unfinished={session.unfinished} idle={() => void build()} enter={enter} left={() => { render(null, at); at.remove(); }} />, at);
+  } catch (e) { console.error(e); opening = false; at.remove(); goStraight(); }
+}
+function goStraight(): void {
+  showApp();
+  void build().then(() => { const resumed = session.resume(); resumeLesson(); if (!resumed && asked.has('nova')) sheet.value = 'custom'; });
 }
 
 if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singularity: { stage, session, settings } });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
   // What came before the worker was there to keep it is named to it afterwards, so that one visit is enough. Not the music.
-  void Promise.all([navigator.serviceWorker.ready, world]).then(([r]) => r.active?.postMessage([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.endsWith('.mp3'))]));
+  void Promise.all([navigator.serviceWorker.ready, whole]).then(([r]) => r.active?.postMessage([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.endsWith('.mp3'))]));
 }

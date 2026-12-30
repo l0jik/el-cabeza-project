@@ -12,7 +12,7 @@ import { parseVox } from '../core/poses';
 import type { Piece, Player, Ruleset } from '../core/types';
 import { CLASSIC_RULES, opponentOf, piecesPerTurn } from '../core/types';
 import { applyMove, Match, type Move, type Played, type Status, type Step } from '../game/match';
-import { CLASSIC_OPTIONS, isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
+import { CLASSIC_OPTIONS, isClassic, normalise, resolve, rulesKey, type GameOptions } from '../game/options';
 import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
 import * as SO from '../game/setout';
 import { isWalk, walksOf, type Walk } from '../game/walks';
@@ -39,7 +39,7 @@ export type Note =
 export interface Ring { t: number; x: number; y: number; touch: boolean }
 export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
 
-const SAVE = 'singularity:game', LAST = 'singularity:last';
+const MIX = 'singularity:mix', SAVE = 'singularity:game', SAVED_BY = 'singularity:game-options', LAST = 'singularity:last';
 /** The computer's pieces should be seen to be chosen, not just jump. */
 const AI_PAUSE = 500;
 const LEARN_MS = 1500, HOLD_MS = 650;
@@ -199,6 +199,18 @@ export class Session implements Hands {
   }
   /** The board the world was last built or changed for. */
   #board: Ruleset | null = null;
+
+  /** The plain game, ready to start. */
+  playClassic(): void { this.#propose(CLASSIC_OPTIONS); }
+  /** Cabeza Nova by the rules proposed, ready to start. */
+  playNova(options: GameOptions): void { this.#propose(options); store.set(MIX, rulesKey(options)); }
+  /** Rules of the player's own making, not only proposed, are kept among the recent ones. */
+  #propose(next: GameOptions): void {
+    const { options, recent } = settings.value, key = rulesKey(options);
+    if (!isClassic(options) && key !== store.get(MIX)) set({ recent: [options, ...recent.filter((o) => rulesKey(o) !== key)].slice(0, 6) });
+    set({ options: next });
+    this.deal();
+  }
 
   setFirst(first: Player): void {
     set({ first });
@@ -1046,15 +1058,24 @@ export class Session implements Hands {
 
   // ----------------------------------------------------------- saves, replays
 
-  #save(): void { if (this.phase.value === 'play') store.set(SAVE, saveMatch(this.match)); }
+  #save(): void {
+    if (this.phase.value !== 'play') return;
+    store.set(SAVE, saveMatch(this.match)); store.set(SAVED_BY, JSON.stringify(settings.value.options));
+  }
   get saved(): boolean { return store.get(SAVE) !== null; }
 
   /** Picks up an unfinished game, if there is one. */
+  /** Was a game left that can be gone on with? */
+  get unfinished(): boolean { return !!loadMatch(store.get(SAVE))?.playing; }
+
   resume(): boolean {
     const m = loadMatch(store.get(SAVE));
     if (!m || !m.playing) { store.set(SAVE, null); return false; }
     this.#stop();
     this.match = m;
+    // Other rules may have been looked at since; what comes after this game goes by its own.
+    const by = store.get(SAVED_BY);
+    if (by) set({ options: normalise(JSON.parse(by)).options });
     batch(() => { this.phase.value = 'play'; this.playback.value = null; this.#sync(); });
     this.#fitBoard();
     this.#redraw();

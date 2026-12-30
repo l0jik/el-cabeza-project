@@ -71,7 +71,7 @@ async function worldStrings(): Promise<string[]> {
 }
 
 const keys = new Set([
-  ...['ui', 'app', 'interaction', 'scene'].flatMap(files).concat(join(SRC, 'main.tsx')).flatMap((f) => spoken(readFileSync(f, 'utf8'))),
+  ...['ui', 'app', 'interaction', 'scene', 'opening'].flatMap(files).concat(join(SRC, 'main.tsx')).flatMap((f) => spoken(readFileSync(f, 'utf8'))),
   ...Object.values(PIECE_NAMES).map((p) => p.name),
   ...Object.values(OPTION_TEXT).flatMap((o) => [o, ...Object.values(o.values ?? {})]).flatMap((x) => [x.label, x.text ?? '']),
   ...tabled('words.ts', 'COMPASS'), ...tabled('custom.tsx', 'WARN'), ...tabled('custom.tsx', 'PROBLEM'),

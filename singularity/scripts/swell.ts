@@ -1,7 +1,7 @@
 /**
  * The music under the opening: strings and a far choir, coming in one by one over a held D. They grow
  * fuller, not higher; near the top they lean on a G chord, and as the last piece lands two of the
- * voices step down and it all comes to rest. Written out ahead of time, and kept as a recording (write-swell.mjs), so that a phone need not work it out.
+ * voices step down and it all comes to rest. Written out ahead of time, and kept as a recording (swell.mjs), so that a phone need not work it out.
  */
 const RATE = 44100, TAIL = 7.5;
 

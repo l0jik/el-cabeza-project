@@ -1,24 +1,36 @@
 /**
  * The opening: the wooden set of the den on a plain floor. Every piece rolls in, knocks against
  * the board, tips itself up over the edge and takes its square. All of it is a pure function of
- * time, and it says beforehand what will be heard and when.
+ * time, and it says beforehand what will be heard and when. If Cabeza Nova is chosen, black holes
+ * open in the board and other pieces come out of them.
  *
  * Paths are written for the light side, which comes from +z; the dark side's are the same, turned half round.
  */
 import { CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import type { Ask } from '../src/audio/scores';
-import type { Piece, Ruleset } from '../src/core/types';
-import { classicOpening } from '../src/game/setup';
-import { clamp, quad, smooth } from '../src/scene/ease';
-import { CUBE, DISC, Layout, SLAB } from '../src/scene/layout';
-import { blockLook, Board, pocket } from '../src/worlds/den/wood';
+import type { Ask } from '../audio/scores';
+import type { Piece, Ruleset } from '../core/types';
+import { classicOpening } from '../game/setup';
+import { clamp, quad, smooth } from '../scene/ease';
+import { CUBE, DISC, Layout, SLAB } from '../scene/layout';
+import type { Tier } from '../scene/world';
+import { blockLook, Board, pocket } from '../worlds/den/wood';
+import { FIRST, HOP, hopAt, hops, NEXT, type Pose } from './hops';
+import type { Mix } from './mix';
 
-/** How Cabeza Nova is told: by its name alone, by two of its pieces, or by a pair of its black holes. */
-export type Nova = 'names' | 'pieces' | 'holes';
 /** Something heard: `ease` in dB below its usual loudness; what lands on the floor is duller than what lands on the board. */
 export interface Cue { at: number; ask: Ask; ease: number; pan: number; on: 'board' | 'floor' }
-export interface Opening { scene: Scene; camera: PerspectiveCamera; cues: Cue[]; /** When Cabeza Nova has arrived. */ nova: number; /** When everything is in its place: the height of the music. */ top: number; pieces: readonly { piece: Piece; o: Object3D }[]; at(t: number): void; fit(aspect: number): void; dispose(): void }
+export interface Opening {
+  scene: Scene; camera: PerspectiveCamera;
+  /** Heard as the set arrives, and once Cabeza Nova is chosen, from that moment. */
+  cues: Cue[]; later: Cue[];
+  /** Seconds from choosing Cabeza Nova until its last piece is down. */
+  novaEnds: number;
+  pieces: readonly { piece: Piece; o: Object3D }[]; guests: readonly { piece: Piece; o: Object3D }[];
+  /** The picture at `t` seconds, `nova` seconds after Cabeza Nova was chosen. */
+  at(t: number, nova?: number | null): void;
+  fit(aspect: number): void; dispose(): void;
+}
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), HALF = new Quaternion().setFromAxisAngle(Y, Math.PI), RIGHT = Math.PI / 2;
 const WOOD = { substance: 'wood' } as const;
@@ -96,23 +108,25 @@ function cast(p: Piece, layout: Layout): { path: Path; from: number } {
     case 'flaco': return come(2.75, 400, 1);
     case 'turrito': return come(3.35, 300, 1);
     case 'cabeza': return { path: discPath(p, layout), from: 4.2 - 5.2 };
-    default: return come(5, 340, 4);
+    default: throw new Error(`${p.type} has no way in`);
   }
 }
 
-const VISITORS: Piece[] = [
-  { id: 'light-arcoChico', type: 'arcoChico', owner: 'light', row: 4, col: 7, w: 3, h: 1, z: 2, vox: '0,0,0;0,0,1;1,0,1;2,0,0;2,0,1' },
-  { id: 'dark-cruce', type: 'cruce', owner: 'dark', row: 5, col: 0, w: 3, h: 1, z: 2, vox: '0,0,0;1,0,0;1,0,1;2,0,0' },
-];
-const HOLES = [{ row: 4, col: 2 }, { row: 5, col: 7 }], OPENS = 6.55, GROUND = 0x3c5a55;
-const plain: Ruleset = { rows: 10, cols: 10, missing: [], blackHoles: [], laws: {} } as unknown as Ruleset;
+const GROUND = 0x3c5a55, SIZE = 10;
+/** Everybody is in place by now, and has stopped rattling. */
+export const ARRIVED = 6.4;
+/** The camera has come to rest, and nothing at all moves any more. */
+export const RESTS = 11;
+/** Cabeza Nova: its holes open one after another, and out of them come its pieces. */
+const OPEN = 0.36, EACH = 0.07;
+const plain: Ruleset = { rows: SIZE, cols: SIZE, missing: [], blackHoles: [], laws: {} } as unknown as Ruleset;
 /** The other side's piece as if it were on this one. */
-const across = (p: Piece): Piece => ({ ...p, row: 10 - p.row - p.h, col: 10 - p.col - p.w });
+const across = (p: Piece): Piece => ({ ...p, row: SIZE - p.row - p.h, col: SIZE - p.col - p.w });
 
-export function arrival(renderer: WebGLRenderer, nova: Nova): Opening {
-  const layout = new Layout(10, 10), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(0xfff0dc, 2.45);
+export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening {
+  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(0xfff0dc, 2.45);
   scene.background = new Color(GROUND); scene.fog = new Fog(GROUND, 34, 70);
-  sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
+  sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }
   const ground = new Mesh(new PlaneGeometry(400, 400).rotateX(-RIGHT), new MeshStandardMaterial({ color: GROUND, roughness: 1, envMapIntensity: 0 }));
   ground.position.y = -SLAB; ground.receiveShadow = true;
@@ -120,55 +134,63 @@ export function arrival(renderer: WebGLRenderer, nova: Nova): Opening {
   const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
   gen.dispose(); room.dispose();
   scene.environment = light.texture; scene.environmentIntensity = 0.32;
-  const board = new Board(renderer, 'high');
-  board.set(layout, nova === 'holes' ? { ...plain, blackHoles: HOLES } : plain);
+  const board = new Board(renderer, tier);
+  board.set(layout, plain);
   scene.add(sun, new HemisphereLight(0xeef4fa, 0x4a625c, 1.25), ground, board.root);
 
-  const cues: Cue[] = [], looks: { dispose(): void }[] = [];
-  let arrived = 6.4;
-  const runs = [...classicOpening(10, 10), ...(nova === 'pieces' ? VISITORS : [])].map((p) => {
-    const dark = p.owner === 'dark', { path, from } = cast(dark ? across(p) : p, layout), look = blockLook(p, 'high'), o: Object3D = look.mesh, begins = from + (dark ? 0.24 : 0);
+  const cues: Cue[] = [], later: Cue[] = [], looks: { dispose(): void }[] = [];
+  const runs = classicOpening(SIZE, SIZE).map((p) => {
+    const dark = p.owner === 'dark', { path, from } = cast(dark ? across(p) : p, layout), look = blockLook(p, tier), o: Object3D = look.mesh, [x] = layout.rest(p);
     looks.push(look); scene.add(o);
-    let t = begins;
+    let t = from + (dark ? 0.24 : 0);
     const legs = path.legs.map((leg) => {
       const at = t; t += leg.ms / 1000;
-      const [x] = layout.rest(p);
-      for (const c of leg.cue ?? []) if ((c.first ? at : t) > 0.05) cues.push({ at: c.first ? at : t, ask: c.ask, ease: (c.ease ?? 0) + (dark ? 3.5 : 0), pan: (x / layout.width) * 0.7, on: c.on ?? 'board' });
+      // Only the near side is heard. The far one does the same a moment later, and would sound like its echo.
+      if (!dark) for (const c of leg.cue ?? []) if ((c.first ? at : t) > 0.05) cues.push({ at: c.first ? at : t, ask: c.ask, ease: c.ease ?? 0, pan: (x / layout.width) * 0.5, on: c.on ?? 'board' });
       return { leg, at, till: t };
     });
-    if (nova === 'pieces' && VISITORS.includes(p)) arrived = Math.max(arrived, t);
     return { piece: p, o, legs, dark };
   });
 
-  // A black hole is let into the board from the start, under a plug of its own wood that sinks away.
-  const holes = nova !== 'holes' ? [] : HOLES.map((s, i) => {
-    const [x, z] = layout.centre(s), rim = pocket(0), plug = new Mesh(new CircleGeometry(0.42, 48).rotateX(-RIGHT), (board.root.children[0] as Mesh).material), at = plug.geometry.getAttribute('position'), uv = plug.geometry.getAttribute('uv') as BufferAttribute;
+  // Cabeza Nova waits unseen, so that nothing has to be made ready when it is asked for.
+  const holes = mix.holes.map((s, i) => {
+    const [x, z] = layout.centre(s), rim = pocket(i >> 1), plug = new Mesh(new CircleGeometry(0.42, 48).rotateX(-RIGHT), (board.root.children[0] as Mesh).material), at = plug.geometry.getAttribute('position'), uv = plug.geometry.getAttribute('uv') as BufferAttribute;
     for (let k = 0; k < at.count; k++) uv.setXY(k, (x + at.getX(k)) / layout.slabX + 0.5, 0.5 - (z + at.getZ(k)) / layout.slabZ);
     rim.position.set(x, 0, z); plug.position.set(x, 0, z); plug.receiveShadow = true;
+    rim.visible = plug.visible = false;
     scene.add(rim, plug);
-    const from = OPENS + i * 0.28;
-    cues.push({ at: from, ask: ['passage', WOOD], ease: 3, pan: x / layout.width, on: 'board' }, { at: from + 0.62, ask: ['landing', { ...WOOD, pitch: 1.5 }, 1, 1, true], ease: 7, pan: x / layout.width, on: 'board' });
-    arrived = Math.max(arrived, from + 0.62);
-    return { rim, plug, from };
+    if (i % 2 === 0) later.push({ at: i * EACH, ask: ['passage', WOOD], ease: 7, pan: 0, on: 'board' });
+    return { rim, plug, from: i * EACH };
+  });
+  const guests = hops(mix.guests, mix.holes, layout).map((hop) => {
+    const { piece: p, to, from } = hop, look = blockLook(p, tier), o: Object3D = look.mesh;
+    looks.push(look); scene.add(o); o.visible = false;
+    later.push({ at: from + HOP, ask: ['landing', WOOD, p.vox ? p.vox.split(';').length : p.w * p.h * p.z, 1, true], ease: p.owner === 'dark' ? 5 : 2, pan: (to.x / layout.width) * 0.5, on: 'board' });
+    return { piece: p, o, hop };
   });
   cues.sort((a, b) => a.at - b.at);
 
-  let near = 1;
+  let near = 1, bored = false;
+  const pose: Pose = { p: new Vector3(), q: new Quaternion(), size: 1 };
   return {
-    scene, camera, cues, nova: arrived, top: nova === 'holes' ? OPENS : arrived, pieces: runs,
+    scene, camera, cues, later, pieces: runs, guests, novaEnds: FIRST + (guests.length - 1) * NEXT + HOP,
     fit: (a) => { near = Math.max(0.86, 1.2 / Math.min(a, 1.4)) * (a < 0.8 ? 0.94 : 1); },
-    at: (t) => {
+    at: (t, nova = null) => {
       for (const { o, legs, dark } of runs) {
         const now = legs.find((l) => t < l.till) ?? legs.at(-1)!;
         now.leg.put(clamp((t - now.at) / (now.till - now.at)), o.position, o.quaternion);
         if (dark) { o.position.x *= -1; o.position.z *= -1; o.quaternion.premultiply(HALF); }
       }
-      for (const { rim, plug, from } of holes) {
-        const u = clamp((t - from) / 0.62), s = smooth(clamp(u * 1.3));
-        plug.visible = u < 1; plug.position.y = -0.36 * u * u; plug.scale.setScalar(1 - 0.12 * u);
-        rim.visible = u > 0; rim.position.y = -0.09 * (1 - s);
+      if (nova !== null) {
+        if (!bored) { bored = true; board.set(layout, { ...plain, blackHoles: mix.holes }); }
+        for (const { rim, plug, from } of holes) {
+          const u = clamp((nova - from) / OPEN);
+          plug.visible = u < 1; plug.position.y = -0.36 * u * u; plug.scale.setScalar(1 - 0.12 * u);
+          rim.visible = u > 0; rim.position.y = -0.09 * (1 - smooth(clamp(u * 1.3)));
+        }
+        for (const { o, hop } of guests) { o.visible = hopAt(hop, nova, pose); o.position.copy(pose.p); o.quaternion.copy(pose.q); o.scale.setScalar(pose.size); }
       }
-      const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + Math.sin(t * 0.11) * 0.03 * u, up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near;
+      const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + 0.03 * smooth(clamp((t - 5) / (RESTS - 5))), up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near;
       camera.position.set(Math.sin(a) * Math.cos(up) * d, Math.sin(up) * d, Math.cos(a) * Math.cos(up) * d);
       camera.lookAt(0, 0.2, 0);
     },

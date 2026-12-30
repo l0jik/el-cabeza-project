@@ -26,6 +26,7 @@ Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova
 | `src/interaction` | Pointer, touch, keys |
 | `src/audio` | Sound, made in the browser or recorded; `credits.ts` lists every recording |
 | `src/ui` | Everything that is not the board |
+| `src/opening` | The first screen, with a picture and sounds of its own. Its music is written in `scripts/swell.ts` and recorded by `node scripts/swell.mjs`. Links with `?world=`, `?nova` or `?still` skip it |
 | `src/app` | Joins the rest |
 | `android` | The Android app: one full-screen page served from inside the app, no permissions, no network. Installs beside the original's |
 

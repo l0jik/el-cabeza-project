@@ -6,7 +6,7 @@ Everything ran on Linux in headless Chromium with software drawing.
 |---|---|---|
 | Unit tests | `npm test` | 178 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations, one-tap walks, the diagrams' movements |
 | Types | `npm run typecheck` | |
-| Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks setout rough sheets help]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small` or `side` |
+| Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks undo setout rough sheets help opening ways back]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small` or `side` |
 | Memory | `node tests/browser/memory.mjs [world] [moves]` | Leaks over a long game |
 | Sound in the page | `node scripts/listen.mjs --page` | Levels and order of sounds, not whether they are pleasant |
 | Speed | `node scripts/bench.mjs` | See PERFORMANCE.md |

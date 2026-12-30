@@ -1,0 +1,33 @@
+/* The opening has one look of its own, whatever world comes after it. */
+.opening { --ground: #3c5a55; --paper: #fbf8f1; --on: #24403b; position: fixed; inset: 0; z-index: 10; overflow: hidden; background: var(--ground); color: var(--paper); font: 400 16px/1.4 Jost, 'Hanken Grotesk Variable', system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; user-select: none; -webkit-user-select: none;
+  padding: max(clamp(16px, 3.6vh, 40px), env(safe-area-inset-top)) max(20px, 5vw, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(20px, 5vw, env(safe-area-inset-left)); transition: opacity .55s ease; }
+.opening:lang(vi) .ways { font-family: 'Hanken Grotesk Variable', system-ui, sans-serif; }
+.opening.gone { opacity: 0; pointer-events: none; }
+.opening canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; }
+.opening.drawn canvas { opacity: 1; }
+.opening.dark canvas, .opening.dark h1 { opacity: 0; transition-duration: .35s; }
+.opening h1 { position: relative; display: grid; margin: 0; font: 500 clamp(44px, 8.6vmin, 96px)/1 Jost, system-ui, sans-serif; letter-spacing: -.03em; transition: opacity .35s ease; pointer-events: none; }
+.opening h1 span { grid-area: 1 / 1; opacity: 0; transition: opacity .7s ease; }
+.opening.named:not(.nova) h1 span:first-child, .opening.nova h1 span:last-child { opacity: 1; }
+.opening .ways { position: relative; width: min(480px, 100%); opacity: 0; transition: opacity .3s ease; visibility: hidden; }
+.opening.ready .ways { opacity: 1; visibility: visible; transition-duration: .7s; }
+.opening nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opening button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.opening .game { padding: 9px 8px 10px; border-radius: 5px; min-height: 44px; font-size: 20px; font-weight: 600; line-height: 1.2; background: var(--paper); color: var(--on); }
+.opening .game small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: inherit; }
+.opening .game[data-way='continue'] { grid-column: 1 / -1; }
+.opening .link { grid-column: 1 / -1; justify-self: center; min-height: 40px; padding: 0 14px; margin-top: -4px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--paper) 45%, transparent); text-underline-offset: 5px; }
+.opening .tongues { display: flex; justify-content: center; margin-top: 2px; }
+.opening .tongues button { min-width: 44px; min-height: 40px; font-size: 14px; letter-spacing: .04em; }
+.opening .tongues button[aria-pressed='true'] { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+/* Only until there is sound, and out of the way of everything else. */
+.opening .hear { position: absolute; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); min-height: 40px; padding: 0 10px; font-size: 14px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--paper) 45%, transparent); text-underline-offset: 5px; }
+@media (max-width: 370px) { .opening .game { font-size: 18px; padding-inline: 4px; } .opening .game small { font-size: 13px; } }
+@media (hover: hover) { .opening .link, .opening .tongues button { min-height: 34px; } .opening .game:hover { background: #fff; } .opening .link:hover { text-decoration-color: currentColor; } }
+@media (max-width: 640px) and (orientation: portrait) { .opening { padding-top: max(48px, calc(env(safe-area-inset-top) + 34px)); } }
+@media (max-height: 520px) and (min-width: 560px) {
+  .opening { align-items: flex-start; text-align: left; padding-top: 10px; padding-left: max(20px, env(safe-area-inset-left)); padding-bottom: 4px; }
+  .opening h1 { font-size: 38px; } .opening .ways { width: 224px; } .opening nav { grid-template-columns: 1fr; gap: 6px; }
+  .opening .game { padding: 4px 12px 5px; font-size: 17px; text-align: left; } .opening .game small { margin: 0; font-size: 13px; }
+  .opening .link { min-height: 32px; margin: 0; } .opening .tongues { margin: 0; } .opening .tongues button { min-height: 32px; }
+}

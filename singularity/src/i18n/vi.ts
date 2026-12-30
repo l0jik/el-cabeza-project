@@ -1,6 +1,11 @@
 import type { Table } from './index';
 
 const table: Table = {
+  'Start': 'Bắt đầu',
+  'Continue': 'Tiếp tục',
+  'Your game is as you left it.': 'Ván của bạn vẫn như lúc bạn rời đi.',
+  'New pieces, new rules': 'Quân mới, luật mới',
+  'Play with sound': 'Xem có âm thanh',
   'Your turn': 'Lượt của bạn',
   'End turn': 'Kết thúc lượt',
   'Finish your turn now, actions left or not.': 'Kết thúc lượt ngay, dù còn hành động hay không.',

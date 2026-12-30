@@ -1,6 +1,11 @@
 import type { Table } from './index';
 
 const table: Table = {
+  'Start': 'Empezar',
+  'Continue': 'Continuar',
+  'Your game is as you left it.': 'Tu partida está como la dejaste.',
+  'New pieces, new rules': 'Piezas nuevas, reglas nuevas',
+  'Play with sound': 'Ver con sonido',
   'Your turn': 'Tu turno',
   'End turn': 'Terminar turno',
   'Finish your turn now, actions left or not.': 'Terminá tu turno ya, te queden acciones o no.',
