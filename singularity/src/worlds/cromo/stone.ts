@@ -68,14 +68,16 @@ export class Stone {
     this.#bin.add(texture);
     const shared = (s: WebGLProgramParametersWithUniforms) => { Object.assign(s.uniforms, u, { grain: { value: texture }, spread: this.#spread }); WORLD_VERTEX(s); };
 
-    this.#gloss = this.#bin.add(new MeshStandardMaterial({ color: 0x1c1d20, metalness: 1, roughness: 0.13, depthWrite: false }));
+    this.#gloss = this.#bin.add(new MeshStandardMaterial({ color: 0x141517, metalness: 1, roughness: 0.24, depthWrite: false }));
     this.#gloss.onBeforeCompile = (s) => {
       shared(s);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float spread; ${GRID_GLSL}`)
         .replace('#include <roughnessmap_fragment>', `vec4 cloud = texture2D(grain, vAt.xz * spread + .5); float roughnessFactor = roughness + .06 * (1. - cloud.r) + .10 * cloud.b;`)
         .replace('#include <normal_fragment_maps>', ENGRAVE)
         // Lamps would burn a spot into the polish; only soft boxes may show in it.
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= .08;');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= .08;')
+        // A satin polish: what is bright in the room shows as a sheen, never as a white patch.
+        .replace('#include <opaque_fragment>', 'outgoingLight /= 1. + 4. * max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));\n#include <opaque_fragment>');
     };
 
     this.#body = this.#bin.add(new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.62, transparent: true, depthWrite: false, blending: AdditiveBlending }));
@@ -116,11 +118,11 @@ export class Stone {
       s.uniforms['depth'] = this.#depth;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float depth;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + .2 * (1. - texture2D(grain, vec2(vAt.x + vAt.z, vAt.y) * .083).r);')
-        // It runs down into the dark: no foot, no floor, one piece.
+        // It runs down out of sight: no foot, no floor, one piece.
         .replace('#include <opaque_fragment>', `float down = clamp(-vAt.y / depth, 0., 1.);
-          outgoingLight *= 1. - .94 * pow(down, .8);
-          outgoingLight += vec3(.011, .0115, .013) * (1. - down) + vec3(.10, .105, .115) * (1. - smoothstep(.0, .03, -vAt.y));
-          diffuseColor.a = 1. - smoothstep(.45, 1., down);
+          outgoingLight *= 1. - .55 * down;
+          outgoingLight += vec3(.021, .022, .0245) * (1. - .5 * down) + vec3(.10, .105, .115) * (1. - smoothstep(.0, .03, -vAt.y));
+          diffuseColor.a = 1. - smoothstep(.62, 1., down);
           #include <opaque_fragment>`);
     };
   }

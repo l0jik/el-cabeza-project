@@ -45,7 +45,7 @@ function steel(side: Player, image: boolean, u: StoneUniforms): MeshStandardMate
     // In the stone: as much as the polish gives back at this angle, dimmer with depth.
     if (image) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
       float graze = 1. - abs(normalize(cameraPosition - vAt).y);
-      outgoingLight *= (.13 + .6 * pow(graze, 5.)) * exp(vAt.y * .42);
+      outgoingLight *= (.055 + .25 * pow(graze, 5.)) * exp(vAt.y * .42);
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => `cromo-steel-${image}`;

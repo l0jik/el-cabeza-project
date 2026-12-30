@@ -53,7 +53,7 @@ const cromo: World = {
       sweep = { from: time, s: seconds, peak };
       ctx.wake();
     };
-    rake(0.16, 3.2);
+    rake(0.1, 3.2);
 
     return {
       root, pieces: 'solid',
@@ -100,7 +100,7 @@ const cromo: World = {
         ringing = time + 1.2 + 0.25 * size;
         ctx.wake();
       },
-      onTurn(player) { if (player) rake(0.05, 1.9); },
+      onTurn(player) { if (player) rake(0.03, 1.9); },
       onWin: () => rake(0.24, 4.2),
       dispose() { lights.key.dispose(); bin.dispose(); },
     };

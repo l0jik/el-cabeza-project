@@ -51,9 +51,9 @@ export function softboxes(renderer: WebGLRenderer): Texture {
   return pictureOf(target);
 }
 
-/** A paper backdrop falling away into the dark; a little grain keeps the gradient from banding. */
+/** A grey paper backdrop, lit from behind the block so that its dark walls stand out against it; a little grain keeps the gradient from banding. */
 export const backdrop = (random: () => number): Texture =>
   painted(640, 400, (g, w, h) => pixels(g, w, h, (x, y) => {
-    const d = Math.min(1, Math.hypot((x / w - 0.5) * 1.15, (y / h - 0.3) * 1.05) / 0.78), k = (1 - d * d * (3 - 2 * d)) * 34 + 9, n = random() - 0.5;
+    const d = Math.min(1, Math.hypot((x / w - 0.5) * 1.15, (y / h - 0.52) * 0.95) / 0.8), k = (1 - d * d * (3 - 2 * d)) * 54 + 46, n = random() - 0.5;
     return [k * 0.95 + n, k * 0.98 + n, k * 1.07 + n];
   }));
