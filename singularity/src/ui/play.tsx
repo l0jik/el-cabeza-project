@@ -8,6 +8,7 @@ import type { Danger } from '../ai/worker';
 import { app, sheet } from './app-context';
 import { canEnd, command, endTurn } from './commands';
 import { KeepRules } from './custom';
+import { useFit } from './fit';
 import { Icon } from './icons';
 import { Button, Card, Question } from './kit';
 import { lesson } from './lesson';
@@ -17,10 +18,12 @@ const title = computed(() => { void app().pieces.value; const m = app().match; r
 
 /** Top left: the game's name, and what makes this one different. */
 export function Head() {
-  const diff = title.value, world = app().world.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza';
+  const diff = title.value, world = app().world.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza', ref = useRef<HTMLSpanElement>(null);
+  // Up to the buttons on the right, whose size does not depend on the text's.
+  useFit(ref, true, () => innerWidth - 148, [name, world]);
   return (
     <button type="button" class="head quiet" onClick={() => { sheet.value = 'game'; }} aria-label={`${name}. ${t('This game')}`}>
-      <span class="wordmark">{name}</span>
+      <span ref={ref} class="wordmark">{name}</span>
       <small>{world && <b>{t(world.name)}</b>}{world && ' · '}{diff.length ? diff.slice(0, 2).join(' · ') + (diff.length > 2 ? ` +${diff.length - 2}` : '') : t('The classic game')}</small>
     </button>
   );

@@ -203,7 +203,7 @@ textarea { resize: vertical; font-size: 14px; }
 .question p { color: var(--soft); }
 .question .actions { justify-content: flex-end; margin-top: 4px; }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
-.this-game { border: 1px solid var(--line); margin: 0; width: 100%; padding-inline: 14px; }
+.link-row.this-game { border: 1px solid var(--line); margin: 0; width: 100%; padding: 8px 14px; height: auto; flex: none; }
 .where { grid-template-columns: 42% minmax(0, 1fr); gap: 16px !important; align-items: center; } .where img { width: 100%; height: auto; border-radius: max(0px, calc(var(--radius) - 3px)); } .where > div { display: grid; gap: 4px; justify-items: start; } .where h3 { font-size: 24px; margin: 0; } .where p { color: var(--soft); font-size: 14px; margin-bottom: 6px; } .where small { color: var(--soft); }
 .facts { display: grid; margin: 0; } .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); } .facts dt { color: var(--soft); } .facts dd { margin: 0; font-weight: 600; text-align: right; }
 .army { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px; } .army li { display: flex; align-items: center; gap: 9px; font-weight: 500; }
