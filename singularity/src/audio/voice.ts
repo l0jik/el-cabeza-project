@@ -8,5 +8,7 @@ export interface Voice {
   /** Seconds and level (0..1) of the room's echo. */
   room?: { seconds: number; level: number; tone?: number };
   /** Quiet background; made on the spot from noise and tones. */
+  /** A recorded background, imported by the world as a URL; plays instead of the made one. */
+  loop?: { url: string; level: number };
   ambience?: 'none' | 'hum' | 'room' | 'rain' | 'city' | 'wind' | 'vacuum' | 'sea' | 'store';
 }

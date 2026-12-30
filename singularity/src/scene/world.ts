@@ -50,6 +50,8 @@ export interface World {
   swatch: string[];
   light: 'viewer' | 'place';
   exposure?: number;
+  /** 'none' for flat graphic looks that want their whites white. Default 'film' (ACES). */
+  tone?: 'film' | 'none';
   camera?: Partial<CameraLimits>;
   voice: Voice;
   create(ctx: WorldContext): WorldScene | Promise<WorldScene>;

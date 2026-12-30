@@ -3,7 +3,7 @@
  * something asked for it, redraws shadows only when something that casts one moved,
  * and gives up resolution before it gives up smoothness.
  */
-import { ACESFilmicToneMapping, Color, Group, PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Color, Group, NoToneMapping, PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import type { Ruleset } from '../core/types';
 import { disposeTree } from './kit';
 import { Layout } from './layout';
@@ -78,6 +78,7 @@ export class Stage {
     this.#layout = this.rig.layout = layout;
     this.rig.limits = { ...DEFAULT_LIMITS, ...world.camera };
     this.rig.roomView = false;
+    this.renderer.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = world.exposure ?? 1.15;
     scene.background ??= new Color(world.skin.page);
     this.table = new Table(scene, made, layout, rules);

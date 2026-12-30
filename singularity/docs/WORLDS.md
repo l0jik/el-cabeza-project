@@ -15,6 +15,7 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
 - **The scene never turns; the camera goes round it.** `light: 'viewer'`: put lamps in `ctx.rig`; they and `scene.environment` turn with the camera, so light
   stays put on the screen, as in the old game (for objects in a void or studio). `light: 'place'`: put lamps in `root`; shadows then only change when a piece moves,
   which is far cheaper, and right for rooms and cities.
+- `tone: 'none'` turns tone mapping off for flat graphic looks.
 - Intensities in the specs are in the old renderer's units: `lamps()` converts them (x PI). Colours are sRGB hex as before. ACES tone mapping, `exposure` per world.
 - Set `ctx.scene.background`, `ctx.scene.environment`, fog as needed. The stage disposes the scene's own objects and environment; dispose of anything shared or
   kept outside the scene yourself (use `Bin`).
