@@ -93,6 +93,8 @@ const VENEER = `
       c = dark ? wood(p, ${linear('#744a30')}, ${linear('#432818')}, ${linear('#372013')}, 5.6, 0., late)
                : wood(p, ${linear('#d8b985')}, ${linear('#b99662')}, ${linear('#a98253')}, 4., .4, late);
       c *= .9 + .2 * r3; rough = .3 + late * .1;
+      // Paler in colour and a little darker than the blocks, so that they stand out from it.
+      c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .65) * .83;
       vec2 edge = q * .5 - abs(f); float seam = min(edge.x, edge.y), glue = smoothstep(.011 + a, .004, seam);
       c *= 1. - .55 * glue; rough += .3 * glue;
     } else {
