@@ -16,8 +16,11 @@ export const boardSize = (r: Pick<Ruleset, 'rows' | 'cols'>): string => `${r.col
 
 export function resultLine(s: Status, w: World | null, you: Player | null): { title: string; why: string } {
   if (s.kind === 'won') {
-    const why = s.reason === 'crush' ? t('The Cabeza was crushed.') : s.reason === 'goal' ? t('The Cabeza reached the far row.') : t('{side} had no legal move left.', { side: sideName(w, opponentOf(s.winner)) });
-    return { title: you ? (s.winner === you ? t('You win') : t('You lose')) : t('{side} wins', { side: sideName(w, s.winner) }), why };
+    const won = s.winner === you, winner = { side: sideName(w, s.winner) }, loser = { side: sideName(w, opponentOf(s.winner)) };
+    const why = s.reason === 'crush' ? (!you ? t("{side}'s Cabeza was crushed.", loser) : won ? t("Your opponent's Cabeza was crushed.") : t('Your Cabeza was crushed.'))
+      : s.reason === 'goal' ? (!you ? t("{side}'s Cabeza reached the far row.", winner) : won ? t('Your Cabeza reached the far row.') : t("Your opponent's Cabeza reached the far row."))
+      : t('{side} had no legal move left.', loser);
+    return { title: you ? (won ? t('You win') : t('You lose')) : t('{side} wins', winner), why };
   }
   return { title: t('Game ended'), why: t('Stopped before anyone won.') };
 }
