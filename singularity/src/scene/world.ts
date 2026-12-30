@@ -95,7 +95,7 @@ export interface MarkerSkin {
   glow?: boolean;
   /** Runs all the time while markers are up. */
   animated?: boolean;
-  arrow?: Record<Player, number>;
+  tint?: Record<Player, number>;
 }
 
 export interface WorldScene {

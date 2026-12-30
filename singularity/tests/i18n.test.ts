@@ -77,7 +77,7 @@ const keys = new Set([
   ...tabled('words.ts', 'COMPASS'), ...tabled('custom.tsx', 'WARN'), ...tabled('custom.tsx', 'PROBLEM'),
   ...tabled('sheets.tsx', 'TROUBLE'), ...tabled('sheets.tsx', 'SHELVES'), ...tabled('sheets.tsx', 'FADERS', ['label']),
   ...tabled('play.tsx', 'FAIL'), ...tabled('setup.tsx', 'LEVEL_TEXT'),
-  ...tabled('rules.tsx', 'BASICS', ['title', 'text']), ...tabled('rules.tsx', 'MOVES', ['title', 'text']),
+  ...tabled('rules.tsx', 'BASICS', ['title', 'text', 'price']), ...tabled('rules.tsx', 'MOVES', ['title', 'text']),
   ...await worldStrings(),
   'Dark', 'Light', // sideName(), before a world is there
   'Record player', '8-track', // where a track is played

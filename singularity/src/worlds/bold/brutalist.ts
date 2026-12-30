@@ -133,7 +133,7 @@ export const brutalist: World = {
           c = mix(c, vec3(.006), cut);
           float body = outer * mix(mix(.62, .96, max(frame, hot * .6)), .96, crush);
           return vec4(c, body * (1. - .16 * step(.86, grit)));`,
-        arrow: { dark: 0xff3b00, light: 0xff3b00 },
+        tint: { dark: 0xff3b00, light: 0xff3b00 },
       },
       gap: () => openSquare('#8f8b84', 0.36, 0),
       hole: (_at, i) => sign(i, '#050505', [ORANGE, '#f0ece2'], '#111111'),

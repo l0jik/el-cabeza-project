@@ -110,7 +110,7 @@ export const destijl: World = {
           float bar = crush * band * (1. - smoothstep(.045 - a, .045 + a, min(abs(p.x), abs(p.y))));
           c = mix(c, black, bar);
           return vec4(c, outer);`,
-        arrow: { dark: 0xf2c914, light: 0xf2c914 },
+        tint: { dark: 0xf2c914, light: 0xf2c914 },
       },
       gap: () => new Mesh(paintedBoxes([{ y: -0.04, w: 1, h: 0.05, d: 1, color: BLACK }]), flat),
       hole: (_at, i) => sign(i, BLACK, [YELLOW, WHITE], i > 1 ? BLACK : undefined),

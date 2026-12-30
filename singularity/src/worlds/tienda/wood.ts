@@ -200,7 +200,7 @@ export const woodMarker = (still: boolean): MarkerSkin => ({
     float fill = smoothstep(.0, -.02, d) * mix(.2, .42, hot) * mix(1., 1.3, crush);
     vec3 c = mix(hotp, mix(dark, mix(paint, hotp, max(s * .8, hot)), core), max(rim * .92, core));
     return vec4(c, max(max(rim * .9, core), max(glow * .55, fill)));`,
-  arrow: { dark: 0xffc22e, light: 0xffc22e },
+  tint: { dark: 0xffc22e, light: 0xffc22e },
 });
 
 /** Solid wood: every pixel looks up where it lies in the log it was cut from. */

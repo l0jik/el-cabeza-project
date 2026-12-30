@@ -85,7 +85,7 @@ const direction: Direction = {
       float bar = crush * smoothstep(.008, -.008, sdBox(p - vec2(0., h.y - .13), vec2(h.x - .03, .1)));
       float field = smoothstep(.01, -.01, sdBox(p, h - .03)) * mix(.05, .16, max(hot, crush * .7)), red = max(bullet, bar);
       return vec4(mix(mix(${glsl(INK)}, ${glsl(RED)}, .7 * step(thin, .3)), ${glsl(RED)}, red), max(max(red, thin * .85), field));`,
-    arrow: { dark: 0xd0021b, light: 0xd0021b },
+    tint: { dark: 0xd0021b, light: 0xd0021b },
   },
   // Two circles that don't share a centre, after the exhibition posters.
   hole: `

@@ -120,7 +120,7 @@ const luna: World = {
           float fill = smoothstep(a, -a, d) * mix(.24, .42, max(hot, crush * .5));
           vec2 k = abs(p); float x = crush * line((k.x - k.y) * .7071, .055) * step(max(k.x, k.y), min(b.x, b.y));
           return vec4(c, max(max(edge * .92, corner), max(x, fill)));`,
-        arrow: { dark: 0xe8b22a, light: 0xff7a1a },
+        tint: { dark: 0xe8b22a, light: 0xff7a1a },
       },
       update(dt) {
         time += dt;

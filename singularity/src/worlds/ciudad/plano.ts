@@ -143,7 +143,7 @@ export const plano: World = {
           float wash = inside * mix(mix(.12, .24, hot), mix(.22, .36, hot), crush) + hatch * mix(mix(.0, .35, hot), .34, crush);
           vec3 c = mix(vec3(1., .3, .19), vec3(1., .11, .05), crush);
           return vec4(c, max(max(frame, cross), wash));`,
-        arrow: { dark: 0xff8f73, light: 0xff8f73 },
+        tint: { dark: 0xff8f73, light: 0xff8f73 },
       },
       hole: (_at, index) => station(index, pen, flat),
       gap: () => opening(pen, flat),

@@ -53,7 +53,7 @@ export function Lesson() {
   if (!step || app().phase.value !== 'play') return null;
   const text: Record<Step, string> = {
     choose: t('Bring your Cabeza, the disc, to the far row, or crush the other one with a block. Start by tapping one of your blocks.'),
-    move: t('The dots are where it can land. Tap one, and it rolls over its edge.'),
+    move: t('The outlines are where it can land. Tap one, and it rolls over its edge.'),
     again: t('You have one more action. Roll the same piece again, or hold it until the ring closes to end your turn.'),
     wait: t('Now the computer moves one of its pieces.'),
     look: touch ? t('Your turn again. Drag beside the board to look round it, and pinch to come closer. That is all there is to it.') : t('Your turn again. Drag beside the board to look round it, and scroll to come closer. That is all there is to it.'),

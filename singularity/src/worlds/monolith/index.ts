@@ -219,7 +219,7 @@ const monolith: World = {
           },
         };
       },
-      marker: { glsl: HEARTH, animated: !ctx.reducedMotion, arrow: { dark: 0xffb070, light: 0xffb070 } },
+      marker: { glsl: HEARTH, animated: !ctx.reducedMotion, tint: { dark: 0xffb070, light: 0xffb070 } },
       hole: (_at, i) => shaft(i > 1 ? 'cold' : 'burning'),
       gap: () => shaft(),
       onPieces(list) { pieces = list; footing(); },

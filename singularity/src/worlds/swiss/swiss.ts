@@ -79,7 +79,7 @@ const direction: Direction = {
       ink = max(ink, crush * max(line(p.x, .07) * step(q.y, .3 * m), line(p.y, .07) * step(q.x, .3 * m)));
       float field = smoothstep(.01, -.01, sdBox(p, h)) * mix(.05, .2, max(hot, crush * .55));
       return vec4(${glsl(RED)}, max(ink, field));`,
-    arrow: { dark: 0xe63946, light: 0xe63946 },
+    tint: { dark: 0xe63946, light: 0xe63946 },
   },
   hole: `
     float disc = span(r, -1., .4, px), ring = rule(r - .47, .03, px), inner = second * rule(r - .22, .045, px);

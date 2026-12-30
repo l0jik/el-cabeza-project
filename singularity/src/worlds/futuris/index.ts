@@ -215,7 +215,7 @@ const futuris: World = {
           vec3 tint = mix(vec3(.16, .85, 1.), vec3(1., .17, .10), crush);
           float body = smoothstep(.02, -.02, inside) * mix(.15, .34, max(hot, crush * .8));
           return vec4(mix(tint, vec3(1.), core * (mix(.6, .1, crush) + .4 * hot)), max(core, halo * mix(.7, 1., hot) + body) * b);`,
-        arrow: { dark: CYAN, light: 0xffb454 },
+        tint: { dark: CYAN, light: 0xffb454 },
       },
       update(dt) {
         const now = lattice.time.value += dt;

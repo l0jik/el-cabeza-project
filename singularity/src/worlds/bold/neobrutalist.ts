@@ -134,7 +134,7 @@ export const neobrutalist: World = {
           }
           float w = fwidth(d) + 1e-5, body = smoothstep(w, -w, d), ink = body - smoothstep(w, -w, d + .06), drop = smoothstep(w, -w, s);
           return vec4(mix(vec3(0.), c, body - ink), max(body, drop));`,
-        arrow: { dark: 0x7b5cff, light: 0x7b5cff },
+        tint: { dark: 0x7b5cff, light: 0x7b5cff },
       },
       gap: () => { const g = new Group(); for (const a of [1, -1]) { const m = new Mesh(new BoxGeometry(1.02, 0.012, 0.11), new MeshBasicMaterial({ color: '#ffffff' })); m.rotation.y = (a * Math.PI) / 4; g.add(m); } return g; },
       hole: (_at, i) => sign(i, INK, [YELLOW, '#ffffff'], INK),

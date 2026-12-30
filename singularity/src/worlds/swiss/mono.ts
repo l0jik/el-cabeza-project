@@ -48,7 +48,7 @@ const direction: Direction = {
       float ring = crush * line(length(p) - .62 * m, .03 + .02 * hot);
       float field = smoothstep(.01, -.01, sdBox(p, h - .02)) * mix(.055, .14, hot);
       return vec4(vec3(0.), max(max(cross1, ring), field));`,
-    arrow: { dark: 0x0a0a0a, light: 0x0a0a0a },
+    tint: { dark: 0x0a0a0a, light: 0x0a0a0a },
   },
   hole: 'return vec4(vec3(second * rule(r - .22, .045, px)), span(r, -1., .43, px));',
   gap: () => pen(INK, 1),

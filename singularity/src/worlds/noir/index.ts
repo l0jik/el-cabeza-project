@@ -171,7 +171,7 @@ const noir: World = {
           float s = min(h.x, h.y) * .46, x = max(line(p.x - p.y, .085), line(p.x + p.y, .085)) * step(max(abs(p.x), abs(p.y)), s) * crush;
           float in1 = smoothstep(0., .22, age);
           return vec4(c, max(max(pool * in1, edge), x) * mix(.92, 1., hot));`,
-        arrow: { dark: 0xc8c8c8, light: 0xffffff },
+        tint: { dark: 0xc8c8c8, light: 0xffffff },
       },
       hole: (_at, i) => vortex(shared.time, i > 1),
       gap: () => cellar(masonry(shared)),

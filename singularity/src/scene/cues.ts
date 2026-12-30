@@ -1,6 +1,6 @@
 /** Signs drawn on the board by the game itself, the same in every world: what is refused, what is in danger, where a drag leads. */
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, TubeGeometry,
+  BufferGeometry, CatmullRomCurve3, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, TubeGeometry,
   Vector3, type Object3D,
 } from 'three';
 import type { Piece, Square } from '../core/types';
@@ -12,7 +12,7 @@ import { bodyGeometry } from './looks';
 import { topOf } from './table';
 
 export const RED = 0xff3b30, GREEN = 0x2ee59d, AMBER = 0xf2b33d, BLUE = 0x66d9ff;
-type Slot = 'refusal' | 'danger' | 'path' | 'zone' | 'focus' | 'replay';
+type Slot = 'refusal' | 'danger' | 'zone' | 'focus' | 'replay';
 
 interface Sign { root: Group; alpha: number; to: number }
 
@@ -51,20 +51,6 @@ export class Cues {
       return bar;
     });
     this.#put('refusal', bars);
-  }
-
-  /** Where a slide being dragged would go. */
-  path(m: Move, layout: Layout): void {
-    const [ax, , az] = layout.rest(m.from), [bx, , bz] = layout.rest(m.to), dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
-    const parts: Object3D[] = [this.#square(m.to, layout, BLUE, 0.24, 38)];
-    const L = d + 0.5, w = 0.1, head = 0.36, g = new BufferGeometry();
-    const p = [-w, 0, 0, w, 0, 0, w, 0, -(L - head), -w, 0, -(L - head), -0.28, 0, -(L - head), 0.28, 0, -(L - head), 0, 0, -L];
-    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
-    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6]);
-    const arrow = flat(g, BLUE, 0.95, 42);
-    arrow.position.set(ax, 0.03, az);
-    arrow.rotation.y = Math.atan2(-dx, -dz);
-    this.#put('path', [...parts, arrow]);
   }
 
   #square(p: Pick<Piece, 'row' | 'col' | 'w' | 'h'>, layout: Layout, color: number, alpha: number, order = 4): Mesh {

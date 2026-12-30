@@ -414,7 +414,7 @@ export class Session implements Hands {
     this.#say(null);
     this.#landed = 0;
     table?.markers.show([], layout);
-    for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
+    for (const c of ['refusal', 'danger'] as const) this.#cues.clear(c);
     const cubes = cubesOf(step.from), ms = durationOf(key) / (table?.rate || 1);
     this.sound.lift(cubes, ms, isSlide(key) || step.from.type === 'cabeza');
     for (const p of step.pushes) if (!p.through) this.sound.shove(cubesOf(step.before.find((q) => q.id === p.id)!), ms);
@@ -668,7 +668,7 @@ export class Session implements Hands {
     batch(() => { this.phase.value = 'play'; this.moving.value = !!going || undone.length > 0; this.canUndo.value = this.#undoable; this.selected.value = this.#lastMoved(); });
     if (going) { going.push(...undone); return; }
     table?.markers.show([], layout);
-    for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
+    for (const c of ['refusal', 'danger'] as const) this.#cues.clear(c);
     void this.#rewind(this.#rewinding = undone, this.#epoch);
   }
 
@@ -860,8 +860,6 @@ export class Session implements Hands {
     const aim = (move: Move | null, amount: number) => {
       if (move !== chosen) {
         chosen = move;
-        this.#cues.clear('path');
-        if (move && isSlide(move.key)) this.#cues.path(move, layout);
       }
       table.markers.hover(move ? move.key : null);
       table.lean(p.id, move?.to ?? null, move?.key, amount);
@@ -886,7 +884,6 @@ export class Session implements Hands {
       },
       drop: () => {
         const move = chosen as Move | null, d = refused as number | null;
-        this.#cues.clear('path');
         if (move) { void this.act(p.id, move.key); return; }
         table.lean(p.id, null);
         this.stage.wake();
@@ -895,7 +892,7 @@ export class Session implements Hands {
         this.sound.refuse();
         if (why && settings.value.whyNot) this.#explain(p, why); else this.#cues.clear('refusal');
       },
-      cancel: () => { this.#cues.clear('path'); if (refused !== null) this.#cues.clear('refusal'); table.lean(p.id, null); table.markers.hover(null); this.stage.wake(); },
+      cancel: () => { if (refused !== null) this.#cues.clear('refusal'); table.lean(p.id, null); table.markers.hover(null); this.stage.wake(); },
     };
   }
 
@@ -938,8 +935,7 @@ export class Session implements Hands {
     if (!moves.length) return;
     const now = this.aimed.value, at = now ? moves.findIndex((m) => m.key === now.move.key) : -1, index = at < 0 ? (by > 0 ? 0 : moves.length - 1) : (at + by + moves.length) % moves.length, move = moves[index]!;
     this.aimed.value = { move, index, of: moves.length };
-    table.markers.hover(move.key);
-    if (isSlide(move.key)) this.#cues.path(move, layout); else this.#cues.clear('path');
+    table.markers.hover(move.key, true);
     this.stage.wake();
   }
 

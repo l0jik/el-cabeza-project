@@ -10,7 +10,7 @@ import { Button, Segmented, Sheet } from './kit';
 import { startLesson } from './lesson';
 import { boardSize, gameDifferences } from './words';
 
-interface Tile { id: string; title: string; cost?: string; text: string; demo: Demo; law?: boolean }
+interface Tile { id: string; title: string; cost?: string; /** Said in full, where the picture shows just that one move or more than one. */ price?: string; text: string; demo: Demo; law?: boolean }
 const one = (p: ReturnType<typeof at>, keys: number[], over: Partial<Demo> = {}): Demo => ({ cols: 5, rows: 3, pieces: [p], steps: keys.map((key) => ({ id: p.id, key })), ...over });
 const far = (cols: number) => Array.from({ length: cols }, (_, col) => ({ row: 0, col }));
 const lying = { w: 2, h: 1, z: 1 }, standing = { w: 1, h: 1, z: 2 };
@@ -19,8 +19,8 @@ const crusher = at('turrito', 'light', 1, 1), foe = at('cabeza', 'dark', 1, 3), 
 export const BASICS: readonly Tile[] = [
   { id: 'goal', title: 'Reach the far row', text: 'Bring your Cabeza, the disc, to the row farthest from you and you win.', demo: one(walker, [N, N], { lit: far(5) }) },
   { id: 'crush', title: 'Or crush their Cabeza', text: 'Roll a block down onto the other Cabeza and you win. A Cabeza never crushes.', demo: one(crusher, [E, E], { pieces: [crusher, foe] }) },
-  { id: 'roll', title: 'Blocks roll', cost: '1', text: 'A block tips over one edge into the next squares: north, south, east or west.', demo: one(at('flaco', 'light', 1, 0, standing), [E, E]) },
-  { id: 'cabeza', title: 'The Cabeza steps', cost: '1', text: 'One square in any of the 8 directions.', demo: one(at('cabeza', 'light', 2, 1), [NE, E]) },
+  { id: 'roll', title: 'Blocks roll', price: '1 roll = 1 action', text: 'A block tips over any of its edges, and can change direction with every roll.', demo: one(at('flaco', 'light', 2, 0, standing), [E, N]) },
+  { id: 'cabeza', title: 'The Cabeza', price: '1 square = 1 action', text: 'It can go in any of the 8 directions.', demo: one(at('cabeza', 'light', 1, 2), [NE], { lit: [0, 1, 2].flatMap((row) => [1, 2, 3].map((col) => ({ row, col }))).filter((s) => s.row !== 1 || s.col !== 2) }) },
   { id: 'opa', title: 'The Opa is slow', cost: '2', text: 'The big cube rolls two squares at once, for 2 actions, and only once a turn.', demo: one(at('opa', 'light', 0, 0), [E], { rows: 2 }) },
   { id: 'free', title: 'The way back is free', text: 'Changed your mind? Go back to where you stood this turn and the actions come back.', demo: one(at('turrito', 'light', 1, 1), [E, W]) },
 ];
@@ -47,7 +47,7 @@ function Tiles({ list, focus }: { list: readonly Tile[]; focus?: string | null }
   return (
     <div class="tiles">{list.map((x) => (
       <article key={x.id} ref={x.id === focus ? ref : null} class={x.id === focus ? 'on' : ''}>
-        <Diagram demo={x.demo} /><h4>{t(x.title)}{x.cost && <span class="cost">{x.cost === '+1' ? t('1 action more') : count(Number(x.cost), '{n} action', '{n} actions')}</span>}</h4><p>{t(x.text)}</p>
+        <Diagram demo={x.demo} /><h4>{t(x.title)}{x.price && <span class="cost">{t(x.price)}</span>}{x.cost && <span class="cost">{x.cost === '+1' ? t('1 action more') : count(Number(x.cost), '{n} action', '{n} actions')}</span>}</h4><p>{t(x.text)}</p>
       </article>
     ))}</div>
   );
@@ -66,7 +66,7 @@ export function Rules() {
         {['setup', 'over'].includes(s.phase.value) && <div class="actions"><Button icon="player" onClick={startLesson}>{t('Learn it on the board')}</Button></div>}
         <Tiles list={BASICS} />
         <section class="how"><h3>{t('On the board')}</h3><ul>
-          <li>{t('Tap a piece to choose it, then tap a dot to send it there. A place more than one step away works too, as long as the piece can reach it this turn. Or drag it the way it should go.')}</li>
+          <li>{t('Tap a piece to choose it, then tap an outline to send it there. A place more than one step away works too, as long as the piece can reach it this turn. Or drag it the way it should go, which is also how to slide or turn a piece where the rules allow it.')}</li>
           <li>{t('To end a turn early, hold the piece you moved until the ring closes, or press End turn.')}</li>
           <li>{matchMedia('(pointer: coarse)').matches ? t('Drag the board to turn it, two fingers to move it, pinch to come closer.') : t('Drag the board to turn it, right-drag to move it, scroll to come closer.')}</li>
           <li>{t('On a keyboard: up and down choose a piece, left and right choose its move, Enter plays it.')}</li>

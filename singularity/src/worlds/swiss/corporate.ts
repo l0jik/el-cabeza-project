@@ -104,7 +104,7 @@ const direction = (still: boolean): Direction => {
         float strike = crush * line((q.x / h.x - q.y / h.y) * .5 * m, .05) * smoothstep(.0, -.02, sdBox(p, h * .62));
         float field = smoothstep(.01, -.01, sdBox(p, h)) * mix(.1, .3, max(hot, crush * .6));
         return vec4(mix(${glsl(YELLOW)}, ${glsl('#ff5a36')}, crush), max(max(bracket, max(tick * (1. - crush), strike)), field));`,
-      arrow: { dark: 0xffc400, light: 0xffc400 },
+      tint: { dark: 0xffc400, light: 0xffc400 },
     },
     // A bore in the plate: black, with a machined lip and a yellow line round it.
     hole: `

@@ -78,7 +78,7 @@ const cromo: World = {
           float inner = crush * line(sdBox(p, b * .7), .026);
           vec2 q = abs(p); float cross_ = crush * line((q.x - q.y) * .7071, .045) * step(max(q.x, q.y), min(b.x, b.y));
           return vec4(c, max(max(frame * mix(.88, 1., hot), max(inner, cross_)), glow + fill));`,
-        arrow: { dark: 0xe6d3b0, light: 0xffffff },
+        tint: { dark: 0xe6d3b0, light: 0xffffff },
       },
       update(dt) {
         time += dt;

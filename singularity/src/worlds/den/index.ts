@@ -149,7 +149,7 @@ const den: World = {
           float halo = exp(-abs(d) * 7.) * (.25 + .4 * beat + .3 * hot) * k, fill = smoothstep(.01, -.01, d) * mix(.2, .5, hot);
           float dark = max(edge, second2) * .9, bright = max(inlay, second), a = max(max(dark, bright), max(halo, fill));
           return vec4(mix(mix(c, ink, dark), c, bright), a);`,
-        arrow: { dark: 0xf0b23a, light: 0xfff0cc },
+        tint: { dark: 0xf0b23a, light: 0xfff0cc },
       },
       update(dt) {
         const { camera } = ctx.camera;
