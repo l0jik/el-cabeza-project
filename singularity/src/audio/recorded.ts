@@ -22,6 +22,8 @@ export type Cue = 'select' | 'drop' | 'refuse' | 'roll' | 'slide' | 'land' | 'se
 export interface Weight { cubes: number; area: number; ms: number }
 export interface Kit {
   files: readonly string[];
+  /** Not needed for the rest: without them, their cues are the made ones. */
+  extras?: readonly string[];
   /** dB below the other worlds' pieces, for what draws more notice at the same loudness. */
   ease?: number;
   /** Nothing means silence; undefined leaves the cue to the made sounds. */

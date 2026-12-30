@@ -225,6 +225,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-051 | One settings screen with everything in one place | 8 | 03 s1 | **tested**: Seen in three languages |
 | UI-053a | Landing marks: an outline for each roll or step, and for a slide where the piece cannot roll; no arrows; the whole place under the pointer or a resting finger; Next step (default), All (also lights what is several steps off) or Off, which draws nothing; an on/off switch in the menu | 4 | this edition | **tested**: Seen in five worlds; turning them off, tapping places with none drawn and the finger's preview in the browser test |
 | UI-052 | Colour-blind safe marks: shape as well as colour for crush and safe | 8 | 13 s6; 03 s5.3 | **tested**: Crosses for unsafe squares, seen; crush mark not judged |
+| UI-053 | This game: its world, board, opponent, pieces and every rule in force, first in the menu | 8 | new | **tested**: sheets test; pictures in Cromo |
 
 ## CUSTOM: Custom game
 
@@ -232,7 +233,7 @@ How this was checked: the old source was searched for state, click and key handl
 |---|---|---|---|---|
 | CUSTOM-001 | All laws, pieces and boards open from the start | 1 | 05 s0; 20 s5.3 | **tested**: All open in the sheet |
 | CUSTOM-002 | Setup sheet: opponent, pieces, rules, board, presets, one page | 1 | 05 s6; 05 s6.2 | partial: One sheet; opponent stays on the first screen |
-| CUSTOM-003 | 18 piece kinds with name, note, picture and count per side | 1 | 05 s1.2 | built: Options unit tested; the 18 rows not all seen |
+| CUSTOM-003 | 19 piece kinds (the original's 18 and the 1×4) with name, note, picture and count per side | 1 | 05 s1.2 | built: Options unit tested; the 18 rows not all seen |
 | CUSTOM-004 | Cabeza 1-2, everything else 0-40, no army cap | 1 | 05 s1.2 | **tested**: Options unit tests |
 | CUSTOM-005 | **Closed corners switch in the rules list, with its note and a small picture** | 1 | 05 s1.3 | **tested**: Switch flipped in browser; picture in rules sheet |
 | CUSTOM-006 | All rules on or off at once | 1 | 05 s1.4 | **tested**: All rules flipped: every law came on in the match, Closed corners included |
@@ -350,6 +351,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-074 | Board and world follow any size from 6 to 20 | 7 | 12 s0.3; 20 s6 | **tested**: 6x6, 10x10, 20x20 in all three; non-square not tried |
 | WORLD-075 | Old colour and light values converted for the current three.js | 7 | 12 s0.2; 15 s1; 10 s2.1 | **tested**: Futuris and Cromo set beside the original pictures; Luna only by eye |
 | WORLD-076 | Lights and shadows that agree with the visible sun, moon or lamps | 8 | 15 s5.6 | **tested**: Luna shadows follow the sun; Futuris and Cromo shadows now fit board size |
+| WORLD-077 | Cromo's end of a game: sparks and heat from a crushed Cabeza, cool light from one that arrives, horns and chimes | 3 | new | **tested**: undo test; pictures of both; heard in no test, only seen to play |
 
 ## AUDIO: Sound
 

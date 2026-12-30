@@ -10,6 +10,9 @@ import type { SetOut } from '../src/game/setout';
 import * as setup from '../src/game/setup';
 import { original, rng, useRules } from './support/original';
 
+/** The 1×4 came after the original. */
+const KNOWN = PIECE_TYPES.filter((t) => t !== 'block1x4');
+
 type Rand = () => number;
 const int = (rand: Rand, n: number) => Math.floor(rand() * n);
 const pick = <T>(rand: Rand, list: readonly T[]): T => list[int(rand, list.length)]!;
@@ -41,7 +44,7 @@ const cramped = (r: Ruleset): Ruleset => ({ ...r, rows: 6, cols: 6 + (r.cols % 3
 
 function randomRoster(rand: Rand, most: number): setup.RosterEntry[] {
   const kinds = new Map<PieceType, number>([['cabeza', 1 + +(rand() < 0.3)]]);
-  for (let n = int(rand, most + 1); n > 0; n--) { const t = pick(rand, PIECE_TYPES.slice(1)); kinds.set(t, (kinds.get(t) ?? 0) + 1); }
+  for (let n = int(rand, most + 1); n > 0; n--) { const t = pick(rand, KNOWN.slice(1)); kinds.set(t, (kinds.get(t) ?? 0) + 1); }
   return [...kinds].map(([type, count]) => ({ type, count }));
 }
 
@@ -153,7 +156,7 @@ describe('special squares', () => {
 
 describe('setting out by hand', () => {
   it('turns every piece through the same poses', () => {
-    for (const type of PIECE_TYPES) {
+    for (const type of KNOWN) {
       const plain = (l: readonly object[]) => l.map((o) => JSON.stringify(sorted(o)));
       expect(plain(setout.setOutPoses(type)), type).toEqual(plain(placement.setOutPoses(type)));
       expect(setout.canTurn(type)).toBe(placement.turnsWhileSettingOut({ type }));

@@ -129,7 +129,12 @@ const tone = (m: Matter, hz: number, loud: number, long = 1): Note['make'] => (r
 
 export function turnCue(v: Voice): Score {
   if (v.substance === 'digital') return [{ at: 0, make: live(LOUD.turn) }];
-  const m = MATTER[v.substance], p = v.pitch ?? 1;
+  const own = MATTER[v.substance], p = v.pitch ?? 1;
+  if (v.hushed) {
+    const m = { ...own, note: { ...own.note, gains: own.note.gains.map((g, i) => (i ? g * 0.25 : g)), soft: 0.014 } }, loud = LOUD.turn - 8;
+    return [{ at: 0, make: tone(m, own.turn[0] * p * 0.75, loud - 2, 0.55) }, { at: 0.16, make: tone(m, own.turn[1] * p * 0.75, loud, 0.75) }];
+  }
+  const m = own;
   return [{ at: 0, make: tone(m, m.turn[0] * p, LOUD.turn - 2, 0.7) }, { at: 0.13, make: tone(m, m.turn[1] * p, LOUD.turn) }];
 }
 

@@ -12,6 +12,8 @@ import { Bin, noiseField, painted, pixels, seeded } from '../../scene/kit';
 import { Q, type Layout } from '../../scene/layout';
 
 export const RINGS = 3;
+/** Seconds the light takes to run out and cool. */
+export const PULSE = 2.8;
 /** Shared by everything that shows the stone or reflects it. */
 export interface StoneUniforms {
   [name: string]: { value: unknown };
@@ -21,10 +23,12 @@ export interface StoneUniforms {
   hits: { value: Vector4[] };
   /** The raking band of light: direction, position, strength. */
   sweep: { value: Vector4 };
+  /** The end of a Cabeza, or of a game: where, when, and how hot (1) or cool (0) the light is that runs out through the cuts. */
+  pulse: { value: Vector4 };
 }
 export const stoneUniforms = (): StoneUniforms => ({
   size: { value: new Vector2(10, 10) }, time: { value: 0 },
-  hits: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -99, 1)) }, sweep: { value: new Vector4(1, 0, 0, 0) },
+  hits: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -99, 1)) }, sweep: { value: new Vector4(1, 0, 0, 0) }, pulse: { value: new Vector4(0, 0, -99, 0) },
 });
 
 /** Distances to the engraving, for the stone and for the metal that mirrors it. */
@@ -83,7 +87,7 @@ export class Stone {
     this.#body = this.#bin.add(new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.62, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     this.#body.onBeforeCompile = (s) => {
       shared(s);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float spread; uniform float time; uniform vec4 hits[${RINGS}]; uniform vec4 sweep; ${GRID_GLSL}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform sampler2D grain; uniform float spread; uniform float time; uniform vec4 hits[${RINGS}]; uniform vec4 sweep; uniform vec4 pulse; ${GRID_GLSL}`)
         .replace('#include <normal_fragment_maps>', ENGRAVE)
         // The room is the lower layer's business; this one has only the lamps.
         .replace('#include <envmap_physical_pars_fragment>', 'vec3 getIBLIrradiance(vec3 n) { return vec3(.10); } vec3 getIBLRadiance(vec3 v, vec3 n, float r) { return vec3(0.); }')
@@ -105,6 +109,16 @@ export class Stone {
             float half_ = hits[i].w * 1.1 + .9, R = mix(.08, .96, 1. - pow(1. - u, 3.)), r = length(vAt.xz - hits[i].xy) / half_, w = .035 + .05 * R;
             float ring = exp(-pow((r - R) / w, 2.)) + .25 * smoothstep(R, R * .4, r);
             totalEmissiveRadiance += ring * .16 * (1. - u) * min(1., 8. * u) * (1. + 2.5 * groove);
+          }
+          float since = time - pulse.z;
+          if (since < ${PULSE.toFixed(1)}) {
+            float r = length(vAt.xz - pulse.xy) / Q, front = 7.5 * since * (1. - .12 * since), lead = r - front, fade = 1. - smoothstep(${(PULSE * 0.45).toFixed(2)}, ${PULSE.toFixed(1)}, since);
+            // Quick at its front, and slow to cool behind it.
+            float lit = (lead > 0. ? exp(-lead * lead * 5.) : exp(lead * .55)) * fade * exp(-r * mix(.03, .10, pulse.w));
+            vec3 hot = mix(vec3(1., .22, .03), vec3(1., .74, .42), exp(-abs(lead) * .9));
+            totalEmissiveRadiance += mix(vec3(.80, .90, 1.), hot, pulse.w) * lit * (groove * mix(1.9, .85, pulse.w) + mix(.075, .012, pulse.w));
+            // The flash itself, on the polish round about.
+            totalEmissiveRadiance += mix(vec3(.70, .85, 1.) * .8, vec3(1., .50, .20) * .5, pulse.w) * exp(-r * r * .55) * exp(-since * 6.);
           }
           if (sweep.w > 0.) {
             float d = dot(vAt.xz / (size * Q * .5), sweep.xy) - sweep.z, band = .65 * exp(-d * d / .06) + .35 * exp(-d * d / .0036);

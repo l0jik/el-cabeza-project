@@ -165,4 +165,19 @@ def close(name,one,two,roll=()):
     keep(name,room(m,.55)*np.minimum(1,(LONG-T)/2.5)[:,None],-30)
 def aout(): close('out',[('cello',50,.6,-.1),('viola',59,.5,.3),('viola',64,.45,-.2),('violin',67,.35,.1)],[('bass',38,.6,.2),('cello',50,.5,-.1),('viola',57,.5,.3),('violin',62,.4,-.3),('violin',66,.35,.1)])
 def anovaout(): close('novaout',[('cello',47,.5,.1),('horn',55,.5,-.35),('clar',62,.45,.25),('flute',66,.25,-.15)],[('cello',50,.5,.1),('horn',57,.5,-.35),('clar',62,.45,.25),('flute',66,.25,-.15)],(50,57,62,66,69,74))
+# Cromo's: a game won, three notes of the horns and a chord with a little steel on it; and a game lost.
+def brass(m,inst,n,s,e,l,p,fall): soft(m,inst,n,s,e,l*.75,p,.05,fall); soft(m,inst,n,s,e,l*.4,p,.05,fall,'l')
+def afanfare():
+    span(5.6,1); m=new()
+    for n,s,e in ((57,0,.42),(62,.34,.76),(64,.68,1.12)): brass(m,'horn',n,s,e,.75,-.2,.16); soft(m,'cello',n-12,s,e,.35,.2,.06,.16)
+    for i,n,l,p in (('horn',50,.6,-.3),('horn',57,.6,-.15),('horn',62,.55,.1),('horn',66,.6,.2)): brass(m,i,n,1.04,5.4,l,p,2.6)
+    for i,n,l in (('bass',38,.6),('cello',50,.4),('viola',57,.3),('violin',69,.22)): soft(m,i,n,1.0,5.5,l,.1,.25,2.8)
+    m*=(10**(-2.6*np.maximum(0,T-1.7)/20))[:,None]
+    for j,(n,l) in enumerate(((74,.55),(81,.4),(86,.28))): struck(m,'chime',n,1.06+.09*j,l,-.2+.2*j)
+    keep('fanfare',room(m,.4,2.4)*np.minimum(1,(LONG-T)/1.2)[:,None],-22,'96k')
+def alost():
+    span(5,1); m=new()
+    for n,s,e in ((57,0,.8),(55,.7,1.5)): brass(m,'horn',n,s,e,.5,-.2,.3)
+    for i,n,l,p in (('horn',50,.5,-.3),('horn',53,.45,.1),('bass',38,.6,.2),('cello',45,.45,.1)): soft(m,i,n,1.4,4.9,l,p,.3,2.4)
+    m*=(10**(-3*np.maximum(0,T-2)/20))[:,None]; keep('lost',room(m,.45,2.4)*np.minimum(1,(LONG-T)/1.2)[:,None],-24,'96k')
 globals()['a'+sys.argv[3]]()

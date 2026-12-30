@@ -7,11 +7,11 @@ const one = <T,>(of: readonly T[], r: Rand): T => of[Math.floor(r() * of.length)
 /** The face it lands on counts most, the whole piece a little: 1 for a cube, 8 for a cube of eight lying down. */
 const sizeOf = ({ cubes, area }: Weight): number => area * Math.cbrt(cubes);
 
-/** Real steel, damped as by a hand: it must never ring like a bell. `hits` has one a second, `slides` two loops. */
-export function steel(hits: string, slides: string): Kit {
+/** Real steel, damped as by a hand: it must never ring like a bell. `hits` has one a second, `slides` two loops; `ends` are played when a game is won, and lost. */
+export function steel(hits: string, slides: string, ends?: readonly [string, string]): Kit {
   const hit = (from: number, rest: Omit<Strike, 'clip' | 'from' | 'long'>): Strike => ({ clip: hits, from, long: 1, ...rest });
   const clunk = [0, 1, 2, 3, 4], tick = [5, 6, 7, 8, 9], heavy = [10, 11, 12];
-  return { files: [hits, slides], cue(c: Cue, w: Weight, r: Rand): readonly Strike[] | undefined {
+  return { files: [hits, slides], extras: ends, cue(c: Cue, w: Weight, r: Rand): readonly Strike[] | undefined {
     const size = sizeOf(w), rate = 1.08 / size ** 0.22, damp = 0.026 + 0.052 * Math.min(1, Math.log2(size) / 3);
     switch (c) {
       case 'select': return [hit(one(tick, r), { rate: 1.04 * near(r, 0.04), gain: 1 })];
@@ -31,7 +31,10 @@ export function steel(hits: string, slides: string): Kit {
       case 'crush': return [
         hit(13, { rate: 0.8, gain: 0.31, damp: 0.11 }), hit(one(clunk, r), { rate: 0.6, gain: 0.52, damp: 0.08 }),
         ...[0.06, 0.12, 0.19].map((at, i) => hit(one(tick, r), { at: at + 0.02 * r(), rate: (1.25 - 0.12 * i) * near(r, 0.05), gain: 0.13 / (1 + 0.7 * i) })),
+        // Sparks, coming down on the stone.
+        ...Array.from({ length: 9 }, (_, i) => hit(one(tick, r), { at: 0.26 + 0.09 * i + 0.07 * r(), rate: 1.9 + 0.9 * r(), high: 2600, damp: 0.02, gain: 0.07 * 0.8 ** i * (0.5 + r()) })),
       ];
+      case 'win': case 'lose': return ends && [{ clip: ends[c === 'win' ? 0 : 1], from: 0, long: 6, gain: 1 }];
       default: return undefined;
     }
   } };

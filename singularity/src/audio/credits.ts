@@ -17,6 +17,7 @@ const sound = (n: number): string => `https://freesound.org/s/${n}/`;
 export const CREDITS: readonly Credit[] = [
   { worlds: [], what: 'Music of the first screen, arranged from single notes', by: 'Versilian Studios, Ivy Audio (versilian-studios.com)', licence: CC0 },
   { worlds: ['cromo'], what: 'Steel', by: 'j1987, kyles, Nox_Sound, deerlord, Pól (freesound.org)', licence: CC0 },
+  { worlds: ['cromo'], what: 'Horns and chimes at the end of a game, arranged from single notes', by: 'Versilian Studios, Ivy Audio (versilian-studios.com)', licence: CC0 },
   { worlds: ['monolith'], what: 'Stone', by: 'vestibule-door, Nox_Sound, jackthemurray, magnuswaker, betchkal, Fission9, PostProdDog, Tim_Verberne (freesound.org)', licence: CC0 },
   { worlds: ['noir'], what: 'Rain', by: 'kyles, craigsmith (freesound.org)', licence: CC0 },
   { worlds: ['noir'], what: 'Sirens and thunder', by: 'craigsmith (freesound.org)', licence: CC0 },

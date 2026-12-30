@@ -5,7 +5,7 @@ import { count, t } from '../i18n';
 import { plain, set, settings } from '../app/settings';
 import { SPEEDS } from '../app/session';
 import type { Danger } from '../ai/worker';
-import { app, openRules, sheet } from './app-context';
+import { app, sheet } from './app-context';
 import { canEnd, command, endTurn } from './commands';
 import { KeepRules } from './custom';
 import { Icon } from './icons';
@@ -17,11 +17,11 @@ const title = computed(() => { void app().pieces.value; const m = app().match; r
 
 /** Top left: the game's name, and what makes this one different. */
 export function Head() {
-  const diff = title.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza';
+  const diff = title.value, world = app().world.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza';
   return (
-    <button type="button" class="head quiet" onClick={() => openRules('game')} aria-label={t('{name}: the rules of this game', { name })}>
+    <button type="button" class="head quiet" onClick={() => { sheet.value = 'game'; }} aria-label={`${name}. ${t('This game')}`}>
       <span class="wordmark">{name}</span>
-      <small>{diff.length ? diff.slice(0, 2).join(' · ') + (diff.length > 2 ? ` +${diff.length - 2}` : '') : t('The classic game')}</small>
+      <small>{world && <b>{t(world.name)}</b>}{world && ' · '}{diff.length ? diff.slice(0, 2).join(' · ') + (diff.length > 2 ? ` +${diff.length - 2}` : '') : t('The classic game')}</small>
     </button>
   );
 }

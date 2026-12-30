@@ -30,8 +30,10 @@ export default async ({ p, shot, S, wait, ok }) => {
   ok('turned round in the air', s.at === '6,4' && s.steps === 0 && s.same && m.fast < 9, JSON.stringify([s, m]));
   // The end of a game: the Cabeza that was crushed comes back up.
   await put({}, [{ ...L, type: 'turrito', row: 5, col: 4 }, { ...L, type: 'cabeza', row: 9, col: 0 }, { ...dk, row: 4, col: 4 }]);
-  await S((k) => { void window.singularity.session.act('light-turrito', k); }, N); await p.waitForFunction(() => window.singularity.session.phase.value === 'over'); await wait(900);
-  await watch('light-turrito'); await S(() => window.singularity.session.undo()); await settle(); s = await st(); m = await seen();
+  await S((k) => { void window.singularity.session.act('light-turrito', k); }, N); await p.waitForFunction(() => window.singularity.session.phase.value === 'over');
+  const cromo = await S(() => window.singularity.session.world.value.id === 'cromo'), sparks = () => S(() => window.singularity.stage.scene.getObjectByName('sparks').visible);
+  if (cromo) ok('sparks fly', await sparks()); await shot('sparks'); await wait(cromo ? 200 : 900);
+  await watch('light-turrito'); await S(() => window.singularity.session.undo()); if (cromo) { await wait(120); ok('and are gone when it is taken back', !(await sparks())); } await settle(); s = await st(); m = await seen();
   ok('a win can be taken back', s.phase === 'play' && s.pieces === 3 && s.same && m.ms >= 420, JSON.stringify([s, m]));
   // Past the computer's reply.
   await put({}, [{ ...L, type: 'turrito', row: 6, col: 4 }, { ...L, type: 'cabeza', row: 9, col: 0 }, dk, { type: 'turrito', owner: 'dark', row: 2, col: 2 }], 'dark');

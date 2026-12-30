@@ -4,7 +4,7 @@ export type Player = 'dark' | 'light';
 
 export type PieceType =
   | 'cabeza' | 'turrito' | 'opa' | 'flaco' | 'chato'
-  | 'block1x3' | 'block2x3'
+  | 'block1x3' | 'block1x4' | 'block2x3'
   | 'codo' | 'arcoChico' | 'arcoAlto' | 'arcoAncho' | 'rayo' | 'zeta'
   | 'hombro' | 'cruce' | 'zurdo' | 'diestro' | 'bota';
 

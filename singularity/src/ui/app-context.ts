@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import type { Session } from '../app/session';
 
-export type SheetName = 'menu' | 'custom' | 'worlds' | 'woods' | 'settings' | 'moves' | 'rules' | 'watch' | 'end' | 'spare';
+export type SheetName = 'menu' | 'custom' | 'game' | 'worlds' | 'woods' | 'settings' | 'moves' | 'rules' | 'watch' | 'end' | 'spare';
 export const sheet = signal<SheetName | null>(null);
 /** Something in the rules to open at: a rule, a piece. */
 export const rulesAt = signal<string | null>(null);

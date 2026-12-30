@@ -11,10 +11,12 @@ import type { Step } from '../../game/match';
 import { Bin, castShadows, lamps, seeded } from '../../scene/kit';
 import { Q } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
+import type { Piece } from '../../core/types';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { bore, shaft } from './cuts';
+import { Sparks } from './sparks';
 import { Steel } from './steel';
-import { RINGS, shungite, Stone, stoneUniforms } from './stone';
+import { PULSE, RINGS, shungite, Stone, stoneUniforms } from './stone';
 import { backdrop, softboxes } from './studio';
 import { voice } from './voice';
 
@@ -34,7 +36,8 @@ const cromo: World = {
 
   async create(ctx): Promise<WorldScene> {
     const bin = new Bin(), root = new Group(), u = stoneUniforms(), stone = bin.add(new Stone(u, await shungite())), steel = bin.add(new Steel(root, u)), random = seeded(7);
-    root.add(stone.root);
+    const sparks = bin.add(new Sparks(ctx.tier === 'low' ? 90 : 170, random));
+    root.add(stone.root, sparks.root);
     ctx.scene.background = backdrop(random);
     ctx.scene.environment = softboxes(ctx.renderer);
     const lights = lamps({
@@ -44,7 +47,7 @@ const cromo: World = {
     stone.setBoard(ctx.layout);
     let layout = ctx.layout;
 
-    let time = 0, next = 0, ringing = 0, sweep: { from: number; s: number; peak: number } | null = null;
+    let time = 0, next = 0, ringing = 0, raking = 0, pieces: readonly Piece[] = [], gone: string | null = null, sweep: { from: number; s: number; peak: number } | null = null;
     /** Light raking across the stone, from a new side each time. */
     const rake = (peak: number, seconds: number) => {
       if (ctx.reducedMotion) return;
@@ -54,10 +57,15 @@ const cromo: World = {
       ctx.wake();
     };
     rake(0.1, 3.2);
+    /** Light runs out through the cuts from here: hot from a blow, or cool. */
+    const run = (x: number, z: number, hot: number) => { u.pulse.value.set(x, z, time, hot); ringing = Math.max(ringing, time + PULSE); ctx.wake(); };
+    /** Nobody was crushed after all, or it has been taken back. */
+    const calm = () => { u.pulse.value.z = -99; sparks.root.visible = false; raking = 0; gone = null; };
+    const back = (now: readonly Piece[]) => { if (gone && now.some((q) => q.id === gone)) calm(); };
 
     return {
       root, pieces: 'solid',
-      setBoard(l) { layout = l; for (const h of u.hits.value) h.z = -99; stone.setBoard(l); castShadows(lights.key, l, ctx.shadowSize, 3); },
+      setBoard(l) { layout = l; for (const h of u.hits.value) h.z = -99; calm(); stone.setBoard(l); castShadows(lights.key, l, ctx.shadowSize, 3); },
       piece(p): PieceLook {
         const look = solidLook(p, {
           body: steel.metal[p.owner], edge: 0.07, detail: 5, outline: { color: 0x050506, width: 0.011 },
@@ -83,6 +91,8 @@ const cromo: World = {
       update(dt) {
         time += dt;
         u.time.value = time;
+        sparks.update(dt);
+        if (raking && time > raking) { raking = 0; rake(0.2, 4.2); }
         if (sweep) {
           const t = (time - sweep.from) / sweep.s;
           u.sweep.value.z = -1.7 + 3.4 * t;
@@ -90,18 +100,36 @@ const cromo: World = {
           if (t >= 1) sweep = null;
         }
         steel.follow();
-        return sweep !== null || time < ringing;
+        return sweep !== null || raking > 0 || sparks.alive || time < ringing;
       },
+      onLift(step: Step) { raking = 0; back(step.after); },
+      onPieces(now) { pieces = now; back(now); },
       onLand(step: Step) {
+        pieces = step.after;
+        // Sparks and heat say it better than a ring.
+        if (step.crushes) return;
         const p = step.to, size = (Math.max(p.w, p.h) * Q) / 2;
         u.hits.value[next]!.set(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), time, size);
         next = (next + 1) % RINGS;
         // Counted in the world's own time, so a slow machine never stops with a ring half out.
-        ringing = time + 1.2 + 0.25 * size;
+        ringing = Math.max(ringing, time + 1.2 + 0.25 * size);
         ctx.wake();
       },
-      onTurn(player) { if (player) rake(0.03, 1.9); },
-      onWin: () => rake(0.24, 4.2),
+      onTurn(player) { raking = 0; if (player) rake(0.03, 1.9); },
+      onCrush(step: Step) {
+        const v = step.before.find((q) => q.id === step.crushes), p = step.to;
+        if (!v) return;
+        const x = layout.x(v.col + v.w / 2), z = layout.z(v.row + v.h / 2);
+        if (!ctx.reducedMotion) sparks.fly(x, z, [x - layout.x(p.col), layout.x(p.col + p.w) - x, z - layout.z(p.row), layout.z(p.row + p.h) - z], layout);
+        gone = v.id;
+        run(x, z, 1);
+      },
+      onWin(winner) {
+        // After a blow the light is still on its way. Otherwise it starts from the Cabeza that has arrived.
+        const c = pieces.find((q) => q.type === 'cabeza' && q.owner === winner);
+        if (time - u.pulse.value.z > PULSE && c) run(layout.x(c.col + c.w / 2), layout.z(c.row + c.h / 2), 0);
+        if (!ctx.reducedMotion) { raking = time + 1.3; ctx.wake(); }
+      },
       dispose() { lights.key.dispose(); bin.dispose(); },
     };
   },

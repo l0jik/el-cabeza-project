@@ -94,7 +94,7 @@ function Pieces() {
   return (
     <section id="custom-pieces"><h3>{t('Pieces')}<small>{count(n, '{n} a side', '{n} a side')}</small></h3>
       {CLASSIC_FIVE.map(row)}
-      {more ? PIECES.slice(5).map(row) : <button type="button" class="link-row" onClick={() => setMore(true)}><span class="mark-row">{(['codo', 'arcoChico', 'cruce', 'rayo', 'diestro'] as const).map((p) => <PieceMark key={p} type={p} size={30} />)}</span><span class="row-text"><b>{t('Thirteen more shapes')}</b><small>{t('Longer blocks, arches, and pieces that balance on one cube.')}</small></span><Icon name="plus" /></button>}
+      {more ? PIECES.slice(5).map(row) : <button type="button" class="link-row" onClick={() => setMore(true)}><span class="mark-row">{(['codo', 'arcoChico', 'cruce', 'rayo', 'diestro'] as const).map((p) => <PieceMark key={p} type={p} size={30} />)}</span><span class="row-text"><b>{t('Fourteen more shapes')}</b><small>{t('Longer blocks, arches, and pieces that balance on one cube.')}</small></span><Icon name="plus" /></button>}
       {big && <p class="warning"><Icon name="danger" size={16} />{t(WARN.bigArmy)}</p>}
     </section>
   );

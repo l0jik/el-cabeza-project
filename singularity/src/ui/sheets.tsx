@@ -13,7 +13,7 @@ import { app, sheet } from './app-context';
 import { COMMANDS, keyLabel } from './commands';
 import { Icon } from './icons';
 import { Button, Copy, Field, Question, Segmented, Sheet, Slider, Switch } from './kit';
-import { pieceName, resultLine, sideName } from './words';
+import { boardSize, pieceName, resultLine, sideName, titleOf } from './words';
 import { LEVEL_TEXT } from './setup';
 
 const close = () => { sheet.value = null; };
@@ -23,6 +23,9 @@ export function Menu() {
   const list = COMMANDS.filter((c) => c.shown?.() ?? true), s = app(), { computer, level } = settings.value, playing = s.phase.value === 'play';
   return (
     <Sheet title={t('Menu')} onClose={close}>
+      {!['setup', 'setout'].includes(s.phase.value) && <button type="button" class="link-row this-game" onClick={() => { s.sound.tick(); sheet.value = 'game'; }}>
+        <Icon name="world" /><span class="row-text"><b>{t('This game')}</b><small>{[t(s.world.value?.name ?? ''), t('{size} board', { size: boardSize(s.rules.value) }), titleOf(s.rules.value, s.match.opening)].filter(Boolean).join(' · ')}</small></span><Icon name="next" />
+      </button>}
       {(Object.keys(groups) as (keyof typeof groups)[]).map((g) => (
         <section key={g}><h3>{groups[g]}</h3><div class="commands">
           {list.filter((c) => c.group === g).map((c) => (
@@ -40,7 +43,7 @@ export function Menu() {
   );
 }
 
-const pictures = import.meta.glob<string>('./thumbs/*.webp', { eager: true, query: '?url', import: 'default' });
+export const pictures = import.meta.glob<string>('./thumbs/*.webp', { eager: true, query: '?url', import: 'default' });
 export const SHELVES: Record<Shelf, string> = { places: 'Places', objects: 'Materials', print: 'Print' };
 
 export function Worlds() {

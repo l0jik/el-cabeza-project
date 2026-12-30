@@ -15,6 +15,8 @@ import type { Cue } from './scene';
 const RATE = 48000;
 /** The wood is far off and dry: soft, without its brightness, and over as soon as it is struck. */
 const WOOD = 0.2, DULL = { board: 1500, floor: 480 }, HOLD = 0.07, FADE = 0.045;
+/** The wood is what there is to hear while it moves; the music comes in under it, and more so where Cabeza Nova shows what is new. */
+const OVER = { arrival: 1.4, nova: 1.8 }, SWELL = { arrival: 0.5, nova: 0.22 };
 interface Part { at: number; data: Samples }
 type When = 'arrival' | 'nova';
 /** Each game's music: how it comes in; what then goes round, quietly, for as long as the screen is up, so that it never falls silent; and how it closes when the game is entered. */
@@ -79,7 +81,7 @@ export class OpeningSound {
   play(when: When, t: number): void {
     if (!this.open || !Number.isFinite(t)) return;
     const { all, pieces } = this.levels();
-    this.#wood!.gain.value = WOOD * (all / DEFAULT_LEVELS.all) * pieces;
+    this.#wood!.gain.value = WOOD * OVER[when] * (all / DEFAULT_LEVELS.all) * pieces;
     this.#zero[when] = this.#ctx!.currentTime - t;
     for (const m of this.#made) if (m.when === when) for (const p of m.parts) this.#lay(m, p);
     // Joined at another place than it was at.
@@ -95,7 +97,7 @@ export class OpeningSound {
     const ctx = this.#ctx, zero = this.#zero[when];
     if (!ctx || zero === null || !this.#level) return;
     const t = ctx.currentTime - zero, swell = this.#tunes.get(`${when} swell`), rest = this.#tunes.get(`${when} rest`), has = (tune: Tune): boolean => this.#music.some((m) => m.of === `${when} ${tune}`);
-    if (swell && t < swell.duration && !has('swell')) this.#music.push(this.#start(`${when} swell`, swell, ctx.currentTime, Math.max(0, t), t > 0.05 ? 0.4 : 0));
+    if (swell && t < swell.duration && !has('swell')) this.#music.push(this.#start(`${when} swell`, swell, ctx.currentTime, Math.max(0, t), t > 0.05 ? 0.4 : 0, SWELL[when]));
     if (rest && !has('rest')) {
       const from = Math.max(0, UNDER[when] - t), m = this.#start(`${when} rest`, rest, ctx.currentTime + from, EDGE, from || (swell && t < swell.duration) ? RISE : SOON);
       m.source.loop = true; m.source.loopStart = EDGE; m.source.loopEnd = EDGE + ROUND;
@@ -105,14 +107,14 @@ export class OpeningSound {
     if (this.#music.some((m) => m.of.startsWith(when))) this.#drop((m) => !m.of.startsWith(when), 1.2);
   }
   #drop(which: (m: Playing) => boolean, fade: number): void { this.#hush(this.#music.filter(which), fade); this.#music = this.#music.filter((m) => !which(m)); }
-  #start(of: string, buffer: AudioBuffer, at: number, from: number, rise: number): Playing {
-    const ctx = this.#ctx!, source = ctx.createBufferSource(), gain = ctx.createGain();
+  #start(of: string, buffer: AudioBuffer, at: number, from: number, rise: number, share = 1): Playing {
+    const ctx = this.#ctx!, level = this.#level * share, source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = buffer;
     source.connect(gain).connect(ctx.destination);
     // Also before it begins: it may be called off by then.
-    gain.gain.value = rise ? 0 : this.#level;
-    gain.gain.setValueAtTime(rise ? 0 : this.#level, at);
-    if (rise) gain.gain.linearRampToValueAtTime(this.#level, at + rise);
+    gain.gain.value = rise ? 0 : level;
+    gain.gain.setValueAtTime(rise ? 0 : level, at);
+    if (rise) gain.gain.linearRampToValueAtTime(level, at + rise);
     source.start(at, from);
     return { of, source, gain };
   }

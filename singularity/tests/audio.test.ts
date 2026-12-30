@@ -247,7 +247,7 @@ describe('recordings', () => {
     for (let s = 0; s < seconds; s++) for (let i = 0; i < RATE * 0.5; i++) data[s * RATE + 480 + i] = 0.6 * Math.exp(-i / 4800) * Math.sin((2 * Math.PI * 900 * i) / RATE);
     return { data, rate: RATE };
   };
-  const clips = new Map(['a', 'b', 'c'].map((n) => [n, file(27)])), kits: Record<string, Kit> = { steel: steel('a', 'b'), stone: stone('a', 'b', 'c'), stabs: stabs('a') };
+  const clips = new Map(['a', 'b', 'c'].map((n) => [n, file(27)])), kits: Record<string, Kit> = { steel: steel('a', 'b', ['c', 'c']), stone: stone('a', 'b', 'c'), stabs: stabs('a') };
   /** The same without a gap, wherever a kit cuts it. */
   const full = new Map(['a', 'b', 'c'].map((n) => [n, { data: Float32Array.from({ length: 27 * RATE }, (_, i) => 0.5 * Math.sin(i / 9)), rate: RATE }]));
   const cue = (k: Kit, c: Cue, w: Partial<Weight> = {}, seed = 1, from: ReadonlyMap<string, Clip> = clips): Float32Array => { const r = seeded(seed); return cutTo(k.cue(c, { cubes: 1, area: 1, ms: 500, ...w }, r)!, from, -26, RATE, r); };
@@ -263,7 +263,7 @@ describe('recordings', () => {
       const strikes = k.cue(c, { cubes: 1, area: 1, ms: 500, ...w }, seeded(2));
       if (!strikes?.length) continue;
       const d = cue(k, c, w, 1, full);
-      expect(strikes.every((s) => k.files.includes(s.clip)), `${name} ${c}`).toBe(true);
+      expect(strikes.every((s) => [...k.files, ...(k.extras ?? [])].includes(s.clip)), `${name} ${c}`).toBe(true);
       expect(weigh(d, RATE).top, `${name} ${c}`).toBeGreaterThan(0.01); expect(weigh(d, RATE).top, `${name} ${c}`).toBeLessThanOrEqual(0.901);
       expect(Math.abs(d.at(-1)!), `${name} ${c}`).toBeLessThan(1e-6);
     }

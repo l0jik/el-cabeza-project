@@ -85,7 +85,7 @@ const needs = (id: OptionId, ...is: OptionValue[]) => [{ id, is: is.length ? is 
 /** Every option, in the order a menu shows them. */
 export const OPTIONS: readonly OptionInfo[] = [
   army('cabeza', 1), army('turrito', 1), army('flaco', 1), army('chato', 1), army('opa', 1),
-  army('block1x3', 0), army('block2x3', 0), army('arcoChico', 0), army('arcoAlto', 0), army('arcoAncho', 0),
+  army('block1x3', 0), army('block1x4', 0), army('block2x3', 0), army('arcoChico', 0), army('arcoAlto', 0), army('arcoAncho', 0),
   // The ones that can pivot stand together, so a menu can point at them.
   army('codo', 0), army('hombro', 0), army('cruce', 0), army('bota', 0),
   army('rayo', 0), army('zeta', 0), army('zurdo', 0), army('diestro', 0),
@@ -525,6 +525,7 @@ export const OPTION_TEXT: Readonly<Record<OptionId, OptionText>> = {
   chato: { label: 'Chato', text: 'A 1×2 slab, 2 tall.' },
   opa: { label: 'Opa', text: 'The big 2×2×2 cube. Rolls two squares; 2 actions.' },
   block1x3: { label: '1×3 Block', text: '3 cubes in a row.' },
+  block1x4: { label: '1×4 Block', text: '4 cubes in a row.' },
   block2x3: { label: '2×3 Block', text: 'A 2×3 slab of 6 cubes.' },
   arcoChico: { label: 'Arco Chico', text: '5 cubes, 3 wide and 2 tall, with an opening 1 wide that shelters a Cabeza.' },
   arcoAlto: { label: 'Arco Alto', text: '7 cubes, 3 wide and 3 tall, with an opening 1 wide and 2 tall that shelters a Cabeza.' },

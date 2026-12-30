@@ -12,6 +12,8 @@ import { sidesOf } from '../app/woods';
 export const pieceName = (type: PieceType): string => t(PIECE_NAMES[type].name);
 export const sideName = (w: World | null, p: Player): string => t((w && sidesOf(w)[p]) ?? (p === 'dark' ? 'Dark' : 'Light'));
 export const gameTitle = (o: GameOptions): string => (isClassic(o) ? 'El Cabeza' : 'Cabeza Nova');
+/** The same for a game already on the board. */
+export const titleOf = (r: Ruleset, opening: readonly Piece[]): string => (gameDifferences(r, opening).length ? 'Cabeza Nova' : 'El Cabeza');
 export const boardSize = (r: Pick<Ruleset, 'rows' | 'cols'>): string => `${r.cols} × ${r.rows}`;
 
 export function resultLine(s: Status, w: World | null, you: Player | null): { title: string; why: string } {
@@ -117,7 +119,7 @@ export function guide(p: Piece, o: Ruleset['laws']): string {
     case 'opa': lines.push(t('The big cube rolls two squares at once. Its move costs 2 actions, once per turn.'), crush); break;
     case 'chato': lines.push(t('Rolls over one edge into the next squares, 1 action a roll.'), crush); break;
     case 'flaco': lines.push(p.z > 1 ? t('Standing, it tips over and lands lying across the next two squares, 1 action.') : t('Lying down, it rolls one square, 1 action; rolled along its length it stands back up.'), crush); break;
-    case 'block1x3': lines.push(t('Rolls over one edge, 1 action a roll. Standing on one square, it can enter a singularity.'), crush); break;
+    case 'block1x3': case 'block1x4': lines.push(t('Rolls over one edge, 1 action a roll. Standing on one square, it can enter a singularity.'), crush); break;
     case 'block2x3': lines.push(t('Rolls over one edge, 1 action a roll.'), crush); break;
     default: lines.push(t(OPTION_TEXT[p.type].text), t('Rolls for 1 action.'), cube);
   }

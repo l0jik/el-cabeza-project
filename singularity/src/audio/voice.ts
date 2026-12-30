@@ -13,6 +13,8 @@ export interface Timbre {
   figure?: readonly number[];
   /** Tools that speak for some of the cues: a typewriter's keys, or a pencil and a rubber stamp. */
   manner?: 'typewriter' | 'drawing';
+  /** The two notes that say it is your turn are only just there: lower, rounder and much softer. */
+  hushed?: boolean;
 }
 
 export interface Voice extends Timbre {

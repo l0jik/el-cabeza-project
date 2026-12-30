@@ -4,6 +4,11 @@ import { colOf, rowOf } from '../src/core/grid';
 import { Position, STRIDE, cellOf, crushOf, moveCostOf, moveKeyOf, poseOf, shoveCountOf, teleportsOf } from '../src/core/position';
 import { POSES, voxKey, parseVox } from '../src/core/poses';
 import type { Piece } from '../src/core/types';
+import { ORIENTATIONS } from '../src/core/pieces';
+import { shuffledOpening } from '../src/game/setup';
+import { think } from '../src/ai/search';
+import { LEVELS } from '../src/ai/levels';
+import { rng } from './support/original';
 import { original, randomWalk, scenario, useRules } from './support/original';
 
 const vox = (v?: string) => (v ? voxKey(parseVox(v)) : '');
@@ -77,4 +82,45 @@ describe('rules match the original game', () => {
       }
     }
   }, 120_000);
+});
+
+describe('the 1×4, which the original does not have', () => {
+  const games = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => {
+    const s = scenario(from + k), rand = rng(from + k);
+    const pieces = shuffledOpening({ ...s.rules, blackHoles: [], missing: [] }, [{ type: 'cabeza', count: 1 }, { type: 'block1x4', count: 2 }, { type: 'chato', count: 1 }, { type: 'turrito', count: 1 }], { random: rand, depth: 3 });
+    return { ...s, pieces };
+  });
+
+  it('moves as the original would move any block of that size', () => {
+    let compared = 0, stood = 0, crushed = 0, fell = 0;
+    for (const s of games(5000, 5120)) for (const pieces of randomWalk(s, 24)) {
+      useRules(s.rules);
+      const pos = new Position(s.rules, pieces);
+      for (const p of pieces) {
+        const a = theirs(pieces, p, 3);
+        expect(ours(pos, pos.slotOf(p.id), 3), `seed ${s.seed}, ${p.id}\n${JSON.stringify(s.rules)}\n${JSON.stringify(pieces)}`).toEqual(a);
+        if (p.type !== 'block1x4') continue;
+        compared += a.length;
+        stood += +(p.z === 4);
+        for (const l of a) { crushed += +/cost\d (dark|light)/.test(l); fell += +l.includes(' T'); }
+      }
+    }
+    for (const n of [stood, crushed, fell]) expect(n).toBeGreaterThan(5);
+    expect(compared).toBeGreaterThan(2000);
+  }, 60_000);
+
+  it('stands up, and falls four squares on', () => {
+    const rules = { ...scenario(1, { classic: true }).rules }, at = (o: object) => [{ id: 'b', type: 'block1x4' as const, owner: 'light' as const, row: 5, col: 2, ...o } as Piece];
+    const to = (pieces: Piece[]) => ours(new Position(rules, pieces), 0, 2).map((l) => l.split(' ').slice(0, 4).join(' '));
+    expect(to(at({ w: 1, h: 1, z: 4 }))).toEqual(expect.arrayContaining([expect.stringContaining('1,2 1x4x1'), expect.stringContaining('5,3 4x1x1')]));
+    expect(to(at({ w: 4, h: 1, z: 1 }))).toEqual(expect.arrayContaining([expect.stringContaining('5,6 1x1x4'), expect.stringContaining('5,1 1x1x4'), expect.stringContaining('4,2 4x1x1')]));
+    expect(ORIENTATIONS.block1x4).toHaveLength(3);
+  });
+
+  it('is played by the computer', () => {
+    for (const s of games(6000, 6012)) {
+      const turn = think({ rules: s.rules, pieces: s.pieces, player: 'dark', config: { ...LEVELS.medium, timeMs: 150 }, turnIndex: 4, gameTurn: 4, cabezaStreak: 0, pieceStreaks: {}, recentPlaces: {} });
+      expect(turn).toBeTruthy();
+    }
+  }, 30_000);
 });

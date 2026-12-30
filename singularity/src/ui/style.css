@@ -114,9 +114,9 @@ textarea { resize: vertical; font-size: 14px; }
 .setup-foot .btn.large { white-space: normal; line-height: 1.15; }
 
 /* in play */
-.head { position: absolute; left: calc(var(--gap) - 8px); top: calc(var(--top) - 6px); padding: 6px 8px; display: grid; text-align: left; gap: 1px; max-width: calc(100vw - 150px); border-radius: 8px; color: var(--over, var(--ink)); }
-.head .wordmark { font-size: 24px; line-height: 1.1; }
-.head small { color: inherit; opacity: .78; font-weight: 500; }
+.head { position: absolute; left: calc(var(--gap) - 8px); top: calc(var(--top) - 6px); padding: 6px 8px; display: grid; text-align: left; gap: 1px; max-width: calc(100vw - 132px); border-radius: 8px; color: var(--over, var(--ink)); }
+.head .wordmark { font-size: min(24px, 5vw); line-height: 1.1; white-space: nowrap; }
+.head small { color: inherit; opacity: .78; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .corner-buttons { position: absolute; right: calc(var(--gap) - 4px); top: calc(var(--top) - 4px); display: flex; gap: 2px; color: var(--over, var(--ink)); }
 .side { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--light); box-shadow: 0 0 0 1px var(--line); display: inline-block; }
 .side.dark { background: var(--dark); }
@@ -162,7 +162,9 @@ textarea { resize: vertical; font-size: 14px; }
 .toast { position: absolute; left: 50%; top: calc(var(--top) + 4px); translate: -50%; padding: 11px 18px; font-weight: 500; max-width: calc(100vw - 190px); text-align: center; animation: rise .24s var(--out); }
 .hold-ring { position: absolute; left: 0; top: 0; pointer-events: none; fill: none; stroke: color-mix(in oklab, var(--panel) 70%, transparent); stroke-width: 4; }
 .hold-ring .fill { stroke: var(--accent); }
-.result { position: absolute; left: 50%; bottom: var(--foot); translate: -50%; width: min(520px, calc(100vw - 2 * var(--gap))); padding: 22px 24px; display: grid; gap: 12px; justify-items: center; text-align: center; animation: rise .5s .5s var(--spring) backwards; }
+.result { position: absolute; left: 50%; bottom: var(--foot); translate: -50%; width: min(520px, calc(100vw - 2 * var(--gap))); padding: 22px 24px; display: grid; gap: 12px; justify-items: center; text-align: center; animation: result-in .5s 1.1s var(--spring) backwards; }
+/* Until it shows it takes no taps either. */
+@keyframes result-in { from { opacity: 0; visibility: hidden; transform: translateY(5px); } }
 .result h2 { font-size: 40px; line-height: 1; letter-spacing: -.02em; }
 .result .buttons { justify-content: center; }
 .result > p { color: var(--soft); text-wrap: balance; }
@@ -201,6 +203,12 @@ textarea { resize: vertical; font-size: 14px; }
 .question p { color: var(--soft); }
 .question .actions { justify-content: flex-end; margin-top: 4px; }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
+.this-game { border: 1px solid var(--line); margin: 0; width: 100%; padding-inline: 14px; }
+.where { grid-template-columns: 42% minmax(0, 1fr); gap: 16px !important; align-items: center; } .where img { width: 100%; height: auto; border-radius: max(0px, calc(var(--radius) - 3px)); } .where > div { display: grid; gap: 4px; justify-items: start; } .where h3 { font-size: 24px; margin: 0; } .where p { color: var(--soft); font-size: 14px; margin-bottom: 6px; } .where small { color: var(--soft); }
+.facts { display: grid; margin: 0; } .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); } .facts dt { color: var(--soft); } .facts dd { margin: 0; font-weight: 600; text-align: right; }
+.army { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px; } .army li { display: flex; align-items: center; gap: 9px; font-weight: 500; }
+.in-force + .note { margin-top: 16px; }
+.in-force { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .in-force li { display: grid; gap: 2px; } .in-force p { color: var(--soft); font-size: 14px; } .in-force small { font-weight: 500; }
 .commands { display: grid; margin: 4px -10px 0; }
 .commands button { display: flex; align-items: center; gap: 13px; min-height: 44px; padding: 0 10px; border-radius: 8px; font-weight: 500; text-align: left; }
 .commands button span { flex: 1; } .commands button:disabled { opacity: .38; }

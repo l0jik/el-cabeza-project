@@ -15,6 +15,8 @@ import { rng } from './support/original';
 
 const theirs = selections as Record<string, any>;
 const RULE_IDS = theirs.LAW_OPTIONS.map((l: any) => l.key).filter((k: string) => k !== 'blackHoleSquares') as RuleId[];
+/** The 1×4 came after the original. */
+const KNOWN = OPTIONS.filter((o) => o.id !== 'block1x4');
 const PIECE_IDS = theirs.PIECE_OPTIONS.map((p: any) => p.key) as PieceType[];
 const seeded = () => rng(1);
 const set = (o: GameOptions, values: Partial<GameOptions>, random = seeded()): GameOptions =>
@@ -52,7 +54,7 @@ function anyValue(info: OptionInfo, o: GameOptions, random: () => number): Optio
 function anyOptions(random: () => number): GameOptions {
   let o = DEFAULT_OPTIONS;
   for (let i = 0; i < 30; i++) {
-    const info = OPTIONS[Math.floor(random() * OPTIONS.length)]!;
+    const info = KNOWN[Math.floor(random() * KNOWN.length)]!;
     o = change(o, info.id, anyValue(info, o, random) as never, random);
   }
   return o;
@@ -92,7 +94,7 @@ describe('the options', () => {
       expect(OPTION_TEXT[p.key as PieceType].label).toBe(p.name);
     }
     for (const l of theirs.LAW_OPTIONS) expect(OPTION_TEXT[l.key as RuleId].label).toBe(l.name);
-    expect(OPTIONS.filter((o) => o.group === 'pieces').map((o) => o.id)).toEqual(PIECE_IDS);
+    expect(KNOWN.filter((o) => o.group === 'pieces').map((o) => o.id)).toEqual(PIECE_IDS);
   });
 
   it('are all described, once each, down to every value of a choice', () => {
@@ -315,7 +317,7 @@ describe('starting a game', () => {
     console.log(`${safe} of 300 starts safe from a first-turn crush; ${short} short of squares`);
     expect(short).toBe(0);
     expect(safe).toBeGreaterThan(270);
-    for (const { id, kind } of OPTIONS) if (kind !== 'squares') expect(used, id).toContain(id);
+    for (const { id, kind } of KNOWN) if (kind !== 'squares') expect(used, id).toContain(id);
   }, 60_000);
 
   it('fills the smallest and oddest boards', () => {

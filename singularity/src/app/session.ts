@@ -687,6 +687,7 @@ export class Session implements Hands {
   }
 
   #stop(turning = false): void {
+    this.sound.hush();
     this.#unaim();
     this.#rewinding = null;
     this.#epoch++;

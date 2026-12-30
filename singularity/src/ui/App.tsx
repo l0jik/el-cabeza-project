@@ -9,6 +9,7 @@ import { Custom } from './custom';
 import { Corner, EndGame, Failure, fps, Guide, Head, HoldRing, Notes, ReplayBar, Result, Spare, Stats, TurnBar } from './play';
 import { Lesson } from './lesson';
 import { Plain } from './plain';
+import { ThisGame } from './this-game';
 import { Rules } from './rules';
 import { Setup, SetOutBar } from './setup';
 import { Menu, Moves, SettingsSheet, Watch, Worlds } from './sheets';
@@ -91,7 +92,7 @@ export function App() {
       </div>
       <Notes /><HoldRing />
       {(settings.value.stats || fps.value) && <Stats />}
-      {open === 'menu' && <Menu />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'woods' && <WoodsSheet />}{open === 'settings' && <SettingsSheet />}
+      {open === 'menu' && <Menu />}{open === 'game' && <ThisGame />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'woods' && <WoodsSheet />}{open === 'settings' && <SettingsSheet />}
       {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}{open === 'spare' && <Spare />}
       <Failure />
     </div>

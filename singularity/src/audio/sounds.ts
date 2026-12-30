@@ -35,6 +35,8 @@ export interface Sounds {
   /** A small tick under a button or switch. */
   tick(on?: boolean): void;
   win(mine: boolean): void;
+  /** Breaks off the music of a game that is over. */
+  hush(): void;
   suspend(on: boolean): void;
 }
 export interface Levels { all: number; pieces: number; ambience: number; music: number; interface: number }
@@ -55,6 +57,6 @@ export interface NowPlaying { tracks: readonly Track[]; index: number; playing: 
 
 export const SILENT: Sounds = {
   unlock() {}, setVoice() {}, setLevels() {}, setNearness() {}, setAlive() {}, setTension() {}, setOptions() {}, lift() {}, land() {}, shove() {}, drop() {}, crush() {}, through() {}, select() {},
-  refuse() {}, turn() {}, danger() {}, tick() {}, win() {}, suspend() {},
+  refuse() {}, turn() {}, danger() {}, tick() {}, win() {}, hush() {}, suspend() {},
   music: { now: signal(null), toggle() {}, next() {}, back() {}, choose() {} },
 };

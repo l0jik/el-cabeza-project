@@ -161,8 +161,10 @@ export class Desk {
     if (!kit) return;
     const mine = (): boolean => this.#kit === kit && !this.#closed;
     try {
-      const got = await Promise.all(kit.files.map(async (url) => ({ url, buffer: await this.#fetch(url) })));
+      const bring = async (url: string) => ({ url, buffer: await this.#fetch(url) }), missing = new Set<string>();
+      const got = (await Promise.all([...kit.files.map(bring), ...(kit.extras ?? []).map((url) => bring(url).catch(() => { missing.add(url); return null; }))])).filter((g) => g !== null);
       if (!mine()) return;
+      this.missing = missing;
       this.shop.make({ clips: got.map(({ url, buffer }) => ({ url, data: mono(buffer), rate: buffer.sampleRate })) }, () => {});
       this.#cutting = 'ready';
       // The shop has its own copy now.
@@ -170,6 +172,8 @@ export class Desk {
     } catch { if (mine()) this.#cutting = 'lost'; }
   }
   /** 'coming' is a moment of silence: a made sound must not stand in for a recorded one. Lost recordings leave the made ones. */
+  /** Extras of the kit that never came. */
+  missing: ReadonlySet<string> = new Set();
   get cutting(): 'none' | 'coming' | 'ready' | 'lost' { return this.#cutting; }
 
   #fetch(url: string): Promise<AudioBuffer> {

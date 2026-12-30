@@ -5,7 +5,7 @@ import type { PieceType } from './types';
 export const PIECE_TYPES = [
   'cabeza', 'turrito', 'opa', 'flaco', 'chato', 'block1x3', 'block2x3',
   'codo', 'arcoChico', 'arcoAlto', 'arcoAncho', 'rayo', 'zeta',
-  'hombro', 'cruce', 'zurdo', 'diestro', 'bota',
+  'hombro', 'cruce', 'zurdo', 'diestro', 'bota', 'block1x4',
 ] as const satisfies readonly PieceType[];
 
 export const CABEZA = 0, TURRITO = 1, OPA = 2, ARCO_CHICO = 8, ARCO_ALTO = 9;
@@ -18,6 +18,7 @@ export const PIECE_NAMES: Record<PieceType, { name: string; abbr: string }> = {
   flaco: { name: 'Flaco', abbr: 'F' },
   chato: { name: 'Chato', abbr: 'Ch' },
   block1x3: { name: '1×3 Block', abbr: '1x3' },
+  block1x4: { name: '1×4 Block', abbr: '1x4' },
   block2x3: { name: '2×3 Block', abbr: '2x3' },
   codo: { name: 'Codo', abbr: 'Co' },
   arcoChico: { name: 'Arco Chico', abbr: 'AC' },
@@ -47,8 +48,9 @@ export const ORIENTATIONS: Record<PieceType, readonly Orientation[]> = {
   cabeza: [{ w: 1, h: 1, z: 1 }],
   chato: [{ w: 1, h: 2, z: 2 }, { w: 2, h: 1, z: 2 }, { w: 2, h: 2, z: 1 }],
   opa: [{ w: 2, h: 2, z: 2 }],
-  // A 1x3 lying north-south is three rows deep, so the band rejects it at placement time.
+  // Lying north-south these two are deeper than the two home rows, so the band rejects that at placement time.
   block1x3: [{ w: 1, h: 3, z: 1 }, { w: 3, h: 1, z: 1 }, { w: 1, h: 1, z: 3 }],
+  block1x4: [{ w: 1, h: 4, z: 1 }, { w: 4, h: 1, z: 1 }, { w: 1, h: 1, z: 4 }],
   block2x3: [
     { w: 2, h: 3, z: 1 }, { w: 3, h: 2, z: 1 }, { w: 2, h: 1, z: 3 },
     { w: 1, h: 2, z: 3 }, { w: 3, h: 1, z: 2 }, { w: 1, h: 3, z: 2 },

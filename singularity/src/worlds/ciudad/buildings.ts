@@ -53,7 +53,7 @@ export class Builder {
 
 function building(p: Piece, f: Family, id: number, plain: boolean): BufferGeometry {
   const m = masses(p), pick = <T>(list: readonly T[], shift: number): T => list[(id >>> shift) % list.length]!;
-  const b = new Mason(id % 991), wall = pick(f.walls, 7), glass = pick(f.glass, 11), accent = pick(f.accents, 15), tower = p.type === 'block1x3', model = tower ? 'tower' : pick(MODELS, 3);
+  const b = new Mason(id % 991), wall = pick(f.walls, 7), glass = pick(f.glass, 11), accent = pick(f.accents, 15), tower = p.type === 'block1x3' || p.type === 'block1x4', model = tower ? 'tower' : pick(MODELS, 3);
   b.plain = plain;
   for (const w of m.walls) {
     const foot = w.grounded ? LOBBY : 0, up = { from: foot };
@@ -130,7 +130,7 @@ function roofs(b: Mason, m: Massing, f: Family, id: number, tower: boolean): voi
     if (r === largest && !tower) machineRoom(b, r, f, random);
     else if (!tower) for (let i = 0; i < 2; i++) unit(b, r, f, random);
   }
-  if (tower && m.levels === 3) {
+  if (tower && m.levels >= 3) {
     const { x, z, w, d, y } = largest, i = 0.1;
     b.glow = 0.9;
     b.box(x + i, y, z + i, x + w - i, y + 0.085, z + d - i, '#f6e8c8', 'xXzZ');

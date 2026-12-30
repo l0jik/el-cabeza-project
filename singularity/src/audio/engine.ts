@@ -84,9 +84,9 @@ export class Engine implements Sounds {
   }
 
   setVoice(v: Voice): void {
-    const { substance, pitch, roll, figure, manner } = v;
+    const { substance, pitch, roll, figure, manner, hushed } = v;
     this.#voice = v;
-    this.#tone = { substance, ...(pitch === undefined ? {} : { pitch }), ...(roll === undefined ? {} : { roll }), ...(figure ? { figure } : {}), ...(manner ? { manner } : {}) };
+    this.#tone = { substance, ...(pitch === undefined ? {} : { pitch }), ...(roll === undefined ? {} : { roll }), ...(figure ? { figure } : {}), ...(manner ? { manner } : {}), ...(hushed ? { hushed } : {}) };
     this.music.set(v.music ?? null);
     void this.#desk?.voice(v);
   }
@@ -127,13 +127,14 @@ export class Engine implements Sounds {
     const { kit } = this.#voice, state = this.#desk?.cutting, weight = { cubes: 1, area: 1, ms: 300, ...w };
     if (!kit || state === 'lost' || state === 'none') return this.#play(channel, made, wait);
     const strikes = kit.cue(cue, { ...weight, cubes: Math.min(8, Math.max(1, Math.round(weight.cubes))) }, Math.random);
-    if (!strikes) return this.#play(channel, made, wait);
+    if (!strikes || strikes.some((s) => this.#desk?.missing.has(s.clip))) return this.#play(channel, made, wait);
     // Still on its way, or silent on purpose.
     if (state !== 'ready' || !strikes.length) return null;
     return this.#play(channel, { strikes, loud: AS_LOUD[cue] + (w.cubes ? heavier(weight.cubes) : 0) - (kit.ease ?? 0) - ease }, wait);
   }
 
   lift(cubes: number, ms: number, slide: boolean): void {
+    this.hush();
     this.#move.cut?.();
     this.#move = { kind: slide ? 'glide' : 'roll', cut: this.#cue('pieces', slide ? 'slide' : 'roll', ['moving', this.#tone, cubes, ms, slide], { cubes, ms }), until: now() + ms + 400 };
   }
@@ -159,7 +160,10 @@ export class Engine implements Sounds {
   turn(): void { if (!this.#mum) this.#cue('interface', 'turn', ['turnCue', this.#tone], {}, this.#room(0.24)); }
   danger(): void { if (!this.#mum) this.#play('interface', ['warning', this.#tone], this.#room(0.2)); }
   tick(on?: boolean): void { if (!this.#mum) this.#play('interface', ['ticking', this.#tone, on]); }
-  win(mine: boolean): void { if (!this.#mum) this.#cue('pieces', mine ? 'win' : 'lose', ['ending', this.#tone, mine], {}, Math.max(this.#room(0.3), now() - this.#struck < 700 ? 0.55 : 0)); }
+  /** The last game's music, for as long as it is played. */
+  #ending: (() => void) | null = null;
+  hush(): void { this.#ending?.(); this.#ending = null; }
+  win(mine: boolean): void { this.hush(); if (!this.#mum) this.#ending = this.#cue('pieces', mine ? 'win' : 'lose', ['ending', this.#tone, mine], {}, Math.max(this.#room(0.3), now() - this.#struck < 700 ? 0.55 : 0)); }
 
   /** A cue that comes with a landing waits until the landing has been heard. */
   #room(seconds: number): number { return Math.max(0, seconds - (now() - this.#landed) / 1000); }
