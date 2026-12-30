@@ -191,7 +191,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-017 | About: inventors, history, credits | 4 | 03 s15 | built: In Settings; contents not checked |
 | UI-018 | Piece guide card for the chosen piece, on a switch | 4 | 03 s5.1; 04 s1.11 | **tested**: Card seen; switch not toggled |
 | UI-019 | Why not switch, on by default | 4 | 03 s5.2; 01 s1.1 | **tested**: Note seen by default; switch not toggled |
-| UI-020 | Check alert card: dismiss by tap or swipe, chip to bring it back | 4 | 03 s5.3 | partial: Line in turn bar; no dismiss or chip |
+| UI-020 | Check alert card: dismiss by tap or swipe, chip to bring it back | 4 | 03 s5.3 | **tested**: The alert is in the turn's panel; a tap anywhere else, or Esc, puts it and its signs away for that turn and those attackers; a badge on the panel brings it back. No swipe |
 | UI-021 | Switch notes say what a switch just became | 4 | 03 s5.4 | partial: Switches have fixed notes, not state messages |
 | UI-022 | Masthead: El Cabeza, or Cabeza Nova as soon as anything differs | 4 | 20 s2.1; 05 s7.3 | **tested**: Changes with rules; seen |
 | UI-023 | Masthead shrinks and fades in play; tap opens the rules | 4 | 03 s3 | **tested**: Pressing the name opened the rules at This game; fade seen |

@@ -606,6 +606,8 @@ const table: Table = {
   'Learn it on the board, in one short round.': 'Aprendé en el tablero, en una ronda corta.',
   'Learn it on the board': 'Aprender en el tablero',
   'Show me': 'Mostrame',
+  'Check': 'Jaque',
+  'Show again': 'Ver de nuevo',
   'Several of their pieces could crush your Cabeza next turn.': 'Varias de sus piezas podrían aplastar tu Cabeza en el próximo turno.',
   'Step to a green square, or block its way.': 'Andá a una casilla verde, o cerrale el paso.',
   'No square you can reach is safe: block its way.': 'Ninguna casilla a tu alcance es segura: cerrale el paso.',

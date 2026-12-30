@@ -59,6 +59,8 @@ export class Session implements Hands {
   readonly thinking = signal(false);
   readonly note = signal<Note | null>(null);
   readonly danger = signal<Danger | null>(null);
+  /** The player has seen the alert and put it away; a badge brings it back. */
+  readonly quieted = signal(false);
   /** The turn is over but would leave the Cabeza to be crushed: it waits for a yes. */
   readonly held = signal(false);
   readonly ring = signal<Ring | null>(null);
@@ -92,6 +94,8 @@ export class Session implements Hands {
   #cues = new Cues();
   /** Rises whenever whatever was going on no longer matters. */
   #epoch = 0;
+  /** The alert that was put away: of this game and turn, about these attackers. Any other is news. */
+  #putAway: { match: Match; key: string } | null = null;
   #queued: { kind: 'move'; key: number } | { kind: 'end' } | null = null;
   #landed = 0;
   /** A piece is on its way over several squares, asked for by one tap. */
@@ -382,7 +386,7 @@ export class Session implements Hands {
     table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout);
     table.highlight((x) => (x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
     const d = this.danger.value;
-    if (d && d.threats.length && this.#mine) {
+    if (d && d.threats.length && (this.#mine || this.held.value) && !this.quieted.value) {
       const cabezas = this.match.pieces.filter((p) => d.threats.some((t) => t.cabeza === p.id));
       this.#cues.danger(d.lines, cabezas, Object.values(d.escapes).flat(), layout);
     } else this.#cues.clear('danger');
@@ -475,7 +479,7 @@ export class Session implements Hands {
     try {
       const d = await Promise.race([this.brains.danger({ rules: m.rules, pieces: m.pieces, owner: m.player, points: 0, movable: [] }), rest(900).then(() => null)]);
       if (epoch !== this.#epoch || !d?.threats.length) return false;
-      this.danger.value = d;
+      batch(() => { this.quieted.value = false; this.danger.value = d; });
       return true;
     } catch { return false; }
   }
@@ -487,6 +491,7 @@ export class Session implements Hands {
 
   #handOver(how: 'spent' | 'chosen', unused: number): void {
     if (!this.match.endTurn(how)) return;
+    this.#putAway = null;
     batch(() => { this.held.value = false; this.danger.value = null; this.selected.value = null; this.#sync(); });
     this.#hover = null;
     this.#save();
@@ -556,17 +561,36 @@ export class Session implements Hands {
     const movable = m.pieces.filter((p) => p.owner === m.player && p.type === 'cabeza' && m.mayUse(p.id)).map((p) => p.id), at = m.pieces;
     this.brains.danger({ rules: m.rules, pieces: at, owner: m.player, points: m.left, movable }).then((d) => {
       if (epoch !== this.#epoch || at !== this.match.pieces) return;
-      this.danger.value = d.threats.length ? d : null;
-      if (d.threats.length) this.sound.danger();
+      const some = d.threats.length > 0;
+      // Once it is past, the same danger would be news again.
+      if (!some) this.#putAway = null;
+      batch(() => { this.quieted.value = some && this.#putAway?.match === m && this.#putAway.key === this.#alertKey(d); this.danger.value = some ? d : null; });
+      if (some && !this.quieted.value) this.sound.danger();
       this.#marks();
     }, () => {});
   }
 
+  #alertKey(d: Danger): string { return `${this.match.turns.length}|${d.threats.map((x) => `${x.attacker}>${x.cabeza}`).sort().join()}`; }
+
+  /** Seen: the alert and its signs go, for this turn and these attackers. Not while the turn waits for an answer. */
+  quietDanger(d = this.danger.value): boolean {
+    if (!d || this.quieted.value || this.held.value || !this.#mine) return false;
+    this.#putAway = { match: this.match, key: this.#alertKey(d) };
+    // The same tap may have made a move: then the signs are gone already, and the alert is not to come back after it.
+    if (d !== this.danger.value) return true;
+    this.quieted.value = true;
+    this.#endShow();
+    this.#marks();
+    return true;
+  }
+
+  recallDanger(): void { this.#putAway = null; this.quieted.value = false; this.#marks(); }
+
   /** Acts out what the alert is about, seen from the side, and puts everything back. */
   async showDanger(): Promise<void> {
     const lines = this.danger.value?.lines.filter((l) => l.length).slice(0, 3), { rig } = this.stage;
-    if (!lines?.length || !this.#mine || this.moving.value) return;
-    const epoch = this.#epoch, was: Pose = { ...rig.goal }, own = rig.touched, view = this.view.value, going = () => epoch === this.#epoch && this.showing.value;
+    if (!lines?.length || !(this.#mine || this.held.value) || this.moving.value) return;
+    const run = ++this.#demo, was: Pose = { ...rig.goal }, own = rig.touched, view = this.view.value, going = () => run === this.#demo;
     batch(() => { this.moving.value = this.showing.value = true; });
     this.#backToView = () => { this.#backToView = null; if (view === this.view.value) { rig.go(was); rig.touched = own; } };
     this.stage.table?.markers.show([], this.stage.layout);
@@ -576,17 +600,25 @@ export class Session implements Hands {
     for (const line of lines) {
       let pieces = this.match.pieces;
       for (const move of line) {
-        if (!going()) break;
+        if (!going()) return;
         const before = pieces;
         pieces = applyMove(before, move);
-        await this.#playShown({ ...move, before, after: pieces });
-        await rest(move === line.at(-1) ? 900 : 200);
+        await this.#playShown({ ...move, before, after: pieces }, going);
+        if (going()) await rest(move === line.at(-1) ? 900 : 200);
       }
-      if (epoch === this.#epoch) this.stage.table?.setPieces(this.pieces.value);
+      if (!going()) return;
+      this.stage.table?.setPieces(this.pieces.value);
     }
-    this.showing.value = false;
-    if (epoch !== this.#epoch) return;
-    this.moving.value = false;
+    this.#endShow();
+  }
+  /** Rises with every attack acted out, and when one is cut short. */
+  #demo = 0;
+  /** Over, or enough of it: everything is back at once, and the board listens again. */
+  #endShow(): void {
+    if (!this.showing.value) return;
+    this.#demo++;
+    batch(() => { this.showing.value = this.moving.value = false; });
+    this.stage.table?.setPieces(this.pieces.value);
     this.#backToView?.();
     this.#redraw();
   }
@@ -603,6 +635,7 @@ export class Session implements Hands {
 
   setCheckAlert(on: boolean): void {
     set({ checkAlert: on });
+    this.#putAway = null;
     if (on) this.#watch();
     else { this.danger.value = null; if (this.held.value) this.#handOver('spent', 0); }
     this.#marks();
@@ -636,6 +669,7 @@ export class Session implements Hands {
     this.#queued = null;
     this.#walking = false;
     this.#replaying++;
+    this.#demo++;
     batch(() => { this.thinking.value = this.moving.value = this.held.value = this.showing.value = false; this.danger.value = null; this.selected.value = null; this.ring.value = null; });
     this.#hover = null;
     this.#say(null);
@@ -751,7 +785,7 @@ export class Session implements Hands {
     const thing = this.#objectAt(x, y);
     if (thing) { this.#use(thing); return; }
     if (this.phase.value === 'setout') { this.#tapSetOut(x, y); return; }
-    if (this.showing.value) { this.showing.value = false; return; }
+    if (this.showing.value) { this.#endShow(); return; }
     if (!this.#mine) return;
     const { rig, layout } = this.stage, m = this.match;
     if (this.moving.value) { this.#tapAhead(x, y); return; }
@@ -1149,13 +1183,14 @@ export class Session implements Hands {
     })();
   }
 
-  async #playShown(step: Step): Promise<void> {
+  async #playShown(step: Step, going = (): boolean => true): Promise<void> {
     const { table } = this.stage;
     if (!table) return;
     table.rate = this.playback.value?.speed ?? 1;
     this.sound.lift(step.to.w * step.to.h * step.to.z, durationOf(step.key) / table.rate, isSlide(step.key));
     this.stage.wake();
     await table.play(step);
+    if (!going()) return;
     if (step.crushes) this.sound.crush();
     this.sound.land(step.to.w * step.to.h * step.to.z, step.to.w * step.to.h, !isSlide(step.key));
   }

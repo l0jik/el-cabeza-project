@@ -83,6 +83,7 @@ export function press(e: KeyboardEvent): boolean {
     if (s.controlsHidden.value) { s.controlsHidden.value = false; return true; }
     if (s.note.value) { s.dismiss(); return true; }
     if (s.selected.value && !s.turn.value.steps) { s.select(null); return true; }
+    if (s.quietDanger()) return true;
     if (s.focus.value) { s.setFocus(false); return true; }
     return false;
   }

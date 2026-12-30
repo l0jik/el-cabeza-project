@@ -606,6 +606,8 @@ const table: Table = {
   'Learn it on the board, in one short round.': 'Học ngay trên bàn cờ, trong một vòng ngắn.',
   'Learn it on the board': 'Học trên bàn cờ',
   'Show me': 'Cho tôi xem',
+  'Check': 'Chiếu',
+  'Show again': 'Xem lại',
   'Several of their pieces could crush your Cabeza next turn.': 'Nhiều quân đối phương có thể đè bẹp Cabeza của bạn ở lượt sau.',
   'Step to a green square, or block its way.': 'Bước đến ô xanh, hoặc chặn đường nó.',
   'No square you can reach is safe: block its way.': 'Không ô nào bạn tới được là an toàn: hãy chặn đường nó.',

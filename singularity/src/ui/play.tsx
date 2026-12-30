@@ -48,8 +48,23 @@ function advice(d: Danger): string {
   return ways.some((e) => e.safe) ? t('Step to a green square, or block its way.') : ways.length ? t('No square you can reach is safe: block its way.') : t('Block its way, or crush it.');
 }
 
+/** A quick tap anywhere but on the turn's panel puts the alert away, whatever else the tap does. Looking round the board does not. */
+function useTapAway(ref: { current: HTMLElement | null }, on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    let down: { x: number; y: number; t: number; seen: Danger | null } | null = null;
+    const off = new AbortController(), { signal } = off;
+    addEventListener('pointerdown', (e: PointerEvent) => { down = e.isPrimary && !sheet.peek() && !ref.current?.contains(e.target as Node) ? { x: e.clientX, y: e.clientY, t: e.timeStamp, seen: app().danger.peek() } : null; }, { signal, capture: true });
+    addEventListener('pointercancel', () => { down = null; }, { signal });
+    // After the board has had the tap: it may have been meant to stop the demonstration.
+    addEventListener('pointerup', (e: PointerEvent) => { const d = down; down = null; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && e.timeStamp - d.t < 800) app().quietDanger(d.seen); }, { signal });
+    return () => off.abort();
+  }, [on]);
+}
+
 export function TurnBar() {
-  const s = app(), { player, steps, left } = s.turn.value, w = s.world.value, computer = settings.value.computer, theirs = player === computer, sel = s.selected.value, held = s.held.value, danger = s.danger.value;
+  const s = app(), { player, steps, left } = s.turn.value, w = s.world.value, computer = settings.value.computer, theirs = player === computer, sel = s.selected.value, held = s.held.value, quieted = s.quieted.value, danger = quieted ? null : s.danger.value, bar = useRef<HTMLElement>(null);
+  useTapAway(bar, !!danger && !held && !theirs);
   const mine = computer ? t('Your turn') : t('{side} to move', { side: sideName(w, player) });
   const lead = held ? t('Your Cabeza could be crushed') : theirs ? (s.thinking.value ? t('Thinking') : t('The computer moves')) : mine;
   const cabeza = danger && danger.threats[0], attacker = cabeza && s.match.piece(cabeza.attacker);
@@ -59,7 +74,8 @@ export function TurnBar() {
         : steps && left > 0 ? t('Move again, or hold the piece to end your turn.')
           : sel ? pieceName(sel.type) : t('Choose a piece');
   return (
-    <section class={`panel bar turn ${held || (danger && !theirs) ? 'warn' : ''}`} data-panel aria-label={t('This turn')}>
+    <section ref={bar} class={`panel bar turn ${held || (danger && !theirs) ? 'warn' : ''}`} data-panel aria-label={t('This turn')}>
+      {quieted && s.danger.value && !theirs && <button type="button" class="recall" onClick={() => s.recallDanger()}><Icon name="danger" size={15} /><b>{t('Check')}</b>{t('Show again')}</button>}
       <span class={`side ${player} ${s.thinking.value ? 'thinking' : ''}`} aria-hidden="true" />
       <p aria-live="polite"><b>{lead}{!theirs && !held && <Dots />}</b><span>{line}{danger && !theirs && <> <button type="button" class="inline" disabled={s.moving.value} onClick={() => { void s.showDanger(); }}>{t('Show me')}</button></>}</span></p>
       <div class="buttons">
@@ -198,4 +214,3 @@ export function Stats() {
   }, []);
   return <pre class="stats" ref={ref} aria-hidden="true" />;
 }
-void Icon;
