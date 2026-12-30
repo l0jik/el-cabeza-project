@@ -114,7 +114,18 @@ function cast(p: Piece, layout: Layout): { path: Path; from: number } {
   }
 }
 
-const GROUND = 0x3c5a55, SIZE = 10;
+/** What the board lies on, and the light it lies in. */
+export interface Surface {
+  /** The colour everything fades into with distance; where that begins and ends. */
+  back: number; fog: readonly [number, number];
+  sun: readonly [number, number]; /** Light from above, from below, and how much of both. */ sky: readonly [number, number, number];
+  make(tier: Tier): { root: Object3D; dispose(): void };
+}
+const plainGround: Surface = {
+  back: 0x3c5a55, fog: [34, 70], sun: [0xfff0dc, 2.45], sky: [0xeef4fa, 0x4a625c, 1.25],
+  make: () => { const m = new Mesh(new PlaneGeometry(400, 400).rotateX(-RIGHT), new MeshStandardMaterial({ color: 0x3c5a55, roughness: 1, envMapIntensity: 0 })); m.receiveShadow = true; return { root: m, dispose: () => { m.geometry.dispose(); m.material.dispose(); } }; },
+};
+const SIZE = 10;
 /** Everybody is in place by now, and has stopped rattling. */
 export const ARRIVED = 6.4;
 /** The camera has come to rest, and nothing at all moves any more. */
@@ -125,13 +136,12 @@ const plain: Ruleset = { rows: SIZE, cols: SIZE, missing: [], blackHoles: [], la
 /** The other side's piece as if it were on this one. */
 const across = (p: Piece): Piece => ({ ...p, row: SIZE - p.row - p.h, col: SIZE - p.col - p.w });
 
-export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening {
-  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(0xfff0dc, 2.45);
-  scene.background = new Color(GROUND); scene.fog = new Fog(GROUND, 34, 70);
+export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix, surface: Surface = plainGround): Opening {
+  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(...surface.sun);
+  scene.background = new Color(surface.back); scene.fog = new Fog(surface.back, ...surface.fog);
   sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }
-  const ground = new Mesh(new PlaneGeometry(400, 400).rotateX(-RIGHT), new MeshStandardMaterial({ color: GROUND, roughness: 1, envMapIntensity: 0 }));
-  ground.position.y = -SLAB; ground.receiveShadow = true;
+  const ground = surface.make(tier); ground.root.position.y = -SLAB;
   // The brass and the lacquer need something to reflect.
   const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
   gen.dispose(); room.dispose();
@@ -141,7 +151,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
   // The bigger board waits unseen with all that is in it, so that nothing has to be made ready when it is asked for.
   grown.set(wide, { ...plain, ...BIG, blackHoles: mix.holes });
   big.add(grown.root); big.visible = false;
-  scene.add(sun, new HemisphereLight(0xeef4fa, 0x4a625c, 1.25), ground, board.root, big);
+  scene.add(sun, new HemisphereLight(...surface.sky), ground.root, board.root, big);
 
   const cues: Cue[] = [], later: Cue[] = [], looks: { dispose(): void }[] = [];
   const places = classicOpening(BIG.rows, BIG.cols);
@@ -213,7 +223,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
       }
       // The picture draws back to make room for it.
       const room = 1 + 0.34 * (nova === null ? 0 : smooth(clamp((nova - 0.15) / 1.35))), fog = scene.fog as Fog;
-      fog.near = 34 * room * Math.max(1, near); fog.far = 70 * room * Math.max(1, near);
+      fog.near = surface.fog[0] * room * Math.max(1, near); fog.far = surface.fog[1] * room * Math.max(1, near);
       const u = smooth(clamp(t / 6.5)), a = 0.62 - 0.4 * u + 0.03 * smooth(clamp((t - 5) / (RESTS - 5))), up = 0.34 + 0.32 * u, d = (24 + 3.5 * u) * near * room;
       camera.position.set(Math.sin(a) * Math.cos(up) * d, Math.sin(up) * d, Math.cos(a) * Math.cos(up) * d);
       camera.lookAt(0, 0.2, 0);
@@ -221,7 +231,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
     dispose: () => {
       for (const l of looks) l.dispose();
       for (const { rim, plug } of holes) { plug.geometry.dispose(); rim.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); if (m.material) (m.material as MeshStandardMaterial).dispose(); }); }
-      ground.geometry.dispose(); ground.material.dispose(); board.dispose(); grown.dispose(); light.dispose(); sun.dispose();
+      ground.dispose(); board.dispose(); grown.dispose(); light.dispose(); sun.dispose();
     },
   };
 }
