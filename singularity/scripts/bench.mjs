@@ -31,7 +31,7 @@ async function measure(url, size = { width: 1280, height: 800 }) {
   try {
     const page = await browser.newPage({ viewport: size });
     let js = 0;
-    page.on('response', async (r) => { if (r.request().resourceType() === 'script') { try { js += (await r.body()).length; } catch { /* gone */ } } });
+    page.on('response', async (r) => { if (/javascript/.test(r.headers()['content-type'] ?? '') || /\.js(\?|$)/.test(r.url())) { try { js += (await r.body()).length; } catch { /* gone */ } } });
     await page.addInitScript(instrument);
     const t0 = Date.now();
     await page.goto(url);

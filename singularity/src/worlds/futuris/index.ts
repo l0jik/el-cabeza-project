@@ -175,7 +175,8 @@ function latticeMaterial(): ShaderMaterial {
           // Distance runs along the lattice, so the front is square like the lines that carry it.
           vec2 q = abs(p.xz - hits[i].xy); float d = max(0., max(q.x, q.y) - tints[i].w);
           float e = exp(-pow(d - 1.5 * t, 2.) / .13) * exp(-d / 1.1) * exp(-t / .6) * hits[i].w;
-          p.y += .06 * e * sin(6.2832 * (d - 1.5 * t) / .34);
+          // Only ever up: a trough would sink through the glass.
+          p.y += .05 * e * (1. + sin(6.2832 * (d - 1.5 * t) / .34));
           vWave += vec4(tints[i].rgb, 1.) * (e + .35 * hits[i].w * step(d, .001) * exp(-t / .22));
         }
         vP = position.xz;
@@ -186,12 +187,12 @@ function latticeMaterial(): ShaderMaterial {
       void main() {
         vec2 g = vP / ${Q.toFixed(4)} + size * .5, r = abs(fract(g + .5) - .5) * ${Q.toFixed(4)};
         vec2 out2 = abs(vP) - size * ${(Q / 2).toFixed(4)}; float over = max(out2.x, out2.y);
-        float d = over > 0. ? length(max(out2, 0.)) : min(r.x, r.y), a = fwidth(vP.x) + fwidth(vP.y);
+        float d = over > 0. ? length(max(out2, 0.)) : min(r.x, r.y), a = max(fwidth(vP.x), fwidth(vP.y)) * 1.1;
         float core = 1. - smoothstep(.008, .008 + a, d), halo = exp(-d * 20.) * .15 + exp(-d * 6.) * .018;
         float rim = 1. - smoothstep(.016, .016 + a, abs(over));
         if (over > 0.) { core = 0.; halo *= .8; }
         float goal = step(size.y * .5 - 1., abs(vP.y / ${Q.toFixed(4)})) * step(over, 0.);
-        vec3 c = vec3(.10, .54, .68) * (core * .55 + halo) + vec3(.35, .75, .9) * rim * .45 + vec3(.0, .012, .018) * goal;
+        vec3 c = vec3(.10, .54, .68) * (core * .46 + halo) + vec3(.35, .75, .9) * rim * .45 + vec3(.0, .012, .018) * goal;
         gl_FragColor = vec4(c + vWave.rgb * (core * .9 + halo * .8 + .05), 1.);
         #include <colorspace_fragment>
       }`,

@@ -81,7 +81,7 @@ const table: Table = {
   'The computer moves': 'Mueve la computadora',
   'End the turn like this, or take the move back?': '¿Terminás el turno así, o deshacés la jugada?',
   'Their {piece} could crush your Cabeza next turn.': 'Su {piece} podría aplastar tu Cabeza en el próximo turno.',
-  'Move again, or hold the piece to end your turn.': 'Mové de nuevo, o mantené apretada la pieza para terminar tu turno.',
+  'Move again, or hold the piece to end your turn.': 'Mové otra vez, o mantené la pieza para terminar.',
   'Choose a piece': 'Elegí una pieza',
   'This turn': 'Este turno',
   'End anyway': 'Terminar igual',
