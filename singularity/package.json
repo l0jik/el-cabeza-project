@@ -7,6 +7,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:link": "tsc --noEmit && vite build --config vite.link.config.ts",
     "preview": "vite preview",
     "test": "vitest run"
   },
