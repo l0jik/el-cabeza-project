@@ -3,14 +3,13 @@ import {
   CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry,
   TorusGeometry, Vector3, type Object3D, type Scene,
 } from 'three';
-import { inverseKey } from '../core/directions';
 import type { Piece, Ruleset } from '../core/types';
 import { samePlace, type Step } from '../game/match';
 import { clamp, damp, lerp, smooth } from './ease';
 import { CUBE, Q, type Layout } from './layout';
 import { Markers } from './markers';
 import { motionOf, mouthOf, pressed, type Motion } from './motion';
-import { attitude } from './orient';
+import { attitude, turnOf } from './orient';
 import { disposeTree } from './kit';
 import type { PieceLook, WorldScene } from './world';
 
@@ -24,13 +23,17 @@ interface Actor {
   /** Position and attitude are set on this; the look's mesh hangs inside it. */
   root: Group;
   turn: Quaternion;
-  nudge: [number, number];
+  nudge: Nudge;
   level: 0 | 1 | 2;
 }
+
+type Nudge = [number, number];
 
 interface Play {
   t: number;
   ms: number;
+  /** Frames left of its start. */
+  fresh?: number;
   step(t: number): void;
   done(): void;
 }
@@ -97,14 +100,15 @@ export class Table {
   /** Puts every piece where it belongs, at once. Pieces already there are left alone. */
   setPieces(pieces: readonly Piece[]): void {
     this.cancel();
-    const keep = new Set(pieces.map((p) => p.id));
+    const keep = new Set(pieces.map((p) => p.id)), stayed = new Set<string>();
     for (const [id, a] of this.#actors) if (!keep.has(id)) this.#remove(a);
     for (const p of pieces) {
       const a = this.#actors.get(p.id);
-      if (!a || a.piece.type !== p.type || a.piece.owner !== p.owner) { if (a) this.#remove(a); this.#add(p); } else if (!samePlace(a.piece, p)) this.#stand(a, p, a.turn);
+      if (!a || a.piece.type !== p.type || a.piece.owner !== p.owner) { if (a) this.#remove(a); this.#add(p); } else if (!samePlace(a.piece, p)) this.#stand(a, p, a.turn); else stayed.add(p.id);
     }
     this.#nudges = pressed(pieces, this.#layout);
-    for (const a of this.#actors.values()) { a.nudge = [...(this.#nudges.get(a.id) ?? [0, 0])]; this.#rest(a); }
+    // One that has not moved closes up to its neighbours in its own time.
+    for (const a of this.#actors.values()) { if (!stayed.has(a.id)) a.nudge = [...(this.#nudges.get(a.id) ?? [0, 0])]; this.#rest(a); }
     this.#world.onPieces?.(pieces);
     this.stale = true;
   }
@@ -174,61 +178,73 @@ export class Table {
 
   // ------------------------------------------------------------------ motion
 
+  /** The step whose move is under way, up to where it lands. */
+  #under: { step: Step; play: Play; set: (t: number) => void; settled: () => void } | null = null;
+
+  /** Everything a step moves, as a function of time: 0 is before it, 1 just as it lands. `stood` and the nudges are as before it. */
+  #course(step: Step, a: Actor, stood: Quaternion, before: Nudge, after: Nudge, victim: Actor | undefined): { motion: Motion; set: (t: number) => void } {
+    const world = this.#world, layout = this.#layout, from = step.from, way = motionStep(step);
+    const motion = motionOf(layout, from, step.teleports ? mouthOf(from, step.key) : step.to, step.key);
+    const pushed = step.pushes.flatMap((p) => {
+      const actor = this.#actors.get(p.id), old = step.before.find((q) => q.id === p.id);
+      if (!actor || !old) return [];
+      const to = p.through ? { ...old, row: old.row + Math.sign(way.row), col: old.col + Math.sign(way.col) } : { ...old, row: p.row, col: p.col };
+      return [{ actor, a: new Vector3(...layout.rest(old)), b: new Vector3(...layout.rest(to)) }];
+    });
+    const lay = (o: Object3D) => { o.position.copy(pos); if (world.heightAt) o.position.y += world.heightAt(pos.x, pos.z); };
+    return {
+      motion,
+      set: (t) => {
+        motion.at(t, pos, rot);
+        lay(a.root);
+        const loose = 1 - smooth(clamp(t * 3)), firm = smooth(clamp(t * 3 - 2));
+        a.root.position.x += before[0] * loose + after[0] * firm; a.root.position.z += before[1] * loose + after[1] * firm;
+        a.root.quaternion.copy(rot).multiply(stood);
+        if (victim) {
+          // It gives way under the falling edge.
+          const press = clamp((t - 0.55) / 0.45) ** 2, sy = 1 - 0.94 * press, [vx, vy, vz] = layout.rest(victim.piece);
+          victim.root.scale.set(1 + 0.24 * press, sy, 1 + 0.24 * press);
+          victim.root.position.set(vx, vy * sy + (world.heightAt?.(vx, vz) ?? 0), vz);
+        }
+        for (const p of pushed) { pos.lerpVectors(p.a, p.b, smooth(clamp((t - 0.12) / 0.88))); lay(p.actor.root); }
+        this.stale = true;
+      },
+    };
+  }
+
   /** Plays one step on the board. Resolves when the piece has come to rest. */
   play(step: Step): Promise<void> {
     const a = this.#actors.get(step.id);
     if (!a) return Promise.resolve();
     const start = this.#lean?.actor === a ? this.#lean.t : 0;
     this.#dropLean();
-    const world = this.#world, layout = this.#layout, from = step.from;
-    const mouth = step.teleports ? mouthOf(from, step.key) : null;
-    const motion = motionOf(layout, from, mouth ?? step.to, step.key), stood = a.turn.clone();
-    const { nudge } = a, had: [number, number] = [...nudge];
+    const world = this.#world, layout = this.#layout, stood = a.turn.clone(), { nudge } = a;
     const victim = step.crushes ? this.#actors.get(step.crushes) : undefined;
-    const pushed = step.pushes.map((p) => {
-      const actor = this.#actors.get(p.id)!, old = actor.piece, now = { ...old, row: p.row, col: p.col };
-      const dir = p.through ? { ...old, row: old.row + Math.sign(motionStep(step).row), col: old.col + Math.sign(motionStep(step).col) } : now;
-      return { actor, now, through: p.through, a: new Vector3(...layout.rest(old)), b: new Vector3(...layout.rest(dir)) };
-    });
+    const { motion, set } = this.#course(step, a, stood, [...nudge], [0, 0], victim);
     world.onLift?.(step);
     return new Promise((resolve) => {
       const land = () => {
+        this.#under = null;
         nudge[0] = nudge[1] = 0;
         if (victim) { world.onCrush?.(step); this.#remove(victim); }
-        for (const p of pushed) {
-          if (p.through) this.#through(p.actor, p.now); else this.#stand(p.actor, p.now, p.actor.turn);
+        for (const p of step.pushes) {
+          const actor = this.#actors.get(p.id);
+          if (!actor) continue;
+          const now = { ...actor.piece, row: p.row, col: p.col };
+          if (p.through) this.#through(actor, now); else this.#stand(actor, now, actor.turn);
         }
         rot.identity();
         motion.at(1, pos, rot);
         const like = rot.clone().multiply(stood);
-        if (mouth) this.#through(a, step.to, like, resolve);
+        if (step.teleports) this.#through(a, step.to, like, resolve);
         else { this.#stand(a, step.to, like); }
         world.onLand?.(step);
         this.#nudges = pressed(step.after, layout);
-        if (!mouth) resolve();
+        if (!step.teleports) resolve();
       };
-      this.#plays.push({
-        t: start, ms: motion.ms, done: land,
-        step: (t) => {
-          motion.at(t, pos, rot);
-          a.root.position.copy(pos);
-          if (world.heightAt) a.root.position.y += world.heightAt(pos.x, pos.z);
-          const loose = 1 - smooth(clamp(t * 3));
-          a.root.position.x += had[0] * loose; a.root.position.z += had[1] * loose;
-          a.root.quaternion.copy(rot).multiply(stood);
-          if (victim) {
-            // It gives way under the falling edge.
-            const press = clamp((t - 0.55) / 0.45) ** 2, sy = 1 - 0.94 * press, [vx, vy, vz] = layout.rest(victim.piece);
-            victim.root.scale.set(1 + 0.24 * press, sy, 1 + 0.24 * press);
-            victim.root.position.set(vx, vy * sy, vz);
-          }
-          for (const p of pushed) {
-            const e = smooth(clamp((t - 0.12) / 0.88));
-            p.actor.root.position.lerpVectors(p.a, p.b, e);
-          }
-          this.stale = true;
-        },
-      });
+      const play: Play = { t: start, ms: motion.ms, step: set, done: land };
+      this.#under = { step, play, set, settled: resolve };
+      this.#plays.push(play);
     });
   }
 
@@ -250,21 +266,73 @@ export class Table {
     });
   }
 
-  /** Takes one step back, the way it came. */
+  /** Is this step still on its way, so that taking it back turns it round in the air? */
+  under(step: Step): boolean { return this.#under?.step === step; }
+
+  /** Do the pieces stand like this, with nothing on the move? */
+  shows(pieces: readonly Piece[]): boolean {
+    return !this.#plays.length && pieces.length === this.#actors.size && pieces.every((p) => { const a = this.#actors.get(p.id); return a && a.piece.type === p.type && a.piece.owner === p.owner && samePlace(a.piece, p); });
+  }
+
+  /** Takes one step back: the same movement, run the other way, to the hair. */
   async back(step: Step): Promise<void> {
-    const a = this.#actors.get(step.id);
+    const a = this.#actors.get(step.id), under = this.#under;
     if (!a) return;
-    if (step.teleports || !motionStep(step)) { this.setPieces(step.before); return; }
-    if (step.crushes) {
-      const c = step.before.find((p) => p.id === step.crushes);
-      if (c && !this.#actors.has(c.id)) { this.#add(c); this.stale = true; }
+    this.#dropLean();
+    if (under?.step === step) {
+      this.#under = null;
+      this.#plays = this.#plays.filter((p) => p !== under.play);
+      const t0 = clamp(under.play.t);
+      // It slows, turns and falls back; nothing has landed yet, so nothing need be put back.
+      const over = this.#run(under.play.ms * (0.45 + 0.55 * t0), (u) => under.set(t0 * (1 - u * u)), () => this.#backTo(step, a, a.turn));
+      under.settled();
+      return over;
     }
-    const through = new Set(step.pushes.filter((p) => p.through).map((p) => p.id));
-    await this.play({
-      ...step, key: inverseKey(step.key), from: step.to, to: step.from, before: step.after, after: step.before, crushes: null,
-      pushes: step.pushes.filter((p) => !through.has(p.id)).map((p) => { const b = step.before.find((x) => x.id === p.id)!; return { id: p.id, row: b.row, col: b.col, through: false }; }),
-    });
-    this.setPieces(step.before);
+    if (!this.shows(step.after)) this.setPieces(step.after);
+    const cut = this.#cuts;
+    let victim: Actor | undefined;
+    const lost = step.crushes ? step.before.find((p) => p.id === step.crushes) : undefined;
+    if (lost) victim = this.#actors.get(lost.id) ?? this.#add(lost);
+    // As it stood before: what it stands like now, less the turn it made.
+    const { axis, angle } = turnOf(step.key), made = new Quaternion();
+    if (step.from.type !== 'cabeza' && angle) made.setFromAxisAngle(pos.set(+(axis === 'x'), +(axis === 'y'), +(axis === 'z')), angle);
+    const stood = made.invert().multiply(a.turn), course = this.#course(step, a, stood, pressed(step.before, this.#layout).get(a.id) ?? [0, 0], [...a.nudge], victim);
+    // What came out of a black hole goes in there again, and comes up where it was swallowed.
+    const swallowed = [...(step.teleports ? [a] : []), ...step.pushes.flatMap((p) => { const o = p.through ? this.#actors.get(p.id) : undefined; return o ? [o] : []; })];
+    if (victim) course.set(1);
+    this.#world.onLift?.({ ...step, from: step.to, to: step.from, before: step.after, after: step.before, crushes: null });
+    if (swallowed.length) {
+      const from = swallowed.map((o) => o.root.position.clone());
+      course.set(1);
+      const to = swallowed.map((o) => o.root.position.clone());
+      const put = (at: Vector3[], s: number) => { swallowed.forEach((o, i) => { o.root.position.copy(at[i]!); o.root.position.y *= s; o.root.scale.setScalar(Math.max(0.001, s)); }); this.stale = true; };
+      put(from, 1);
+      await this.#run(320, (u) => put(from, 1 - smooth(u)), () => put(from, 0.001));
+      if (cut !== this.#cuts) return;
+      await this.#run(280, (u) => put(to, smooth(u)), () => put(to, 1));
+      if (cut !== this.#cuts) return;
+    }
+    await this.#run(course.motion.ms, (u) => course.set(1 - u), () => this.#backTo(step, a, stood));
+  }
+
+  /** How often everything has been cut short, so that what comes in several parts knows not to go on. */
+  #cuts = 0;
+
+  /** A movement of its own, from 0 to 1. */
+  #run(ms: number, step: (u: number) => void, done: () => void): Promise<void> {
+    return new Promise((resolve) => { this.#plays.push({ t: 0, ms, step, done: () => { done(); resolve(); } }); });
+  }
+
+  /** The board as it was before a step, now that its piece is back. */
+  #backTo(step: Step, a: Actor, stood: Quaternion): void {
+    this.#nudges = pressed(step.before, this.#layout);
+    a.nudge = [...(this.#nudges.get(a.id) ?? [0, 0])];
+    this.#stand(a, step.from, stood.clone());
+    for (const id of [step.crushes, ...step.pushes.map((p) => p.id)]) {
+      const o = id ? this.#actors.get(id) : undefined, p = o && step.before.find((q) => q.id === id);
+      if (o && p) this.#stand(o, p, o.turn);
+    }
+    this.#world.onLand?.({ ...step, from: step.to, to: step.from, before: step.after, after: step.before, crushes: null, pushes: [], teleports: false });
   }
 
   /** Lets a piece lean a little into a move the finger is pointing at. */
@@ -293,7 +361,9 @@ export class Table {
 
   /** Stops everything where it would have ended up. The caller sets the pieces next. */
   cancel(): void {
+    this.#cuts++;
     this.#dropLean();
+    this.#under = null;
     for (let guard = 0; this.#plays.length && guard < 9; guard++) for (const p of this.#plays.splice(0)) p.done();
   }
 
@@ -306,7 +376,9 @@ export class Table {
       this.#plays = [];
       const going: Play[] = [];
       for (const p of now) {
-        p.t += (dt * 1000 * this.rate) / p.ms;
+        // The first frames often come late, after the work that set it going: a movement starts from rest, not with a leap.
+        p.t += (Math.min(dt, p.fresh !== 0 ? 1 / 60 : dt) * 1000 * this.rate) / p.ms;
+        p.fresh = Math.max(0, (p.fresh ?? 2) - 1);
         if (p.t >= 1) { p.step(1); p.done(); } else { p.step(p.t); going.push(p); }
       }
       this.#plays = [...going, ...this.#plays];

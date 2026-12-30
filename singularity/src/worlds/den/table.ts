@@ -302,6 +302,8 @@ export class Shades {
     this.mesh.count = this.#fixed;
   }
 
+  get bare(): boolean { return !this.#stood.size; }
+
   pieces(all: readonly Piece[], layout: Layout, at: 'now' | 'soon'): void {
     const was = this.#stood;
     this.#stood = new Map();

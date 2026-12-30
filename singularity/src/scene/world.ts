@@ -53,7 +53,7 @@ export interface World {
   light: 'viewer' | 'place';
   exposure?: number;
   /** 'none' for flat graphic looks that want their whites white. Default 'film' (ACES). */
-  tone?: 'film' | 'none';
+  tone?: 'film' | 'soft' | 'none';
   camera?: Partial<CameraLimits>;
   voice: Voice;
   create(ctx: WorldContext): WorldScene | Promise<WorldScene>;

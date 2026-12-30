@@ -615,7 +615,8 @@ export class Session implements Hands {
     this.#redraw();
   }
 
-  #stop(): void {
+  #stop(turning = false): void {
+    this.#rewinding = null;
     this.#epoch++;
     this.brains.stopThinking();
     this.brains.stopWatching();
@@ -626,7 +627,7 @@ export class Session implements Hands {
     this.#hover = null;
     this.#say(null);
     this.#backToView?.();
-    this.stage.table?.cancel();
+    if (!turning) this.stage.table?.cancel();
   }
 
   // ------------------------------------------------------------- taking back
@@ -639,8 +640,11 @@ export class Session implements Hands {
   #undo(whole: boolean): void {
     if (!['play', 'over'].includes(this.phase.value) || !this.#undoable) return;
     const you = this.you.value;
-    this.#stop();
-    const epoch = this.#epoch, m = this.match, undone: Step[] = [];
+    const m = this.match, undone: Step[] = [], going = this.#rewinding, { table, layout } = this.stage;
+    // Asked again while one is being taken back: that one finishes, and the next follows on.
+    // A step that ended the turn, or the game, is already with the turns while it still rolls.
+    const last = m.steps.at(-1) ?? m.turns.at(-1)?.steps.at(-1);
+    if (!going) this.#stop(!!last && !!table?.under(last));
     if (whole) undone.push(...m.undoTurn(you ?? undefined));
     else {
       // Past the computer's reply in one go, finished or not.
@@ -649,26 +653,37 @@ export class Session implements Hands {
       const s = m.undoStep();
       if (s) undone.push(s);
     }
-    this.phase.value = 'play';
-    this.moving.value = undone.length > 0;
-    void this.#rewind(undone, epoch);
+    batch(() => { this.phase.value = 'play'; this.moving.value = !!going || undone.length > 0; this.canUndo.value = this.#undoable; this.selected.value = this.#lastMoved(); });
+    if (going) { going.push(...undone); return; }
+    table?.markers.show([], layout);
+    for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
+    void this.#rewind(this.#rewinding = undone, this.#epoch);
   }
 
-  async #rewind(steps: readonly Step[], epoch: number): Promise<void> {
+  /** Steps being taken back, newest first. */
+  #rewinding: Step[] | null = null;
+  #lastMoved(): Piece | null { const last = this.match.steps.at(-1); return last ? this.match.piece(last.id) ?? null : null; }
+
+  async #rewind(steps: Step[], epoch: number): Promise<void> {
     const { table } = this.stage;
     if (table && steps.length) {
-      table.setPieces(steps[0]!.after);
-      table.rate = steps.length > 2 ? 2 : 1.4;
-      for (const s of steps) {
+      for (let s = steps[0]; s; s = steps[0]) {
+        // At the pace it was played, unless there is a long way to go.
+        table.rate = steps.length > 3 ? 1.5 : 1;
         this.stage.wake();
+        const cubes = cubesOf(s.from), slid = isSlide(s.key) || s.from.type === 'cabeza';
+        this.sound.lift(cubes, durationOf(s.key) / table.rate, slid);
         await table.back(s);
         if (epoch !== this.#epoch) { table.rate = 1; return; }
+        this.sound.land(cubes, s.from.w * s.from.h, !slid && !isPivot(s.key));
+        steps.shift();
       }
       table.rate = 1;
     }
+    this.#rewinding = null;
     this.moving.value = false;
     this.#sync();
-    this.selected.value = this.match.steps.length ? this.match.piece(this.match.steps.at(-1)!.id) ?? null : null;
+    this.selected.value = this.#lastMoved();
     this.#redraw();
     this.#save();
     this.#next();

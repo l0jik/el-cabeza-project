@@ -4,7 +4,7 @@
  * and gives up resolution before it gives up smoothness.
  */
 import {
-  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, type Material, Mesh, MeshBasicMaterial, NoToneMapping, type Object3D, PCFShadowMap, Scene, Texture, WebGLRenderer,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, CustomToneMapping, DataTexture, Group, LinearFilter, type Material, Mesh, MeshBasicMaterial, NoToneMapping, type Object3D, PCFShadowMap, Scene, ShaderChunk, Texture, WebGLRenderer,
 } from 'three';
 import type { Ruleset } from '../core/types';
 import { disposeTree } from './kit';
@@ -59,6 +59,11 @@ function capSlant(root: Object3D, most: number): void {
 }
 
 export interface FrameStats { fps: number; worst: number; cpu: number; calls: number; triangles: number; ratio: number; geometries: number; textures: number }
+
+// Film with its colours held back: lamplight on orange tiles would otherwise glow like neon.
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+  'vec3 CustomToneMapping( vec3 color ) { vec3 c = ACESFilmicToneMapping( color ); return mix( dot( c, vec3( .2126, .7152, .0722 ) ) * vec3( 1.08, 1., .74 ), c, .74 ); }');
+const TONES = { film: ACESFilmicToneMapping, soft: CustomToneMapping, none: NoToneMapping } as const;
 
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -129,7 +134,7 @@ export class Stage {
         capSlant(scene, TIERS[this.tier].slant);
         // Shaders are linked while the old world is still up, so the new one appears at once and whole.
         const r = this.renderer, was = r.toneMapping;
-        r.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
+        r.toneMapping = TONES[world.tone ?? 'film'];
         const ready = r.compileAsync(scene, this.rig.camera).catch(() => {});
         r.toneMapping = was;
         await ready;
@@ -146,7 +151,7 @@ export class Stage {
       this.#layout = this.rig.layout = layout;
       this.rig.limits = { ...DEFAULT_LIMITS, ...world.camera };
       this.rig.roomView = false;
-      this.renderer.toneMapping = world.tone === 'none' ? NoToneMapping : ACESFilmicToneMapping;
+      this.renderer.toneMapping = TONES[world.tone ?? 'film'];
       this.renderer.toneMappingExposure = world.exposure ?? 1.15;
       scene.background ??= new Color(world.skin.page);
       // A backdrop is stretched over the screen, never seen at a slant: anything finer is wasted on every pixel.

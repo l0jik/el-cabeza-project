@@ -157,7 +157,7 @@ How this was checked: the old source was searched for state, click and key handl
 | CAM-026 | Falling into and rising out of a singularity shown | 8 | 02 s10.3 | **tested**: Turrito seen shrinking into the hole and standing at the far exit, in Mono |
 | CAM-027 | Crushed Cabeza visibly flattened | 8 | 02 s10.3 | built: Not looked at in this round |
 | CAM-028 | Interlocked odd shapes are pressed together instead of overlapping on screen | 3 | 02 s11 | built: pressed() in motion.ts; not seen |
-| CAM-029 | Undo played backwards, step by step | 1 | 02 s10.5 | **tested**: Undo in browser returns the exact start |
+| CAM-029 | Undo played backwards, step by step | 1 | 02 s10.5 | **tested**: Each kind of move runs back along its own path at its own pace, turns round if still in the air, no jump (unit, 219 positions; browser undo in den, swiss, luna) |
 | CAM-030 | Pieces set by hand: drag from bench, snap, turn, put back | 1 | 02 s7.5; 05 s5.2 | **tested**: Browser setout test |
 | CAM-031 | Geometry rebuilt on every move | 7 | 02 s1.1; 02 s15 | built: Pieces kept between moves; not measured |
 | CAM-032 | Markers leak GPU memory | 7 | 02 s9 | built: Instanced markers; memory.mjs not run by me |
@@ -281,7 +281,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-005 | Shared wooden set: board, blocks, inlays (den, store, Parrish) | 3 | 11 s5; 11 s6 | **tested**: Played in real games in den, store and both Parrish looks |
 | WORLD-006 | Neutral missing square and singularity for worlds without their own | 3 | 10 s3.2 | **tested**: Standard hole and gap seen in Futuris before it got its own |
 | WORLD-007 | Two sets of singularities told apart on every board | 7 | 11 s26 | **tested**: The pairs were identical in 11 worlds; fixed there and seen in pictures. The other nine already told them apart: Futuris, Cromo and both Parrish … |
-| WORLD-008 | Den: wood-panelled room of 1975, conversation pit, board on a mosaic table | 3 | 11 s1; 11 s8 | **tested**: Room, pit and mosaic table seen in pictures and a game |
+| WORLD-008 | Den: wood-panelled room of 1975, conversation pit, board on a mosaic table | 3 | 11 s1; 11 s8 | **tested**: Room, pit and mosaic table seen in pictures and a game; colours held back at the owner's word (tone 'soft') |
 | WORLD-009 | Den: fire, clock on real time, rain at the glass door, steam | 3 | 11 s8.5; 11 s8.6; 11 s11 | built: Fire seen; clock time, rain and steam not looked at closely |
 | WORLD-010 | Den: walls and sofas step aside for the camera | 3 | 11 s13.3 | **tested**: Walls and ceiling gave way in room views from two sides |
 | WORLD-011 | Den: lamps set the lights low | 3 | 11 s15 | **tested**: A real click on a den lamp dims the room and leaves the board lit, now that room touches work |

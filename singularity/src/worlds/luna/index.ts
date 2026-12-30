@@ -63,7 +63,7 @@ const luna: World = {
     const sun = new DirectionalLight(0xfff1df, 1.75 * LEGACY), shine = new DirectionalLight(0x8fb4ff, 0.16 * LEGACY);
     sun.position.copy(SUN).multiplyScalar(25);
     shine.position.copy(EARTH).multiplyScalar(20).setY(12);
-    root.add(sky.root, sun, shine, new HemisphereLight(0x2a3850, 0x3a3733, 0.42 * LEGACY));
+    root.add(sky.root, sun, shine, new HemisphereLight(0x2a3850, 0x3a3733, 0.62 * LEGACY));
 
     const buildings = bin.add(new Buildings()), corridors = bin.add(new Corridors(buildings.paint, ctx.reducedMotion)), dust = bin.add(new Dust());
     root.add(corridors.root, dust.points);
@@ -82,6 +82,8 @@ const luna: World = {
       shade();
       root.add(terrain.mesh, base.root);
       castShadows(sun, l, ctx.shadowSize, 1.4, Math.max(11.5, l.span * 0.72 + 2.5));
+      // On the Moon they would be black. Here the squares and the pieces in them must stay easy to read.
+      sun.shadow.intensity = 0.66;
     };
     const setBoard = (l: Layout, r: Ruleset) => {
       const same = l.rows === layout.rows && l.cols === layout.cols;

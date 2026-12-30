@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>El Cabeza openings</title>
+    <meta name="claude:search" content="Five playable ideas for the opening screen of El Cabeza, a board game of rolling blocks. A person switches between them, watches each one play full screen, and picks a favourite. Four are live three-dimensional or pictured scenes, one is the original title film." />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="screen">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <video id="film" muted playsinline preload="none"></video>
+      <div id="views" aria-hidden="true"></div>
+      <div id="title">
+        <h1><span>El</span> Cabeza</h1>
+        <nav aria-label="Start"><button id="go-play" type="button" class="first">Play</button><button id="go-world" type="button">Choose a world</button><button id="go-learn" type="button">How to play</button></nav>
+        <p id="where" aria-live="polite"></p>
+      </div>
+    </main>
+    <footer><div id="tabs" role="tablist" aria-label="Openings"></div><p id="about"></p><button id="again" type="button">Watch again</button></footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -39,7 +39,7 @@ const den: World = {
     title: { weight: 800, tracking: '0.01em' }, radius: 8, scheme: 'light',
   },
   swatch: ['#3a2415', '#c0632c', '#d3a13b', '#6b7536'],
-  light: 'place', exposure: 1.15,
+  light: 'place', tone: 'soft', exposure: 1.15,
   camera: {
     pitch: 0.98, tallPitch: 0.9, maxPitch: 1.42, zoomMin: 5, clearance: 0.6,
     free: { reach: REACH, low: -6, high: 30, zoomMax: 140 }, room: { radius: 118, pitch: 0.78 },
@@ -187,7 +187,7 @@ const den: World = {
         }
         return busy;
       },
-      onPieces: (pieces) => table.shades.pieces(pieces, layout, 'now'),
+      onPieces: (pieces) => table.shades.pieces(pieces, layout, table.shades.bare ? 'now' : 'soon'),
       onCarry: (id) => table.shades.lift(id),
       onLift(step: Step) { table.shades.lift(step.id); for (const p of step.pushes) table.shades.lift(p.id); },
       onLand(step: Step) { table.shades.pieces(step.after, layout, 'soon'); if (!still && !step.crushes && dust.land(step, layout)) ctx.wake(1); },
