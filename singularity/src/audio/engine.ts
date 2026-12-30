@@ -153,11 +153,13 @@ export class Engine implements Sounds {
   through(): void { this.#struck = now(); this.#cue('pieces', 'through', ['passage', this.#tone]); }
   select(cubes = 1): void { this.#cue('pieces', 'select', ['touching', this.#tone], { area: cubes }); }
   drop(cubes = 1): void { this.#cue('pieces', 'drop', ['touching', this.#tone, true], { area: cubes }); }
-  refuse(): void { this.#cue('pieces', 'refuse', ['refusal', this.#tone]); }
-  turn(): void { this.#cue('interface', 'turn', ['turnCue', this.#tone], {}, this.#room(0.24)); }
-  danger(): void { this.#play('interface', ['warning', this.#tone], this.#room(0.2)); }
-  tick(on?: boolean): void { this.#play('interface', ['ticking', this.#tone, on]); }
-  win(mine: boolean): void { this.#cue('pieces', mine ? 'win' : 'lose', ['ending', this.#tone, mine], {}, Math.max(this.#room(0.3), now() - this.#struck < 700 ? 0.55 : 0)); }
+  /** Where only the pieces are to be heard, the game itself says nothing. */
+  get #mum(): boolean { return !!this.#voice.subdued; }
+  refuse(): void { if (!this.#mum) this.#cue('pieces', 'refuse', ['refusal', this.#tone]); }
+  turn(): void { if (!this.#mum) this.#cue('interface', 'turn', ['turnCue', this.#tone], {}, this.#room(0.24)); }
+  danger(): void { if (!this.#mum) this.#play('interface', ['warning', this.#tone], this.#room(0.2)); }
+  tick(on?: boolean): void { if (!this.#mum) this.#play('interface', ['ticking', this.#tone, on]); }
+  win(mine: boolean): void { if (!this.#mum) this.#cue('pieces', mine ? 'win' : 'lose', ['ending', this.#tone, mine], {}, Math.max(this.#room(0.3), now() - this.#struck < 700 ? 0.55 : 0)); }
 
   /** A cue that comes with a landing waits until the landing has been heard. */
   #room(seconds: number): number { return Math.max(0, seconds - (now() - this.#landed) / 1000); }

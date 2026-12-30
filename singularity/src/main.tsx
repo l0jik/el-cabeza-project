@@ -7,10 +7,12 @@ import { hushed, settings } from './app/settings';
 import { LANGUAGES, speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
+import type { World } from './scene/world';
 import type { Way } from './opening/Opening';
 import { App } from './ui/App';
 import { openRules, provide, sheet } from './ui/app-context';
 import { resumeLesson } from './ui/lesson';
+import { leadOut } from './ui/plain';
 import { followNote, fps } from './ui/play';
 import { wear } from './ui/skin';
 import { coloursOf } from './app/woods';
@@ -72,46 +74,73 @@ await speak(speaks);
 const OLD: Record<string, string> = { neon: 'futuris', bauhaus: 'monolith' }, link = (asked.get('world') ?? asked.get('theme'))?.replace(/^lab-/, ''), id = link ? OLD[link] ?? link : settings.value.world;
 const chosen = loadWorld(id);
 chosen.then(wear, () => {});
-let built: Promise<void> | null = null, settled = (): void => {};
+let settled = (): void => {}, making: { id: string; done: Promise<void> } | null = null;
 const whole = new Promise<void>((r) => { settled = r; });
-/** Builds the world, once. */
-const build = (): Promise<void> => (built ??= chosen.then(async (w) => {
-  await session.enter(w);
-  const time = asked.get('time');
-  if (time) { stage.worldScene?.options?.find((o) => o.id === 'time')?.set(time); stage.wake(1); }
-}).catch((e) => { console.error(e); session.failure.value = 'world'; }).finally(settled));
+/** Builds a world, unless it stands already or is on its way. The last one asked for is the one that comes. */
+function build(which: string, load: () => Promise<World>): Promise<void> {
+  if (making?.id === which) return making.done;
+  if (!making && session.world.peek()?.id === which) return Promise.resolve();
+  const mine: { id: string; done: Promise<void> } = { id: which, done: Promise.resolve() };
+  making = mine;
+  return (mine.done = load().then((w) => (making === mine ? session.enter(w) : undefined))
+    .catch((e) => { console.error(e); if (making === mine) session.failure.value = 'world'; })
+    .finally(() => { if (making === mine) making = null; settled(); }));
+}
+/** The player's own world. */
+const home = (): Promise<void> => { const mine = worldById(settings.value.world).id; return build(mine, () => loadWorld(mine)); };
+/** The table of the plain game. */
+const table = (): Promise<void> => build('lacquer', async () => (await import('./worlds/lacquer')).worlds.lacquer);
 const ui = document.getElementById('ui')!, showApp = (): void => render(<App />, ui);
-// `?still` is the board alone, for taking pictures of the worlds.
-if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); void build(); }
-// A link to somewhere in particular goes straight there.
-else if (['world', 'theme', 'nova'].some((k) => asked.has(k))) goStraight(); else {
+/** The first screen; `again` when it is come back to from a game. */
+async function open(again: boolean): Promise<void> {
   opening = true;
   const at = document.body.appendChild(document.createElement('div'));
-  at.className = 'before';
+  at.className = again ? 'before again' : 'before';
   try {
-    const [{ Opening }, { novaMix }] = await Promise.all([import('./opening/Opening'), import('./opening/mix')]), mix = novaMix(Math.random);
+    const [{ Opening }, { novaMix }] = await Promise.all([import('./opening/Opening'), import('./opening/mix'), again && new Promise((r) => setTimeout(r, 360))]), mix = novaMix(Math.random);
+    // Out of sight now: the game that was played is cleared away.
+    if (again) { render(null, ui); session.leavePlain(); }
     const enter = async (way: Way, elsewhere: boolean): Promise<void> => {
-      await build();
+      const plainly = way === 'classic' ? !elsewhere : way === 'continue' && session.unfinishedPlain;
+      session.failure.value = null;
+      await (plainly ? table() : home());
       const failed = session.failure.peek();
-      // Whoever wants to read the rules takes the game along.
-      if (way !== 'classic' && way !== 'nova') session.resume();
-      resumeLesson();
-      if (way === 'classic') session.playClassic(); else if (way === 'nova') session.playNova(mix.options);
+      if (plainly) session.playPlain(way === 'continue');
+      else {
+        // Whoever wants to read the rules takes the game along.
+        if (way !== 'classic' && way !== 'nova') session.resume();
+        resumeLesson();
+        if (way === 'classic') session.playClassic(); else if (way === 'nova') session.playNova(mix.options);
+      }
       if (failed) session.failure.value = failed;
       if (way === 'learn') openRules(); else if (elsewhere) sheet.value = 'worlds';
       showApp();
+      if (plainly) stage.rig.settle();
       // A few pictures drawn out of sight: the first ones are the slow ones.
       for (let i = 0; i < 3; i++) await new Promise((next) => requestAnimationFrame(next));
       opening = false;
       at.className = '';
       session.sound.unlock();
     };
-    render(<Opening tier={stage.tier} mix={mix} still={stage.reducedMotion} unfinished={session.unfinished} world={worldById(id).name} idle={() => void build()} enter={enter} left={() => { render(null, at); at.remove(); }} />, at);
-  } catch (e) { console.error(e); opening = false; at.remove(); goStraight(); }
+    render(<Opening tier={stage.tier} mix={mix} still={stage.reducedMotion} again={again} unfinished={session.unfinished} world={worldById(settings.value.world).name} idle={(picked) => void (picked === 'classic' ? table() : home())} enter={enter} left={() => { render(null, at); at.remove(); }} />, at);
+  } catch (e) {
+    console.error(e); opening = false; at.remove();
+    if (again) { session.leavePlain(); showApp(); void home(); } else goStraight();
+  }
 }
+leadOut(() => { if (!opening) void open(true); });
+/** The world a link asks for, or else the player's own, with the hour it asks for. */
+const there = (): Promise<void> => build(worldById(id).id, () => chosen).then(() => {
+  const time = asked.get('time');
+  if (time) { stage.worldScene?.options?.find((o) => o.id === 'time')?.set(time); stage.wake(1); }
+});
+// `?still` is the board alone, for taking pictures of the worlds.
+if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); void there(); }
+// A link to somewhere in particular goes straight there.
+else if (['world', 'theme', 'nova'].some((k) => asked.has(k))) goStraight(); else void open(false);
 function goStraight(): void {
   showApp();
-  void build().then(() => { const resumed = session.resume(); resumeLesson(); if (!resumed && asked.has('nova')) sheet.value = 'custom'; });
+  void there().then(() => { const resumed = session.resume(); resumeLesson(); if (!resumed && asked.has('nova')) sheet.value = 'custom'; });
 }
 
 if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singularity: { stage, session, settings } });

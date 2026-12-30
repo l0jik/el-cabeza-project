@@ -1,6 +1,8 @@
 /** The table of the opening: black lacquer under a warm lamp, stepped gold lines let in round the board, and in the polish the pieces a second time. */
-import { AdditiveBlending, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Object3D, type ShaderMaterial } from 'three';
+import { AdditiveBlending, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, type Object3D, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { SLAB } from '../scene/layout';
 import type { Tier } from '../scene/world';
 
 /** What everything fades into away from the lamp. */
@@ -18,7 +20,7 @@ const LOOK = `
     return mix(${rgb(0x100e0d)}, ${rgb(0xe0b468)}, gGold);
   }`;
 
-export function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
+function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
   const root = new Group(), body = new MeshStandardMaterial({ roughness: 0.4, envMapIntensity: 0.04 }), top = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), body);
   body.onBeforeCompile = (s) => {
     s.uniforms['uBack'] = { value: new Color(BLACK) };
@@ -49,4 +51,19 @@ export function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
     polish.rotateX(-Math.PI / 2); polish.position.y = 0.004; root.add(polish);
   }
   return { root, dispose: () => { top.geometry.dispose(); body.dispose(); polish?.geometry.dispose(); polish?.dispose(); } };
+}
+
+/** The table and the lamp over it, put into a scene whose board has its top at nought. */
+export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier): { dispose(): void } {
+  const sun = new DirectionalLight(0xfff0dc, 2.6), ground = lacquer(tier);
+  scene.background = new Color(BLACK);
+  sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
+  { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }
+  ground.root.position.y = -SLAB;
+  // The brass and the lacquer need something to reflect.
+  const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
+  gen.dispose(); room.dispose();
+  scene.environment = light.texture; scene.environmentIntensity = 0.32;
+  scene.add(sun, new HemisphereLight(0xfff6ea, 0x3a332c, 1.15), ground.root);
+  return { dispose: () => { ground.dispose(); light.dispose(); sun.dispose(); } };
 }

@@ -48,6 +48,8 @@ export interface World {
   /** One line that says what it is, for the chooser. */
   about: string;
   sides: Record<Player, string>;
+  /** Not one to choose: it belongs to the plain game. */
+  apart?: true;
   /** Its pieces are wooden, and the player may choose the wood. */
   wooden?: true;
   skin: Skin;

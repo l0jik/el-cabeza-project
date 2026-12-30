@@ -24,10 +24,12 @@ export type Game = 'classic' | 'nova';
 export type Way = 'continue' | 'learn' | Game;
 export interface Doors {
   tier: Tier; mix: Mix; still: boolean;
+  /** Come back to from a game: the set stands there already, and nothing is played or waited for. */
+  again: boolean;
   /** A game was left unfinished. */
   unfinished: boolean;
-  /** Everything has stopped moving: a good moment to get the world ready. */
-  idle(): void;
+  /** Everything has stopped moving, or a game was picked: a good moment to get its place ready. */
+  idle(picked: Game | null): void;
   /** Where the game will be played, as things are. */
   world: string;
   /** Makes the game ready behind this screen; `elsewhere` opens on the choice of worlds. */
@@ -77,6 +79,7 @@ class Player {
 
   constructor(readonly root: HTMLElement, canvas: HTMLCanvasElement, readonly doors: Doors) {
     const { signal: until } = this.#off;
+    if (doors.again) { this.waiting.value = false; this.bare.value = true; this.#begin!(); this.#begin = null; }
     try {
       this.#renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     } catch {
@@ -116,7 +119,7 @@ class Player {
     this.#lift();
     if (!this.#scene) { this.#rest(); return; }
     this.#began = this.#last = performance.now();
-    if (this.doors.still) { this.#began -= 60_000; this.#rest(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
+    if (this.doors.still || this.doors.again) { this.#began -= 60_000; this.#rest(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
     if (document.hidden) this.#look(false);
     this.#wake();
   }
@@ -125,7 +128,7 @@ class Player {
   #lift(): void { this.waiting.value = false; setTimeout(() => { this.bare.value = true; }, 1000); }
 
   /** All that comes with time is there. */
-  #rest(): void { this.named.value = this.ready.value = true; if (!this.#idle) { this.#idle = true; setTimeout(() => { if (!this.chosen.peek()) this.doors.idle(); }, 900); } }
+  #rest(): void { this.named.value = this.ready.value = true; if (!this.#idle) { this.#idle = true; setTimeout(() => { if (!this.chosen.peek()) this.doors.idle(this.picked.peek()); }, 900); } }
 
   #size(): void {
     this.#resized = false;
@@ -153,7 +156,7 @@ class Player {
     if (at > NAMED) this.named.value = true;
     if (at > READY && !this.ready.peek()) { this.#rest(); if (this.#hurried && !hushed.peek()) this.sound.play('arrival', at); }
     // A good moment for the world, if it was not made while there was nothing to see here.
-    if (nova !== null && nova > this.#scene.novaEnds + LOOK) this.doors.idle();
+    if (nova !== null && nova > this.#scene.novaEnds + LOOK) this.doors.idle('nova');
     // Once everything stands still there is nothing to draw.
     if (at < RESTS || (nova !== null && nova < this.#scene.novaEnds + LOOK)) this.#wake();
   };
@@ -200,6 +203,7 @@ class Player {
   pick(game: Game): void {
     if (this.chosen.peek() || this.picked.peek()) return;
     this.picked.value = game;
+    if (game === 'classic') this.doors.idle(game);
     if (game === 'classic' || !this.#scene || this.doors.still) return;
     this.#nova = performance.now();
     void this.sound.unlock(2000).then((open) => { if (open && this.#nova !== null && !this.dark.peek() && !hushed.peek()) this.sound.play('nova', (performance.now() - this.#nova) / 1000); });
@@ -284,7 +288,7 @@ export function Opening(doors: Doors) {
           {LANGUAGES.map((l) => <button type="button" key={l.id} lang={l.id} aria-label={l.name} aria-pressed={language.value === l.id} onClick={() => { set({ language: l.id }); void speak(l.id); }}>{SHORT[l.id]}</button>)}
         </div>
       </div>
-      {!p?.bare.value && <button type="button" class={`begin ${p?.waiting.value === false ? 'gone' : p?.pressed.value ? 'pressed' : ''}`} aria-label={`El Cabeza. ${t('Press to start')}`} onClick={() => p?.hurry()}>
+      {!doors.again && !p?.bare.value && <button type="button" class={`begin ${p?.waiting.value === false ? 'gone' : p?.pressed.value ? 'pressed' : ''}`} aria-label={`El Cabeza. ${t('Press to start')}`} onClick={() => p?.hurry()}>
         <img src={emblem} width={1000} height={850} alt="" /><b>El Cabeza</b><span>{t('Press to start')}</span>
       </button>}
       {!chosen && <button type="button" class="speaker" aria-label={t('Sound')} aria-pressed={!quiet} onClick={() => p?.toggle()}><Icon name={quiet ? 'mute' : 'sound'} size={22} /></button>}

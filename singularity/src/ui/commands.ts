@@ -1,6 +1,6 @@
 /** Everything the player can tell the game to do, once: the menu, the shortcuts and the tooltips all read this list. */
 import { t } from '../i18n';
-import { settings } from '../app/settings';
+import { plain, settings } from '../app/settings';
 import { app, openRules, sheet } from './app-context';
 
 export interface Command {
@@ -47,6 +47,9 @@ export const COMMANDS: readonly Command[] = [
   { id: 'rules', group: 'more', icon: 'rules', keys: 'KeyR', label: () => t('How to play'), stays: true, run: () => openRules() },
   { id: 'settings', group: 'more', icon: 'settings', label: () => t('Settings'), stays: true, run: () => { sheet.value = 'settings'; } },
 ];
+
+/** What the keyboard can do in the plain game: nothing that opens or says anything. */
+const PLAINLY = new Set(['end-turn', 'undo', 'undo-turn', 'redo', 'player', 'top', 'hide', 'full']);
 
 export const command = (id: string): Command => COMMANDS.find((c) => c.id === id)!;
 
@@ -97,7 +100,7 @@ export function press(e: KeyboardEvent): boolean {
     if (!onButton && (e.code === 'Enter' || e.code === 'Space') && s.playAimed()) return true;
   }
   if (onButton && (e.code === 'Enter' || e.code === 'Space')) return false;
-  const c = COMMANDS.find((x) => x.keys === combo && (x.shown?.() ?? true) && (x.enabled?.() ?? true));
+  const c = COMMANDS.find((x) => x.keys === combo && (!plain.value || PLAINLY.has(x.id)) && (x.shown?.() ?? true) && (x.enabled?.() ?? true));
   if (!c) return false;
   c.run();
   return true;

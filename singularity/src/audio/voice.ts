@@ -18,6 +18,8 @@ export interface Timbre {
 export interface Voice extends Timbre {
   /** Seconds and level (0..1) of the room's echo; tone 0 is dark, 1 bright. */
   room?: { seconds: number; level: number; tone?: number };
+  /** Only the pieces on the board are heard, softly: how loud (1 = as is), and the highest pitch let through (Hz). */
+  subdued?: { level: number; dull: number };
   /** Recordings that take the place of made sounds, cue by cue (kits.ts). */
   kit?: Kit;
   /** Quiet background; made on the spot from noise and tones. */

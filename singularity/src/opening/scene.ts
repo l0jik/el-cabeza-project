@@ -7,8 +7,7 @@
  *
  * Paths are written for the light side, which comes from +z; the dark side's are the same, turned half round.
  */
-import { CircleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PMREMGenerator, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CircleGeometry, Fog, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, Scene, Vector3, type BufferAttribute, type Object3D, type WebGLRenderer } from 'three';
 import type { Ask } from '../audio/scores';
 import type { Piece, Ruleset } from '../core/types';
 import { classicOpening } from '../game/setup';
@@ -18,7 +17,7 @@ import type { Tier } from '../scene/world';
 import { blockLook, Board, pocket } from '../worlds/den/wood';
 import { FIRST, HOP, hopAt, hops, NEXT, type Pose } from './hops';
 import { BIG, inward, POP, settle, slid, SLIDDEN, SLIDE, strain, STRETCH, TOSS } from './growth';
-import { BLACK, lacquer } from './lacquer';
+import { BLACK, furnish } from './lacquer';
 import type { Mix } from './mix';
 
 /** Something heard: `ease` in dB below its usual loudness; what lands on the floor is duller than what lands on the board. */
@@ -128,21 +127,14 @@ const plain: Ruleset = { rows: SIZE, cols: SIZE, missing: [], blackHoles: [], la
 const across = (p: Piece): Piece => ({ ...p, row: SIZE - p.row - p.h, col: SIZE - p.col - p.w });
 
 export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening {
-  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), sun = new DirectionalLight(0xfff0dc, 2.6);
-  scene.background = new Color(BLACK); scene.fog = new Fog(BLACK, HAZE[0], HAZE[1]);
-  sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
-  { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }
-  const ground = lacquer(tier); ground.root.position.y = -SLAB;
-  // The brass and the lacquer need something to reflect.
-  const gen = new PMREMGenerator(renderer), room = new RoomEnvironment(), light = gen.fromScene(room, 0.04);
-  gen.dispose(); room.dispose();
-  scene.environment = light.texture; scene.environmentIntensity = 0.32;
+  const layout = new Layout(SIZE, SIZE), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.5, 200), table = furnish(scene, renderer, tier);
+  scene.fog = new Fog(BLACK, HAZE[0], HAZE[1]);
   const board = new Board(renderer, tier), wide = new Layout(BIG.rows, BIG.cols), grown = new Board(renderer, tier), big = new Group();
   board.set(layout, plain);
   // The bigger board waits unseen with all that is in it, so that nothing has to be made ready when it is asked for.
   grown.set(wide, { ...plain, ...BIG, blackHoles: mix.holes });
   big.add(grown.root); big.visible = false;
-  scene.add(sun, new HemisphereLight(0xfff6ea, 0x3a332c, 1.15), ground.root, board.root, big);
+  scene.add(board.root, big);
 
   const cues: Cue[] = [], later: Cue[] = [], looks: { dispose(): void }[] = [];
   const places = classicOpening(BIG.rows, BIG.cols);
@@ -222,7 +214,7 @@ export function opening(renderer: WebGLRenderer, tier: Tier, mix: Mix): Opening 
     dispose: () => {
       for (const l of looks) l.dispose();
       for (const { rim, plug } of holes) { plug.geometry.dispose(); rim.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); if (m.material) (m.material as MeshStandardMaterial).dispose(); }); }
-      ground.dispose(); board.dispose(); grown.dispose(); light.dispose(); sun.dispose();
+      table.dispose(); board.dispose(); grown.dispose();
     },
   };
 }

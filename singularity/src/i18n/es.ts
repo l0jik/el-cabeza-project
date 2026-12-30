@@ -108,6 +108,8 @@ const table: Table = {
   'Turn {n} of {total}': 'Turno {n} de {total}',
   'The opening': 'La apertura',
   'Play on': 'Seguir jugando',
+  'Main menu': 'Menú principal',
+  'End game and return to main menu': 'Terminar la partida y volver al menú principal',
   'End this game?': '¿Terminar esta partida?',
   'It stops where it stands, with no winner. The moves are kept until the next game.': 'Se detiene como está, sin ganador. Las jugadas se guardan hasta la próxima partida.',
   'Keep playing': 'Seguir jugando',

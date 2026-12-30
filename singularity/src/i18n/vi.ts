@@ -108,6 +108,8 @@ const table: Table = {
   'Turn {n} of {total}': 'Lượt {n}/{total}',
   'The opening': 'Khai cuộc',
   'Play on': 'Chơi tiếp',
+  'Main menu': 'Menu chính',
+  'End game and return to main menu': 'Kết thúc ván và về menu chính',
   'End this game?': 'Kết thúc ván này?',
   'It stops where it stands, with no winner. The moves are kept until the next game.': 'Ván dừng tại đây, không có người thắng. Các nước đi được giữ đến ván sau.',
   'Keep playing': 'Chơi tiếp',

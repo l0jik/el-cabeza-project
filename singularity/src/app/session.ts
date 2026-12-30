@@ -26,7 +26,7 @@ import { moveOn, pick, pieceAt, squareAt } from '../scene/picker';
 import { durationOf } from '../scene/motion';
 import type { Pose, View } from '../scene/rig';
 import type { Stage } from '../scene/stage';
-import { set, settings, store } from './settings';
+import { plain, set, settings, store } from './settings';
 import { oldLastGame } from './heirlooms';
 import type { RoomObject, World } from '../scene/world';
 
@@ -40,7 +40,7 @@ export type Note =
 export interface Ring { t: number; x: number; y: number; touch: boolean }
 export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
 
-const MIX = 'singularity:mix', SAVE = 'singularity:game', SAVED_BY = 'singularity:game-options', LAST = 'singularity:last';
+const MIX = 'singularity:mix', SAVE = 'singularity:game', SAVED_BY = 'singularity:game-options', SAVED_PLAIN = 'singularity:game-plain', LAST = 'singularity:last';
 /** The computer's pieces should be seen to be chosen, not just jump. */
 const AI_PAUSE = 500;
 const LEARN_MS = 1500, HOLD_MS = 650;
@@ -128,7 +128,7 @@ export class Session implements Hands {
       this.stage.scene.add(this.#cues.root);
       const first = !this.world.value;
       this.world.value = world;
-      set({ world: world.id });
+      if (!world.apart) set({ world: world.id });
       this.sound.setVoice(world.voice);
       for (const o of this.stage.worldScene?.options ?? []) { const v = settings.value.worldOptions[`${world.id}.${o.id}`]; if (v !== undefined) o.set(v); }
       // Another board may have been chosen while this one was being built.
@@ -242,8 +242,23 @@ export class Session implements Hands {
     this.match = new Match({ ...deal, first });
     batch(() => { this.phase.value = 'play'; this.setOut.value = null; this.#sync(); });
     this.#redraw();
-    this.look('top');
+    this.look(plain.value ? 'player' : 'top');
     this.#next();
+  }
+
+  /** The plain game, begun at once, or gone on with. */
+  playPlain(resume = false): void {
+    plain.value = true;
+    if (resume && this.resume()) return;
+    this.deal();
+    this.begin();
+  }
+  /** Ends it where it stands, and with it all that was different. */
+  leavePlain(): void {
+    store.set(SAVE, null);
+    this.#stop();
+    plain.value = false;
+    this.deal();
   }
 
   /** Back to choosing, with the same rules. */
@@ -384,7 +399,8 @@ export class Session implements Hands {
     table.markers.shown = settings.value.marks;
     // Only once a piece is chosen: resting the pointer on one shows just its next step.
     table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout);
-    table.highlight((x) => (x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
+    // In the plain game only the piece in the player's own hand is told apart, and barely.
+    table.highlight((x) => (plain.value ? (x === this.selected.value?.id && this.#mine ? 1 : 0) : x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
     const d = this.danger.value;
     if (d && d.threats.length && (this.#mine || this.held.value) && !this.quieted.value) {
       const cabezas = this.match.pieces.filter((p) => d.threats.some((t) => t.cabeza === p.id));
@@ -537,7 +553,7 @@ export class Session implements Hands {
         if (epoch !== this.#epoch) return;
         this.thinking.value = false;
         this.selected.value = m.piece(s.id) ?? null;
-        this.stage.table?.highlight((x) => (x === s.id ? 2 : 0));
+        if (!plain.value) this.stage.table?.highlight((x) => (x === s.id ? 2 : 0));
         const played = await this.#play(s.id, s.key, epoch, false);
         if (!played) { if (epoch === this.#epoch) throw new Error('a move the rules refuse'); return; }
         if (!m.playing) { this.#finish(); return; }
@@ -839,6 +855,8 @@ export class Session implements Hands {
     const near = !sel && this.#hover && !id ? pieceAt(rig.ray(x, y), this.match.pieces, layout)?.piece.id ?? (hit?.kind === 'move' ? this.#hover : null) : id;
     if (near !== this.#hover) { this.#hover = near; this.#marks(); }
     this.stage.wake();
+    // The pointer must not give away what nothing else shows.
+    if (plain.value) return id ? 'pointer' : 'grab';
     return key !== null || id || hit?.kind === 'move' ? 'pointer' : 'grab';
   }
 
@@ -1070,6 +1088,7 @@ export class Session implements Hands {
 
   #say(n: Note | null, ms = 0): void {
     clearTimeout(this.#noteTimer);
+    if (plain.value) n = null;
     this.note.value = n;
     if (!n) this.#cues.clear('refusal');
     if (n && ms) this.#noteTimer = window.setTimeout(() => { this.note.value = null; }, ms);
@@ -1093,22 +1112,25 @@ export class Session implements Hands {
 
   #save(): void {
     if (this.phase.value !== 'play') return;
-    store.set(SAVE, saveMatch(this.match)); store.set(SAVED_BY, JSON.stringify(settings.value.options));
+    store.set(SAVE, saveMatch(this.match)); store.set(SAVED_BY, JSON.stringify(settings.value.options)); store.set(SAVED_PLAIN, plain.value ? '1' : null);
   }
   get saved(): boolean { return store.get(SAVE) !== null; }
 
-  /** Picks up an unfinished game, if there is one. */
   /** Was a game left that can be gone on with? */
   get unfinished(): boolean { return !!loadMatch(store.get(SAVE))?.playing; }
+  /** Was it a plain one? */
+  get unfinishedPlain(): boolean { return this.unfinished && store.get(SAVED_PLAIN) !== null; }
 
+  /** Picks up an unfinished game, if there is one. A plain one is only gone on with as such, and stays kept otherwise. */
   resume(): boolean {
+    if (this.unfinished && this.unfinishedPlain !== plain.value) return false;
     const m = loadMatch(store.get(SAVE));
     if (!m || !m.playing) { store.set(SAVE, null); return false; }
     this.#stop();
     this.match = m;
     // Other rules may have been looked at since; what comes after this game goes by its own.
     const by = store.get(SAVED_BY);
-    if (by) set({ options: normalise(JSON.parse(by)).options });
+    if (by && !plain.value) set({ options: normalise(JSON.parse(by)).options });
     batch(() => { this.phase.value = 'play'; this.playback.value = null; this.#sync(); });
     this.#fitBoard();
     this.#redraw();

@@ -225,6 +225,21 @@ describe('the engine', () => {
   });
 });
 
+describe('the plain game', () => {
+  it('lets only the pieces be heard', () => {
+    const asked = (voice: Voice): unknown[] => {
+      const e = new Engine(() => { throw new Error('no sound here'); }), said: unknown[] = [];
+      e.setVoice(voice);
+      // Every cue ends up asking for its name in the voice's kit, or for the made sound.
+      Object.assign(voice, { kit: { files: [], cue: (c: string) => { said.push(c); return []; } } });
+      e.refuse(); e.turn(); e.danger(); e.tick(); e.win(true); e.select(1); e.lift(2, 300, false); e.land(2, 1, true); e.crush();
+      return said;
+    };
+    expect(asked({ substance: 'wood' })).toContain('win');
+    expect(asked({ substance: 'wood', subdued: { level: 0.5, dull: 1900 } })).toEqual(['select', 'roll', 'land', 'crush']);
+  });
+});
+
 describe('recordings', () => {
   /** A file of `seconds` with a dying tone at each full second. */
   const file = (seconds: number): Clip => {

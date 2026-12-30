@@ -1,6 +1,6 @@
 /** Everything the player chose and would like to find again. One versioned value; storage may be blocked. */
 import { OWN_WOODS, woodById, type Woods } from '../scene/woods';
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import type { Level } from '../ai/levels';
 import type { Player } from '../core/types';
 import { CLASSIC_OPTIONS, normalise, type GameOptions } from '../game/options';
@@ -90,6 +90,14 @@ export function readSettings(text: string | null): Settings {
 
 /** Silenced for this visit, whatever the levels are. */
 export const hushed = signal(false);
-export const settings = signal<Settings>(readSettings(store.get(KEY) ?? oldSettings(store.get)));
-export const set = (patch: Partial<Settings>): void => { settings.value = { ...settings.value, ...patch }; };
-effect(() => store.set(KEY, JSON.stringify(settings.value)));
+/** The plain game is being played: the board, the pieces and nothing else. */
+export const plain = signal(false);
+/** What the plain game goes by, whatever the player's own settings are. They are kept, and hold again afterwards. */
+const PLAIN: Partial<Settings> = {
+  computer: 'dark', first: 'light', options: CLASSIC_OPTIONS, marks: 'none', pieceGuide: false, whyNot: false, checkAlert: false, endAsked: true, stats: false,
+};
+const own = signal<Settings>(readSettings(store.get(KEY) ?? oldSettings(store.get))), inForce = computed<Settings>(() => (plain.value ? { ...own.value, ...PLAIN } : own.value));
+/** Read, it is what holds now; written, it is the player's own. */
+export const settings = { get value(): Settings { return inForce.value; }, set value(s: Settings) { own.value = s; } };
+export const set = (patch: Partial<Settings>): void => { own.value = { ...own.value, ...patch }; };
+effect(() => store.set(KEY, JSON.stringify(own.value)));

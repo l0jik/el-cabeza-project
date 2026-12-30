@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error untyped original source
 import * as original from '../../themes/rules-selections.js';
 import { oldLastGame, oldSettings } from '../src/app/heirlooms';
-import { readSettings } from '../src/app/settings';
+import { plain as plainly, readSettings, set, settings } from '../src/app/settings';
 
 const plain = readSettings(null);
 const old = (bag: Record<string, unknown>) => oldSettings((k) => { const v = bag[k.replace('el-cabeza:', '')]; return v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v); });
@@ -17,6 +17,16 @@ describe('settings', () => {
       expect(got.presets.length).toBeLessThanOrEqual(200);
       expect(readSettings(JSON.stringify(got))).toEqual(got);
     }
+  });
+
+  it('step back for the plain game, and are all there afterwards', () => {
+    const own = { computer: null, first: 'dark', marks: 'all', whyNot: true, options: { ...settings.value.options, threeActions: true } } as const;
+    set(own);
+    plainly.value = true;
+    expect(settings.value).toMatchObject({ computer: 'dark', first: 'light', marks: 'none', whyNot: false, checkAlert: false, options: { threeActions: false } });
+    set({ holdLearned: true });
+    plainly.value = false;
+    expect(settings.value).toMatchObject({ ...own, holdLearned: true, checkAlert: true });
   });
 
   it('speak the first language of the browser that the game knows', () => {

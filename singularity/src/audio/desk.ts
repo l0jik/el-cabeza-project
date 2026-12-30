@@ -46,6 +46,7 @@ export class Desk {
   readonly #playing = new Set<AudioBufferSourceNode>();
   #levels: Levels = { all: 1, pieces: 1, ambience: 1, music: 1, interface: 1 };
   #nearness = 0.5;
+  #subdued: Voice['subdued'];
   #room: Room | undefined;
   #noises: Promise<Record<Colour, AudioBuffer> | null> | null = null;
   #bed: Ambience | null = null;
@@ -118,14 +119,14 @@ export class Desk {
     this.#levels = { ...l };
     const t = this.ctx.currentTime, to = (p: AudioParam, v: number): void => { if (now) p.setValueAtTime(v, t); else p.setTargetAtTime(v, t, 0.05); };
     to(this.#volume.gain, clamp(l.all, 0, 1) ** 2);
-    for (const c of ['pieces', 'interface', 'music'] as const) to(this.#buses[c].gain, clamp(l[c], 0, 1) ** 2 * UNITY[c]);
+    for (const c of ['pieces', 'interface', 'music'] as const) to(this.#buses[c].gain, clamp(l[c], 0, 1) ** 2 * UNITY[c] * (c === 'pieces' ? this.#subdued?.level ?? 1 : 1));
     this.#ambience(now ? 0 : 0.05);
   }
   /** Near the board its sound opens up, and the background comes a little closer too. */
   nearness(n: number, now = false): void {
     if (!now && Math.abs(n - this.#nearness) < 0.012) return;
     this.#nearness = clamp(n, 0, 1);
-    const hz = 5200 * 3.4 ** this.#nearness, t = this.ctx.currentTime;
+    const hz = Math.min(5200 * 3.4 ** this.#nearness, this.#subdued?.dull ?? Infinity), t = this.ctx.currentTime;
     if (now) this.#near.frequency.setValueAtTime(hz, t); else this.#near.frequency.setTargetAtTime(hz, t, 0.15);
     this.#ambience(now ? 0 : 0.4);
   }
@@ -144,6 +145,7 @@ export class Desk {
 
   /** The room and the background of a world. What is still ringing rings on; the backgrounds fade across each other. */
   async voice(v: Voice, first: readonly Ask[] = []): Promise<void> {
+    if (v.subdued !== this.#subdued) { this.#subdued = v.subdued; this.levels(this.#levels); this.nearness(this.#nearness, true); }
     this.#room = v.room && v.room.level > 0 ? { ...v.room, level: clamp(v.room.level, 0, 1) } : undefined;
     if (this.#room || first.length) this.shop.make({ ready: first, rate: this.rate, ...(this.#room ? { room: this.#room } : {}) }, () => {});
     if (v !== this.#of) { this.#of = v; this.#clips = new Map(); }
