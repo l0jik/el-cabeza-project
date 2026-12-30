@@ -1,5 +1,6 @@
 /** What is under a finger, worked out from the state of the game rather than from meshes. */
 import type { Ray } from 'three';
+import { DCOL, DROW } from '../core/directions';
 import { parseVox } from '../core/poses';
 import type { Piece } from '../core/types';
 import type { Move } from '../game/match';
@@ -35,10 +36,13 @@ export function pieceAt(ray: Ray, pieces: readonly Piece[], layout: Layout): Ext
 export function pick(ray: Ray, pieces: readonly Piece[], layout: Layout, markers: Markers, selected: string | null): Hit {
   const piece = pieceAt(ray, pieces, layout), turn = markers.arrowAt(ray), moves = markers.moves;
   if (piece) {
-    if (piece.piece.id === selected) return turn && nearerThan(ray, turn, piece.at) ? { kind: 'move', move: turn } : piece;
+    if (piece.piece.id === (selected ?? moves[0]?.id)) return turn && nearerThan(ray, turn, piece.at) ? { kind: 'move', move: turn } : piece;
     const on = moves.find((m) => m.crushes === piece.piece.id || m.pushes.some((x) => x.id === piece.piece.id) || overlaps(m.to, piece.piece));
     if (on) return { kind: 'move', move: on };
-    return turn && nearerThan(ray, turn, piece.at) ? { kind: 'move', move: turn } : piece;
+    if (turn && nearerThan(ray, turn, piece.at)) return { kind: 'move', move: turn };
+    // Markers show through the other side's pieces, so they can be pressed through them too.
+    const at = moves[0] && moves[0].from.owner !== piece.piece.owner ? squareAt(ray, layout) : null, behind = at && moveOn(moves, at.row, at.col);
+    return behind ? { kind: 'move', move: behind } : piece;
   }
   if (turn) return { kind: 'move', move: turn };
   const at = squareAt(ray, layout);
@@ -61,6 +65,8 @@ export function squareAt(ray: Ray, layout: Layout): { row: number; col: number }
 export function moveOn(moves: readonly Move[], row: number, col: number): Move | null {
   let best: Move | null = null, least = Infinity;
   for (const m of moves) {
+    // The way in counts as well as the way out.
+    if (m.teleports) { const d = m.key & 7; if (Math.floor(row) === m.from.row + DROW[d]! && Math.floor(col) === m.from.col + DCOL[d]!) return m; }
     const p = m.to;
     if (m.key >> 5 === 0 && (m.key & 31) >= 16) continue;
     if (row < p.row || row > p.row + p.h || col < p.col || col > p.col + p.w) continue;
@@ -82,6 +88,8 @@ function solid(p: Piece): [number, number, number][] {
 function box(r: Ray, x: number, y: number, z: number, hx: number, hy: number, hz: number): number | null {
   let lo = 0, hi = Infinity;
   for (const [o, d, c, h] of [[r.origin.x, r.direction.x, x, hx], [r.origin.y, r.direction.y, y, hy], [r.origin.z, r.direction.z, z, hz]] as const) {
+    // Straight along a face, which is just where the middle of the screen looks.
+    if (Math.abs(d) < 1e-9) { if (Math.abs(o - c) > h) return null; continue; }
     const a = (c - h - o) / d, b = (c + h - o) / d;
     lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
   }

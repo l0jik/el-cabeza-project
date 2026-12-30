@@ -35,7 +35,7 @@ export function differences(o: GameOptions): string[] {
   return out;
 }
 
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+export const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** For screen readers and the keyboard. */
 export function moveLine(m: Move): string {
   const way = t(COMPASS[plainKey(m.key) & 7]!), base = isPivot(m.key)

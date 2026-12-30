@@ -15,7 +15,7 @@ const far = (cols: number) => Array.from({ length: cols }, (_, col) => ({ row: 0
 const lying = { w: 2, h: 1, z: 1 }, standing = { w: 1, h: 1, z: 2 };
 const crusher = at('turrito', 'light', 1, 1), foe = at('cabeza', 'dark', 1, 3), walker = at('cabeza', 'light', 2, 2);
 
-const BASICS: readonly Tile[] = [
+export const BASICS: readonly Tile[] = [
   { id: 'goal', title: 'Reach the far row', text: 'Bring your Cabeza, the disc, to the row farthest from you and you win.', demo: one(walker, [N, N], { lit: far(5) }) },
   { id: 'crush', title: 'Or crush their Cabeza', text: 'Roll a block down onto the other Cabeza and you win. A Cabeza never crushes.', demo: one(crusher, [E, E], { pieces: [crusher, foe] }) },
   { id: 'roll', title: 'Blocks roll', cost: '1', text: 'A block tips over one edge into the next squares: north, south, east or west.', demo: one(at('flaco', 'light', 1, 0, standing), [E, E]) },
@@ -26,7 +26,7 @@ const BASICS: readonly Tile[] = [
 
 const codo = at('codo', 'light', 1, 1, { w: 2, h: 1, z: 2, vox: '0,0,0;0,0,1;1,0,1' }), big = at('opa', 'light', 0, 0), small = at('turrito', 'dark', 1, 2);
 const t1 = at('turrito', 'light', 2, 0), f1 = at('flaco', 'light', 0, 1, lying), hole = at('turrito', 'light', 1, 0);
-const MOVES: readonly Tile[] = [
+export const MOVES: readonly Tile[] = [
   { id: 'shelter', title: 'Shelter', text: 'A Cabeza can stand under an overhang or in an arch. That does not stop a piece from rolling over it.', demo: one(at('cabeza', 'light', 1, 3), [W], { pieces: [{ ...codo, owner: 'light' }, at('cabeza', 'light', 1, 3)] }) },
   { id: 'slide', law: true, title: OPTION_TEXT.slide.label, cost: '2', text: OPTION_TEXT.slide.text, demo: one(at('flaco', 'light', 1, 0, lying), [SLIDE + E], { laws: { slide: true } }) },
   { id: 'diagonalSlide', law: true, title: OPTION_TEXT.diagonalSlide.label, cost: '2', text: OPTION_TEXT.diagonalSlide.text, demo: one(at('flaco', 'light', 2, 0, lying), [SLIDE + NE], { laws: { diagonalSlide: true } }) },

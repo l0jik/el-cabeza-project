@@ -19,12 +19,12 @@ const info = Object.fromEntries(OPTIONS.map((o) => [o.id, o])) as Record<OptionI
 const PIECES = OPTIONS.filter((o): o is NumberInfo => o.group === 'pieces').map((o) => o.id as PieceType);
 const CLASSIC_FIVE = PIECES.slice(0, 5), shown = signal<PieceType | null>(null);
 
-const WARN: Record<Warning['code'], string> = {
+export const WARN: Record<Warning['code'], string> = {
   pivotNeedsPiece: 'None of the pieces in this game can pivot. Add a Codo, or any other piece that balances on one cube.',
   opaShoveNeedsThree: 'An Opa needs 3 actions a turn to push by rolling.',
   bigArmy: 'With this many pieces the computer takes longer over its moves.',
 };
-const PROBLEM: Record<SpotProblem, string> = {
+export const PROBLEM: Record<SpotProblem, string> = {
   off: 'off the board', centre: 'its partner would be itself', taken: 'something else is there', repeat: 'already marked', backRow: 'too near a home row', near: 'too near another', wall: 'it would wall the board off',
 };
 

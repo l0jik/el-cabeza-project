@@ -43,9 +43,9 @@ function useInsets(ref: { current: HTMLElement | null }): void {
         const r = resting(p);
         // A sheet arrives with a slide; measure where it will rest.
         if (!r.width) continue;
-        if (r.height > h * 0.6 && r.width < w * 0.6) { if (r.left < w / 2) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
+        if (r.width < w * 0.6 && (r.height > h * 0.6 || h < 480)) { if (r.left < w / 2) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
       }
-      i.bottom = Math.min(i.bottom, h * 0.62);
+      i.bottom = Math.min(i.bottom, h * 0.68);
       app().stage.resize(w, h, i);
       app().reframe();
     };

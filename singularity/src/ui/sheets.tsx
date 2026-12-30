@@ -37,7 +37,7 @@ export function Menu() {
 }
 
 const pictures = import.meta.glob<string>('./thumbs/*.webp', { eager: true, query: '?url', import: 'default' });
-const SHELVES: Record<Shelf, string> = { places: 'Places', objects: 'Materials', print: 'Print' };
+export const SHELVES: Record<Shelf, string> = { places: 'Places', objects: 'Materials', print: 'Print' };
 
 export function Worlds() {
   const s = app(), now = s.world.value, [busy, setBusy] = useState<string | null>(null), opts = s.stage.worldScene?.options ?? [], [, again] = useState(0);
@@ -63,7 +63,7 @@ export function Worlds() {
   );
 }
 
-const FADERS: readonly { id: keyof Levels; label: string }[] = [{ id: 'all', label: 'All sounds' }, { id: 'pieces', label: 'Pieces' }, { id: 'ambience', label: 'The place' }, { id: 'interface', label: 'Signals' }];
+export const FADERS: readonly { id: keyof Levels; label: string }[] = [{ id: 'all', label: 'All sounds' }, { id: 'pieces', label: 'Pieces' }, { id: 'ambience', label: 'The place' }, { id: 'interface', label: 'Signals' }];
 
 export function SettingsSheet() {
   const s = app(), v = settings.value, [note, setNote] = useState(''), [asked, setAsked] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
@@ -137,7 +137,7 @@ export function Moves() {
   );
 }
 
-const TROUBLE: Record<string, string> = {
+export const TROUBLE: Record<string, string> = {
   'no-moves': 'No moves found. Paste a move log copied from here or from El Cabeza.', damaged: 'Its replay code is damaged or cut short.', 'bad-setup': "The game it describes can't be set out.",
   'three-sides': 'It names more than two sides.', 'same-side': 'One side moves twice in a row in it.', 'bad-turn': "Its first turn doesn't fit the rules.",
 };

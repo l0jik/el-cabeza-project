@@ -251,3 +251,18 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 @media (pointer: coarse) { kbd { display: none; } }
 /* beside a sheet there is no room for the first panel and the board */
 @media (min-width: 641px) and (max-width: 1500px) { .at-setup.open .setup { display: none; } }
+/* Play never scrolls out of reach */
+.setup { grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.setup-body { overflow-y: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; align-content: start; }
+.bar { width: max-content; } .bar.turn .buttons, .bar.replay .buttons { flex-wrap: nowrap; }
+@media (min-width: 641px) { .replay { width: min(660px, calc(100vw - 2 * var(--gap))); } }
+@media (max-width: 640px) { .bar, .replay { width: auto; } }
+@media (max-width: 640px) and (max-height: 700px) { .setup { gap: 8px; padding-top: 12px; } .setup-body { gap: 6px; } .setup .wordmark.big { font-size: 30px; } .setup .link-row { min-height: 40px; } }
+@media (max-height: 480px) and (min-width: 641px) {
+  .setup .field { grid-template-columns: 78px 1fr; align-items: center; } .setup .field > .segmented { grid-column: 2; }
+  .bar.turn, .bar.setout { left: auto; right: max(14px, env(safe-area-inset-right)); translate: none; flex-direction: column; align-items: stretch; width: 210px; padding: 12px; gap: 10px; }
+  .bar.turn > .side { position: absolute; left: 14px; top: 17px; } .bar.turn p { width: auto; margin: 0; } .bar.turn p b { padding-left: 24px; } .bar.setout p { width: auto; margin: 0; }
+  .bar.turn .end-turn { flex: 1; } .bar.setout .btn { flex: 1 1 auto; padding: 0 10px; }
+  .result { left: auto; right: max(14px, env(safe-area-inset-right)); translate: none; width: 280px; }
+}
+@media (max-height: 480px) and (min-width: 641px) { .guide { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(var(--top) + 50px); width: 210px; } .guide h2 { font-size: 17px; } }

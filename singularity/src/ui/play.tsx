@@ -154,7 +154,7 @@ export function EndGame() {
   return <Question title={t('End this game?')} text={t('It stops where it stands, with no winner. The moves are kept until the next game.')} yes={t('End game')} no={t('Keep playing')} danger onNo={close} onYes={() => { close(); app().endGame(); }} />;
 }
 
-const FAIL = {
+export const FAIL = {
   world: { title: "This world wouldn't open", text: 'The game is safe. Try again, or choose another world.' },
   computer: { title: 'The computer lost its thread', text: 'Nothing on the board has changed.' },
   lost: { title: 'The picture was lost', text: 'Your device took the graphics away for a moment. The game is safe.' },
