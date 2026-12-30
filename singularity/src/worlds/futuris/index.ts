@@ -22,7 +22,7 @@ import type { PieceLook, World, WorldScene } from '../../scene/world';
 const CYAN = 0x4de8ff, ORANGE = 0xff8a34;
 const GLASS: Record<Player, { color: number; roughness: number; metalness: number; emissive: number; level: number; line: number; bright: number }> = {
   dark: { color: 0x0d1116, roughness: 0.32, metalness: 0.35, emissive: CYAN, level: 0.022, line: CYAN, bright: 0.95 },
-  light: { color: 0xcfc4b8, roughness: 0.42, metalness: 0.12, emissive: 0xffb454, level: 0.02, line: 0xd9661a, bright: 0.75 },
+  light: { color: 0xe0ccb2, roughness: 0.42, metalness: 0.12, emissive: 0xffb454, level: 0.02, line: 0xd9661a, bright: 0.75 },
 };
 /** Landings still rippling through the lattice. */
 const RIPPLES = 4;
@@ -51,11 +51,11 @@ const futuris: World = {
     ctx.scene.environment = studio(ctx.renderer, 0x05090d, 0x020304, [
       { color: 0xcfe9ff, level: 2.6, bearing: 35, height: 50, w: 7, h: 2 },
       { color: 0x6ad8ff, level: 1.4, bearing: -120, height: 25, w: 9, h: 1 },
-      { color: 0xb9a8ff, level: 0.7, bearing: 170, height: 40, w: 5, h: 3 },
+      { color: 0xffe2c4, level: 0.6, bearing: 170, height: 40, w: 5, h: 3 },
     ]);
     ctx.scene.environmentIntensity = 0.9;
     ctx.rig.add(lamps({
-      ambient: [0xffffff, 0.16], hemisphere: [0x8fd8ff, 0x05070a, 0.24], key: [0xcfe9ff, 1.02], fill: [0xb9a8ff, 0.34], back: [0xdfe8ff, 0.18],
+      ambient: [0xffffff, 0.16], hemisphere: [0x8fd8ff, 0x05070a, 0.24], key: [0xcfe9ff, 1.02], fill: [0xf2e0cc, 0.36], back: [0xdfe8ff, 0.18],
     }, ctx.layout, ctx.shadowSize));
     root.add(slab);
 
