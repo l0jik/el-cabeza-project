@@ -4,8 +4,8 @@ Every feature found in the old game, plus known problems and chances, one line e
 
 - **tested** (242): an automated test, or somebody saw it work in the running page;
 - built (55): in the code, not watched working;
-- partial (31): some of it, the note says what is absent;
-- missing (8): not made. All but the Android wrapper are ideas the old game did not have either (Cat 8);
+- partial (32): some of it, the note says what is absent;
+- missing (7): not made. All are ideas the old game did not have either (Cat 8);
 - dropped (30): left out on purpose: the storyline, hidden or duplicate menus, online play (its relay was never deployed), and old machinery.
 
 Watched in software rendering on one Linux machine only. Nobody has listened to any sound, and no phone, Safari or Firefox was used.
@@ -403,7 +403,7 @@ How this was checked: the old source was searched for state, click and key handl
 | APP-011 | One versioned settings document | 8 | 03 s1 | **tested**: settings.test.ts with rubbish |
 | APP-012 | Installable (manifest, icons, full screen) | 4 | 06 s1 | built: PNG and maskable icons made; not installed |
 | APP-013 | Offline play with a service worker (none existed) | 8 | 20 s11 | **tested**: Production build of Swiss opened offline after one visit; streamed music is not kept |
-| APP-014 | Android wrapper: keep awake, keyboard height, back, update note | 4 | 06 s6; 20 s11 | missing: No Android wrapper |
+| APP-014 | Android wrapper: keep awake, keyboard height, back, update note | 4 | 06 s6; 20 s11 | partial: android/: builds and installs beside the original; screen kept on, Back, saving and opening files. Not yet run on Android; no update note |
 | APP-015 | Screen kept awake in play, released after 10 idle minutes | 4 | 06 s6 | built: Request seen with a stand-in; release not timed |
 | APP-016 | Phone keyboard never covers the field being typed in | 4 | 06 s6 | built: Viewport setting only; no real keyboard tried |
 | APP-017 | Page menu and text selection suppressed over the game | 4 | 06 s6; 02 s3.8 | built: Styles and handler in place; no real phone |

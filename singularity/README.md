@@ -8,6 +8,8 @@ npm run dev        # play at the address it prints
 npm test
 npm run build      # into dist/, any static host will do
 npm run preview
+npm run build:link # into dist-link/, in few files, for hosts that limit them
+npm run build:app  # the Android app; needs the Android SDK and gradle
 ```
 
 Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova` (opens the rules).
@@ -25,6 +27,7 @@ Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova
 | `src/audio` | Sound, made in the browser or recorded; `credits.ts` lists every recording |
 | `src/ui` | Everything that is not the board |
 | `src/app` | Joins the rest |
+| `android` | The Android app: one full-screen page served from inside the app, no permissions, no network. Installs beside the original's |
 
 ## Documents
 

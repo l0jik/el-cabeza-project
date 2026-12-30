@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+// The game itself comes from `npm run build:link`; gradle puts it in the app as assets/game/.
+def game = file('../../dist-link')
+
+android {
+    namespace = 'io.github.l0jik.singularity'
+    compileSdk = 36
+    defaultConfig {
+        applicationId 'io.github.l0jik.singularity'
+        minSdk 26
+        targetSdk 36
+        versionCode((findProperty('code') ?: '1') as int)
+        versionName((findProperty('name_') ?: '0.1.0') as String)
+    }
+    buildFeatures { buildConfig = true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // The original app's key for installing straight onto a phone. It is public, so it proves nothing: Google Play would need a private one.
+    signingConfigs { sideload { storeFile file('../../../android/app/el-cabeza-sideload.jks'); storePassword 'elcabeza-sideload'; keyAlias 'el-cabeza'; keyPassword 'elcabeza-sideload' } }
+    buildTypes {
+        release { signingConfig signingConfigs.sideload; minifyEnabled false }
+        debug { signingConfig signingConfigs.sideload }
+    }
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('game')] } }
+}
+
+def bring = tasks.register('bringGame', Sync) {
+    doFirst { if (!new File(game, 'index.html').exists()) throw new GradleException('No game to put in the app: run npm run build:link first') }
+    from game; into layout.buildDirectory.dir('game/game')
+}
+tasks.named('preBuild') { dependsOn bring }

@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "build:link": "tsc --noEmit && vite build --config vite.link.config.ts",
+    "build:app": "npm run build:link && gradle -p android assembleRelease",
     "preview": "vite preview",
     "test": "vitest run"
   },

@@ -1,4 +1,5 @@
 /** Menu, worlds, settings, moves, and watching a replay. */
+import { saveFile } from '../app/shell';
 import { CREDITS } from '../audio/credits';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
@@ -82,17 +83,7 @@ function NowPlaying() {
 
 export function SettingsSheet() {
   const s = app(), v = settings.value, [note, setNote] = useState(''), [asked, setAsked] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
-  const save = async () => {
-    const data = JSON.stringify({ app: 'cabeza-singularity', format: 1, settings: v, game: store.get('singularity:game') }), filename = `el-cabeza-${new Date().toISOString().slice(0, 10)}.json`;
-    // Inside a claude.ai page a plain download is refused; the page around it saves the file instead.
-    const host = (window as { claude?: { use?(name: string): Promise<{ save(f: { filename: string; data: string }): Promise<unknown> } | null> } }).claude;
-    if (host?.use) { await (await host.use('downloads'))?.save({ filename, data }).catch(() => {}); return; }
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const save = () => saveFile(`el-cabeza-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'cabeza-singularity', format: 1, settings: v, game: store.get('singularity:game') }));
   const read = async (f: File | undefined) => {
     if (!f) return;
     if (f.size > 2_000_000) { setNote(t('That file is too big to be a save.')); return; }
