@@ -1,7 +1,7 @@
 /** What the game says: names, results, reasons. Whole sentences only, so that they can be translated. */
 import { keyName, plainKey, isPivot, isSlide } from '../core/directions';
 import { PIECE_NAMES } from '../core/pieces';
-import type { Piece, PieceType, Player, Ruleset } from '../core/types';
+import { opponentOf, type Piece, type PieceType, type Player, type Ruleset } from '../core/types';
 import type { Move, Status } from '../game/match';
 import { OPTION_TEXT, effective, isClassic, summary, type GameOptions, type OptionId } from '../game/options';
 import type { Brief, Reason, Trouble } from '../game/whynot';
@@ -15,10 +15,9 @@ export const boardSize = (r: Pick<Ruleset, 'rows' | 'cols'>): string => `${r.col
 
 export function resultLine(s: Status, w: World | null, you: Player | null): { title: string; why: string } {
   if (s.kind === 'won') {
-    const why = s.reason === 'crush' ? t('The Cabeza was crushed.') : t('The Cabeza reached the far row.');
+    const why = s.reason === 'crush' ? t('The Cabeza was crushed.') : s.reason === 'goal' ? t('The Cabeza reached the far row.') : t('{side} had no legal move left.', { side: sideName(w, opponentOf(s.winner)) });
     return { title: you ? (s.winner === you ? t('You win') : t('You lose')) : t('{side} wins', { side: sideName(w, s.winner) }), why };
   }
-  if (s.kind === 'stuck') return { title: t('A draw'), why: t('Neither side has a move left.') };
   return { title: t('Game ended'), why: t('Stopped before anyone won.') };
 }
 

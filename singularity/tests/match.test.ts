@@ -22,12 +22,11 @@ type State = ReturnType<typeof state>;
 
 interface Event { was: State; played: Played; from: Player }
 
-/** A random game under random rules, told step by step; turns end by themselves, by choice, or pass. */
+/** A random game under random rules, told step by step; turns end by themselves or by choice. */
 function* game(seed: number, longest = 60): Generator<{ m: Match; event: Event | null }> {
   const s = scenario(seed, { maxSize: 9 }), rand = rng(seed ^ 0x5a5a), laws = { ...s.rules.laws, punto: rand() < 0.4 };
   const m = new Match({ rules: { ...s.rules, laws }, pieces: s.pieces, first: rand() < 0.5 ? 'dark' : 'light' });
   for (let k = 0; k < longest && m.playing; k++) {
-    if (!m.steps.length && m.pass()) { yield { m, event: null }; continue; }
     const all = m.pieces.flatMap((p) => m.moves(p.id));
     const last = m.steps.at(-1), back = last && all.filter((x) => x.id === last.id && x.to.row === last.from.row && x.to.col === last.from.col && x.to.z === last.from.z);
     const rare = all.filter((x) => x.pushes.length || x.teleports || (x.crushes && k > 15));
@@ -163,7 +162,7 @@ describe('the end of a game', () => {
     expect(n.play('t', E)).toMatchObject({ turnOver: true, unused: 0 });
     expect(n.status).toEqual({ kind: 'won', winner: 'dark', reason: 'crush' });
     expect(n.turns.at(-1)).toMatchObject({ player: 'dark', end: 'won' });
-    expect([n.play('t', E), n.endTurn(), n.pass(), n.mayUse('t')]).toEqual([null, false, false, false]);
+    expect([n.play('t', E), n.endTurn(), n.mayUse('t')]).toEqual([null, false, false]);
   });
 
   it('or with either Cabeza of a side home, by its own step', () => {
@@ -184,35 +183,29 @@ describe('the end of a game', () => {
 
   const cell = [[0, 1], [1, 0], [1, 1]].map(([row, col]) => ({ row: row!, col: col! }));
 
-  it('a side that cannot move passes; two such in a row are stuck', () => {
-    const both = start({ ...CLASSIC_RULES, missing: [...cell, ...cell.map((s) => ({ row: 9 - s.row, col: 9 - s.col }))] }, [DARK, LIGHT]);
-    expect([both.canContinue, both.endTurn(), both.pass()]).toEqual([false, false, true]);
-    expect([both.playing, both.player, both.canUndo, both.undoStep()]).toEqual([true, 'light', false, null]);
-    expect(both.pass()).toBe(true);
-    expect([both.status, both.turns.map((t) => t.end), both.pass()]).toEqual([{ kind: 'stuck' }, ['passed', 'passed'], false]);
+  const blocked = (winner: Player) => ({ kind: 'won', winner, reason: 'blocked' });
+
+  it('a side with no legal move when its turn comes has lost, even on the first turn', () => {
+    const m = start({ ...CLASSIC_RULES, missing: cell }, [DARK, LIGHT, piece('t', 'turrito', 'light', 5, 5)]);
+    expect([m.status, m.playing, m.canContinue, m.canUndo, m.undoStep()]).toEqual([blocked('light'), false, false, false, null]);
+    expect(start(m.rules, [...m.pieces], 'light').status).toEqual({ kind: 'playing' });
   });
 
-  it('and an undo goes past the passes to a move somebody made', () => {
-    const m = start({ ...CLASSIC_RULES, missing: cell }, [DARK, LIGHT, piece('t', 'turrito', 'light', 5, 5)]);
-    expect([m.pass(), m.pass()]).toEqual([true, false]);
-    m.play('t', N); m.play('t', N);
+  it('not before its turn comes, and not if any of its pieces can still move', () => {
+    // The last way out for the dark Cabeza in the corner is (1, 1).
+    const walls = { ...CLASSIC_RULES, missing: cell.slice(0, 2) }, all = [DARK, LIGHT, piece('t', 'turrito', 'light', 3, 1)];
+    const m = start(walls, all, 'light'), n = start(walls, [...all, piece('d', 'turrito', 'dark', 6, 6)], 'light');
+    for (const x of [m, n]) { x.play('t', N); expect(x.play('t', N)).toMatchObject({ turnOver: true }); expect(x.status).toEqual({ kind: 'playing' }); }
     const open = state(m);
-    m.endTurn('spent'); m.pass();
-    const later = state(m);
-    expect(m.undoStep()).toMatchObject({ id: 't', from: { row: 4 } });
-    expect([m.player, m.left, m.canRedo]).toEqual(['light', 1, true]);
-    expect(m.redo().map((s) => s.id)).toEqual(['t']);
-    expect(state(m)).toEqual(later);
-    // Turn by turn a pass is a turn, unless it is somebody's own move that is wanted back.
-    expect([m.undoTurn(), m.player]).toEqual([[], 'dark']);
-    expect([m.undoTurn().length, m.player]).toEqual([2, 'light']);
-    m.redo();
-    expect(state(m)).toEqual(later);
-    expect([m.undoTurn('light').length, m.player, m.steps.length]).toEqual([2, 'light', 0]);
-    m.redo(); m.undoStep(); m.redo();
-    expect(state(m)).toEqual(later);
-    m.undoTurn(); m.undoStep(); m.play('t', N);
-    expect([state(m), m.canRedo]).toEqual([open, false]);
+    m.endTurn('spent'); n.endTurn('spent');
+    expect([m.status, n.status]).toEqual([blocked('light'), { kind: 'playing' }]);
+    expect(m.turns.map((t) => [t.player, t.end])).toEqual([['light', 'spent']]);
+    const over = state(m);
+    // Taken back and played again, by the step and by the turn, from either side.
+    expect([m.undoStep()?.id, m.status, m.player, m.left]).toEqual(['t', { kind: 'playing' }, 'light', 1]);
+    m.redo(); expect(state(m)).toEqual(over);
+    for (const who of [undefined, 'light'] as const) { expect([m.undoTurn(who).length, m.status, m.player]).toEqual([2, { kind: 'playing' }, 'light']); m.redo(); expect(state(m)).toEqual(over); }
+    m.undoStep(); m.play('t', N); expect([state(m), m.canRedo]).toEqual([open, false]);
   });
 
   it('or is called off, and can be taken up again', () => {
@@ -221,7 +214,7 @@ describe('the end of a game', () => {
     const was = state(m);
     m.abandon();
     expect([m.status, m.steps, m.turns.at(-1)!.end]).toEqual([{ kind: 'ended' }, [], 'abandoned']);
-    expect([m.canContinue, m.pass(), m.endTurn(), m.canRedo]).toEqual([false, false, false, false]);
+    expect([m.canContinue, m.endTurn(), m.canRedo]).toEqual([false, false, false]);
     m.abandon();
     expect(m.turns.length).toBe(1);
     m.undoStep();
@@ -236,10 +229,10 @@ describe('the end of a game', () => {
 
 describe('random games under random rules', () => {
   it('keep to the points, the pieces and the reasons for a refund or a win', () => {
-    const seen = { steps: 0, refunds: 0, holes: 0, pushes: 0, crushes: 0, crushWins: 0, goalWins: 0, passes: 0, split: 0, unused: 0 };
+    const seen = { steps: 0, refunds: 0, holes: 0, pushes: 0, crushes: 0, crushWins: 0, goalWins: 0, split: 0, unused: 0 };
     for (const seed of SEEDS) for (const { m, event } of game(seed)) {
       const told = `seed ${seed}, turn ${m.turns.length}`;
-      if (!event) { if (m.turns.at(-1)!.end === 'passed') seen.passes++; continue; }
+      if (!event) continue;
       const { was, played, from } = event, { step } = played, after = applyMove(was.pieces, step);
       seen.steps++;
       expect(m.pieces, told).toEqual(after);
@@ -269,7 +262,7 @@ describe('random games under random rules', () => {
       }
     }
     console.log(seen);
-    for (const [what, n] of Object.entries(seen)) if (what !== 'passes') expect(n, what).toBeGreaterThan(5);
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(5);
   }, 60_000);
 
   it('gives a refund exactly when a quiet move brings an earlier board back', () => {
@@ -302,7 +295,7 @@ describe('random games under random rules', () => {
         const kept = m.turns.reduce((n, x) => n + x.steps.length, 0) + m.steps.length;
         before.length = kept;
       }
-      const end = state(m!), opening = before[0], passes = end.turns.filter((x) => x.end === 'passed').length;
+      const end = state(m!), opening = before[0];
 
       const states = [end];
       for (let step; (step = m!.undoStep());) {
@@ -326,7 +319,7 @@ describe('random games under random rules', () => {
         whole.push(state(m!));
         turns++;
       }
-      if (opening && !passes) expect(state(m!)).toEqual(opening);
+      if (opening) expect(state(m!)).toEqual(opening);
       while (m!.canRedo) m!.redo();
       expect(state(m!), `seed ${seed}`).toEqual(end);
     }

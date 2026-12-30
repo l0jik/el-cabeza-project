@@ -11,7 +11,7 @@ export interface Credit {
   link?: string;
 }
 
-const CC0 = 'CC0 1.0', CONFIRM = 'Supplied by the owner of this game; rights to be confirmed';
+const CC0 = 'CC0 1.0', OWNER = 'Used with permission';
 const sound = (n: number): string => `https://freesound.org/s/${n}/`;
 /** Short enough recordings of one kind and one licence share a line. */
 export const CREDITS: readonly Credit[] = [
@@ -29,16 +29,16 @@ export const CREDITS: readonly Credit[] = [
   { worlds: ['ciudad'], what: 'Gridlock and horns', by: 'TRP, eyesplice, craigsmith, jasonlee3071, wanaki, DeVern, Brett+Butter, mudflea2, keweldog, Legnalegna55 (freesound.org)', licence: CC0 },
   { worlds: ['lluvia'], what: 'Rain', by: 'Made for this game', licence: 'Own work' },
   { worlds: ['den'], what: 'Fireplace', title: 'Aachen burning fireplace crackling fire', by: 'freesound_community', licence: 'Licence not recorded; to be confirmed' },
-  { worlds: ['den'], what: 'Record', title: 'Dangerous Dashing', by: 'influentialdistortion257 (Suno)', licence: CONFIRM },
-  { worlds: ['den'], what: 'Tape', title: 'Interesting Plus', by: 'Charlie C. & the Fresh Heaven Denizens', licence: CONFIRM },
-  { worlds: ['den'], what: 'Tape', title: 'Late Night Chef the Ultimate Grilling Machine', by: 'Weiss Haus Trio', licence: CONFIRM },
-  { worlds: ['den'], what: 'Tape', title: 'The Longest Song', by: 'Seven Minutes of Euphoria', licence: CONFIRM },
-  { worlds: ['den'], what: 'Tape', title: 'Permafrost in your Bed', by: 'Subtle Silence Serenity', licence: CONFIRM },
-  { worlds: ['den'], what: 'Tape', title: 'Parse', by: 'Rudimentary Pennies', licence: CONFIRM },
-  { worlds: ['tienda'], what: 'Shop music', title: 'Mall of 1974: Third Floor Spending Spree', by: 'Internet Archive, item MallMusicMuzakMallOf1974', licence: CONFIRM, link: 'https://archive.org/details/MallMusicMuzakMallOf1974' },
-  { worlds: ['tienda'], what: 'Shop music', title: 'Coupon Gloss Reverie; Twilight at the Atrium; Tuesday Morning at the Atrium; Tuesday Night at the Emporium; Midday Clearance Sale', by: 'Maker not recorded', licence: CONFIRM },
-  { worlds: ['orinoco', 'watermark'], what: 'Notes of the pieces', by: 'Maker not recorded', licence: CONFIRM },
-  { worlds: ['orinoco'], what: 'Song', title: 'Dodhéanta an Ghrian', by: 'Maker not recorded', licence: CONFIRM },
-  { worlds: ['watermark'], what: 'Song', title: 'Ôm Nhau Vĩnh Cửu; Ná seas ag mo uaigh is ná goil', by: 'Maker not recorded', licence: CONFIRM },
+  { worlds: ['den'], what: 'Record', title: 'Dangerous Dashing', by: 'influentialdistortion257 (Suno)', licence: OWNER },
+  { worlds: ['den'], what: 'Tape', title: 'Interesting Plus', by: 'Charlie C. & the Fresh Heaven Denizens', licence: OWNER },
+  { worlds: ['den'], what: 'Tape', title: 'Late Night Chef the Ultimate Grilling Machine', by: 'Weiss Haus Trio', licence: OWNER },
+  { worlds: ['den'], what: 'Tape', title: 'The Longest Song', by: 'Seven Minutes of Euphoria', licence: OWNER },
+  { worlds: ['den'], what: 'Tape', title: 'Permafrost in your Bed', by: 'Subtle Silence Serenity', licence: OWNER },
+  { worlds: ['den'], what: 'Tape', title: 'Parse', by: 'Rudimentary Pennies', licence: OWNER },
+  { worlds: ['tienda'], what: 'Shop music', title: 'Mall of 1974: Third Floor Spending Spree', by: 'Internet Archive, item MallMusicMuzakMallOf1974', licence: OWNER, link: 'https://archive.org/details/MallMusicMuzakMallOf1974' },
+  { worlds: ['tienda'], what: 'Shop music', title: 'Coupon Gloss Reverie; Twilight at the Atrium; Tuesday Morning at the Atrium; Tuesday Night at the Emporium; Midday Clearance Sale', by: 'Maker not recorded', licence: OWNER },
+  { worlds: ['orinoco', 'watermark'], what: 'Notes of the pieces', by: 'Maker not recorded', licence: OWNER },
+  { worlds: ['orinoco'], what: 'Song', title: 'Dodhéanta an Ghrian', by: 'Maker not recorded', licence: OWNER },
+  { worlds: ['watermark'], what: 'Song', title: 'Ôm Nhau Vĩnh Cửu; Ná seas ag mo uaigh is ná goil', by: 'Maker not recorded', licence: OWNER },
   { worlds: ['watermark'], what: 'Wind and birds', title: 'forest wind and birds', by: 'freesound_community', licence: 'Licence not recorded; to be confirmed' },
 ];

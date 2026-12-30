@@ -36,17 +36,16 @@ export interface Turn {
   player: Player;
   start: readonly Piece[];
   steps: readonly Step[];
-  /** Why it finished: nothing left to do, by choice, or there was no legal move at all. */
-  end: 'spent' | 'chosen' | 'passed' | 'won' | 'abandoned';
+  /** Why it finished: nothing left to do, by choice, with a win, or the game was stopped. */
+  end: 'spent' | 'chosen' | 'won' | 'abandoned';
 }
 
-export type WinReason = 'crush' | 'goal';
+/** `blocked`: the loser had no legal move when its turn came. */
+export type WinReason = 'crush' | 'goal' | 'blocked';
 export type Status =
   | { kind: 'playing' }
   | { kind: 'won'; winner: Player; reason: WinReason }
-  | { kind: 'ended' }
-  /** Neither side can move. */
-  | { kind: 'stuck' };
+  | { kind: 'ended' };
 
 export interface MatchSetup { rules: Ruleset; pieces: readonly Piece[]; first: Player }
 
@@ -92,6 +91,7 @@ export class Match {
     this.rules = setup.rules;
     this.first = this.player = setup.first;
     this.opening = this.pieces = this.#turnStart = setup.pieces;
+    this.#judge();
   }
 
   // -------------------------------------------------------------- questions
@@ -177,18 +177,9 @@ export class Match {
     return true;
   }
 
-  /** A side with no legal move at all passes; if neither can move, the game is over. */
-  pass(): boolean {
-    if (!this.playing || this.steps.length || this.canContinue) return false;
-    this.#redo = [];
-    this.#pass();
-    return true;
-  }
-
-  #pass(): void {
-    const last = this.turns.at(-1);
-    this.#handOver('passed');
-    if (last?.end === 'passed') this.status = { kind: 'stuck' };
+  /** Nobody passes: a side whose turn comes and who has no legal move at all has lost. */
+  #judge(): void {
+    if (!this.canContinue) this.status = { kind: 'won', winner: opponentOf(this.player), reason: 'blocked' };
   }
 
   #handOver(end: Turn['end']): void {
@@ -196,6 +187,7 @@ export class Match {
     this.steps = [];
     this.#turnStart = this.pieces;
     this.player = opponentOf(this.player);
+    this.#judge();
   }
 
   /** Stops the game where it stands; a turn in progress is kept in the log as unfinished. */
@@ -210,16 +202,11 @@ export class Match {
   // ------------------------------------------------------------ taking back
 
   /**
-   * Takes back the last step. Between turns that reopens the previous turn; passes,
-   * which nobody chose, are taken back on the way to it.
+   * Takes back the last step. Between turns that reopens the previous turn.
    */
   undoStep(): Step | null {
     if (!this.canUndo) return null;
-    let end: Undone['end'] = null;
-    while (!this.steps.length) {
-      end = this.#reopen()!;
-      if (end === 'passed') this.#remember([], end);
-    }
+    const end = this.steps.length ? null : this.#reopen();
     const step = this.steps.at(-1)!;
     this.steps = this.steps.slice(0, -1);
     this.#set(step.before);
@@ -228,8 +215,8 @@ export class Match {
   }
 
   /**
-   * Takes back the turn in progress, or else the last finished one, a pass being a turn;
-   * with `until`, goes on back to the latest turn that player made a move in. Returns the
+   * Takes back the turn in progress, or else the last finished one;
+   * with `until`, goes on back to that player's latest turn. Returns the
    * steps, newest first.
    */
   undoTurn(until?: Player): Step[] {
@@ -243,7 +230,7 @@ export class Match {
       undone.push(...[...steps].reverse());
       this.steps = [];
       this.#set(this.#turnStart);
-    } while (until && (this.player !== until || !steps.length));
+    } while (until && this.player !== until);
     return undone;
   }
 
@@ -263,17 +250,15 @@ export class Match {
     this.#redo.push({ steps: steps.map(({ id, key }) => ({ id, key })), end });
   }
 
-  get canUndo(): boolean { return this.steps.length > 0 || this.turns.some((t) => t.steps.length > 0); }
+  get canUndo(): boolean { return this.steps.length > 0 || this.turns.length > 0; }
   get canRedo(): boolean { return this.#redo.length > 0; }
 
-  /** Plays again what the last undo took back, and any passes that followed. An abandoned game goes on. */
+  /** Plays again what the last undo took back. An abandoned game goes on. */
   redo(): Step[] {
     const steps: Step[] = [], again = this.#redo.pop();
     if (!again) return steps;
     for (const { id, key } of again.steps) steps.push(this.#play(this.find(id, key)!, false).step);
-    if (again.end === 'passed') this.#pass();
-    else if (again.end === 'spent' || again.end === 'chosen') this.#handOver(again.end);
-    while (this.#redo.at(-1)?.end === 'passed') { this.#redo.pop(); this.#pass(); }
+    if (again.end === 'spent' || again.end === 'chosen') this.#handOver(again.end);
     return steps;
   }
 

@@ -171,8 +171,9 @@ class Search {
   #node(side: number, depth: number, alpha: number, beta: number, ply: number): number {
     if (this.#now() > this.#deadline) { this.#timedOut = true; return this.#eval.score(side); }
     const turns = this.#turns, mark = turns.mark(), first = turns.generate(side), end = turns.top;
-    if (end === first) return this.#eval.score(side);
     const most = side === this.#me, sign = most ? 1 : -1;
+    // Whoever cannot move has lost.
+    if (end === first) { turns.release(mark); return -sign * (WIN + depth); }
     for (let t = first; t < end; t++) if (turns.ends(t)) { turns.release(mark); return sign * (WIN + depth); }
     this.#room();
     for (let t = first; t < end; t++) this.#order[t] = this.#after(t, side);

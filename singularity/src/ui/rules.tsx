@@ -75,7 +75,7 @@ export function Rules() {
       {tab === 'moves' && <Tiles list={MOVES} focus={focus} />}
       {tab === 'game' && <>
         <p class="lead">{diff.length ? diff.join(' · ') : t('This game plays the classic rules: {n} actions a turn, five pieces a side.', { n: budget })}</p>
-        <p class="note">{t('{size} board. Win by reaching the far row or crushing the other Cabeza.', { size: boardSize(r) })}</p>
+        <p class="note">{t('{size} board. Win by reaching the far row or crushing the other Cabeza. A side with no legal move on its turn loses.', { size: boardSize(r) })}</p>
         <Tiles list={MOVES.filter((m) => on.includes(m.id))} />
       </>}
     </Sheet>

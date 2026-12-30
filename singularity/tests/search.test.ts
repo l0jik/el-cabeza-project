@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { WIN } from '../src/ai/evaluate';
 import { keyName } from '../src/core/directions';
+import { NO_LAWS, type Piece, type Player, type Ruleset } from '../src/core/types';
+import { Match } from '../src/game/match';
 import type { Level } from '../src/ai/levels';
 import { LEVELS } from '../src/ai/levels';
 import { think } from '../src/ai/search';
@@ -57,4 +60,17 @@ describe('the AI decides what the original decided', () => {
   run('any rules', range(120, 5), 'medium', 1, 10);
   run('any rules', range(140, 4), 'hard', 1, 8);
   run('any rules', range(160, 3), 'medium', 2, 6);
+});
+
+it('knows that a side with no legal move has lost: it shuts the other in', () => {
+  // The dark Cabeza's corner has one way out, (1, 1), which the block can reach this turn.
+  const rules: Ruleset = { rows: 10, cols: 10, laws: { ...NO_LAWS }, blackHoles: [], missing: [{ row: 0, col: 1 }, { row: 1, col: 0 }] };
+  const one = (id: string, type: Piece['type'], owner: Player, row: number, col: number): Piece => ({ id, type, owner, row, col, w: 1, h: 1, z: 1 });
+  const pieces = [one('d', 'cabeza', 'dark', 0, 0), one('l', 'cabeza', 'light', 9, 9), one('t', 'turrito', 'light', 3, 1)];
+  const reply = think({ rules, pieces, player: 'light', config: { ...LEVELS.medium, timeMs: 1e6 }, turnIndex: 20, gameTurn: 20, cabezaStreak: 0, pieceStreaks: {}, recentPlaces: {} });
+  expect(reply.score).toBeGreaterThanOrEqual(WIN);
+  const m = new Match({ rules, pieces, first: 'light' });
+  for (const s of reply.steps!) m.play(s.id, s.key);
+  m.endTurn('spent');
+  expect(m.status).toEqual({ kind: 'won', winner: 'light', reason: 'blocked' });
 });

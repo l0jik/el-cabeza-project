@@ -2,9 +2,9 @@
 
 Every feature found in the old game, plus known problems and chances, one line each. Specs are in `spec/`; "07 s3" means section 3 of the file whose name starts with 07. IDs are permanent: add at the end of a group, never renumber. The Status column says how far each has come:
 
-- **tested** (241): an automated test, or somebody saw it work in the running page;
+- **tested** (242): an automated test, or somebody saw it work in the running page;
 - built (55): in the code, not watched working;
-- partial (32): some of it, the note says what is absent;
+- partial (31): some of it, the note says what is absent;
 - missing (8): not made. All but the Android wrapper are ideas the old game did not have either (Cat 8);
 - dropped (30): left out on purpose: the storyline, hidden or duplicate menus, online play (its relay was never deployed), and old machinery.
 
@@ -68,7 +68,7 @@ How this was checked: the old source was searched for state, click and key handl
 | GAME-035 | First-time "you still have actions left" question | 4 | 01 s3.7; 03 s4.4 | **tested**: New; sheets browser test |
 | GAME-036 | Going out and coming back refunds the points | 1 | 01 s3.6 | **tested**: Match unit tests |
 | GAME-037 | A turn that changes nothing isn't a turn; no passing | 1 | 01 s3.7; 20 s4.1 | **tested**: Match unit tests |
-| GAME-038 | No legal move at all: hand the turn over quietly and log it | 7 | 20 s6; 01 s3.7 | **tested**: Match unit tests; pass then move in rough |
+| GAME-038 | No legal move when a side's turn comes: that side loses (the owner's rule; the original passed the turn) | 7 | 20 s6; 01 s3.7 | **tested**: Match, record and search unit tests; result and undo in rough |
 | GAME-039 | Net-zero void must also check that nothing was crushed | 7 | 01 s3.7 | **tested**: Match unit test: no refund after a crush |
 | GAME-040 | Undo move: one step back, points refunded, mid-turn or into the last turn | 1 | 01 s5 | **tested**: Unit and browser, also mid-air |
 | GAME-041 | Undo turn: the whole last turn, past the computer's reply | 1 | 01 s5 | **tested**: Browser turns test |
@@ -208,7 +208,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-035 | Saved file leaks the cloud write token | 7 | 04 s7 | dropped: No cloud token exists to leak |
 | UI-036 | Save errors found by matching English words | 7 | 03 s13.3 | **tested**: Errors are codes; bad file refused in browser |
 | UI-037 | English, Spanish (Argentina), Vietnamese, switched live | 4 | 04 s10; 20 s10 | **tested**: Switched live in sheets test |
-| UI-038 | Untranslated fragments; copy keyed by English sentence | 7 | 03 s16; 20 s10 | **tested**: A test fails for any sentence without Spanish or Vietnamese; Vietnamese not read by a native |
+| UI-038 | Untranslated fragments; copy keyed by English sentence | 7 | 03 s16; 20 s10 | **tested**: A test fails for any sentence without Spanish or Vietnamese; Vietnamese accepted by the owner |
 | UI-039 | Keys: Ctrl+Z, H, F, R, Esc, arrows in menus | 4 | 03 s17 | **tested**: R, H, Enter, arrows, Esc tried; Ctrl+Z and F not |
 | UI-040 | Escape closes the topmost thing only | 4 | 03 s17 | **tested**: One sheet at a time in browser |
 | UI-041 | Side names and swatches per world, plain "dark/light" words where needed | 4 | 20 s2.3 | **tested**: White and Black seen in two worlds only |
@@ -376,7 +376,7 @@ How this was checked: the old source was searched for state, click and key handl
 | AUDIO-021 | City: real street recordings by hour, horns | 3 | 13 s1.10 | **tested**: Real page switches to the night street; horns visible in spectrogram |
 | AUDIO-022 | Noir: rain with its own slider, V8, siren, typewriter and door knocks | 3 | 13 s2.8 | partial: Rain, engine, siren, thunder, typewriter, knocks done; rain has no own slider |
 | AUDIO-023 | Parrish: vocal stabs, lower for bigger pieces; soundtrack | 3 | 13 s3.7 | **tested**: Notes and soundtrack in page; no repeat within four, bigger is deeper |
-| AUDIO-024 | Parrish: owner's rights to the songs to be confirmed before publishing | 7 | 13 s3.7 | partial: Flagged in credits.ts; the owner must still confirm |
+| AUDIO-024 | Parrish: owner's rights to the songs to be confirmed before publishing | 7 | 13 s3.7 | **tested**: Confirmed by the owner; credits say so |
 | AUDIO-025 | Parrish: leaving waits for the outro | 7 | 13 s3.7 | dropped: Leaving never waits; intro and outro left out |
 | AUDIO-026 | Plano: pencil, ruler, stamp, street outside | 3 | 16 s7 | partial: Pencil, stamp, bell, street done; no ruler knock, tram or bicycle bells |
 | AUDIO-027 | Monolith: recorded stone, heavy landings, echo | 3 | 15 s8 | **tested**: Recorded stone in page; weight and echo measured; otherwise silent |

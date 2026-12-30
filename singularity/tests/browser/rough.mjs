@@ -28,7 +28,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   await p.waitForFunction(() => { const s = window.singularity.session; return !s.moving.value && !s.thinking.value; }, null, { timeout: 15000 }).catch(() => {});
   await still('tap storm'); ok('drawn', await drawn());
 
-  // a pass, and a move in the breath after it
+  // a side shut in when its turn comes
   await S(async () => {
     const { session: s, stage, settings } = window.singularity, { Match } = await import('/src/game/match.ts'), { NO_LAWS } = await import('/src/core/types.ts');
     settings.value = { ...settings.value, computer: null }; s.newGame(); s.begin();
@@ -37,8 +37,10 @@ export default async ({ p, shot, S, wait, ok }) => {
     s.pieces.value = s.match.pieces; stage.table.setPieces(s.match.pieces);
     await s.act('dark-cabeza', 4); s.endTurn();
   });
-  ok('a side with no move passes', await S(() => window.singularity.session.match.turns.at(-1)?.end === 'passed' && window.singularity.session.note.value?.kind === 'passed'));
-  await wait(150); await S(() => { void window.singularity.session.act('dark-cabeza', 0); }); await wait(1300); await still('a move right after a pass');
+  await wait(1200);
+  ok('a side with no legal move has lost', await S(() => { const s = window.singularity.session; return s.phase.value === 'over' && s.status.value.winner === 'dark' && s.status.value.reason === 'blocked'; }), await S(() => JSON.stringify(window.singularity.session.status.value)));
+  ok('and the result says why', await p.getByText('had no legal move left').isVisible()); await shot('blocked');
+  await p.keyboard.press('Control+KeyZ'); await wait(900); await still('undo takes it back'); ok('the game goes on', await S(() => { const s = window.singularity.session; return s.phase.value === 'play' && s.match.playing && s.match.player === 'dark'; }));
 
   // a different game on the board than the one the world was opened with
   await S(async () => { const { session: s, settings } = window.singularity, { CLASSIC_OPTIONS, change } = await import('/src/game/options.ts'); s.newGame(); s.configure(change({ ...CLASSIC_OPTIONS, blackHoleSquares: true }, 'blackHoleSquares', true, Math.random)); await new Promise((r) => setTimeout(r, 400)); });

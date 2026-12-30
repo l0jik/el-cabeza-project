@@ -34,7 +34,6 @@ export type Note =
   | { kind: 'whynot'; id: string; reason: Reason; at: { x: number; y: number; z: number } }
   | { kind: 'hold'; left: number }
   | { kind: 'unused'; left: number }
-  | { kind: 'passed'; player: Player }
   | { kind: 'text'; text: string };
 export interface Ring { t: number; x: number; y: number; touch: boolean }
 export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
@@ -462,14 +461,6 @@ export class Session implements Hands {
     this.#marks();
     // Put back to where a turn had run out, by redo or from a saved game.
     if (m.steps.length && !m.canContinue) { void this.#settle(epoch); return; }
-    if (!m.canContinue) {
-      this.#say({ kind: 'passed', player: m.player }, 3600);
-      m.pass();
-      this.#sync();
-      this.#save();
-      this.#next();
-      return;
-    }
     if (m.player === settings.value.computer) void this.#computer(epoch);
     else { if (m.turns.length) this.sound.turn(); this.#watch(); }
   }
@@ -622,7 +613,7 @@ export class Session implements Hands {
     else {
       // Past the computer's reply in one go, finished or not.
       if (you && m.steps.length && m.player !== you) undone.push(...m.undoTurn());
-      while (!m.steps.length && you && m.turns.at(-1) && (m.turns.at(-1)!.player !== you || m.turns.at(-1)!.end === 'passed')) undone.push(...m.undoTurn());
+      while (!m.steps.length && you && m.turns.at(-1) && m.turns.at(-1)!.player !== you) undone.push(...m.undoTurn());
       const s = m.undoStep();
       if (s) undone.push(s);
     }

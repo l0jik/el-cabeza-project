@@ -67,7 +67,6 @@ async function playGame(a: string, b: string, game: number): Promise<Game> {
   const names: Record<Player, string> = { dark, light }, load = loadavg()[0]!;
   const tally: Record<string, Tally> = { [dark]: { turns: 0, ms: 0, slowest: 0, depth: 0 }, [light]: { turns: 0, ms: 0, slowest: 0, depth: 0 } };
   while (match.playing && match.turns.length < LONGEST) {
-    if (match.pass()) continue;
     const name = names[match.player], t = tally[name]!, from = performance.now();
     let { steps, depth } = await choose(sideOf(name), match, random);
     // Both engines answer nothing if the machine stalls past the whole time limit before they begin: ask again.
@@ -81,7 +80,7 @@ async function playGame(a: string, b: string, game: number): Promise<Game> {
   const { status } = match;
   return {
     pair: `${a} ${b}`, game, dark, light, winner: status.kind === 'won' ? names[status.winner] : null,
-    reason: status.kind === 'won' ? status.reason : status.kind === 'stuck' ? 'stuck' : 'too long', turns: match.turns.length, tally, load,
+    reason: status.kind === 'won' ? status.reason : 'too long', turns: match.turns.length, tally, load,
   };
 }
 

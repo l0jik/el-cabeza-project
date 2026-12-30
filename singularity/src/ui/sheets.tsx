@@ -131,7 +131,7 @@ export function SettingsSheet() {
   );
 }
 
-const noted = (n: NotedTurn) => (n.passed ? '–' : n.pieces.map((p) => `${pieceName(p.type)} ${p.moves.map((m) => `${m.kind === 'slide' ? '⇢' : ''}${m.arrow}${m.crushes ? ' ×' : ''}${m.pushes.length ? '›' : ''}${m.teleports ? '◌' : ''}`).join(' ')}`).join(', ')) + (n.won === 'goal' ? ' ✦' : '');
+const noted = (n: NotedTurn) => (n.pieces.map((p) => `${pieceName(p.type)} ${p.moves.map((m) => `${m.kind === 'slide' ? '⇢' : ''}${m.arrow}${m.crushes ? ' ×' : ''}${m.pushes.length ? '›' : ''}${m.teleports ? '◌' : ''}`).join(' ')}`).join(', ')) + (n.won === 'goal' ? ' ✦' : '');
 
 export function logText(): string {
   const s = app(), w = s.world.value, names = { dark: w?.sides.dark ?? 'Dark', light: w?.sides.light ?? 'Light' }, r = resultLine(s.status.value, w, null);

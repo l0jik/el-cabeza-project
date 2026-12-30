@@ -40,7 +40,7 @@ export interface Problem { code: ProblemCode; turn: number; step: number; id?: s
 
 export interface Replay {
   setup: MatchSetup;
-  /** The turns that hold up under the rules; an empty one is a pass. */
+  /** The turns that hold up under the rules. */
   turns: StepKey[][];
   /** How the game stands after them, as played, not as claimed. */
   result: Status;
@@ -89,8 +89,6 @@ interface Packed {
   f: 'd' | 'l';
   t: string[];
   r?: 'd' | 'l';
-  /** How many turns had been played before each pass, as `t` cannot hold an empty turn. */
-  x?: number[];
   /** Stopped by hand: between turns, or during the last one. */
   e?: typeof STOPPED | typeof STOPPED_MID_TURN;
   i?: RecordMeta;
@@ -105,7 +103,6 @@ function packSteps(opening: readonly Piece[], steps: readonly StepKey[]): string
 
 function pack(match: Match, meta: RecordMeta): Packed {
   const { rules: { rows, cols, laws, blackHoles, missing }, opening, turns, status } = match;
-  const passes = turns.flatMap((t, i) => (t.steps.length ? [] : [i]));
   const known = cleanMeta(meta);
   return {
     v: 1,
@@ -117,9 +114,8 @@ function pack(match: Match, meta: RecordMeta): Packed {
     m: missing.map(pair),
     p: opening.map((p) => [p.id, p.type, p.owner, p.row, p.col, p.w, p.h, p.z, ...(p.vox ? [p.vox] : [])]),
     f: initial(match.first),
-    t: turns.filter((t) => t.steps.length).map((t) => packSteps(opening, t.steps)),
+    t: turns.map((t) => packSteps(opening, t.steps)),
     ...(status.kind === 'won' ? { r: initial(status.winner) } : {}),
-    ...(passes.length ? { x: passes } : {}),
     ...(status.kind === 'ended' ? { e: turns.at(-1)?.end === 'abandoned' ? STOPPED_MID_TURN : STOPPED } : {}),
     ...(Object.keys(known).length ? { i: known } : {}),
   };
@@ -203,10 +199,6 @@ function unpack(json: unknown): Unpacked | 'damaged' | 'bad-setup' {
     const steps = unpackSteps(pieces, t);
     if (!steps?.length) return 'damaged';
     turns.push(steps);
-  }
-  for (const at of list(json.x)) {
-    if (!isInt(at) || at < 0 || at > turns.length) return 'damaged';
-    turns.splice(at, 0, []);
   }
 
   const on: Partial<Laws> = { shoveOnRolls: json.s !== 0, shoveOwn: json.o !== 0 };
@@ -311,10 +303,7 @@ function playBack(setup: MatchSetup, turns: readonly (readonly StepKey[])[], { s
   for (let i = 0; i < turns.length; i++) {
     const steps = turns[i]!, fail = (code: ProblemCode) => ({ match, problem: { code, turn: i, step: 0 } });
     if (!match.playing) return fail('after-end');
-    if (!steps.length) {
-      if (!match.pass()) return fail('cannot-pass');
-      continue;
-    }
+    if (!steps.length) return fail('cannot-pass');
     const played = playSteps(match, steps, i);
     if (played.problem) {
       if (match.steps.length || match.turns.length > i) match.undoTurn();
@@ -391,7 +380,7 @@ function readLines(text: string): Entry[] | null {
       out.push({ name, groups });
     }
   }
-  // A dash at either end only fills its column up; one in between is a pass.
+  // A dash at either end only fills its column up; one in between would be a pass, which no rule allows.
   while (out.length && !out[0]!.groups.length) out.shift();
   while (out.length && !out.at(-1)!.groups.length) out.pop();
   return out;
@@ -499,7 +488,6 @@ export interface NotedMove {
 export interface NotedPiece { id: string; type: PieceType; moves: NotedMove[] }
 export interface NotedTurn {
   player: Player;
-  passed: boolean;
   unfinished: boolean;
   won: 'crush' | 'goal' | null;
   pieces: NotedPiece[];
@@ -539,7 +527,6 @@ const winOf = (turn: Turn): NotedTurn['won'] => (turn.end !== 'won' ? null : tur
 export function turnNotation(turn: Turn): NotedTurn {
   return {
     player: turn.player,
-    passed: turn.end === 'passed',
     unfinished: turn.end === 'abandoned',
     won: winOf(turn),
     pieces: runs(turn.steps).map((run) => ({ id: run[0]!.id, type: run[0]!.from.type, moves: run.map(noteMove) })),

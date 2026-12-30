@@ -79,9 +79,9 @@ One interface, dressed by each world's own type, colours and corner radius: a hi
 
 ## 10. Questions for the owner
 
-None stopped the work. Each has a default in place:
+None stopped the work. The first is answered; the others have a default in place:
 
-1. **A side with no legal move** passes; if neither can move, the game ends as a draw. The old game had no rule for the second.
+1. **A side with no legal move** when its turn comes has lost: the owner's decision. The old game passed the turn, and had no rule for neither side being able to move. An old replay in which somebody passed now ends at that point.
 2. **A diagonal slide through a singularity** can crush a Cabeza without the old game's check alert noticing. Here it is noticed, a deliberate departure, checked against trying every move on 1,112 boards.
 3. **Online play** existed in code, relay included, but was never deployed (its address is a placeholder), so it is left out rather than shown as a dead end. Is it wanted in the first release?
 4. **Cloud saves** likewise; a save file does the job for now.

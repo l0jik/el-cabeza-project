@@ -81,7 +81,7 @@ const keys = new Set([
   ...await worldStrings(),
   'Dark', 'Light', // sideName(), before a world is there
   'Record player', '8-track', // where a track is played
-  ...CREDITS.flatMap((c) => [c.what, ...[c.by, c.licence].filter((x) => !/\.com|\.org|^CC/.test(x) && !c.title), ...(c.title ? [c.licence, c.by].filter((x) => /recorded|confirm|domain|^Made/.test(x)) : [])]),
+  ...CREDITS.flatMap((c) => [c.what, ...[c.by, c.licence].filter((x) => !/\.com|\.org|^CC/.test(x) && !c.title), ...(c.title ? [c.licence, c.by].filter((x) => /recorded|confirm|domain|permission|^Made/.test(x)) : [])]),
 ].filter((k) => /\p{L}/u.test(k)));
 
 const holes = (s: string): string => [...new Set(s.match(/\{\w+\}/g))].sort().join(' ');

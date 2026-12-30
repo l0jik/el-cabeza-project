@@ -25,7 +25,6 @@ The tests against the old engine read it from the folder above this one.
 
 - Any real phone, tablet or graphics card; Safari and Firefox; screen readers.
 - **Whether the sound is any good.** It has only been measured.
-- The Vietnamese text, by somebody who speaks it.
 - Large unusual armies against the computer player's old strength.
 
 Row by row: FEATURES.md.

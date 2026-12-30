@@ -35,4 +35,4 @@ Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova
 
 ## Before it is published
 
-Rights to the den's, the store's and the Parrish worlds' music, to the notes of the Parrish pieces, and the licence of two background recordings still have to be confirmed. They are marked in `src/audio/credits.ts`.
+The owner has confirmed the rights to the den's, the store's and the Parrish worlds' music and to the notes of the Parrish pieces. Two background recordings, the den's fireplace and Watermark's wind and birds, still have no licence on record. They are marked in `src/audio/credits.ts`.

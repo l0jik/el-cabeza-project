@@ -105,8 +105,7 @@ export function Notes() {
     );
   }
   const text = n.kind === 'text' ? n.text : n.kind === 'hold' ? t('Hold the piece to end your turn, or press End turn.')
-    : n.kind === 'unused' ? count(n.left, 'Turn over: nothing left could use your last action.', 'Turn over: nothing left could use your last {n} actions.')
-      : t('{side} has no move and passes.', { side: sideName(w, n.player) });
+    : count(n.left, 'Turn over: nothing left could use your last action.', 'Turn over: nothing left could use your last {n} actions.');
   return <div class="toast" role="status">{text}</div>;
 }
 

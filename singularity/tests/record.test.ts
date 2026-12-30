@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error untyped original source
 import * as replay from '../../engine/replay.js';
-import { E, N, S, SLIDE, keyName } from '../src/core/directions';
+import { N, S, SLIDE, keyName } from '../src/core/directions';
 import { parseVox, voxKey } from '../src/core/poses';
 import { makeLaws } from '../src/core/types';
 import type { Laws, Piece, Player, Ruleset } from '../src/core/types';
@@ -28,7 +28,7 @@ function playOn(match: Match, rand: () => number, turns: number): void {
   for (let guard = 0; match.playing && match.turns.length < turns && guard < turns * 12; guard++) {
     if (match.steps.length && rand() < 0.15) { match.endTurn(); continue; }
     const all = match.pieces.flatMap((p) => match.moves(p.id));
-    if (!all.length) { if (!match.endTurn('spent')) match.pass(); continue; }
+    if (!all.length) { match.endTurn('spent'); continue; }
     const rare = all.filter((m) => m.pushes.length || m.teleports || m.key >= SLIDE || (m.crushes && rand() < 0.2));
     const pool = rare.length && rand() < 0.5 ? rare : all;
     const m = pool[Math.floor(rand() * pool.length)]!;
@@ -48,7 +48,6 @@ function read(text: string, names = NAMES): Replay {
   if ('error' in r) throw new Error(`unreadable: ${JSON.stringify(r)}`);
   return r;
 }
-const passes = (m: Match) => m.turns.some((t) => t.end === 'passed');
 
 /** What the original would have copied for the same game. */
 function theirRecord(m: Match) {
@@ -67,7 +66,7 @@ const flat = (laws: Partial<Laws> = {}, more: Partial<Ruleset> = {}): Ruleset =>
 const cube = (owner: Player, type: 'cabeza' | 'turrito', row: number, col: number): Piece =>
   ({ id: `${owner}-${type}`, type, owner, row, col, w: 1, h: 1, z: 1 });
 
-/** Light's Cabeza is walled in by missing squares, so Light can only pass. */
+/** Light's Cabeza is walled in by missing squares, so Light loses as soon as its turn comes. */
 const walledIn = () => new Match({
   rules: flat({}, { rows: 8, cols: 8, missing: [{ row: 6, col: 0 }, { row: 6, col: 1 }, { row: 7, col: 1 }, { row: 1, col: 7 }, { row: 1, col: 6 }, { row: 0, col: 6 }] }),
   pieces: [cube('dark', 'cabeza', 2, 3), cube('light', 'cabeza', 7, 0)], first: 'dark',
@@ -89,8 +88,8 @@ describe('replay codes', () => {
       if (match.turns.some((t) => t.steps.some((s) => s.key >= 32))) seen.otherExit = (seen.otherExit ?? 0) + 1;
 
       // Theirs to ours.
-      const back = read(passes(match) ? ours : theirs.encodeReplay(theirRecord(match)));
-      if (!passes(match)) {
+      const back = read(theirs.encodeReplay(theirRecord(match)));
+      {
         const { setup, ...rest } = back;
         expect([setup.rules, setup.first, plain(setup.pieces)]).toEqual([match.rules, match.first, plain(match.opening)]);
         expect(rest).toEqual({
@@ -101,7 +100,6 @@ describe('replay codes', () => {
       expect(plain(replayMatch(back).pieces)).toEqual(plain(match.pieces));
 
       // Ours to theirs.
-      if (passes(match)) continue;
       expect(ours, `seed ${seed}`).toBe(theirs.encodeReplay(theirRecord(match)));
       const rec = theirs.decodeReplay(ours), check = theirs.checkReplay(rec);
       if (!check.ok) {
@@ -129,22 +127,20 @@ describe('replay codes', () => {
     ]) expect(read(t), t.slice(0, 40)).toEqual(want);
   });
 
-  it('carry a pass, in a form the original can still open', () => {
-    const match = walledIn(), rand = rng(3);
-    for (let i = 0; i < 3; i++) {
-      const [m] = match.moves('dark-cabeza').filter((x) => x.key === [N, E, S][i]);
-      match.play(m!.id, m!.key);
-      match.endTurn();
-      expect(match.pass()).toBe(true);
-    }
+  it('carry a win over a side with no legal move, in a form the original can still open', () => {
+    const match = walledIn();
+    match.play('dark-cabeza', N);
+    match.endTurn();
+    expect(match.status).toEqual({ kind: 'won', winner: 'dark', reason: 'blocked' });
     const text = encodeMatch(match), back = read(text);
-    expect(back.turns.map((t) => t.length)).toEqual([1, 0, 1, 0, 1, 0]);
-    expect(state(replayMatch(back)).pieces).toEqual(plain(match.pieces));
-    expect(theirs.decodeReplay(text).turns).toHaveLength(3);
-    // A pass is only believed where there was no move.
-    playOn(match, rand, 7);
-    const json = inside(encodeMatch(match));
-    expect(read(code({ ...json, x: [1, 2] })).problem).toMatchObject({ code: 'cannot-pass', turn: 2 });
+    expect(back).toMatchObject({ problem: null, total: 1, result: match.status });
+    expect(state(replayMatch(back))).toEqual(state(match));
+    expect(theirs.decodeReplay(text).turns).toHaveLength(1);
+    // The original did not know who had won: its code says nothing, and that is no fault.
+    const { r, ...silent } = inside(text);
+    expect([r, read(code(silent)).problem, read(code(silent)).result]).toEqual(['d', null, match.status]);
+    // Nobody plays on after it, and nobody may pass.
+    expect(read(code({ ...silent, t: [...silent.t, '0N'] })).problem).toMatchObject({ code: 'after-end', turn: 1 });
   });
 
   it('say how a game stopped, and what else was known about it', () => {
@@ -171,7 +167,7 @@ describe('replay codes', () => {
       { b: [-3, 0] }, { b: [10, 21] }, { p: swap(0, { 3: 50 }) }, { p: swap(0, { 3: base.p[1][3], 4: base.p[1][4] }) }, { p: swap(1, { 5: 9 }) },
       { p: swap(1, { 7: 7 }) }, { h: [[4, 4]] }, { h: [[4, 4], [4, 4]] }, { m: [[99, 0]] }, { p: [], t: [] },
     ]) expect(errorOf({ ...base, ...bad }), JSON.stringify(bad)).toBe('bad-setup');
-    for (const bad of [{ v: 2 }, { t: [''] }, { t: ['99N'] }, { t: ['0Q'] }, { f: 'x' }, { p: 4 }, { b: null }, { x: [999] }]) {
+    for (const bad of [{ v: 2 }, { t: [''] }, { t: ['99N'] }, { t: ['0Q'] }, { f: 'x' }, { p: 4 }, { b: null }]) {
       expect(errorOf({ ...base, ...bad }), JSON.stringify(bad)).toBe('damaged');
     }
     const cut = read(code({ ...base, t: [...base.t.slice(0, 3), base.t[0]] }));
@@ -260,7 +256,7 @@ describe('plain logs', () => {
     });
     for (const [id, key] of [['dark-turrito', S], ['dark-turrito', S]] as const) match.play(id, key);
     expect(turnNotation(match.turns[0]!)).toMatchObject({
-      player: 'dark', won: 'crush', passed: false,
+      player: 'dark', won: 'crush',
       pieces: [{ type: 'turrito', moves: [{ kind: 'roll', dir: S, arrow: '↓', crushes: null }, { crushes: 'cabeza' }] }],
     });
     expect(toLogText(match, labels)).toContain('1. Photon: T: S.S ×');
@@ -272,7 +268,7 @@ it('notes every move of a turn as it was played', () => {
   const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let seed = 1; seed <= 60; seed++) for (const turn of randomGame(seed, 16).turns) {
     const noted = turnNotation(turn), moves = noted.pieces.flatMap((p) => p.moves.map((m) => ({ ...m, id: p.id, type: p.type })));
-    expect([noted.player, noted.passed, noted.won !== null]).toEqual([turn.player, !turn.steps.length, turn.end === 'won']);
+    expect([noted.player, noted.won !== null]).toEqual([turn.player, turn.end === 'won']);
     expect(noted.pieces.every((p, i) => p.id !== noted.pieces[i + 1]?.id)).toBe(true);
     expect(moves.map((m) => m.id)).toEqual(turn.steps.map((s) => s.id));
     turn.steps.forEach((s, i) => {
@@ -301,7 +297,7 @@ describe('autosave', () => {
     expect(read(encodeMatch(match))).toMatchObject({ problem: null, total: match.turns.length });
   }, 20_000);
 
-  it('brings a game back exactly, in mid-turn, passed, won or stopped', () => {
+  it('brings a game back exactly, in mid-turn, won, blocked or stopped', () => {
     let midTurn = 0;
     for (let seed = 200; seed < 260; seed++) {
       const match = randomGame(seed, 10);
@@ -323,7 +319,7 @@ describe('autosave', () => {
     const walled = walledIn();
     walled.play('dark-cabeza', N);
     walled.endTurn();
-    walled.pass();
+    expect(walled.playing).toBe(false);
     expect(state(loadMatch(saveMatch(walled))!)).toEqual(state(walled));
   });
 

@@ -52,7 +52,7 @@ Legal when the landing: is on the board; stands on no missing square; touches no
 
 - One piece a turn; Split movement lets 2 (or 3) different pieces share the points. The turn stays open while the moving piece can still move, or (split) another eligible piece can.
 - **Win**: the last enemy Cabeza is crushed, or one of your Cabezas reaches the goal row by its own move. Losing one of two Cabezas is not the end.
-- A turn that leaves the position exactly as it began isn't a turn (01 s3.7). No passing. No legal move: hand the turn over, log it (20 s6).
+- A turn that leaves the position exactly as it began isn't a turn (01 s3.7). No passing. No legal move: hand the turn over, log it (20 s6). (Superseded by the owner: that side loses.)
 - Missing squares: 1-5 mirrored pairs; every remaining square must stay reachable by orthogonal steps, pieces ignored.
 
 ## 7. Refused-move reasons
