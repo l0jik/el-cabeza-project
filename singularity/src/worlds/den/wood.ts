@@ -92,7 +92,9 @@ const VENEER = `
       vec3 p = vec3(s.x + r1 * 40., s.y * .62 + r2 * 1.5 - .6, .5 + r3 * 1.4 + s.y * .35);
       c = dark ? wood(p, ${linear('#744a30')}, ${linear('#432818')}, ${linear('#372013')}, 5.6, 0., late)
                : wood(p, ${linear('#d8b985')}, ${linear('#b99662')}, ${linear('#a98253')}, 4., .4, late);
-      c *= .9 + .2 * r3; rough = .3 + late * .1;
+      // The grain is there, but quiet: held close to the plain colour of the veneer.
+      c = mix(dark ? mix(${linear('#744a30')}, ${linear('#432818')}, .42) : mix(${linear('#d8b985')}, ${linear('#b99662')}, .42), c, .5);
+      c *= .9 + .2 * r3; rough = .3 + late * .06;
       // Paler in colour and a little darker than the blocks, so that they stand out from it.
       c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .65) * .83;
       vec2 edge = q * .5 - abs(f); float seam = min(edge.x, edge.y), glue = smoothstep(.011 + a, .004, seam);
