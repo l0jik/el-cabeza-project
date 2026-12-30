@@ -84,7 +84,9 @@ class Player {
       this.#renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     } catch {
       // No picture here, but the names and the ways in are there all the same.
-      void this.#pressing.then(() => { this.#lift(); this.#rest(); });
+      void this.sound.prepare([], []);
+      this.#listen(until);
+      void this.#pressing.then(() => this.#bare());
       return;
     }
     this.#renderer.shadowMap.enabled = true; this.#renderer.shadowMap.type = PCFShadowMap; this.#renderer.toneMapping = NoToneMapping;
@@ -94,9 +96,17 @@ class Player {
     const sizes = new ResizeObserver(() => { this.#resized = true; this.#wake(); });
     for (const e of [root, ...root.querySelectorAll('h1, .ways')]) sizes.observe(e);
     until.addEventListener('abort', () => sizes.disconnect());
-    document.addEventListener('visibilitychange', () => this.#look(!document.hidden), { signal: until });
+    this.#listen(until);
     void this.#start();
   }
+  #listen(until: AbortSignal): void {
+    document.addEventListener('visibilitychange', () => this.#look(!document.hidden), { signal: until });
+    // Where the browser would not let sound out by itself, the next touch does; the loudspeaker answers for itself.
+    for (const e of ['pointerup', 'keydown']) addEventListener(e, (x) => { if (this.#begun && this.sound.wanted && !this.sound.open && !(x.target as Element).closest?.('.speaker')) void this.#hear(); }, { signal: until, capture: true });
+  }
+  get #begun(): boolean { return this.#began !== Infinity; }
+  /** Without a picture: everything is there at once, and the quiet music. */
+  #bare(): void { if (this.#over) return; this.#lift(); this.#began = performance.now() - 60_000; this.#rest(); void this.#hear(); }
 
   async #start(): Promise<void> {
     const r = this.#renderer!, scene = (this.#scene = opening(r, this.doors.tier, this.doors.mix));
@@ -105,7 +115,7 @@ class Player {
     // What Cabeza Nova will need is made ready with the rest: it must not stall when it is asked for.
     await Promise.all([this.sound.prepare(scene.cues, scene.later), this.sound.unlock(), r.compileAsync(scene.scene, scene.camera).catch(() => {}), Promise.race([document.fonts.ready, pause(800)])]);
     if (this.#over) return;
-    if (!this.#scene) { await this.#pressing; if (!this.#over) { this.#lift(); this.#rest(); } return; }
+    if (!this.#scene) { await this.#pressing; this.#bare(); return; }
     // The first picture is slow to draw. The clock starts once it is really there, or the beginning would be missed.
     this.#size();
     r.render(scene.scene, scene.camera);
@@ -116,10 +126,10 @@ class Player {
     this.drawn.value = true;
     await this.#pressing;
     if (this.#over) return;
+    if (!this.#scene) { this.#bare(); return; }
     this.#lift();
-    if (!this.#scene) { this.#rest(); return; }
     this.#began = this.#last = performance.now();
-    if (this.doors.still || this.doors.again) { this.#began -= 60_000; this.#rest(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
+    if (this.doors.still || this.doors.again) { this.#began -= 60_000; this.#rest(); void this.#hear(); } else if (!hushed.peek()) this.sound.play('arrival', 0);
     if (document.hidden) this.#look(false);
     this.#wake();
   }
@@ -170,21 +180,22 @@ class Player {
     this.#away = 0;
     this.#began += gone; this.#last += gone; if (this.#nova !== null) this.#nova += gone;
     this.#wake();
-    if (!this.doors.still && this.#began !== Infinity) void this.#hear();
+    void this.#hear();
   }
 
   /** Sound from wherever everything is by now. */
   async #hear(): Promise<void> {
-    if (!(await this.sound.unlock(2000)) || this.#over || this.#away || this.dark.peek() || hushed.peek() || this.#began === Infinity) return;
+    if (!(await this.sound.unlock(2000)) || this.#over || this.#away || this.dark.peek() || this.chosen.peek() || hushed.peek() || this.#began === Infinity) return;
     this.sound.stop();
     const now = performance.now();
-    this.sound.play('arrival', (now - this.#began) / 1000);
-    if (this.#nova !== null) this.sound.play('nova', (now - this.#nova) / 1000);
+    // Where nothing moves, only the quiet part is played.
+    if (this.picked.peek() === 'nova') this.sound.play('nova', this.#nova === null ? 60 : (now - this.#nova) / 1000);
+    else this.sound.play('arrival', (now - this.#began) / 1000);
   }
 
   /** The loudspeaker in the corner. What it silences stays silent in the game, for this visit. */
   toggle(): void {
-    if (!hushed.peek() && this.sound.wanted) { hushed.value = true; this.sound.stop(); } else {
+    if (!hushed.peek() && this.sound.wanted && (this.sound.open || !this.#begun)) { hushed.value = true; this.sound.stop(); } else {
       hushed.value = false;
       if (!this.sound.wanted) set({ levels: { ...settings.value.levels, all: DEFAULT_LEVELS.all } });
       void this.sound.unlock(); void this.#hear();
@@ -196,7 +207,8 @@ class Player {
     if (this.#begin) { const go = this.#begin; this.#begin = null; this.pressed.value = true; void this.sound.unlock(1500).then(go, go); return; }
     if (this.#began === Infinity || this.ready.peek() || this.#hurried) return;
     this.#hurried = true;
-    this.sound.stop();
+    // The music plays on until it is joined further along.
+    this.sound.still();
   }
 
   /** The game is picked; Cabeza Nova shows what is new in it. */
@@ -204,7 +216,8 @@ class Player {
     if (this.chosen.peek() || this.picked.peek()) return;
     this.picked.value = game;
     if (game === 'classic') this.doors.idle(game);
-    if (game === 'classic' || !this.#scene || this.doors.still) return;
+    if (game === 'classic') return;
+    if (!this.#scene || this.doors.still) { void this.#hear(); return; }
     this.#nova = performance.now();
     void this.sound.unlock(2000).then((open) => { if (open && this.#nova !== null && !this.dark.peek() && !hushed.peek()) this.sound.play('nova', (performance.now() - this.#nova) / 1000); });
     this.#wake();
@@ -217,19 +230,21 @@ class Player {
       this.sound.stop(0.3);
       await pause(360);
       this.#nova = null;
-      if (this.#over || !this.#scene) return;
-      this.#scene.at(RESTS); this.#renderer!.render(this.#scene.scene, this.#scene.camera);
+      if (this.#over) return;
+      if (this.#scene) { this.#scene.at(RESTS); this.#renderer!.render(this.#scene.scene, this.#scene.camera); }
       this.#began = Math.min(this.#began, performance.now() - RESTS * 1000);
       this.dark.value = false;
     }
+    const nova = this.picked.peek() === 'nova';
     this.picked.value = null;
+    if (nova) void this.#hear();
   }
 
   async leave(way: Way, elsewhere = false): Promise<void> {
     if (this.chosen.peek()) return;
     this.chosen.value = way;
     this.dark.value = true;
-    this.sound.stop(0.9);
+    this.sound.end(this.picked.peek() === 'nova' ? 'nova' : 'arrival');
     await pause(360);
     await this.doors.enter(way, elsewhere);
     this.gone.value = true;

@@ -571,6 +571,7 @@ const table: Table = {
   'The rover': 'El rover',
   'Record player': 'Tocadiscos',
   '8-track': 'Magazine de 8 pistas',
+  'Music of the first screen, arranged from single notes': 'Música de la primera pantalla, armada con notas sueltas',
   'Recordings and music': 'Grabaciones y música',
   'Stone': 'Piedra',
   'Rain': 'Lluvia',

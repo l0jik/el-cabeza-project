@@ -15,6 +15,7 @@ const CC0 = 'CC0 1.0', OWNER = 'Used with permission';
 const sound = (n: number): string => `https://freesound.org/s/${n}/`;
 /** Short enough recordings of one kind and one licence share a line. */
 export const CREDITS: readonly Credit[] = [
+  { worlds: [], what: 'Music of the first screen, arranged from single notes', by: 'Versilian Studios, Ivy Audio (versilian-studios.com)', licence: CC0 },
   { worlds: ['cromo'], what: 'Steel', by: 'j1987, kyles, Nox_Sound, deerlord, Pól (freesound.org)', licence: CC0 },
   { worlds: ['monolith'], what: 'Stone', by: 'vestibule-door, Nox_Sound, jackthemurray, magnuswaker, betchkal, Fission9, PostProdDog, Tim_Verberne (freesound.org)', licence: CC0 },
   { worlds: ['noir'], what: 'Rain', by: 'kyles, craigsmith (freesound.org)', licence: CC0 },

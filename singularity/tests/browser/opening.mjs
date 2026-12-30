@@ -32,6 +32,8 @@ export default async (tools) => {
   { const b = await p.locator('.speaker').boundingBox(), v = p.viewportSize(); ok('in the upper right corner', b.x + b.width > v.width - 20 && b.y < 30 && b.width >= 44, JSON.stringify(b)); }
   await p.click('.speaker'); ok('off', await p.getAttribute('.speaker', 'aria-pressed') === 'false'); await p.click('.speaker'); ok('and on again', await p.getAttribute('.speaker', 'aria-pressed') === 'true');
   await p.mouse.click(8, p.viewportSize().height / 2); await p.waitForSelector('.opening.ready'); await wait(800); ok('a tap on nothing chose nothing', await p.isVisible('.opening') && !(await p.isVisible('[data-way=continue]'))); await shot('ready');
+  const heard = () => S(() => window.opening.sound.heard.join()), hears = async (what) => { for (let i = 0; i < 30 && (await heard()) !== what; i++) await wait(100); return (await heard()) === what; };
+  ok('something quiet goes on under it', await hears('arrival swell,arrival rest'), await heard());
   const box = async (s) => { const b = await p.locator(s).boundingBox(); return { ...b, mid: b.x + b.width / 2 }; }, a = await box('[data-way=classic]'), b = await box('[data-way=nova]'), learn = await box('[data-way=learn]'), side = a.x === b.x;
   ok('how to play in the middle under both', learn.y > b.y && Math.abs(learn.mid - (side ? a.mid : (a.mid + b.mid) / 2)) < 1);
   ok('no choice of worlds before a game is picked', !(await p.locator('[data-way=world]').count()));
@@ -40,9 +42,10 @@ export default async (tools) => {
   await p.click('[data-way=back]'); await wait(300); ok('and back', await p.isVisible('[data-way=nova]') && !(await p.locator('[data-way=world]').count()));
   const mix = await S(() => window.opening.doors.mix.guests.map((q) => q.type));
 
-  await p.click('[data-way=nova]'); await wait(2600); ok('and once Cabeza Nova is', await p.isVisible('[data-way=world]')); await shot('nova');
-  await p.click('[data-way=back]'); await wait(900); ok('back to the plain board', await p.locator('h1').getAttribute('aria-label') === 'El Cabeza' && !(await p.locator('.opening.dark').count())); await shot('back');
-  await p.click('.speaker'); await go('nova');
+  await p.click('[data-way=nova]'); await wait(2600); ok('and once Cabeza Nova is', await p.isVisible('[data-way=world]')); ok('with music of its own', await hears('nova swell,nova rest'), await heard()); await shot('nova');
+  await p.click('[data-way=back]'); await wait(900); ok('back to the plain board', await p.locator('h1').getAttribute('aria-label') === 'El Cabeza' && !(await p.locator('.opening.dark').count())); ok('and to its music', /^(arrival swell,)?arrival rest$/.test(await heard()), await heard()); await shot('back');
+  await p.click('.speaker'); ok('all of it silent', (await heard()) === ''); await p.click('.speaker'); await wait(300); ok('and back', /arrival rest/.test(await heard()), await heard());
+  await S(() => { window.was = window.opening.sound; }); await go('nova'); ok('the close is still heard in the game', (await S(() => window.was.heard.join())) === 'nova out', await S(() => window.was.heard.join())); await wait(7500); ok('and then over, and shut', await S(() => !window.was.heard.length && !window.was.open));
   let n = await now(); ok('Nova is ready to start', n.phase === 'setup' && (await title()) === 'Cabeza Nova' && n.holes === 4, JSON.stringify(n)); ok('with the pieces that came', mix.every((t) => n.kinds.includes(t)), `${mix} / ${n.kinds}`); await shot('nova-in');
   ok('on the bigger board', await S(() => { const r = window.singularity.session.rules.value; return r.rows === 14 && r.cols === 13 && r.laws.slide; }));
   await up(); await go('nova', 'world'); ok('the worlds, over the game picked', await p.isVisible('.worlds') && await title() === 'Cabeza Nova'); ok('another time, others', (await now()).kinds !== n.kinds);

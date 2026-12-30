@@ -1,6 +1,6 @@
-"""Trial music for the opening, from CC0 recordings (github.com/sgossner/VSCO-2-CE and /VCSL, Versilian Studios).
-python3 -I scan.py DIR/vsco, then python3 -I arrange.py DIR SITE_PACKAGES 1..8. DIR/vsco/v and /c hold the two libraries (their paths are in scan.json);
-DIR/raw and DIR/intros take the results. Needs ffmpeg, numpy, scipy. None of it is used by the game yet."""
+"""Music for the opening, from CC0 recordings (github.com/sgossner/VSCO-2-CE and /VCSL, Versilian Studios).
+python3 -I scan.py DIR/vsco, then python3 -I arrange.py DIR SITE_PACKAGES 1..8 | rest | nova | novarest | out | novaout. DIR/vsco/v and /c hold the two libraries (their paths are in scan.json);
+DIR/raw and DIR/intros take the results: 2-trembling is src/opening/crescendo.mp3, the named ones are there under their own names. Needs ffmpeg, numpy, scipy."""
 import sys; sys.path.append(sys.argv[2])
 import json,os,re,subprocess,collections
 import numpy as np
@@ -124,4 +124,45 @@ def a8():
     for i,n,a,l,p in (('horn',50,3,.4,-.4),('horn',57,3.8,.4,-.3),('horn',62,4.8,.4,-.45),('flute',81,5.2,.14,.2),('bassoon',38,2.5,.35,.3)): held(m,i,n,a,l,p)
     m*=loud()[:,None]; r=new(); once(r,'Timpani2_Roll_v5_rr1_Sum.wav',2.5,.35,.1); m+=r*(loud(30,9)*np.clip((T-2.5)/2,0,1))[:,None]*2
     once(m,'susCymb1_cresc_4s.wav',TOP,.35,.3,peak=True); once(m,'gong_p.wav',TOP,.3,-.2); finish('8-orchestra',m)
+
+# What the game plays. The first screen is never left in silence: `rest` goes round for as long as it is up, `nova` and `novarest` are Cabeza Nova's, and the `out` ones close it.
+def span(long,top):
+    global LONG,TOP,N,T,X
+    LONG=long; TOP=top; N=int(long*R); T=np.arange(N)/R; X=np.clip(T/top,0,1)
+def soft(mix,inst,midi,s,e,level,p,rise=3.,fall=3.,layer='s'):
+    """played quietly, from one moment to another"""
+    n0,n1=int(s*R),min(N,int(e*R)); L=n1-n0; t=np.arange(L)/R
+    g=np.sin(np.clip(t/rise,0,1)*np.pi/2)*np.sin(np.clip((L/R-t)/fall,0,1)*np.pi/2); mix[n0:n1]+=pan(tone(inst,layer,midi,L/R)[:L]*g[:,None]*level,p)
+def room(mix,wet,sec=3.6): return mix*(1-wet*.45)+wet*np.stack([fftconvolve(mix[:,c],h)[:N] for c,h in enumerate(hall(sec).T)],1)
+def keep(name,y,lufs,rate='112k'):
+    y=sosfilt(butter(2,32,'high',fs=R,output='sos'),y,axis=0); y=y/np.abs(y).max()*.5; raw=f'{S}/raw/{name}.f32'; y.astype(np.float32).tofile(raw)
+    src=['-f','f32le','-ar',str(R),'-ac','2','-i',raw]; lv=subprocess.run(['ffmpeg',*src,'-af','loudnorm=print_format=json','-f','null','-'],capture_output=True,text=True).stderr
+    gain=lufs-float(re.search(r'"input_i" : "(.*?)"',lv)[1]); assert gain<4,gain
+    subprocess.run(['ffmpeg','-v','error','-y',*src,'-af',f'volume={gain}dB','-b:a',rate,'-map_metadata','-1',f'{S}/intros/{name}.mp3'],check=True)
+    v=[20*np.log10(np.sqrt((y[int(a*R):int((a+1)*R)]**2).mean())+1e-9) for a in range(len(y)//R)]; print(name,'gain %.1f'%gain,[round(q-max(v)) for q in v],flush=True)
+ROUND=32; LAP=4; EDGE=.5
+def ring(name,first,second,bass):
+    """two chords, breathing in and out of each other; the end lies over the beginning, and half a second more on either side is the same again"""
+    span(LAP+ROUND+LAP,1); m=new()
+    for s,e,chord in ((0,21,first),(17,37,second),(33,40,first)):
+        for i,n,l,p in chord: soft(m,i,n,s,e,l,p,3.6 if s else .5,3.6 if e<40 else .01)
+    i,n,l,p=bass; soft(m,i,n,0,40,l,p,.5,.01)
+    m=sosfilt(butter(2,4500,fs=R,output='sos'),room(m,.5),axis=0)[LAP*R:]; u=np.linspace(0,np.pi/2,LAP*R)[:,None]; y=m[:ROUND*R].copy(); y[:LAP*R]=y[:LAP*R]*np.sin(u)+m[ROUND*R:(ROUND+LAP)*R]*np.cos(u)
+    k=int(EDGE*R); keep(name,np.concatenate([y[-k:],y,y[:k]]),-37,'96k')
+def arest(): ring('rest',[('viola',57,.6,.3),('violin',62,.4,-.4),('viola',64,.45,-.2),('violin',69,.22,.45)],[('viola',59,.55,.3),('violin',62,.4,-.4),('violin',67,.35,.1),('violin',69,.18,.45)],('cello',50,.6,-.1))
+def anovarest(): ring('novarest',[('horn',54,.5,-.35),('clar',62,.45,.25),('viola',57,.35,.4),('flute',69,.25,-.15)],[('horn',50,.5,-.35),('clar',59,.45,.25),('viola',55,.35,.4),('flute',66,.25,-.15)],('cello',47,.5,.1))
+def anova():
+    span(9,1.6); m=new()
+    for i,n,a,l,p in (('cello',47,0,.6,.15),('horn',54,0,.6,-.35),('horn',59,.35,.5,-.25),('viola',62,.5,.4,.35),('clar',66,.7,.35,.2),('violin',69,.9,.35,-.4),('flute',74,1.1,.25,.1),('violin',73,1.2,.2,.5)): held(m,i,n,a,l,p,None,.5)
+    c=new(); once(c,'susCymb1_cresc_1.5s.wav',TOP,.16,.25,peak=True)
+    g=10**((-20*(1-X)**1.2-2.6*np.maximum(0,T-TOP-.2))/20)*np.minimum(1,T/.25)*np.minimum(1,(LONG-T)/2.5); keep('nova',room(m*g[:,None]+c*g[:,None],.5)*np.minimum(1,(LONG-T)/1.5)[:,None],-27)
+def close(name,one,two,roll=()):
+    span(7,1); m=new()
+    for i,n,l,p in one: soft(m,i,n,0,1.9,l,p,.35,.9)
+    for i,n,l,p in two: soft(m,i,n,1.0,7,l,p,.8,.5)
+    m*=(10**(-3.4*np.maximum(0,T-2.0)/20))[:,None]
+    for j,n in enumerate(roll): struck(m,'harp',n,1.15+.09*j,.5,-.4+.15*j)
+    keep(name,room(m,.55)*np.minimum(1,(LONG-T)/2.5)[:,None],-30)
+def aout(): close('out',[('cello',50,.6,-.1),('viola',59,.5,.3),('viola',64,.45,-.2),('violin',67,.35,.1)],[('bass',38,.6,.2),('cello',50,.5,-.1),('viola',57,.5,.3),('violin',62,.4,-.3),('violin',66,.35,.1)])
+def anovaout(): close('novaout',[('cello',47,.5,.1),('horn',55,.5,-.35),('clar',62,.45,.25),('flute',66,.25,-.15)],[('cello',50,.5,.1),('horn',57,.5,-.35),('clar',62,.45,.25),('flute',66,.25,-.15)],(50,57,62,66,69,74))
 globals()['a'+sys.argv[3]]()

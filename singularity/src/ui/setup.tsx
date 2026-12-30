@@ -1,4 +1,5 @@
 /** The first screen: who plays, by what rules, where. Everything has an answer already, so Play is one press away. */
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { LEVELS, type Level } from '../ai/levels';
 import type { Player } from '../core/types';
 import { openingTrouble, setSpare } from './rules-state';
@@ -20,7 +21,25 @@ void LEVELS;
 export function Wordmark({ big }: { big?: boolean }) {
   const title = gameTitle(settings.value.options);
   const [a, b] = title.split(' ');
-  return <span class={`wordmark ${big ? 'big' : ''}`} aria-label={title}><span aria-hidden="true">{a}</span> <span aria-hidden="true">{b}</span></span>;
+  const ref = useRef<HTMLSpanElement>(null), world = app().world.value;
+  // Some worlds write very wide. The longest word sets the size where it would not fit.
+  useLayoutEffect(() => {
+    const el = ref.current!, room = el.parentElement!;
+    if (!big) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      const range = document.createRange(), need = Math.max(...[...el.children].map((w) => { range.selectNodeContents(w); return range.getBoundingClientRect().width; }));
+      if (need > room.clientWidth) el.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(el).fontSize) * room.clientWidth * 10) / need) / 10}px`;
+    };
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(room);
+    document.fonts.addEventListener('loadingdone', fit);
+    // Its size goes by the window's, also where the panel's does not.
+    addEventListener('resize', fit);
+    fit();
+    return () => { sizes.disconnect(); removeEventListener('resize', fit); document.fonts.removeEventListener('loadingdone', fit); };
+  }, [big, title, world]);
+  return <span ref={ref} class={`wordmark ${big ? 'big' : ''}`} aria-label={title}><span aria-hidden="true">{a}</span> <span aria-hidden="true">{b}</span></span>;
 }
 
 export function Setup() {

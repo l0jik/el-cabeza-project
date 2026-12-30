@@ -571,6 +571,7 @@ const table: Table = {
   'The rover': 'Xe thám hiểm',
   'Record player': 'Máy hát đĩa',
   '8-track': 'Băng 8 rãnh',
+  'Music of the first screen, arranged from single notes': 'Nhạc của màn hình đầu, ghép từ từng nốt riêng',
   'Recordings and music': 'Bản thu và âm nhạc',
   'Stone': 'Đá',
   'Rain': 'Mưa',
