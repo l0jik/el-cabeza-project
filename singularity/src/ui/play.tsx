@@ -1,0 +1,186 @@
+/** What stands round the board during a game: whose turn, what is left of it, undo, and the way to end it. */
+import { computed, signal } from '@preact/signals';
+import { useEffect, useRef } from 'preact/hooks';
+import { count, t } from '../i18n';
+import { settings } from '../app/settings';
+import { SPEEDS } from '../app/session';
+import { app, openRules, sheet } from './app-context';
+import { canEnd, command, endTurn } from './commands';
+import { KeepRules } from './custom';
+import { Icon } from './icons';
+import { Button, Question } from './kit';
+import { gameDifferences, guide, moveLine, pieceName, resultLine, sideName, whyNot } from './words';
+
+const title = computed(() => { void app().pieces.value; const m = app().match; return gameDifferences(app().rules.value, m.opening); });
+
+/** Top left: the game's name, and what makes this one different. */
+export function Head() {
+  const diff = title.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza';
+  return (
+    <button type="button" class="head quiet" onClick={() => openRules('game')} aria-label={t('{name}: the rules of this game', { name })}>
+      <span class="wordmark">{name}</span>
+      <small>{diff.length ? diff.slice(0, 2).join(' · ') + (diff.length > 2 ? ` +${diff.length - 2}` : '') : t('The classic game')}</small>
+    </button>
+  );
+}
+
+/** Top right: the view, and everything else. */
+export function Corner() {
+  const s = app(), v = s.view.value, next = v === 'top' ? 'player' : 'top';
+  return (
+    <div class="corner-buttons quiet">
+      <Button kind="bare" icon={next === 'top' ? 'top' : 'player'} label={command(next).label()} shortcut={next === 'top' ? '2' : '1'} onClick={() => s.look(next)} />
+      <Button kind="bare" icon="menu" label={t('Menu')} onClick={() => { sheet.value = 'menu'; }} />
+    </div>
+  );
+}
+
+function Dots() {
+  const { left, budget } = app().turn.value;
+  return <span class="dots" role="img" aria-label={count(left, '{n} action left', '{n} actions left')}>{Array.from({ length: budget }, (_, i) => <i key={i} class={i < left ? '' : 'spent'} />)}</span>;
+}
+
+export function TurnBar() {
+  const s = app(), { player, steps, left } = s.turn.value, w = s.world.value, computer = settings.value.computer, theirs = player === computer, sel = s.selected.value, held = s.held.value, danger = s.danger.value;
+  const mine = computer ? t('Your turn') : t('{side} to move', { side: sideName(w, player) });
+  const lead = held ? t('Your Cabeza could be crushed') : theirs ? (s.thinking.value ? t('Thinking') : t('The computer moves')) : mine;
+  const cabeza = danger && danger.threats[0], attacker = cabeza && s.match.piece(cabeza.attacker);
+  const line = held ? t('End the turn like this, or take the move back?')
+    : theirs ? sideName(w, player)
+      : attacker && danger ? t('Their {piece} could crush your Cabeza next turn.', { piece: pieceName(attacker.type) })
+        : steps && left > 0 ? t('Move again, or hold the piece to end your turn.')
+          : sel ? pieceName(sel.type) : t('Choose a piece');
+  return (
+    <section class={`panel bar turn ${held || (danger && !theirs) ? 'warn' : ''}`} data-panel aria-label={t('This turn')}>
+      <span class={`side ${player} ${s.thinking.value ? 'thinking' : ''}`} aria-hidden="true" />
+      <p aria-live="polite"><b>{lead}{!theirs && !held && <Dots />}</b><span>{line}</span></p>
+      <div class="buttons">
+        <Button icon="undo" label={command('undo').label()} shortcut={navigator.platform.includes('Mac') ? '⌘Z' : 'Ctrl Z'} disabled={!s.canUndo.value} onClick={() => s.undo()} />
+        <Button class="end-turn" kind={steps && !theirs ? 'solid' : 'line'} disabled={!canEnd()} onClick={endTurn}>{held ? t('End anyway') : t('End turn')}</Button>
+      </div>
+    </section>
+  );
+}
+
+/** What the chosen piece can do. */
+export function Guide() {
+  const s = app(), p = s.selected.value, aimed = s.aimed.value;
+  if (!p || !settings.value.pieceGuide || s.phase.value !== 'play' || s.turn.value.player === settings.value.computer || s.note.value?.kind === 'whynot') return null;
+  return (
+    <aside class="guide quiet" key={p.type}>
+      <h2>{pieceName(p.type)}</h2><p>{guide(p, s.rules.value.laws)}</p>
+      {aimed && <p class="aimed" aria-live="assertive">{moveLine(aimed.move)} · {aimed.index + 1}/{aimed.of}</p>}
+    </aside>
+  );
+}
+
+const spot = signal<{ x: number; y: number } | null>(null);
+/** Keeps the why-not card beside the square it is about while the board turns. Called with every frame. */
+export function followNote(): void {
+  const n = app().note.peek();
+  if (n?.kind !== 'whynot') { if (spot.peek()) spot.value = null; return; }
+  const p = app().stage.rig.toScreen(n.at.x, n.at.y, n.at.z), was = spot.peek();
+  if (p && (!was || Math.abs(was.x - p.x) > 0.5 || Math.abs(was.y - p.y) > 0.5)) spot.value = { x: p.x, y: p.y };
+}
+
+export function Notes() {
+  const s = app(), n = s.note.value, w = s.world.value;
+  if (!n) return null;
+  if (n.kind === 'whynot') {
+    const p = s.match.piece(n.id), at = spot.value;
+    if (!p || !at) return null;
+    const { title: head, text } = whyNot(n.reason, p, w), wide = Math.min(300, innerWidth - 24), x = Math.max(12, Math.min(innerWidth - wide - 12, at.x - wide / 2)), below = at.y < 230;
+    return (
+      <div class={`why ${below ? 'below' : ''}`} role="status" style={{ width: `${wide}px`, transform: `translate(${x}px, ${at.y}px)`, '--tip': `${at.x - x}px` }}>
+        <div><h2>{head}</h2><p>{text}</p><Button kind="bare" size="small" icon="close" label={t('Close')} onClick={() => s.dismiss()} /></div>
+      </div>
+    );
+  }
+  const text = n.kind === 'text' ? n.text : n.kind === 'hold' ? t('Hold the piece to end your turn, or press End turn.')
+    : n.kind === 'unused' ? count(n.left, 'Turn over: nothing left could use your last action.', 'Turn over: nothing left could use your last {n} actions.')
+      : t('{side} has no move and passes.', { side: sideName(w, n.player) });
+  return <div class="toast" role="status">{text}</div>;
+}
+
+/** Closes round the finger while a piece is held; when it is whole, the turn ends. */
+export function HoldRing() {
+  const r = app().ring.value;
+  if (!r) return null;
+  const size = r.touch ? 112 : 64, c = Math.PI * 2 * 21;
+  return <svg class="hold-ring" width={size} height={size} viewBox="0 0 48 48" style={{ transform: `translate(${r.x - size / 2}px, ${r.y - size / 2}px)` }} aria-hidden="true"><circle cx="24" cy="24" r="21" /><circle cx="24" cy="24" r="21" class="fill" stroke-dasharray={`${c * r.t} ${c}`} transform="rotate(-90 24 24)" /></svg>;
+}
+
+export function Result() {
+  const s = app(), st = s.status.value, { title: head, why } = resultLine(st, s.world.value, s.you.value), turns = s.match.turns.length;
+  return (
+    <section class="panel result" data-panel aria-label={t('The result')}>
+      {st.kind === 'won' && <span class={`side ${st.winner}`} aria-hidden="true" />}
+      <h2 aria-live="assertive">{head}</h2>
+      <p>{why} {count(turns, '{n} turn.', '{n} turns.')}</p>
+      <div class="buttons">
+        <Button kind="solid" onClick={() => s.playAgain()}>{t('Play again')}</Button>
+        <Button onClick={() => s.newGame()}>{t('New game')}</Button>
+        {s.canUndo.value && <Button icon="undo" label={t('Undo move')} onClick={() => s.undo()} />}
+        <Button icon="play" label={t('Watch it again')} onClick={() => { s.watch(); }} />
+        <Button icon="moves" label={t('Moves')} onClick={() => { sheet.value = 'moves'; }} />
+      </div>
+      <KeepRules options={settings.value.options} />
+    </section>
+  );
+}
+
+export function ReplayBar() {
+  const s = app(), p = s.playback.value;
+  if (!p) return null;
+  const at = SPEEDS.indexOf(p.speed as (typeof SPEEDS)[number]), decided = !s.match.playing;
+  return (
+    <section class="panel bar replay" data-panel aria-label={t('Replay')}>
+      <div class="buttons">
+        <Button kind="bare" icon="back" label={t('One move back')} disabled={!p.step} onClick={() => { void s.stepReplay(-1); }} />
+        <Button kind="solid" icon={p.playing ? 'pause' : 'play'} label={p.playing ? t('Pause') : t('Play')} onClick={() => s.playReplay(!p.playing)} />
+        <Button kind="bare" icon="next" label={t('One move on')} disabled={p.step >= p.total} onClick={() => { void s.stepReplay(1); }} />
+      </div>
+      <label class="scrub"><input type="range" min={0} max={p.total} value={p.step} aria-label={t('Move')} style={{ '--v': p.total ? p.step / p.total : 0 }} onInput={(e) => s.seek(Number(e.currentTarget.value))} /><small>{p.step ? t('Turn {n} of {total}', { n: p.turn, total: p.turns }) : t('The opening')}</small></label>
+      <div class="buttons">
+        <Button kind="bare" onClick={() => s.setSpeed(SPEEDS[(at + 1) % SPEEDS.length]!)}>{p.speed}×</Button>
+        <Button onClick={() => s.leaveReplay()}>{decided ? t('Close') : t('Play on')}</Button>
+      </div>
+    </section>
+  );
+}
+
+export function EndGame() {
+  const close = () => { sheet.value = null; };
+  return <Question title={t('End this game?')} text={t('It stops where it stands, with no winner. The moves are kept until the next game.')} yes={t('End game')} no={t('Keep playing')} danger onNo={close} onYes={() => { close(); app().endGame(); }} />;
+}
+
+const FAIL = {
+  world: { title: "This world wouldn't open", text: 'The game is safe. Try again, or choose another world.' },
+  computer: { title: 'The computer lost its thread', text: 'Nothing on the board has changed.' },
+  lost: { title: 'The picture was lost', text: 'Your device took the graphics away for a moment. The game is safe.' },
+} as const;
+export function Failure() {
+  const s = app(), f = s.failure.value;
+  if (!f || !(f in FAIL)) return null;
+  const k = f as keyof typeof FAIL, text = FAIL[k];
+  return (
+    <div class="scrim centre"><section class="card question" role="alertdialog" aria-label={t(text.title)}>
+      <h2>{t(text.title)}</h2><p>{t(text.text)}</p>
+      <div class="actions">
+        {k === 'world' && <Button onClick={() => { s.failure.value = null; sheet.value = 'worlds'; }}>{t('Choose a world')}</Button>}
+        <Button kind="solid" onClick={() => { if (k === 'computer') s.retryComputer(); else location.reload(); }}>{k === 'computer' ? t('Try again') : t('Reload')}</Button>
+      </div>
+    </section></div>
+  );
+}
+
+/** Frames per second and cost, for the curious. */
+export function Stats() {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const id = setInterval(() => { const x = app().stage.stats; if (ref.current) ref.current.textContent = `${x.fps.toFixed(0)} fps  ${x.worst.toFixed(0)} ms worst\n${x.cpu.toFixed(1)} ms script\n${x.calls} draws  ${(x.triangles / 1000).toFixed(0)}k triangles\n×${x.ratio.toFixed(2)}  ${x.geometries} shapes  ${x.textures} textures`; }, 500);
+    return () => clearInterval(id);
+  }, []);
+  return <pre class="stats" ref={ref} aria-hidden="true" />;
+}
+void Icon;

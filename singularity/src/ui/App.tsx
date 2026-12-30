@@ -1,0 +1,86 @@
+import { useSignalEffect } from '@preact/signals';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../i18n';
+import { settings } from '../app/settings';
+import { app, sheet } from './app-context';
+import { press } from './commands';
+import { Custom } from './custom';
+import { Corner, EndGame, Failure, Guide, Head, HoldRing, Notes, ReplayBar, Result, Stats, TurnBar } from './play';
+import { Rules } from './rules';
+import { Setup, SetOutBar } from './setup';
+import { Menu, Moves, SettingsSheet, Watch, Worlds } from './sheets';
+
+const IDLE = 4000;
+
+/** Where a panel lies once its entrance is over. */
+function resting(p: HTMLElement): { left: number; right: number; top: number; width: number; height: number } {
+  const r = p.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(p).transform), left = r.left - m.e, top = r.top - m.f;
+  return { left, right: left + p.offsetWidth, top, width: p.offsetWidth, height: p.offsetHeight };
+}
+
+/** Quiet controls fade while nobody is steering, and come back at the first touch. */
+function useIdle(): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let id = 0, last = 0;
+    const stir = () => { const now = performance.now(); if (now - last < 200) return; last = now; setIdle(false); clearTimeout(id); id = window.setTimeout(() => setIdle(true), IDLE); };
+    const on = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin'] as const;
+    for (const e of on) addEventListener(e, stir, { passive: true });
+    app().controlsStir = stir;
+    stir();
+    return () => { clearTimeout(id); for (const e of on) removeEventListener(e, stir); };
+  }, []);
+  return idle;
+}
+
+/** Tells the picture how much of the screen the panels cover, so the board is centred in the rest. */
+function useInsets(ref: { current: HTMLElement | null }): void {
+  useLayoutEffect(() => {
+    const el = ref.current!, seen = new Set<Element>();
+    const fit = () => {
+      const w = innerWidth, h = innerHeight, i = { top: Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0 };
+      for (const p of el.querySelectorAll<HTMLElement>('[data-panel]')) {
+        const r = resting(p);
+        // A sheet arrives with a slide; measure where it will rest.
+        if (!r.width) continue;
+        if (r.height > h * 0.6 && r.width < w * 0.6) { if (r.left < w / 2) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
+      }
+      i.bottom = Math.min(i.bottom, h * 0.62);
+      app().stage.resize(w, h, i);
+      app().reframe();
+    };
+    const sizes = new ResizeObserver(fit), kids = new MutationObserver(() => {
+      for (const p of seen) if (!p.isConnected) { sizes.unobserve(p); seen.delete(p); fit(); }
+      for (const p of el.querySelectorAll('[data-panel]')) if (!seen.has(p)) { seen.add(p); sizes.observe(p); }
+    });
+    kids.observe(el, { childList: true, subtree: true });
+    for (const p of el.querySelectorAll('[data-panel]')) { seen.add(p); sizes.observe(p); }
+    addEventListener('resize', fit);
+    fit();
+    return () => { sizes.disconnect(); kids.disconnect(); removeEventListener('resize', fit); };
+  }, []);
+}
+
+export function App() {
+  const s = app(), root = useRef<HTMLDivElement>(null), idle = useIdle(), phase = s.phase.value, open = sheet.value, bare = s.controlsHidden.value;
+  useInsets(root);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (!e.defaultPrevented && press(e)) e.preventDefault(); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, []);
+  useSignalEffect(() => { document.title = s.phase.value === 'play' && s.turn.value.player !== settings.value.computer ? `${t('Your turn')} · El Cabeza` : 'El Cabeza'; });
+  const calm = idle && !open && phase !== 'setup' && phase !== 'over' && !s.held.value;
+  return (
+    <div ref={root} class={`ui at-${phase} ${calm ? 'idle' : ''} ${bare ? 'bare' : ''} ${open ? 'open' : ''} ${s.loading.value ? 'loading' : ''}`}>
+      <div class="chrome" inert={bare || !!open}>
+        {phase === 'setup' ? <Setup /> : <><Head /><Corner /></>}
+        {phase === 'setout' && <SetOutBar />}
+        {phase === 'play' && <><Guide /><TurnBar /></>}
+        {phase === 'over' && <Result />}
+        {phase === 'replay' && <ReplayBar />}
+      </div>
+      <Notes /><HoldRing />
+      {settings.value.stats && <Stats />}
+      {open === 'menu' && <Menu />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'settings' && <SettingsSheet />}
+      {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}
+      <Failure />
+    </div>
+  );
+}

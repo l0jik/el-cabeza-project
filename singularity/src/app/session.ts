@@ -4,7 +4,7 @@
  * Stage; this decides who may do what, when.
  */
 import { batch, computed, signal } from '@preact/signals';
-import { LEVELS } from '../ai/levels';
+import { LEVELS, type Level } from '../ai/levels';
 import { Brains, Cancelled } from '../ai/client';
 import type { Danger } from '../ai/worker';
 import { inverseKey, isPivot, isSlide, plainKey, PIVOT_CW, PIVOT_HALF, SLIDE } from '../core/directions';
@@ -141,8 +141,13 @@ export class Session implements Hands {
   /** Applies a change of rules or opponent. Only between games. */
   configure(options: GameOptions): void {
     set({ options });
-    if (this.phase.value === 'setup') this.deal();
+    // Dealing a crowded board can take a moment, so a run of changes is dealt once.
+    clearTimeout(this.#dealing);
+    if (this.phase.value === 'setup') this.#dealing = window.setTimeout(() => { this.#dealing = 0; if (this.phase.value === 'setup') this.deal(); }, 180);
   }
+  #dealing = 0;
+
+  setLevel(level: Level): void { set({ level }); }
 
   /** Lays out a fresh board for the options as they are. */
   deal(): void {
@@ -179,6 +184,7 @@ export class Session implements Hands {
 
   begin(): void {
     if (this.phase.value !== 'setup') return;
+    if (this.#dealing) { clearTimeout(this.#dealing); this.#dealing = 0; this.deal(); if (this.failure.value) return; }
     const o = settings.value.options;
     if (o.opening === 'byHand') { this.#startSetOut(); return; }
     this.#beginWith(this.#deal);
@@ -201,6 +207,9 @@ export class Session implements Hands {
     this.deal();
     this.look('player');
   }
+
+  /** The same again, from a fresh start. */
+  playAgain(): void { this.deal(); this.begin(); }
 
   // --------------------------------------------------------- placing by hand
 
@@ -281,6 +290,7 @@ export class Session implements Hands {
   }
 
   select(id: string | null): void {
+    this.aimed.value = null;
     const p = id ? this.match.piece(id) ?? null : null;
     if (p?.id !== this.selected.value?.id) this.selected.value = p;
     this.#say(null);
@@ -715,6 +725,45 @@ export class Session implements Hands {
     return l > 1 ? { x: (b.x - a.x) / l, y: (b.y - a.y) / l } : null;
   }
 
+  // -------------------------------------------------------------- the keyboard
+
+  /** Spoken to screen readers: the move under the keyboard's hand. */
+  readonly aimed = signal<{ move: Move; index: number; of: number } | null>(null);
+
+  /** Goes through the pieces that can move. */
+  aimPiece(by: number): void {
+    if (!this.#free) return;
+    const able = this.match.pieces.filter((p) => this.match.canMove(p.id));
+    if (!able.length) return;
+    const at = able.findIndex((p) => p.id === this.selected.value?.id);
+    this.aimed.value = null;
+    this.sound.select();
+    this.select(able[at < 0 ? 0 : (at + by + able.length) % able.length]!.id);
+  }
+
+  /** Goes round the chosen piece's moves, clockwise as seen on the screen. */
+  aimMove(by: number): void {
+    const p = this.selected.value, { rig, layout, table } = this.stage;
+    if (!this.#free || !table) return;
+    if (!p) { this.aimPiece(1); return; }
+    const o = rig.toScreen(...layout.rest(p)) ?? { x: 0, y: 0 };
+    const moves = this.match.moves(p.id).map((m) => { const s = rig.toScreen(...layout.rest(m.to)) ?? o; return { m, a: (Math.atan2(s.x - o.x, o.y - s.y) + 2 * Math.PI) % (2 * Math.PI) }; }).sort((a, b) => a.a - b.a || a.m.key - b.m.key).map((x) => x.m);
+    if (!moves.length) return;
+    const now = this.aimed.value, at = now ? moves.findIndex((m) => m.key === now.move.key) : -1, index = at < 0 ? (by > 0 ? 0 : moves.length - 1) : (at + by + moves.length) % moves.length, move = moves[index]!;
+    this.aimed.value = { move, index, of: moves.length };
+    table.markers.hover(move.key);
+    if (isSlide(move.key)) this.#cues.path(move, layout); else this.#cues.clear('path');
+    this.stage.wake();
+  }
+
+  playAimed(): boolean {
+    const a = this.aimed.value;
+    if (!a || !this.#free) return false;
+    this.aimed.value = null;
+    void this.act(a.move.id, a.move.key);
+    return true;
+  }
+
   // ------------------------------------------------------ the hand, before play
 
   #setOutAt(x: number, y: number): Piece | null {
@@ -778,6 +827,13 @@ export class Session implements Hands {
     this.stage.rig.show(v, this.#viewer);
     this.stage.wake();
   }
+  /** The free part of the screen changed: a view nobody has touched is fitted to it again. */
+  reframe(): void {
+    const v = this.view.value;
+    if (v && !this.stage.rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.#viewer, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
+    this.stage.wake();
+  }
+  #framed = false;
   moved(): void { this.view.value = null; this.controlsStir(); }
   controlsStir: () => void = () => {};
 
@@ -915,10 +971,12 @@ export class Session implements Hands {
     this.#replaying++;
     if (this.stage.table) this.stage.table.rate = 1;
     this.playback.value = null;
-    this.phase.value = 'over';
+    this.#stop();
+    this.phase.value = this.match.playing ? 'play' : 'over';
     this.#sync();
+    this.#fitBoard();
     this.#redraw();
-    if (!this.match.turns.length && !this.match.steps.length) this.newGame();
+    if (this.match.playing) { this.#save(); this.#next(); }
   }
 
 }

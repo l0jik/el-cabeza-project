@@ -2,6 +2,11 @@
  * Futuris. A slab of machined glass in an empty blue-black void, and light drawn as
  * line. Pieces are smoked glass with luminous edges: you see the lattice through them.
  */
+import '@fontsource/chakra-petch/latin-500.css';
+import '@fontsource/chakra-petch/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, BoxGeometry, ShaderMaterial, Vector4,
