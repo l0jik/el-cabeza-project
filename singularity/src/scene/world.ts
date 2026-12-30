@@ -6,7 +6,7 @@
  * asks for `light: 'viewer'`, and its lights and reflections follow the camera round,
  * as if the board were turning on a stand. A world that is a place asks for `'place'`.
  */
-import type { Material, Object3D, Scene, Texture, WebGLRenderer } from 'three';
+import type { Material, Object3D, Ray, Scene, Texture, WebGLRenderer } from 'three';
 import type { Piece, Player, Ruleset, Square } from '../core/types';
 import type { Step } from '../game/match';
 import type { Voice } from '../audio/voice';
@@ -36,6 +36,8 @@ export interface Skin {
   /** Title treatment: weight, tracking in em, uppercase. */
   title?: { weight?: number; tracking?: string; upper?: boolean; italic?: boolean };
   radius: number;
+  /** The scene is too busy for words to stand on it: the name and the piece guide get a panel. */
+  plate?: boolean;
   scheme: 'dark' | 'light';
 }
 
@@ -117,6 +119,8 @@ export interface WorldScene {
 
   /** Every frame that is drawn; true if it wants the next one too. */
   update?(dt: number, time: number): boolean | void;
+  /** Picked up by hand, before play; `onPieces` follows when it is put down. */
+  onCarry?(id: string): void;
   onLift?(step: Step): void;
   onLand?(step: Step): void;
   onCrush?(step: Step): void;
@@ -126,6 +130,11 @@ export interface WorldScene {
   onPieces?(pieces: readonly Piece[]): void;
   /** Dims the room and leaves the board lit. */
   setFocus?(on: boolean): void;
+  /**
+   * Something in the surroundings that can be touched, where the ray meets it. Asked only
+   * when the ray misses the board, every piece and every marker.
+   */
+  object?(ray: Ray): RoomObject | null;
   /** A named setting of this world alone, e.g. the city's time of day. */
   options?: WorldOption[];
   dispose(): void;
@@ -138,6 +147,9 @@ export interface WorldOption {
   value: string;
   set(value: string): void;
 }
+
+/** A thing in a room that does something: its name for the pointer, and what it opens or does. */
+export interface RoomObject { id: string; label: string; act: 'rules' | 'worlds' | 'focus' | 'sound' | (() => void) }
 
 export type Disposable = { dispose(): void };
 export type { Texture };

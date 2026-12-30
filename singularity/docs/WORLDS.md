@@ -48,3 +48,11 @@ Drop storyline and narrative content.
 `node scripts/look.mjs <id> <out.png> --scene=start|markers|custom|roll|setup [--theta --phi --radius] [--size=900x640] [--stats]` against the running dev server, then
 look at the picture. Compare with the original's picture (`assets/front/world-*.webp`, `dist/el-cabeza-channel-*.jpg` at the repository root, or build and open the old page).
 Look from the player's view, from above, from a low angle, close up, on a phone (390x844), with the custom board, and mid-roll. It renders in software: frame rates mean nothing there.
+
+## Added since
+
+- `object?(ray)` returns a thing in the room that can be touched (`{ id, label, act }`), asked only when the ray misses the board and pieces. `act` is `'rules' | 'worlds' | 'focus' | 'sound'` or a function. Labels are translated, so add them to `src/i18n/es.ts` and `vi.ts`.
+- `onCarry?(id)`: a piece was picked up by hand before play.
+- `skin.plate: true` when words can't be read straight on the scene.
+- The stage frees `root`, lights and their shadow maps, `scene.environment` and `scene.background` when a world is left. `pictureOf(target)` in the kit ties a render target to its texture.
+- A world that draws at its own pace (a timer that calls `ctx.wake()`) no longer counts as slow.

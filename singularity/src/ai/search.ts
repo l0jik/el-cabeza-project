@@ -25,7 +25,7 @@ export interface Request {
   pieces: readonly Piece[];
   player: Player;
   config: LevelConfig;
-  /** Turns this player has already taken. */
+  /** Turns in the game so far, both sides' counted. */
   turnIndex: number;
   /** Turns in the whole game so far, for the Punto law. */
   gameTurn: number;
@@ -119,7 +119,8 @@ class Search {
     let best = -1, reached = 0, oneTurn: Scored[] | null = null, oneTurnUntil = this.#deadline;
     if (this.#rootEnd > this.#rootFirst) {
       for (let depth = 1; depth <= c.maxDepth; depth++) {
-        if (this.#now() > this.#deadline) break;
+        // The first look is always taken, however late: there must be a move to play.
+        if (depth > 1 && this.#now() > this.#deadline) break;
         const from = this.#now();
         this.#root(depth, best);
         if (this.#timedOut && depth > 1) {

@@ -33,6 +33,7 @@ const luna: World = {
   about: 'A moon base under the Earth, its corridors laid again every move',
   sides: { dark: 'Mare', light: 'Terra' },
   skin: {
+    plate: true,
     page: '#05070b', ink: '#e8ecf2', soft: '#9aa6b6', panel: '#11151c', line: '#2f3745', accent: '#ff7a1a', onAccent: '#0b0d12',
     dark: '#e0b030', light: '#ff8d3a',
     display: "'Jost', 'Futura', 'Century Gothic', sans-serif", text: "'IBM Plex Sans', system-ui, sans-serif",

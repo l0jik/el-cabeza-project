@@ -31,6 +31,7 @@ const noir: World = {
   about: 'Rain on a 1940s city at night, in black and white',
   sides: { dark: 'Shadow', light: 'Silver' },
   skin: {
+    plate: true,
     page: '#0b0b0c', ink: '#ececec', soft: '#a2a2a2', panel: '#121213', line: '#3b3b3c', accent: '#f2f2f2', onAccent: '#0b0b0c',
     dark: '#8a8a8a', light: '#ffffff',
     display: "'Bebas Neue', 'Oswald', Impact, sans-serif", text: "'Courier Prime', 'Courier New', monospace",

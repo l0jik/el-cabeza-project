@@ -40,7 +40,8 @@ const BASE: LevelConfig = {
 
 export const LEVELS: Record<Level, LevelConfig> = {
   easy: {
-    ...BASE, cabezaRepeatBias: 12, pieceRepeatBias: 8, backtrackBias: 10, jitter: 2.5, openingJitter: 2,
+    // The original allowed three turns ahead but seldom had time for them; this one always would, and then beats Medium as often as not.
+    ...BASE, maxDepth: 2, cabezaRepeatBias: 12, pieceRepeatBias: 8, backtrackBias: 10, jitter: 2.5, openingJitter: 2,
   },
   medium: {
     ...BASE, maxDepth: 8, timeMs: 1200, beam: 8,
@@ -56,5 +57,5 @@ export const LEVELS: Record<Level, LevelConfig> = {
   },
 };
 
-/** A side's first turns carry extra chance, so games open differently. */
+/** The game's first turns, both sides' counted, carry extra chance, so games open differently. */
 export const OPENING_TURNS = 6;

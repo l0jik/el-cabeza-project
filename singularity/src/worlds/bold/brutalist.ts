@@ -22,6 +22,7 @@ export const brutalist: World = {
   about: 'Raw concrete: poured, cast, stencilled',
   sides: { dark: 'Iron', light: 'Concrete' },
   skin: {
+    plate: true,
     page: '#b8b4ac', ink: '#111111', soft: '#3b3936', panel: '#d3cfc7', line: '#111111', accent: '#c22c00', onAccent: '#ffffff', dark: '#2b2a28', light: '#6f6b62',
     display: "'JetBrains Mono', 'Courier New', monospace", text: "'JetBrains Mono', 'Courier New', monospace",
     title: { weight: 800, tracking: '-0.02em', upper: true }, radius: 0, scheme: 'light',

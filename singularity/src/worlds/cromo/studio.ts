@@ -1,6 +1,6 @@
 /** The dark studio: a few soft boxes, placed for what each face of a block shows of them. */
 import { AdditiveBlending, BackSide, BoxGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture, type WebGLRenderer } from 'three';
-import { disposeTree, painted, pixels } from '../../scene/kit';
+import { disposeTree, pictureOf, painted, pixels } from '../../scene/kit';
 
 /** Bearing (0 = the viewer's side, 90 = right) and height in degrees, size at distance 10, level, and how far up the panel it is brightest. */
 type Box = readonly [bearing: number, height: number, w: number, h: number, level: number, peak: number, tint?: number];
@@ -48,7 +48,7 @@ export function softboxes(renderer: WebGLRenderer): Texture {
   const gen = new PMREMGenerator(renderer), target = gen.fromScene(scene, 0.012, 0.1, 50);
   gen.dispose();
   disposeTree(scene);
-  return target.texture;
+  return pictureOf(target);
 }
 
 /** A paper backdrop falling away into the dark; a little grain keeps the gradient from banding. */

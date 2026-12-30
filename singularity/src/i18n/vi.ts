@@ -540,6 +540,8 @@ const table: Table = {
   'Bone': 'Ngà',
   'Mưa': 'Mưa',
   'Nắng': 'Nắng',
+  'Plano': 'Plano',
+  'The city drawn in white on blue': 'Thành phố vẽ nét trắng trên nền xanh',
 };
 
 export default table;

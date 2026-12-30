@@ -120,6 +120,8 @@ export class Rig {
     this.#place(this.camera, this.pose);
   }
 
+  /** How near the camera is to what it looks at: 1 as close as it goes, 0 well back. */
+  get nearness(): number { return clamp(1 - Math.log(this.pose.radius / this.limits.zoomMin) / Math.log(45 / this.limits.zoomMin), 0, 1); }
   get zoomMax(): number { return this.roomView && this.limits.room ? this.limits.room.radius : this.limits.free?.zoomMax ?? Math.max(55, this.#layout.span * 4.8); }
 
   #clampGoal(): void {

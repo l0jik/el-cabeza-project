@@ -41,6 +41,7 @@ const tienda: World = {
   about: "Everyone's favorite department store",
   sides: { dark: 'Walnut', light: 'Ash' },
   skin: {
+    plate: true,
     page: '#2b2219', ink: '#2e2118', soft: '#5f4f3f', panel: '#ece1c6', line: '#b9a67f', accent: '#a8321f', onAccent: '#f6eeda', dark: '#4a2c1c', light: '#96651c',
     display: "'Bodoni Moda', 'Bodoni MT', Didot, serif", text: "'Libre Franklin', 'Helvetica Neue', Arial, sans-serif", title: { weight: 700, tracking: '0.05em', upper: true }, radius: 2, scheme: 'light',
   },

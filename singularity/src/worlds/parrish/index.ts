@@ -32,7 +32,7 @@ function markBoard(m: Material): void {
 
 function parrish(id: string, name: string, about: string, look: Look, skin: Skin, swatch: string[], marker: string, loop: { url: string; level: number }): World {
   return {
-    id, name, about, sides: { dark: 'Walnut', light: 'Ash' }, skin, swatch, light: 'place', exposure: 1.15,
+    id, name, about, sides: { dark: 'Walnut', light: 'Ash' }, skin: { ...skin, plate: true }, swatch, light: 'place', exposure: 1.15,
     camera: { pitch: 1.04, tallPitch: 1.0, maxPitch: 1.36 },
     voice: { substance: 'wood', pitch: 0.92, room: { seconds: 4.2, level: 0.55, tone: 0.45 }, ambience: 'wind', loop },
     create: (ctx) => createParrish(ctx, look, marker),

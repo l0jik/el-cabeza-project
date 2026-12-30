@@ -10,9 +10,9 @@ import type { Danger } from '../ai/worker';
 import { inverseKey, isPivot, isSlide, plainKey, PIVOT_CW, PIVOT_HALF, SLIDE } from '../core/directions';
 import { parseVox } from '../core/poses';
 import type { Piece, Player, Ruleset } from '../core/types';
-import { opponentOf, piecesPerTurn } from '../core/types';
+import { CLASSIC_RULES, opponentOf, piecesPerTurn } from '../core/types';
 import { Match, type Move, type Played, type Status, type Step } from '../game/match';
-import { isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
+import { CLASSIC_OPTIONS, isClassic, resolve, rulesKey, type GameOptions } from '../game/options';
 import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
 import * as SO from '../game/setout';
 import { whyNoMove, whyNotCorner, whyNotSlide, type Reason } from '../game/whynot';
@@ -21,10 +21,11 @@ import type { Grip, Hands } from '../interaction/gestures';
 import { AMBER, Cues, RED } from '../scene/cues';
 import { CUBE, Q } from '../scene/layout';
 import { moveOn, pick, pieceAt, squareAt } from '../scene/picker';
+import { durationOf } from '../scene/motion';
 import type { View } from '../scene/rig';
 import type { Stage } from '../scene/stage';
 import { set, settings, store } from './settings';
-import type { World } from '../scene/world';
+import type { RoomObject, World } from '../scene/world';
 
 export type Phase = 'setup' | 'setout' | 'play' | 'over' | 'replay';
 export interface TurnInfo { player: Player; left: number; budget: number; steps: number; turn: number }
@@ -59,7 +60,7 @@ export class Session implements Hands {
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly moving = signal(false);
-  readonly rules = signal<Ruleset>(resolve(settings.value.options, Math.random).rules);
+  readonly rules = signal<Ruleset>(CLASSIC_RULES);
   readonly pieces = signal<readonly Piece[]>([]);
   readonly world = signal<World | null>(null);
   readonly loading = signal(false);
@@ -68,6 +69,10 @@ export class Session implements Hands {
   readonly setOutTrouble = signal<Extract<SO.Readiness, { ok: false }> | null>(null);
   readonly playback = signal<Playback | null>(null);
   readonly controlsHidden = signal(false);
+  /** What in the room is under the pointer. */
+  readonly object = signal<RoomObject | null>(null);
+  /** Opens what a thing in the room stands for; the interface sets this. */
+  opens: (what: 'rules' | 'worlds' | 'sound') => void = () => {};
   readonly focus = signal(false);
   readonly view = signal<View | null>('player');
   readonly failure = signal<string | null>(null);
@@ -90,7 +95,8 @@ export class Session implements Hands {
   #deal: { rules: Ruleset; pieces: readonly Piece[] };
 
   constructor(readonly stage: Stage, readonly sound: Sounds) {
-    this.#deal = resolve(settings.value.options, Math.random);
+    // Rules kept from last time may be ones whose pieces never fitted.
+    try { this.#deal = resolve(settings.value.options, Math.random); } catch { set({ options: CLASSIC_OPTIONS }); this.#deal = resolve(CLASSIC_OPTIONS, Math.random); }
     this.match = new Match({ ...this.#deal, first: settings.value.first });
     this.#sync();
   }
@@ -346,7 +352,7 @@ export class Session implements Hands {
     table?.markers.show([], layout);
     for (const c of ['refusal', 'path', 'danger'] as const) this.#cues.clear(c);
     const cubes = step.from.vox ? parseVox(step.from.vox).length : step.from.w * step.from.h * step.from.z;
-    this.sound.lift(cubes, 500, isSlide(key) || step.from.type === 'cabeza');
+    this.sound.lift(cubes, durationOf(key) / (table?.rate || 1), isSlide(key) || step.from.type === 'cabeza');
     this.stage.wake();
     await table?.play(step);
     if (epoch !== this.#epoch) return null;
@@ -417,6 +423,8 @@ export class Session implements Hands {
     if (!m.playing) { this.#finish(); return; }
     worldScene?.onTurn?.(m.player);
     this.#marks();
+    // Put back to where a turn had run out, by redo or from a saved game.
+    if (m.steps.length && !m.canContinue) { this.#handOver('spent', 0); return; }
     if (!m.canContinue) {
       this.#say({ kind: 'passed', player: m.player }, 3600);
       m.pass();
@@ -436,6 +444,7 @@ export class Session implements Hands {
         rules: m.rules, pieces: m.pieces, player, config: LEVELS[settings.value.level], gameTurn: m.turns.length, ...m.habits(player),
       });
       if (epoch !== this.#epoch) return;
+      if (!reply.steps?.length) throw new Error('no reply');
       await rest(Math.max(0, AI_PAUSE - (performance.now() - began)));
       for (const [i, s] of (reply.steps ?? []).entries()) {
         if (i) await rest(AI_PAUSE - 250);
@@ -525,7 +534,7 @@ export class Session implements Hands {
     if (whole) undone.push(...m.undoTurn(you ?? undefined));
     else {
       // Past the computer's reply in one go.
-      while (!m.steps.length && you && m.turns.at(-1) && m.turns.at(-1)!.player !== you) undone.push(...m.undoTurn());
+      while (!m.steps.length && you && m.turns.at(-1) && (m.turns.at(-1)!.player !== you || m.turns.at(-1)!.end === 'passed')) undone.push(...m.undoTurn());
       const s = m.undoStep();
       if (s) undone.push(s);
     }
@@ -579,8 +588,25 @@ export class Session implements Hands {
     return table ? pick(rig.ray(x, y), this.match.pieces, layout, table.markers, this.selected.value?.id ?? null) : null;
   }
 
+  /** A thing in the room, where the pointer meets neither board nor piece. */
+  #objectAt(x: number, y: number): RoomObject | null {
+    const { rig, layout, worldScene } = this.stage, ray = rig.ray(x, y);
+    if (!worldScene?.object || squareAt(ray, layout) || this.#hit(x, y)) return null;
+    return worldScene.object(ray);
+  }
+
+  #use(o: RoomObject): void {
+    this.sound.tick();
+    if (typeof o.act === 'function') o.act();
+    else if (o.act === 'focus') this.setFocus(!this.focus.value);
+    else this.opens(o.act);
+    this.stage.wake();
+  }
+
   tap(x: number, y: number, _touch: boolean): void {
     this.sound.unlock();
+    const thing = this.#objectAt(x, y);
+    if (thing) { this.#use(thing); return; }
     if (this.phase.value === 'setout') { this.#tapSetOut(x, y); return; }
     if (!this.#mine) return;
     const { rig, layout } = this.stage, m = this.match;
@@ -623,6 +649,9 @@ export class Session implements Hands {
   hover(x: number, y: number): 'grab' | 'pointer' | null {
     const { table, rig, layout } = this.stage;
     if (!table) return null;
+    const thing = this.#objectAt(x, y);
+    if (thing?.id !== this.object.peek()?.id) this.object.value = thing;
+    if (thing) return 'pointer';
     if (this.phase.value === 'setout') return this.#setOutAt(x, y) ? 'pointer' : 'grab';
     if (!this.#free) return 'grab';
     const hit = this.#hit(x, y), sel = this.selected.value, id = hit?.kind === 'piece' && hit.piece.owner === this.match.player && this.match.mayUse(hit.piece.id) ? hit.piece.id : null;
@@ -635,7 +664,7 @@ export class Session implements Hands {
     return key !== null || id || hit?.kind === 'move' ? 'pointer' : 'grab';
   }
 
-  leave(): void { if (this.#hover) { this.#hover = null; this.#marks(); } this.stage.table?.markers.hover(null); this.stage.wake(); }
+  leave(): void { this.object.value = null; if (this.#hover) { this.#hover = null; this.#marks(); } this.stage.table?.markers.hover(null); this.stage.wake(); }
 
   holdTime(x: number, y: number): number | null {
     if (!this.#mine || !this.match.steps.length) return null;
@@ -947,7 +976,7 @@ export class Session implements Hands {
     const { table } = this.stage;
     if (!table) return;
     table.rate = this.playback.value?.speed ?? 1;
-    this.sound.lift(1, 500, isSlide(step.key));
+    this.sound.lift(step.to.w * step.to.h * step.to.z, durationOf(step.key) / table.rate, isSlide(step.key));
     this.stage.wake();
     await table.play(step);
     if (step.crushes) this.sound.crush();

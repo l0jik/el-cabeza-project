@@ -32,6 +32,7 @@ const ciudad: World = {
   about: 'Glass towers and cranes, alive at the hour you pick',
   sides: { dark: 'Slate', light: 'Chalk' },
   skin: {
+    plate: true,
     page: '#aeb6bd', ink: '#24313d', soft: '#526170', panel: '#f4f4f0', line: '#c3c8ca', accent: '#2f4458', onAccent: '#ffffff',
     dark: '#3e4e5e', light: '#6f7f8c',
     display: 'Overpass, sans-serif', text: 'Overpass, system-ui, sans-serif',

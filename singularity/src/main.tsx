@@ -1,20 +1,20 @@
 import { effect } from '@preact/signals';
 import { render } from 'preact';
-import { SILENT } from './audio/sounds';
+import { engine } from './audio/engine';
 import { Session } from './app/session';
 import { settings } from './app/settings';
-import { speak } from './i18n';
+import { speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
 import { guessTier, Stage } from './scene/stage';
 import { App } from './ui/App';
-import { provide } from './ui/app-context';
+import { openRules, provide, sheet } from './ui/app-context';
 import { followNote } from './ui/play';
 import { wear } from './ui/skin';
 import { loadWorld } from './worlds';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const wanted = settings.value.quality, stage = new Stage(canvas, wanted === 'auto' ? guessTier() : wanted);
-const session = new Session(stage, SILENT);
+const session = new Session(stage, engine());
 const gestures = new Gestures(canvas, stage.rig, session, () => stage.wake());
 provide(session);
 
@@ -27,7 +27,11 @@ effect(() => {
   session.sound.setLevels(levels);
 });
 effect(() => { const w = session.world.value; if (w) wear(w); });
-stage.onFrame = (dt) => { if (session.frame(dt)) stage.wake(); followNote(); };
+session.opens = (what) => { if (what === 'rules') openRules(); else sheet.value = what === 'worlds' ? 'worlds' : 'settings'; };
+effect(() => { const o = session.object.value; canvas.title = o ? t(o.label) : ''; });
+stage.onFrame = (dt) => { session.sound.setNearness(stage.rig.nearness); if (session.frame(dt)) stage.wake(); followNote(); };
+// Browsers keep sound shut until a touch, on whatever it falls.
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => session.sound.unlock(), { capture: true });
 stage.onLost = (lost) => { session.failure.value = lost ? 'lost' : null; };
 document.addEventListener('visibilitychange', () => { stage.paused = document.hidden; session.sound.suspend(document.hidden); if (!document.hidden) stage.wake(); });
 

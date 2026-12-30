@@ -36,6 +36,7 @@ export const plano: World = {
   about: 'The city drawn in white on blue',
   sides: { dark: 'Blue', light: 'White' },
   skin: {
+    plate: true,
     page: '#1d4c8a', ink: '#eef6ff', soft: '#a9c6ec', panel: '#163a6b', line: '#3f669c', accent: '#ff8f73', onAccent: '#0f2a52',
     dark: '#8ec2ff', light: '#ffffff',
     display: "'Architects Daughter', 'IBM Plex Mono', monospace", text: "'IBM Plex Mono', ui-monospace, monospace",

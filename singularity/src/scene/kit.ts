@@ -3,6 +3,7 @@ import {
   BackSide, BoxGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, SRGBColorSpace, NoColorSpace, AmbientLight,
   type ColorRepresentation, type Object3D, type Texture, type WebGLRenderer,
+type WebGLRenderTarget,
 } from 'three';
 import type { Layout } from './layout';
 
@@ -17,13 +18,14 @@ export class Bin {
 
 export function disposeTree(root: Object3D): void {
   root.traverse((o) => {
-    const m = o as Mesh & { isInstancedMesh?: boolean; dispose?: () => void };
+    const m = o as Mesh & { isInstancedMesh?: boolean; isLight?: boolean; dispose?: () => void };
     m.geometry?.dispose();
     for (const mat of m.material ? [m.material].flat() : []) {
       for (const value of Object.values(mat)) if ((value as Texture | null)?.isTexture) (value as Texture).dispose();
       mat.dispose();
     }
-    if (m.isInstancedMesh) m.dispose?.();
+    // A light keeps its shadow map.
+    if (m.isInstancedMesh || m.isLight) m.dispose?.();
   });
 }
 
@@ -99,6 +101,12 @@ export interface Panel {
 }
 
 /** Reflections of a photographer's studio: soft boxes in a dim room. Costs nothing per frame. */
+/** What was drawn into `target`; letting go of the picture lets go of the target too. */
+export function pictureOf(target: WebGLRenderTarget): Texture {
+  target.texture.addEventListener('dispose', () => target.dispose());
+  return target.texture;
+}
+
 export function studio(renderer: WebGLRenderer, sky: ColorRepresentation, ground: ColorRepresentation, panels: readonly Panel[], blur = 0.03): Texture {
   const scene = new Scene();
   const mats = [sky, sky, sky, ground, sky, sky].map((c) => new MeshBasicMaterial({ color: c, side: BackSide }));
@@ -113,7 +121,7 @@ export function studio(renderer: WebGLRenderer, sky: ColorRepresentation, ground
   const gen = new PMREMGenerator(renderer), target = gen.fromScene(scene, blur, 0.1, 50);
   gen.dispose();
   disposeTree(scene);
-  return target.texture;
+  return pictureOf(target);
 }
 
 export interface Lighting {

@@ -135,6 +135,10 @@ textarea { resize: vertical; font-size: 14px; }
 .scrub { grid-template-columns: 1fr auto; flex: 1; }
 .scrub small { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .guide { position: absolute; left: var(--gap); bottom: var(--foot); width: 250px; color: var(--over, var(--ink)); animation: rise .3s var(--out); pointer-events: none !important; }
+.plated .head, .plated .corner-buttons, .plated .guide { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+.plated .head { left: var(--gap); top: var(--top); padding: 8px 13px 9px; }
+.plated .corner-buttons { right: var(--gap); top: var(--top); padding: 3px; }
+.plated .guide { padding: 11px 14px 12px; }
 .guide h2 { margin-bottom: 4px; }
 .guide p { font-size: 13.5px; opacity: .84; }
 .guide .aimed { margin-top: 8px; color: var(--accent); opacity: 1; font-weight: 600; }
@@ -238,6 +242,7 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
   .toast { top: calc(var(--top) + 52px); max-width: calc(100vw - 28px); width: max-content; }
 }
 @keyframes slide-up { from { transform: translateY(60px); opacity: 0; } }
+@media (max-width: 1160px) and (min-height: 481px) { .plated .guide { top: calc(var(--top) + 72px); } }
 /* phones on their side: a column at the right */
 @media (max-height: 480px) and (min-width: 641px) {
   .setup { padding: 14px 18px; gap: 10px; top: 0; translate: none; max-height: 100%; border-radius: 0; width: min(330px, 44vw); left: 0; padding-left: max(18px, env(safe-area-inset-left)); } .wordmark.big { font-size: 30px; } .wordmark.big > span { display: inline; } .setup-body { gap: 8px; } .setup .btn.large { min-height: 46px; }

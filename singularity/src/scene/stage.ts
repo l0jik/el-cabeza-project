@@ -42,6 +42,8 @@ export class Stage {
   #time = 0;
   #size = { w: 0, h: 0 };
   #ratio = 1;
+  /** The last frame asked for this one at once, so the time between them says how fast we are. */
+  #steady = false;
   #slow = 0;
   #easy = 0;
   #frames: number[] = [];
@@ -94,7 +96,7 @@ export class Stage {
   leave(): void {
     this.table?.dispose();
     this.table = null;
-    if (this.world) { this.scene.environment?.dispose(); disposeTree(this.scene); }
+    if (this.world) { this.scene.environment?.dispose(); if (this.scene.background instanceof Texture) this.scene.background.dispose(); disposeTree(this.scene); }
     this.worldScene = null;
     this.world = null;
   }
@@ -149,8 +151,9 @@ export class Stage {
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.rig.camera);
     this.#cpu += (performance.now() - began - this.#cpu) * 0.1;
-    if (!resumed) this.#govern(gap);
-    if (more || now < this.#until) this.wake();
+    if (this.#steady && !resumed) this.#govern(gap);
+    this.#steady = more || now < this.#until;
+    if (this.#steady) this.wake();
   };
 
   /** Lowers the resolution when frames come late, and carefully raises it again. */

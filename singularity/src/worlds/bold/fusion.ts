@@ -24,6 +24,7 @@ export const fusion: World = {
   about: 'Swiss, De Stijl and Brutalism in one machine',
   sides: { dark: 'Charcoal', light: 'Bone' },
   skin: {
+    plate: true,
     page: '#3a3836', ink: '#f0ece2', soft: '#b9b3a7', panel: '#1f1e1c', line: '#e8e4da', accent: '#ff5a4a', onAccent: '#140403', dark: '#8d8980', light: '#efeadf',
     display: "'Schibsted Grotesk', 'Helvetica Neue', sans-serif", text: "'Schibsted Grotesk', 'Helvetica Neue', sans-serif",
     title: { weight: 900, tracking: '-0.03em', upper: true }, radius: 0, scheme: 'dark',

@@ -22,6 +22,7 @@ export const destijl: World = {
   about: "Mondrian's black lines and primary fields",
   sides: { dark: 'Red', light: 'Blue' },
   skin: {
+    plate: true,
     page: PAGE, ink: '#0e0e0e', soft: '#4a4a4a', panel: '#ffffff', line: '#0e0e0e', accent: RED, onAccent: '#ffffff', dark: RED, light: BLUE,
     display: "'Rubik Mono One', 'Arial Black', sans-serif", text: "Karla, system-ui, sans-serif",
     title: { weight: 400, tracking: '0.02em', upper: true }, radius: 0, scheme: 'light',

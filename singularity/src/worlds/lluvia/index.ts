@@ -33,6 +33,7 @@ const lluvia: World = {
   about: 'A neon city in the rain, far below',
   sides: { dark: 'Mưa', light: 'Nắng' },
   skin: {
+    plate: true,
     page: '#05040a', ink: '#e9e4f2', soft: '#9d96b0', panel: '#0c0a10', line: '#33294a', accent: '#ff3dbb', onAccent: '#140a1c',
     dark: '#23e6ff', light: '#ff8fd8',
     display: "'Saira Extra Condensed', 'Saira Condensed', sans-serif", text: "'Saira Condensed', system-ui, sans-serif",

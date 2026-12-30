@@ -162,10 +162,12 @@ export class Table {
   }
 
   /** Lifts a piece off the board and holds it over a point (used when placing by hand). */
+  #carried: string | null = null;
   carry(id: string, x: number, z: number, lift: number): void {
     const a = this.#actors.get(id);
     if (!a) return;
     const [, y] = this.#layout.rest(a.piece);
+    if (this.#carried !== id) { this.#carried = id; this.#world.onCarry?.(id); }
     a.root.position.set(x, y + lift, z);
     this.stale = true;
   }
@@ -341,6 +343,7 @@ export class Table {
     this.markers.dispose();
     disposeTree(this.#specials);
     this.#world.dispose();
+    disposeTree(this.#world.root);
     this.root.removeFromParent();
   }
 }

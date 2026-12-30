@@ -540,6 +540,8 @@ const table: Table = {
   'Bone': 'Hueso',
   'Mưa': 'Mưa',
   'Nắng': 'Nắng',
+  'Plano': 'Plano',
+  'The city drawn in white on blue': 'La ciudad dibujada en blanco sobre azul',
 };
 
 export default table;

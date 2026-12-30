@@ -50,6 +50,7 @@ const monolith: World = {
   about: 'Great stones on a barren plain at dusk',
   sides: { dark: 'Basalt', light: 'Sandstone' },
   skin: {
+    plate: true,
     page: '#14161c', ink: '#e9e4d8', soft: '#b3ada2', panel: '#1f222b', line: '#454955', accent: '#e39a6c', onAccent: '#1b1310',
     dark: '#8d9bb8', light: '#e2c79c',
     display: "Cinzel, 'Times New Roman', serif", text: "'Alegreya Sans', system-ui, sans-serif",

@@ -23,6 +23,7 @@ const den: World = {
   about: 'A wet night in 1975: the fire, the lamps, the game',
   sides: { dark: 'Walnut', light: 'Ash' },
   skin: {
+    plate: true,
     page: '#1a120b', ink: '#2b1d12', soft: '#6b5338', panel: '#f3e7cd', line: '#d3bf98', accent: '#b0461a', onAccent: '#fff4e2',
     dark: '#4a2c1c', light: '#a5742c',
     display: "'Fraunces Variable', Georgia, serif", text: "'Hanken Grotesk Variable', system-ui, sans-serif",
@@ -154,6 +155,7 @@ const den: World = {
         return busy || (!ctx.reducedMotion && focus < 0.5 && alive.some((s) => view.intersectsSphere(s)));
       },
       onPieces: (pieces) => table.shades.pieces(pieces, layout, 'now'),
+      onCarry: (id) => table.shades.lift(id),
       onLift(step: Step) { table.shades.lift(step.id); for (const p of step.pushes) table.shades.lift(p.id); },
       onLand(step: Step) { table.shades.pieces(step.after, layout, 'soon'); },
       onCrush(step) { if (ctx.reducedMotion) return; const [x, , z] = layout.rest(step.to); dust.puff(x, z); ctx.wake(1); },
