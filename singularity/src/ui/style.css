@@ -223,6 +223,10 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 .solid .face { fill: color-mix(in srgb, #000 var(--shade, 0%), var(--own)); }
 .solid .edge { fill: none; stroke: color-mix(in srgb, var(--page) 60%, var(--own)); stroke-width: .035; stroke-linecap: round; stroke-linejoin: round; }
 .diagram { width: 100%; display: block; }
+.diagram .refused path { fill: none; stroke: #ff3b30; stroke-width: .17; stroke-linecap: round; }
+.diagram .refused .under { stroke: #fff; stroke-width: .27; }
+.diagram .pit { fill: #000; } .diagram .wall.back { fill: color-mix(in oklab, var(--ink) 34%, #000); } .diagram .wall.far { fill: color-mix(in oklab, var(--ink) 20%, #000); }
+.diagram .brink { fill: none; stroke: color-mix(in oklab, var(--ink) 70%, transparent); stroke-width: .045; stroke-linejoin: round; }
 .diagram .sq { fill: color-mix(in oklab, var(--ink) 7%, transparent); stroke: color-mix(in oklab, var(--ink) 26%, transparent); stroke-width: .025; }
 .diagram .sq.lit { fill: color-mix(in oklab, var(--accent) 45%, transparent); }
 .diagram .sq.hole { fill: #000; stroke: var(--accent); stroke-width: .06; }

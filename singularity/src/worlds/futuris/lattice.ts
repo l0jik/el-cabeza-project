@@ -8,7 +8,7 @@ import { Q } from '../../scene/layout';
 
 export const HITS = 4;
 /** Seconds the slowest wave lasts, and the other events. */
-const WAVE = 2.4, FAULT = 1.1, CRAWL = 6.4;
+const WAVE = 2.4, FAULT = 1.1, CRAWL = 6.4, SWEEP = 3.2;
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
 
 export class Lattice {
@@ -22,6 +22,8 @@ export class Lattice {
     /** 0 a line across, 1 a line along, 2 a row that slips; which one; when. */
     fault: { value: new Vector4(0, 0, -99, 0) },
     crawl: { value: new Vector4() }, crawlAt: { value: -99 },
+    /** Which way it runs, when, and which squares take part. */
+    sweep: { value: new Vector4(1, 0, -99, 0) },
   };
   #next = 0;
 
@@ -35,7 +37,7 @@ export class Lattice {
     this.#u.size.value.set(cols, rows);
     this.#u.holes.value.forEach((v, i) => { const h = holes[i]; v.set(h?.[0] ?? 0, h?.[1] ?? 0, h ? 1 : 0, 0); });
     for (const v of this.#u.hits.value) v.z = -99;
-    this.#u.fault.value.z = this.#u.crawlAt.value = -99;
+    this.#u.fault.value.z = this.#u.sweep.value.z = this.#u.crawlAt.value = -99;
   }
 
   /** `weight` is 0 for one cube, 3 for eight. Each of these returns how long it shows. */
@@ -50,6 +52,9 @@ export class Lattice {
   fail(kind: 0 | 1 | 2, index: number): number { this.#u.fault.value.set(kind, index, this.time.value, 0); return FAULT; }
   /** Stray charge crossing the board, from one square to another. */
   stray(from: readonly [number, number], to: readonly [number, number]): number { this.#u.crawl.value.set(from[0], from[1], to[0], to[1]); this.#u.crawlAt.value = this.time.value; return CRAWL; }
+
+  /** Points of light at the crossings and squares, from one side of the floor to the other. */
+  sweep(way: number): number { this.#u.sweep.value.set(Math.cos(way), Math.sin(way), this.time.value, Math.random() * 50); return SWEEP; }
 
   dispose(): void { this.material.dispose(); }
 }
@@ -75,9 +80,9 @@ const VERTEX = `
 
 const FRAGMENT = `
   uniform float time; uniform float mono; uniform vec2 size; uniform vec4 hits[${HITS}]; uniform vec4 feet[${HITS}]; uniform vec4 tints[${HITS}];
-  uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawl; uniform float crawlAt;
+  uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawl; uniform float crawlAt; uniform vec4 sweep;
   varying vec2 vP; varying vec3 vWave;
-  const float Q = ${Q.toFixed(4)};
+  const float Q = ${Q.toFixed(4)}, SWEEP = ${SWEEP.toFixed(1)};
   float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
     // Near a singularity the lines are seen drawn in towards it.
@@ -120,7 +125,17 @@ const FRAGMENT = `
       if (n < 0. || way > 1.) continue;
       vec2 fine = (vP / Q + size * .5) * 3., id = floor(fine), h = mix(crawl.xy, crawl.zw, way) + 1.1 * sin(3.1416 * way) * (vec2(die(vec2(n, 3.)), die(vec2(n, 8.))) - .5), e = abs(fract(fine) - .5);
       float near = 1. - length((id + .5) / 3. - h) / 1.15, on = step(die(id + n * 7.), near * 1.5) * step(0., near);
-      mass += vec3(.34, .84, 1.) * on * sin(3.1416 * age) * (smoothstep(.40, .34, max(e.x, e.y)) * .8 + .2) * (.55 + .45 * die(id + 5.)) * .24 * in_;
+      mass += vec3(.34, .84, 1.) * on * sin(3.1416 * age) * (smoothstep(.40, .34, max(e.x, e.y)) * .8 + .2) * (.55 + .45 * die(id + 5.)) * .38 * in_;
+      // The glow under it, soft and wide, as if it ran beneath the glass.
+      mass += vec3(.10, .50, .66) * exp(-1.9 * dot(vP / Q + size * .5 - h, vP / Q + size * .5 - h)) * sin(3.1416 * age) * .3 * in_;
+    }
+
+    // A front of light goes over the floor and each square answers in its own time; some never do.
+    float st = time - sweep.z;
+    if (st < SWEEP && over < 0.) {
+      float across = dot(abs(sweep.xy), size) * .5, along = dot(cell + .5 - size * .5, sweep.xy) / across, u = (st - 1.15 * (along + 1.) - .12 * die(cell + sweep.w)) / .8;
+      vec2 o = fract(vP / Q + size * .5) - .5; float blob = exp(-dot(o, o) * 26.), bar = exp(-min(o.x * o.x, o.y * o.y) * 1600.) * step(die(cell * 3.1 + sweep.w), .45);
+      mass += vec3(.30, .74, .92) * (blob * .34 + bar * .12) * step(die(cell + 2. * sweep.w), .85) * (u > 0. && u < 1. ? sin(3.1416 * u) : 0.);
     }
     gl_FragColor = vec4(c + vWave * (core * .9 + halo * .8 + .05) + floor_ * plate * .17 + mass, 1.);
     #include <colorspace_fragment>

@@ -20,10 +20,10 @@ export interface SolidOptions {
   grow?: number;
 }
 
-interface Cells { size: [number, number, number]; list: [number, number, number][]; has(x: number, y: number, z: number): boolean; bounds: [number, number, number] }
+export interface Cells { size: [number, number, number]; list: [number, number, number][]; has(x: number, y: number, z: number): boolean; bounds: [number, number, number] }
 
 /** Board coordinates (column, row, level) become scene axes (x, z, y). */
-function cellsOf(s: Shape): Cells {
+export function cellsOf(s: Shape): Cells {
   const bounds: [number, number, number] = [s.w * CUBE, s.z * CUBE, s.h * CUBE];
   if (!s.vox) return { size: bounds, list: [[0, 0, 0]], has: (x, y, z) => !x && !y && !z, bounds };
   const list = parseVox(s.vox).map(([x, y, l]): [number, number, number] => [x, l, y]);

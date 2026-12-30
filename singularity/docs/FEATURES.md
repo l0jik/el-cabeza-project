@@ -17,7 +17,7 @@ The owner's requested rule, the toggle for the Cabeza slipping diagonally betwee
 | 1 | essential gameplay | 111 |
 | 2 | essential AI | 16 |
 | 3 | world / visual | 76 |
-| 4 | UI | 59 |
+| 4 | UI | 60 |
 | 5 | narrative, drop | 9 |
 | 6 | technical baggage, drop | 9 |
 | 7 | bug or performance problem | 53 |
@@ -186,7 +186,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-012 | Corner menu dressed per world | 3 | 03 s11.3 | **tested**: Seen in Swiss and Mono only |
 | UI-013 | Rules overlay: Quick, Costs, This game, Moves, Your turn, Piece guide | 4 | 04 s1 | partial: Three tabs; no separate costs or piece guide tab |
 | UI-014 | Rules open at the law or piece asked about | 4 | 04 s1.1; 03 s15 | built: openRules takes a topic; not tried |
-| UI-015 | Animated move diagrams | 3 | 04 s1.7; 04 s1.9 | **tested**: Rolls tip, slides slide; every kind of move checked in a unit test; pieces drawn as one solid, no lines between cubes; seen in the rules sheet |
+| UI-015 | Animated move diagrams | 3 | 04 s1.7; 04 s1.9 | **tested**: Rolls tip, slides slide; every kind of move checked in a unit test; pieces drawn as one solid, no lines between cubes; Closed corners shows a Cabeza stopped, with a red cross; seen in the rules sheet |
 | UI-016 | Exact law texts, Closed corners included | 4 | 04 s1.6 | **tested**: Closed corners tile and text seen |
 | UI-017 | About: inventors, history, credits | 4 | 03 s15 | built: In Settings; contents not checked |
 | UI-018 | Piece guide card for the chosen piece, on a switch | 4 | 03 s5.1; 04 s1.11 | **tested**: Card seen; switch not toggled |
@@ -223,6 +223,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-049 | Focus trapped in dialogs, and returned after | 8 | 03 s17 | **tested**: Tab trap and focus return in sheets test |
 | UI-050 | One registry of commands and settings feeds every menu | 8 | 03 s0 | built: commands.ts feeds menu and keys |
 | UI-051 | One settings screen with everything in one place | 8 | 03 s1 | **tested**: Seen in three languages |
+| UI-053a | Landing marks: a dot each, the whole place under the pointer or a resting finger; Next step (default), All or Hidden | 4 | this edition | **tested**: Seen in five worlds; hiding, tapping hidden places and the finger's preview in the browser test |
 | UI-052 | Colour-blind safe marks: shape as well as colour for crush and safe | 8 | 13 s6; 03 s5.3 | **tested**: Crosses for unsafe squares, seen; crush mark not judged |
 
 ## CUSTOM: Custom game
@@ -293,9 +294,9 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-018 | Futuris: layered glass pieces, cyan against orange | 3 | 10 s4 | **tested**: Layering and both sides checked in pictures |
 | WORLD-019 | Futuris: reticle marker that locks on | 3 | 10 s5 | **tested**: Brackets and closed crush frame seen; triple strobe left out, single blink kept |
 | WORLD-020 | Futuris: ripple through the grid lines on landing, by weight | 3 | 10 s7.1 | **tested**: Seen after rolls and shoves; strength, speed and reach by weight |
-| WORLD-021 | Futuris: arcs, floor wave, crawling mass, x-ray and voxel passes | 3 | 10 s7.2 | partial: Arcs, floor wave, stray charge, x-ray seen; voxel shatter not built |
+| WORLD-021 | Futuris: arcs, floor wave, crawling mass, x-ray and voxel passes | 3 | 10 s7.2 | **tested**: Arcs, floor wave, crawling charge, x-ray and cubes that jump out of a piece all seen; all come round at the default setting; cubes only where a piece has a body |
 | WORLD-022 | Futuris: ambient timers double after New Game | 7 | 10 s7.2 | dropped: Old bug; one timer per visit, cleared on leaving |
-| WORLD-023 | Futuris: tube faults on the title and panels, with off / subtle / full | 3 | 10 s8.5 | partial: Lattice faults and title dip seen; panels and single letters left alone |
+| WORLD-023 | Futuris: tube faults on the title and panels, with off / subtle / full | 3 | 10 s8.5 | **tested**: Name (9 kinds), open panel (6), turn panel and picture (2) seen; Off / Now and then / Often under World; inverting flashes left out on purpose |
 | WORLD-024 | Futuris: bright inverted flashes | 7 | 10 s8.5 | dropped: Left out for photosensitivity |
 | WORLD-025 | Futuris: black and white board as a choice | 8 | 10 s3.1 | **tested**: Option set in game; board and lights turn grey, pieces keep colour |
 | WORLD-026 | Futuris: summons that must be answered before play | 5 | 10 s10 | dropped: Narrative gate |
@@ -366,7 +367,7 @@ How this was checked: the old source was searched for state, click and key handl
 | AUDIO-010 | Tension moves the ambience: only Futuris ever got it | 8 | 06 s7.5 | built: Every world's place rises up to 30% in danger; wired, not measured |
 | AUDIO-011 | Muted while the tab is hidden, the player's own mute kept | 1 | 06 s5 | **tested**: Real page: context suspended and record paused when hidden, back when seen |
 | AUDIO-012 | Futuris: hum, sparks and misfires, all synthesised | 3 | 10 s9.3; 10 s9.4 | **tested**: Hum background rendered 40 s and measured |
-| AUDIO-013 | Futuris: glass landing, bell and collapse into the sphere | 3 | 10 s9.5; 10 s9.7 | partial: Glass landing there; bell and collapse absent, as is the way into the sphere |
+| AUDIO-013 | Futuris: glass landing, bell and collapse into the sphere | 3 | 10 s9.5; 10 s9.7 | partial: Landing there; turn, alert, refusal and ending are now current and static without notes; collapse and the way into the sphere absent |
 | AUDIO-014 | Futuris: crackle timers running at zero volume | 7 | 10 s9.3 | **tested**: Zero volume: context suspended, no sounds made (checked entering Noir) |
 | AUDIO-015 | Den: recorded fire, ticking clock, hourly melody | 3 | 11 s17.2; 11 s17.3 | built: Fire heard in page; clock and melody only rendered in unit tests |
 | AUDIO-016 | Den: records and 8-tracks, choose, pause, next | 3 | 11 s10; 11 s17.4 | built: Choose, pause, next; list of tracks in Settings, seen, not heard |

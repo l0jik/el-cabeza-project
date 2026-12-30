@@ -100,6 +100,7 @@ export function SettingsSheet() {
     <Sheet title={t('Settings')} onClose={close}>
       <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={v.levels[f.id]} onChange={(n) => set({ levels: { ...settings.value.levels, [f.id]: n } })} />)}<NowPlaying /></section>
       <section><h3>{t('Help on the board')}</h3>
+        <Field label={t('Places a piece can go')} text={t('A dot for each, once you choose a piece. Point at one, or hold a finger on it, to see exactly where the piece would lie. You can tap any place it can reach this turn, drawn or not.')}><Segmented label={t('Places a piece can go')} value={v.marks} options={[{ value: 'all', label: t('All') }, { value: 'next', label: t('Next step') }, { value: 'none', label: t('Hidden') }]} onChange={(marks) => s.setMarks(marks)} /></Field>
         <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer. Red arrows show how, and red crosses the squares that are no safer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />
         <Switch label={t('Piece guide')} text={t('Says what the piece you chose can do.')} on={v.pieceGuide} onChange={(pieceGuide) => set({ pieceGuide })} />
         <Switch label={t('Why not')} text={t("Explains why a move isn't allowed, with a red cross over what is in the way.")} on={v.whyNot} onChange={(whyNot) => set({ whyNot })} />

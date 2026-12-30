@@ -2,6 +2,7 @@
  * The game's sounds, written out: each is a few notes, and a note is a recipe that fills a
  * buffer when it is needed. Nothing here knows about Web Audio, so all of it can be tested.
  */
+import { contact, dead, live, powerDown, strain } from './current';
 import { MATTER, type Matter } from './substances';
 import { between, clamp, mix, Tape, type Rand } from './synth';
 import type { Timbre as Voice } from './voice';
@@ -127,12 +128,14 @@ const tone = (m: Matter, hz: number, loud: number, long = 1): Note['make'] => (r
 };
 
 export function turnCue(v: Voice): Score {
+  if (v.substance === 'digital') return [{ at: 0, make: live(LOUD.turn) }];
   const m = MATTER[v.substance], p = v.pitch ?? 1;
   return [{ at: 0, make: tone(m, m.turn[0] * p, LOUD.turn - 2, 0.7) }, { at: 0.13, make: tone(m, m.turn[1] * p, LOUD.turn) }];
 }
 
 /** Two slow low swells a semitone apart, with enough overtones to be heard on a phone. */
 export function warning(v: Voice): Score {
+  if (v.substance === 'digital') return [{ at: 0, make: strain(LOUD.danger) }];
   const p = clamp(v.pitch ?? 1, 0.8, 1.25), swell = (hz: number, loud: number): Note['make'] => (rate, rand) => {
     const t = new Tape(rate, 0.9, rand);
     for (const [ratio, g] of [[1, 1], [2, 0.62], [3, 0.3], [4.02, 0.12]] as const) t.ring(0, hz * ratio * jitter(rand, 0.0015), g * jitter(rand, 0.15), 0.17 / ratio ** 0.4, 0.05);
@@ -144,6 +147,7 @@ export function warning(v: Voice): Score {
 /** A finger on the piece: the smallest contact it can make. */
 export function touching(v: Voice, down = false): Score {
   const m = MATTER[v.substance], p = (v.pitch ?? 1) * (down ? 0.86 : 1), loud = down ? LOUD.drop : LOUD.select;
+  if (v.substance === 'digital') return [{ at: 0, make: contact(loud, down ? 0.7 : 1) }];
   if (v.manner === 'typewriter') return [{ at: 0, make: key(loud) }];
   if (v.manner === 'drawing') return [{ at: 0, make: pencil(0.05, loud) }];
   return [{ at: 0, make(rate, rand) {
@@ -181,6 +185,7 @@ const stamp = (loud: number): Note['make'] => (rate, rand) => {
 
 /** A soft no: two dull knocks, the second a little lower. */
 export function refusal(v: Voice): Score {
+  if (v.substance === 'digital') return [{ at: 0, make: dead(LOUD.refuse) }];
   const m = MATTER[v.substance], p = v.pitch ?? 1, knock = (hz: number, loud: number): Note['make'] => (rate, rand) => {
     const t = new Tape(rate, 0.2, rand);
     t.thump(0, hz * 1.12, hz, 1, 0.026, 0.012, [1, 0.3, 0.1]);
@@ -192,6 +197,7 @@ export function refusal(v: Voice): Score {
 
 /** A switch the size of a fingernail. On is a shade higher than off. */
 export function ticking(v: Voice, on?: boolean): Score {
+  if (v.substance === 'digital') return [{ at: 0, make: contact(LOUD.tick, on === false ? 0.6 : 0.8) }];
   const m = MATTER[v.substance], hz = clamp(m.body.hz * 1.9, 1300, 3600) * (on === undefined ? 1 : on ? 1.12 : 0.84);
   return [{ at: 0, make(rate, rand) {
     const t = new Tape(rate, 0.05, rand);
@@ -202,6 +208,7 @@ export function ticking(v: Voice, on?: boolean): Score {
 
 /** The win: the substance's own figure. For the one who lost, only its first two notes, backwards and lower. */
 export function ending(v: Voice, mine: boolean): Score {
+  if (v.substance === 'digital') return [{ at: 0, make: powerDown(LOUD.win - (mine ? 0 : 4), mine) }];
   const m = MATTER[v.substance], p = v.pitch ?? 1, own = (v.figure?.length ? v.figure.slice(0, 5) : m.figure).map((f) => f * (v.figure ? 1 : p));
   if (v.manner === 'drawing' && mine) return [{ at: 0, make: stamp(LOUD.win + 1) }, { at: 0.34, make: stamp(LOUD.win + 2) }, { at: 0.72, make: bell(1568, LOUD.win - 1) }];
   if (v.manner === 'typewriter' && mine) return [...[0, 0.11, 0.2, 0.33].map((at) => ({ at, make: key(LOUD.win - 3) })), { at: 0.62, make: bell(2093, LOUD.win - 1) }];

@@ -1,6 +1,6 @@
 /** How to play, shown by the game itself: every diagram is a real position with real moves. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { E, N, NE, PIVOT_CCW, PIVOT_CW, SLIDE, W } from '../core/directions';
+import { E, N, NE, NW, PIVOT_CCW, PIVOT_CW, SLIDE, W } from '../core/directions';
 import type { Laws } from '../core/types';
 import { OPTION_TEXT, type OptionId } from '../game/options';
 import { count, t } from '../i18n';
@@ -36,9 +36,9 @@ export const MOVES: readonly Tile[] = [
   { id: 'threeActions', law: true, title: OPTION_TEXT.threeActions.label, text: 'Three actions a turn, so a slide and a roll fit in one.', demo: one(at('turrito', 'light', 1, 0), [E, E, E]) },
   { id: 'splitMovement', law: true, title: OPTION_TEXT.splitMovement.label, text: "A turn's actions can be shared between two pieces; with the 3-piece rule, between three.", demo: { cols: 5, rows: 3, pieces: [t1, f1], steps: [{ id: t1.id, key: E }, { id: f1.id, key: E }], laws: { splitMovement: true } } },
   { id: 'punto', law: true, title: OPTION_TEXT.punto.label, text: OPTION_TEXT.punto.text, demo: one(at('turrito', 'light', 1, 1), [E]) },
-  { id: 'closedCorners', law: true, title: OPTION_TEXT.closedCorners.label, text: "A Cabeza can't step diagonally between two pieces that touch at their corners. If either square beside its path is open, it can.", demo: one(at('cabeza', 'light', 2, 1), [N], { pieces: [at('cabeza', 'light', 2, 1), at('turrito', 'dark', 2, 2), at('turrito', 'dark', 1, 1)], laws: { closedCorners: true } }) },
+  { id: 'closedCorners', law: true, title: OPTION_TEXT.closedCorners.label, text: "With this on, a Cabeza can't pass diagonally between two pieces that touch at their corners: the way is shut. If either square beside its path is open, it can go by. With this off, it slips through.", demo: one(at('cabeza', 'light', 2, 1), [], { steps: [{ id: 'light-cabeza-2-1', key: NE, refused: true }, { id: 'light-cabeza-2-1', key: NW }], pieces: [at('cabeza', 'light', 2, 1), at('turrito', 'dark', 2, 2), at('turrito', 'dark', 1, 1)], laws: { closedCorners: true } }) },
   { id: 'blackHoleSquares', law: true, title: OPTION_TEXT.blackHoleSquares.label, text: 'A piece standing on one square that goes into a singularity comes out of its partner on the same side it went in, and the turn ends. With two sets you choose the way out.', demo: one(hole, [E], { pieces: [hole], cols: 6, holes: [{ row: 1, col: 1 }, { row: 1, col: 4 }], laws: { blackHoleSquares: true } }) },
-  { id: 'missingSquares', law: true, title: OPTION_TEXT.missingSquares.label, text: 'Nothing can stand where a square is missing, though an arm may reach over it.', demo: one(at('flaco', 'light', 0, 0, lying), [E], { missing: [{ row: 1, col: 1 }, { row: 1, col: 2 }] }) },
+  { id: 'missingSquares', law: true, title: OPTION_TEXT.missingSquares.label, text: 'A missing square is a hole in the board. No piece can step onto it: it has to go round. An arm in the air may reach over it.', demo: one(at('turrito', 'light', 1, 3), [], { steps: [{ id: 'light-turrito-1-3', key: W, refused: true }, ...[N, W, W].map((key) => ({ id: 'light-turrito-1-3', key }))], missing: [{ row: 1, col: 2 }] }) },
 ];
 
 function Tiles({ list, focus }: { list: readonly Tile[]; focus?: string | null }) {
@@ -66,7 +66,7 @@ export function Rules() {
         {['setup', 'over'].includes(s.phase.value) && <div class="actions"><Button icon="player" onClick={startLesson}>{t('Learn it on the board')}</Button></div>}
         <Tiles list={BASICS} />
         <section class="how"><h3>{t('On the board')}</h3><ul>
-          <li>{t('Tap a piece to choose it, then tap a lit square: the fainter ones are more than one step away, and it goes all the way there. Or drag it the way it should go.')}</li>
+          <li>{t('Tap a piece to choose it, then tap a dot to send it there. A place more than one step away works too, as long as the piece can reach it this turn. Or drag it the way it should go.')}</li>
           <li>{t('To end a turn early, hold the piece you moved until the ring closes, or press End turn.')}</li>
           <li>{matchMedia('(pointer: coarse)').matches ? t('Drag the board to turn it, two fingers to move it, pinch to come closer.') : t('Drag the board to turn it, right-drag to move it, scroll to come closer.')}</li>
           <li>{t('On a keyboard: up and down choose a piece, left and right choose its move, Enter plays it.')}</li>

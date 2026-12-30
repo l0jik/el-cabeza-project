@@ -12,6 +12,8 @@ import { Setup, SetOutBar } from './setup';
 import { Menu, Moves, SettingsSheet, Watch, Worlds } from './sheets';
 
 const IDLE = 4000;
+/** Pixels a panel may grow or shrink during play before the board makes room for it. */
+const STEADY = 64;
 
 /** Where a panel lies once its entrance is over. */
 function resting(p: HTMLElement): { left: number; right: number; top: number; width: number; height: number } {
@@ -38,6 +40,7 @@ function useIdle(): boolean {
 function useInsets(ref: { current: HTMLElement | null }): void {
   useLayoutEffect(() => {
     const el = ref.current!, seen = new Set<Element>();
+    let last: { w: number; h: number; phase: string; i: { top: number; right: number; bottom: number; left: number } } | null = null;
     const fit = () => {
       const w = innerWidth, h = innerHeight, i = { top: Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0 };
       for (const p of el.querySelectorAll<HTMLElement>('[data-panel]')) {
@@ -49,6 +52,10 @@ function useInsets(ref: { current: HTMLElement | null }): void {
       i.bottom = Math.min(i.bottom, h * 0.68);
       // On a phone held upright the board leaves what height there is to the words above it, and sits by the thumb.
       if (w <= 640 && app().phase.peek() === 'play') i.top = Math.max(i.top, Math.min(150, h - i.bottom - w * 1.06));
+      // The turn's panel is a line taller or shorter from step to step. The picture must not zoom with every one of them.
+      const phase = app().phase.peek();
+      if (last && phase === 'play' && last.phase === phase && last.w === w && last.h === h && last.i.left === i.left && last.i.right === i.right && Math.abs(last.i.bottom - i.bottom) <= STEADY) return;
+      last = { w, h, phase, i };
       app().stage.resize(w, h, i);
       app().reframe();
     };

@@ -364,6 +364,7 @@ export class Session implements Hands {
     const id = this.selected.value?.id ?? (this.match.steps.length ? null : this.#hover);
     if (this.phase.value === 'setout') { this.#zone(); return; }
     this.#cues.clear('zone');
+    table.markers.shown = settings.value.marks;
     // Only once a piece is chosen: resting the pointer on one shows just its next step.
     table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout);
     table.highlight((x) => (x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
@@ -374,6 +375,8 @@ export class Session implements Hands {
     } else this.#cues.clear('danger');
     this.stage.wake();
   }
+
+  setMarks(marks: 'all' | 'next' | 'none'): void { set({ marks }); this.#marks(); }
 
   #zone(): void {
     const so = this.setOut.value, { layout, table } = this.stage;
@@ -775,6 +778,12 @@ export class Session implements Hands {
     if (near !== this.#hover) { this.#hover = near; this.#marks(); }
     this.stage.wake();
     return key !== null || id || hit?.kind === 'move' ? 'pointer' : 'grab';
+  }
+
+  /** Shows the whole place a finger is on, so it can be seen before it is let go. */
+  press(x: number, y: number): void {
+    const { table } = this.stage, hit = table && this.#free && this.selected.value ? this.#hit(x, y) : null;
+    if (hit?.kind === 'move') { table!.markers.hover(hit.move.key); this.stage.wake(); }
   }
 
   leave(): void { this.object.value = null; if (this.#hover) { this.#hover = null; this.#marks(); } this.stage.table?.markers.hover(null); this.stage.wake(); }

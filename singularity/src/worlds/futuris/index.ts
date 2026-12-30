@@ -15,7 +15,7 @@ import {
 import type { Piece, Player, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
 import { Bin, castShadows, lamps, painted, studio } from '../../scene/kit';
-import { Q, SLAB, type Layout } from '../../scene/layout';
+import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared } from '../../scene/looks';
 import { solidEdges } from '../../scene/solids';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
@@ -23,7 +23,9 @@ import { Arcs, gapBetween, type Style } from './arcs';
 import { shaft, singularity } from './cuts';
 import { Faults, type Level } from './faults';
 import { Lattice } from './lattice';
+import { Inside, type Body } from './inside';
 import { Scan } from './scan';
+import { Shards } from './shards';
 
 const CYAN = 0x4de8ff, ORANGE = 0xff8a34;
 const GLASS: Record<Player, { color: number; roughness: number; metalness: number; emissive: number; level: number; line: number; bright: number }> = {
@@ -33,6 +35,8 @@ const GLASS: Record<Player, { color: number; roughness: number; metalness: numbe
 const WHITE = new Color(0xffffff);
 /** How far a landing throws a spark, in scene units. */
 const REACH = 4.2;
+/** What a piece leaves behind as it lets go. */
+const away = new Color(0x5f93a6);
 
 const futuris: World = {
   id: 'futuris', name: 'Futuris',
@@ -67,8 +71,8 @@ const futuris: World = {
     ctx.rig.add(lights);
     root.add(slab);
 
-    const lattice = bin.add(new Lattice()), arcs = bin.add(new Arcs(lattice.time)), scan = bin.add(new Scan());
-    root.add(arcs.mesh);
+    const lattice = bin.add(new Lattice()), arcs = bin.add(new Arcs(lattice.time)), scan = bin.add(new Scan()), inside = bin.add(new Inside()), shards = bin.add(new Shards(lattice.time));
+    root.add(arcs.mesh, shards.mesh);
     const a = new Vector3(), b = new Vector3(), tints = { dark: new Color(CYAN), light: new Color(ORANGE) };
     let layout = ctx.layout, pieces: readonly Piece[] = [], until = 0, last: Piece | null = null;
     /** Frames for as long as something shows, however slowly they come. */
@@ -119,6 +123,9 @@ const futuris: World = {
       pieces = step.after;
       show(lattice.hit(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, m, disc ? 0.3 : 0.7 + 0.12 * m, tints[p.owner], !disc && !ctx.reducedMotion));
       if (disc || ctx.reducedMotion) return;
+      const x = layout.x(p.col + p.w / 2), z = layout.z(p.row + p.h / 2), hx = (p.w * CUBE) / 2, hz = (p.h * CUBE) / 2;
+      show(shards.burst(x, z, hx, hz, tints[p.owner]));
+      if (Math.random() < 0.6) show(shards.debris(x, z, hx, hz, m, tints[p.owner]));
       const near = pieces.filter((q) => q.id !== p.id).map((q) => ({ q, d: gapBetween(p, q, layout, a, b) })).filter((n) => n.d < REACH && n.d > 0.3).sort((x, y) => x.d - y.d);
       const count = m >= 3 ? 3 : m >= 1.5 ? 2 : 1;
       for (let i = 0; i < count; i++) {
@@ -134,17 +141,25 @@ const futuris: World = {
         show(arcs.strike(a, b, 0, i * 0.07));
       }
     };
-    /** What goes wrong by itself: a tube of the lattice, a slipped row, a stray arc; in full, also charge crossing the board and a look through the glass. */
-    const fail = (level: 'subtle' | 'full') => {
-      const die = Math.random(), { cols, rows } = layout, some = (n: number) => Math.floor(Math.random() * n);
-      if (level === 'full' && die < 0.12) show(lattice.stray([some(2) ? 1 : cols - 1, some(rows)], [some(cols), some(2) ? 1 : rows - 1]));
-      else if (level === 'full' && die < 0.24) show(scan.run(lattice.time.value, layout.slabZ, some(2) ? 1 : -1));
-      else if (die < 0.55 && pieces.length > 1) {
-        const p = pieces[some(pieces.length)]!, q = pieces.filter((o) => o !== p)[some(pieces.length - 1)]!;
-        if (gapBetween(p, q, layout, a, b) < 1.4 * REACH) show(arcs.strike(a, b, some(3) as Style));
-      } else if (die < 0.9) { const along = some(2) as 0 | 1; show(lattice.fail(along, 1 + some((along ? cols : rows) - 1))); } else show(lattice.fail(2, some(rows)));
+    /** What goes wrong by itself; when is faults.ts's business. */
+    const happen: ConstructorParameters<typeof Faults>[1] = (kind) => {
+      const { cols, rows } = layout, some = (n: number) => Math.floor(Math.random() * n);
+      if (kind === 'crawl') show(lattice.stray([some(2) ? 1 : cols - 1, some(rows)], [some(cols), some(2) ? 1 : rows - 1]));
+      else if (kind === 'sweep') show(lattice.sweep(some(8) * (Math.PI / 4)));
+      else if (kind === 'tube') { const along = some(2) as 0 | 1; show(some(3) ? lattice.fail(along, 1 + some((along ? cols : rows) - 1)) : lattice.fail(2, some(rows))); }
+      else if (pieces.length < 2) return;
+      else if (kind === 'arc') {
+        const p = pieces[some(pieces.length)]!, near = pieces.filter((q) => q !== p).map((q) => ({ q, d: gapBetween(p, q, layout, a, b) })).filter((n) => n.d > 0.3 && n.d < 1.4 * REACH), to = near[some(near.length)];
+        if (to) { gapBetween(p, to.q, layout, a, b); show(arcs.strike(a, b, some(3) as Style)); }
+      } else {
+        // One in five goes through everything at once, the rest from neighbour to neighbour.
+        if (!some(5)) { show(scan.run(lattice.time.value, layout.slabZ, some(2) ? 1 : -1)); return; }
+        const left = [...pieces], run = left.splice(some(left.length), 1), far = (p: Piece, q: Piece) => Math.hypot(p.col + p.w / 2 - q.col - q.w / 2, p.row + p.h / 2 - q.row - q.h / 2);
+        for (let n = 2 + some(5); n > 0 && left.length; n--) { const last = run.at(-1)!; left.sort((p, q) => far(p, last) - far(q, last)); run.push(left.shift()!); }
+        show(inside.run(lattice.time.value, run.map((p) => p.id), 0.26 + 0.2 * Math.random()));
+      }
     };
-    const faults = bin.add(new Faults(!ctx.reducedMotion, fail));
+    const faults = bin.add(new Faults(!ctx.reducedMotion, happen));
     faults.level = 'subtle';
 
     /** The board alone, and the light on it; the pieces keep their colours. */
@@ -170,7 +185,8 @@ const futuris: World = {
         lines.renderOrder = 1.2;
         // Only the edges that face the eye: its far ones, seen through the glass, would read as lines dividing the piece.
         mesh.add(front, body, lines);
-        const base = new Color(g.line);
+        const base = new Color(g.line), own: Body = { piece: p, mesh: body, glass: mats.body, line: g.line };
+        inside.enter(own);
         let halo: Mesh<BufferGeometry, MeshBasicMaterial> | null = null;
         return {
           mesh, materials: [line],
@@ -181,7 +197,7 @@ const futuris: World = {
             halo.visible = l > 0;
             halo.material.color.copy(base).lerp(WHITE, 0.55).multiplyScalar(l === 2 ? 1 : 0.4);
           },
-          dispose() { release(geometry); release(wire); line.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
+          dispose() { inside.leave(own); release(geometry); release(wire); line.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
         };
       },
       hole: (_at, index) => singularity(index),
@@ -205,7 +221,13 @@ const futuris: World = {
         const now = lattice.time.value += dt;
         arcs.tick();
         scan.tick(now);
+        inside.tick(now);
+        shards.tick();
         return now < until;
+      },
+      onLift(step) {
+        const p = step.from;
+        if (p.type !== 'cabeza' && !ctx.reducedMotion) show(shards.burst(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * CUBE) / 2, (p.h * CUBE) / 2, away));
       },
       onLand: land,
       onPieces(now) { pieces = now; },
@@ -216,7 +238,7 @@ const futuris: World = {
       },
       options: [
         { id: 'board', label: 'Board', choices: [{ value: 'blue', label: 'Blue light' }, { value: 'mono', label: 'Black and white' }], get value() { return board; }, set(v) { board = v === 'mono' ? 'mono' : 'blue'; paint(board === 'mono'); ctx.wake(); } },
-        { id: 'faults', label: 'Tube faults', choices: [{ value: 'off', label: 'Off' }, { value: 'subtle', label: 'Subtle' }, { value: 'full', label: 'Full' }], get value() { return faults.level; }, set(v) { faults.level = (v === 'off' || v === 'full' ? v : 'subtle') satisfies Level; } },
+        { id: 'faults', label: 'Glitches', choices: [{ value: 'off', label: 'Off' }, { value: 'subtle', label: 'Now and then' }, { value: 'full', label: 'Often' }], get value() { return faults.level; }, set(v) { faults.level = (v === 'off' || v === 'full' ? v : 'subtle') satisfies Level; } },
       ],
       dispose() { lights.key.dispose(); bin.dispose(); slab.traverse((o) => (o as Mesh).geometry?.dispose()); },
     };

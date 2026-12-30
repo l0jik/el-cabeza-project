@@ -92,8 +92,8 @@ export const MATTER: Record<Substance, Matter> = {
     note: { ratios: [1, 2, 3], gains: [1, 0.14, 0.05], tau: 0.36, soft: 0.02 }, turn: [246.94, 329.63], figure: [261.63, 329.63, 392, 523.25], pace: 0.17,
   },
   digital: {
-    body: { hz: 5200, ratios: [1, 1.83, 2.76, 0.5], gains: [1, 0.5, 0.3, 0.55], tau: 0.014, damp: 0.5 },
-    contact: 0.02, thud: { from: 190, to: 122, tau: 0.03, gain: 0.5 }, touch: { hz: 7000, q: 0.7, ms: 6, gain: 0.3 },
+    body: { hz: 6800, ratios: [1, 1.83, 2.76, 0.5], gains: [0.6, 0.4, 0.25, 0.3], tau: 0.0085, damp: 0.5 },
+    contact: 0.02, thud: { from: 190, to: 122, tau: 0.03, gain: 0.75 }, touch: { hz: 5600, q: 0.6, ms: 9, gain: 0.55 },
     grit: { count: 7, lo: 3000, hi: 7600, seconds: 0.034, tau: 0.0006, gain: 0.55 },
     rub: { hz: 3200, q: 3, rough: 0.2, creaks: 14, creak: 0.12 }, roll: 0.35,
     crack: { count: 34, lo: 2400, hi: 8200, tau: 0.003, seconds: 0.4, crunch: 0.16, from: 2600, to: 220 }, bounces: 0,

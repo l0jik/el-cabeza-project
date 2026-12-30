@@ -567,7 +567,7 @@ export const OPTION_TEXT: Readonly<Record<OptionId, OptionText>> = {
   splitThree: { label: 'Split movement, 3 pieces', text: "Spend a turn's 3 actions on up to three pieces, one action each. Brings 3 actions per turn." },
   punto: { label: 'Punto (komi)', text: "The side that opens has one action fewer on the game's first turn, to blunt the first strike." },
   closedCorners: {
-    label: 'Closed corners', text: "A Cabeza can't step diagonally between two pieces that touch at their corners. Off, it can slip between them.",
+    label: 'Closed corners', text: "On: a Cabeza can't pass diagonally between two pieces that touch at their corners. Off: it can slip between them.",
   },
 
   cols: { label: 'Width', text: 'Across a home row.' },

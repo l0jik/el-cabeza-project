@@ -4,7 +4,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   const lesson = () => p.locator('.lesson p').textContent();
   await S(() => { const { settings } = window.singularity; settings.value = { ...settings.value, options: { ...settings.value.options, slide: true } }; }); await wait(300);
   await p.getByRole('button', { name: /First time here/ }).click(); await wait(1500); ok('the lesson starts', /tapping one/.test(await lesson())); await shot('lesson1');
-  const step = () => S(() => { const s = window.singularity.session, q = s.match.pieces.find((x) => x.owner === 'light' && x.type !== 'cabeza' && x.type !== 'opa' && s.match.canMove(x.id)); s.select(q.id); return q.id; }), id = await step(); await wait(200); ok('names the squares', /lit squares/.test(await lesson())); await shot('lesson2');
+  const step = () => S(() => { const s = window.singularity.session, q = s.match.pieces.find((x) => x.owner === 'light' && x.type !== 'cabeza' && x.type !== 'opa' && s.match.canMove(x.id)); s.select(q.id); return q.id; }), id = await step(); await wait(200); ok('says what the dots are', /The dots/.test(await lesson())); await shot('lesson2');
   await S((id) => { const s = window.singularity.session; return s.act(id, s.match.moves(id)[0].key); }, id); await wait(200); ok('offers the second action', /one more action/.test(await lesson())); await shot('lesson3');
   await p.getByRole('button', { name: 'End turn' }).click(); await wait(200); ok('waits for the computer', /computer moves/.test(await lesson())); await idle(); await wait(400); ok('comes back', /Your turn again/.test(await lesson())); await shot('lesson4');
   await p.getByRole('button', { name: 'Play on' }).click(); await wait(200); ok('and goes', !(await p.locator('.lesson').count()));

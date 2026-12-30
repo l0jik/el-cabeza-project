@@ -24,6 +24,8 @@ export interface Hands {
   holding(progress: number | null, x: number, y: number, touch: boolean): void;
   heldToEnd(): void;
   hover(x: number, y: number): 'grab' | 'pointer' | null;
+  /** A finger rests here, and has not said yet what it wants. */
+  press(x: number, y: number): void;
   leave(): void;
   look(v: View): void;
   toggleFullscreen(): void;
@@ -74,6 +76,7 @@ export class Gestures {
       if (e.button === 2 || e.button === 1 || e.altKey) { this.#mode = 'pan'; return; }
       this.#mode = 'wait';
       this.#grip = this.hands.grip(x, y, e.pointerType !== 'mouse');
+      if (e.pointerType !== 'mouse' && !this.#grip) this.hands.press(x, y);
       const ms = this.hands.holdTime(x, y);
       if (ms) this.#startHold(ms, x, y, e.pointerType !== 'mouse');
     } else {
@@ -99,6 +102,7 @@ export class Gestures {
         // Straight-line distance, so a long trembling press is still a press.
         if (Math.hypot(x - f.x0, y - f.y0) <= SLOP) return;
         this.#stopHold();
+        if (e.pointerType !== 'mouse' && !this.#grip) this.hands.leave();
         if (this.#grip) { this.#mode = 'piece'; this.#pull(f); return; }
         this.#mode = 'turn';
         this.#side = this.#half(y, true);
@@ -148,7 +152,7 @@ export class Gestures {
     const grip = this.#grip;
     this.#grip = null;
     if (mode === 'piece') grip?.drop();
-    else if (mode === 'wait') { grip?.cancel(); this.hands.tap(x, y, e.pointerType !== 'mouse'); }
+    else if (mode === 'wait') { grip?.cancel(); if (e.pointerType !== 'mouse') this.hands.leave(); this.hands.tap(x, y, e.pointerType !== 'mouse'); }
     this.wake();
   };
 
@@ -159,7 +163,7 @@ export class Gestures {
     this.#mode = this.#fingers.size ? 'dead' : 'none';
   };
 
-  #drop(): void { this.#stopHold(); this.#grip?.cancel(); this.#grip = null; }
+  #drop(): void { if (this.#mode === 'wait' && !this.#grip) this.hands.leave(); this.#stopHold(); this.#grip?.cancel(); this.#grip = null; }
 
   // ----------------------------------------------------------------- holding
 

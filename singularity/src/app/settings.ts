@@ -24,6 +24,8 @@ export interface Settings {
   lastSetOut: SavedSetOut | null;
   pieceGuide: boolean;
   whyNot: boolean;
+  /** Which landing places are drawn once a piece is chosen. */
+  marks: 'all' | 'next' | 'none';
   checkAlert: boolean;
   /** The player has ended a turn by holding a piece, so the ring can close sooner. */
   holdLearned: boolean;
@@ -46,7 +48,7 @@ const defaults = (): Settings => ({
   // The browser's own order counts: most people have English somewhere further down their list.
   language: (typeof navigator !== 'undefined' ? navigator.languages ?? [] : []).map((n) => languages.find((l) => n.toLowerCase().split('-')[0] === l)).find(Boolean) ?? 'en',
   computer: 'dark', level: 'medium', first: 'light', options: CLASSIC_OPTIONS, presets: [], recent: [], lastSetOut: null,
-  pieceGuide: true, whyNot: true, checkAlert: true, holdLearned: false, endAsked: false, taught: false,
+  pieceGuide: true, whyNot: true, marks: 'next', checkAlert: true, holdLearned: false, endAsked: false, taught: false,
   levels: DEFAULT_LEVELS, motion: 'auto', quality: 'auto', invertTilt: false, stats: false,
 });
 
@@ -68,6 +70,7 @@ export function readSettings(text: string | null): Settings {
   out.computer = one<Player | null>(raw.computer, ['dark', 'light', null], base.computer);
   out.level = one(raw.level, ['easy', 'medium', 'hard'] as const, base.level);
   out.first = one(raw.first, ['dark', 'light'] as const, base.first);
+  out.marks = one(raw.marks, ['all', 'next', 'none'] as const, 'next');
   out.motion = one(raw.motion, ['auto', 'reduced', 'full'] as const, 'auto');
   out.quality = one(raw.quality, ['auto', 'low', 'mid', 'high'] as const, 'auto');
   if (raw.options) out.options = normalise(raw.options).options;
