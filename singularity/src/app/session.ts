@@ -40,7 +40,7 @@ export type Note =
 export interface Ring { t: number; x: number; y: number; touch: boolean }
 export interface Playback { step: number; total: number; playing: boolean; speed: number; turn: number; turns: number }
 
-const MIX = 'singularity:mix', SAVE = 'singularity:game', SAVED_BY = 'singularity:game-options', SAVED_PLAIN = 'singularity:game-plain', LAST = 'singularity:last';
+const MIX = 'singularity:mix', SAVE = 'singularity:game', SAVED_BY = 'singularity:game-options', PLAIN_SAVE = 'singularity:plain', PLAIN_LAST = 'singularity:plain-last', LAST = 'singularity:last';
 /** The computer's pieces should be seen to be chosen, not just jump. */
 const AI_PAUSE = 500;
 const LEARN_MS = 1500, HOLD_MS = 650;
@@ -255,7 +255,7 @@ export class Session implements Hands {
   }
   /** Ends it where it stands, and with it all that was different. */
   leavePlain(): void {
-    store.set(SAVE, null);
+    store.set(PLAIN_SAVE, null);
     this.#stop();
     plain.value = false;
     this.deal();
@@ -365,8 +365,16 @@ export class Session implements Hands {
     if (v && !rig.touched && this.phase.value === 'play') { rig.show(v, this.you.value ?? this.#seat, 'ease'); this.stage.wake(); }
   }
 
-  select(id: string | null): void {
+  /** Forgets the move the keyboard was on: nothing may play it later unasked. */
+  #unaim(): void {
+    const a = this.aimed.peek();
+    if (!a) return;
+    if (plain.value) this.stage.table?.lean(a.move.id, null);
     this.aimed.value = null;
+  }
+
+  select(id: string | null): void {
+    this.#unaim();
     const p = id ? this.match.piece(id) ?? null : null;
     if (p?.id !== this.selected.value?.id) this.selected.value = p;
     this.#say(null);
@@ -430,7 +438,7 @@ export class Session implements Hands {
     const played = this.match.play(id, key, { refund });
     if (!played) return null;
     const { step } = played, { table, layout } = this.stage;
-    batch(() => { this.moving.value = true; this.danger.value = null; this.canUndo.value = this.#undoable; });
+    batch(() => { this.aimed.value = null; this.moving.value = true; this.danger.value = null; this.canUndo.value = this.#undoable; });
     this.brains.stopWatching();
     this.#say(null);
     this.#landed = 0;
@@ -507,6 +515,7 @@ export class Session implements Hands {
 
   #handOver(how: 'spent' | 'chosen', unused: number): void {
     if (!this.match.endTurn(how)) return;
+    this.#unaim();
     this.#putAway = null;
     batch(() => { this.held.value = false; this.danger.value = null; this.selected.value = null; this.#sync(); });
     this.#hover = null;
@@ -662,8 +671,8 @@ export class Session implements Hands {
     const s = this.match.status;
     batch(() => { this.thinking.value = this.moving.value = this.held.value = false; this.danger.value = null; this.selected.value = null; this.phase.value = 'over'; this.#sync(); });
     this.#marks();
-    store.set(SAVE, null);
-    if (s.kind === 'won') { store.set(LAST, this.code); set({ taught: true }); }
+    store.set(this.#slot, null);
+    if (s.kind === 'won') { store.set(LAST, this.code); if (!plain.value) set({ taught: true }); }
     this.stage.worldScene?.onTurn?.(null);
     if (s.kind === 'won') { this.stage.worldScene?.onWin?.(s.winner); this.sound.win(!settings.value.computer || s.winner !== settings.value.computer); this.stage.wake(1); }
   }
@@ -678,6 +687,7 @@ export class Session implements Hands {
   }
 
   #stop(turning = false): void {
+    this.#unaim();
     this.#rewinding = null;
     this.#epoch++;
     this.brains.stopThinking();
@@ -871,11 +881,13 @@ export class Session implements Hands {
   holdTime(x: number, y: number): number | null {
     if (!this.#mine || this.showing.value || !this.match.steps.length) return null;
     const last = this.match.steps.at(-1)!.to, ray = this.stage.rig.ray(x, y), hit = pieceAt(ray, this.match.pieces, this.stage.layout);
-    return hit?.piece.id === last.id ? (settings.value.holdLearned ? HOLD_MS : LEARN_MS) : null;
+    return hit?.piece.id === last.id ? (settings.value.holdLearned || this.#heldOnce ? HOLD_MS : LEARN_MS) : null;
   }
   holding(t: number | null, x: number, y: number, touch: boolean): void { this.ring.value = t === null ? null : { t, x, y, touch }; }
+  /** Learned in the plain game, which leaves the settings alone. */
+  #heldOnce = false;
   heldToEnd(): void {
-    set({ holdLearned: true });
+    if (plain.value) this.#heldOnce = true; else set({ holdLearned: true });
     navigator.vibrate?.(12);
     if (this.moving.value) this.#queued = { kind: 'end' }; else this.endTurn();
   }
@@ -973,7 +985,6 @@ export class Session implements Hands {
     const able = this.match.pieces.filter((p) => this.match.canMove(p.id));
     if (!able.length) return;
     const at = able.findIndex((p) => p.id === this.selected.value?.id);
-    this.aimed.value = null;
     this.sound.select();
     this.select(able[at < 0 ? 0 : (at + by + able.length) % able.length]!.id);
   }
@@ -988,7 +999,8 @@ export class Session implements Hands {
     if (!moves.length) return;
     const now = this.aimed.value, at = now ? moves.findIndex((m) => m.key === now.move.key) : -1, index = at < 0 ? (by > 0 ? 0 : moves.length - 1) : (at + by + moves.length) % moves.length, move = moves[index]!;
     this.aimed.value = { move, index, of: moves.length };
-    table.markers.hover(move.key, true);
+    // With nothing drawn in the plain game, the piece itself leans the way it would go.
+    if (plain.value) table.lean(p.id, move.to, move.key, 0.22); else table.markers.hover(move.key, true);
     this.stage.wake();
   }
 
@@ -1080,7 +1092,8 @@ export class Session implements Hands {
   toggleFullscreen(): void {
     if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {});
   }
-  toggleControls(): void { if (this.phase.value !== 'setup') this.controlsHidden.value = !this.controlsHidden.value; }
+  /** The plain game has nothing to hide, and its one way out must not get lost. */
+  toggleControls(): void { if (this.phase.value !== 'setup' && !plain.value) this.controlsHidden.value = !this.controlsHidden.value; }
 
   setFocus(on: boolean): void { this.focus.value = on; this.stage.worldScene?.setFocus?.(on); this.stage.shade(); this.stage.wake(1); }
 
@@ -1110,22 +1123,25 @@ export class Session implements Hands {
 
   // ----------------------------------------------------------- saves, replays
 
+  /** The plain game is kept by itself, so that it never costs anybody the other one. */
+  get #slot(): string { return plain.value ? PLAIN_SAVE : SAVE; }
   #save(): void {
     if (this.phase.value !== 'play') return;
-    store.set(SAVE, saveMatch(this.match)); store.set(SAVED_BY, JSON.stringify(settings.value.options)); store.set(SAVED_PLAIN, plain.value ? '1' : null);
+    store.set(this.#slot, saveMatch(this.match)); store.set(PLAIN_LAST, plain.value ? '1' : null);
+    if (!plain.value) store.set(SAVED_BY, JSON.stringify(settings.value.options));
   }
   get saved(): boolean { return store.get(SAVE) !== null; }
 
   /** Was a game left that can be gone on with? */
-  get unfinished(): boolean { return !!loadMatch(store.get(SAVE))?.playing; }
-  /** Was it a plain one? */
-  get unfinishedPlain(): boolean { return this.unfinished && store.get(SAVED_PLAIN) !== null; }
+  get unfinished(): boolean { return this.#kept(SAVE) || this.#kept(PLAIN_SAVE); }
+  /** Is it a plain one? With one of each it is the one played last; the other's turn comes after it. */
+  get unfinishedPlain(): boolean { return this.#kept(PLAIN_SAVE) && (store.get(PLAIN_LAST) !== null || !this.#kept(SAVE)); }
+  #kept(slot: string): boolean { return !!loadMatch(store.get(slot))?.playing; }
 
-  /** Picks up an unfinished game, if there is one. A plain one is only gone on with as such, and stays kept otherwise. */
+  /** Picks up an unfinished game of the kind being played, if there is one. */
   resume(): boolean {
-    if (this.unfinished && this.unfinishedPlain !== plain.value) return false;
-    const m = loadMatch(store.get(SAVE));
-    if (!m || !m.playing) { store.set(SAVE, null); return false; }
+    const m = loadMatch(store.get(this.#slot));
+    if (!m || !m.playing) { store.set(this.#slot, null); return false; }
     this.#stop();
     this.match = m;
     // Other rules may have been looked at since; what comes after this game goes by its own.

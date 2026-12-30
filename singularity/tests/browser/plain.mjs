@@ -11,7 +11,10 @@ export default async (tools) => {
   const landed = async (steps) => { await p.waitForFunction((n) => { const s = window.singularity.session; return s.turn.value.steps === n && !s.moving.value; }, steps, { timeout: 8000 }).catch(() => {}); };
   // Settings of one's own, all the other way: none of them may be felt, and none may be lost.
   await S(() => { const { settings } = window.singularity; settings.value = { ...settings.value, world: 'den', computer: 'light', first: 'dark', level: 'easy', marks: 'all', whyNot: true, checkAlert: true, options: { ...settings.value.options, threeActions: true } }; });
-  const mine = () => S(() => { const { world, computer, first, marks, whyNot, checkAlert, options } = JSON.parse(localStorage.getItem('singularity:settings')); return JSON.stringify([world, computer, first, marks, whyNot, checkAlert, options.threeActions]); }), before = await mine();
+  const mine = () => S(() => { const { world, computer, first, marks, whyNot, checkAlert, options } = JSON.parse(localStorage.getItem('singularity:settings')); return JSON.stringify([world, computer, first, marks, whyNot, checkAlert, options.threeActions, JSON.parse(localStorage.getItem('singularity:settings')).holdLearned, JSON.parse(localStorage.getItem('singularity:settings')).taught]); }), before = await mine();
+  // A full game left in the middle, which must outlive all of this.
+  await S(async () => { const { session: s, settings } = window.singularity, was = settings.value; settings.value = { ...was, computer: null }; s.deal(); s.begin(); const q = s.match.pieces.find((x) => x.owner === s.match.player && s.match.canMove(x.id)); await s.act(q.id, s.match.moves(q.id)[0].key); settings.value = was; });
+  const full = () => S(() => localStorage.getItem('singularity:game')), left = await full(); ok('a full game is left unfinished', !!left);
   await up(); await go('classic'); await wait(600);
   let n = await now(); ok('at once in a game, light against dark', n.phase === 'play' && n.computer === 'dark' && n.player === 'light' && n.first === 'light' && n.kinds === 10, JSON.stringify(n)); ok('on the lacquer', n.world === 'lacquer');
   ok('not a word on the screen', (await words()) === '', await words()); ok('and one button', await p.locator('.ui button:visible').count() === 1); await shot('begin');
@@ -30,6 +33,8 @@ export default async (tools) => {
   // A chosen piece can be pulled the way it is to go.
   { const id = await S(() => { const s = window.singularity.session, q = s.match.pieces.filter((x) => x.owner === 'light' && x.type !== 'cabeza').find((x) => s.match.moves(x.id).some((m) => m.key === 0)); s.look('player'); return q.id; }); await wait(1500); await tap(...await at({ id })); await wait(500);
     const [x, y] = await at({ id }); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y - 30, { steps: 4 }); await p.mouse.move(x, y - 70, { steps: 4 }); await p.mouse.up(); await landed(1); ok('and pulled forward it goes', (await now()).steps === 1, JSON.stringify(await now())); }
+  if (!touch) { await p.keyboard.press('ArrowRight'); await wait(200); ok('from the keyboard too, nothing is drawn', await marks() === 0 && await S(() => !!window.singularity.session.aimed.value)); await S(() => window.singularity.session.toggleControls()); ok('the way out cannot be hidden', await p.isVisible('.way .mark')); }
+  if (!touch) { await p.keyboard.press('Control+z'); await landed(0); ok('taken back, no move waits to be played unasked', await S(() => window.singularity.session.aimed.value === null)); }
   // Left in the middle: it can be gone on with, as what it is.
   await up(); ok('kept when left', await p.isVisible('[data-way=continue]')); await go('continue'); n = await now(); ok('and gone on with, as plain as before', n.world === 'lacquer' && n.turn === 2 && n.phase === 'play' && (await words()) === '', JSON.stringify(n));
   // The mark in the corner.
@@ -37,12 +42,13 @@ export default async (tools) => {
   await p.click('.way .mark'); await wait(300); await shot('mark'); ok('it asks', /main menu/i.test(await words()) && await p.locator('.ui button:visible').count() === 2);
   await p.mouse.click(8, v.height - 8); await wait(200); ok('a tap elsewhere puts it away', (await words()) === ''); await p.click('.way .mark'); await wait(100); await p.keyboard.press('Escape'); await wait(150); ok('and so does Escape', (await words()) === '');
   await p.click('.way .mark'); await p.click('.way .leave'); await p.waitForSelector('.opening.ready'); await wait(900); await shot('back');
-  ok('the first screen again, with no emblem to press', !(await p.locator('.begin').count()) && await p.isVisible('[data-way=classic]') && !(await p.isVisible('[data-way=continue]')));
+  ok('the first screen again, with no emblem to press', !(await p.locator('.begin').count()) && await p.isVisible('[data-way=classic]')); ok('and the title says no turn is on', await p.title() === 'El Cabeza'); ok('the full game is still there to go on with', await p.isVisible('[data-way=continue]') && await full() === left);
   ok('what was set is as it was', await mine() === before && await S(() => window.singularity.settings.value.computer === 'light'), await mine());
   // Once more, to the end: the light Cabeza makes a run for it.
   await go('classic'); await wait(400);
   await S(async () => { const { session: s, stage } = window.singularity; stage.table.rate = 5; const { render } = stage.renderer; stage.renderer.render = () => {}; for (let i = 0; i < 60 && s.phase.value === 'play'; i++) { if (s.turn.value.player !== 'light' || s.moving.value) { await new Promise((r) => setTimeout(r, 150)); i--; continue; } const c = s.match.pieces.find((q) => q.owner === 'light' && q.type === 'cabeza' && s.match.canMove(q.id)), all = c ? s.match.moves(c.id).sort((a, b) => a.to.row - b.to.row) : []; const m = all[0] ?? s.match.pieces.filter((q) => q.owner === 'light').flatMap((q) => s.match.moves(q.id))[0]; await s.act(m.id, m.key); } stage.renderer.render = render; stage.wake(); });
   await wait(1500); n = await now(); ok('somebody won', n.phase === 'over', JSON.stringify(n)); await shot('over');
+  ok('nor has a finished game changed anything kept', await mine() === before && !!(await full()));
   ok('and it says who', /You (win|lose)/i.test(await words()) && await p.locator('.result button').count() === 2, await words());
   await p.click('.result button:first-of-type'); await wait(900); n = await now(); ok('once more', n.phase === 'play' && n.turn === 0 && (await words()) === '', JSON.stringify(n));
   await p.click('.way .mark'); await p.click('.way .leave'); await p.waitForSelector('.opening.ready'); await wait(300);

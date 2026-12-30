@@ -108,6 +108,7 @@ const table: Table = {
   'Turn {n} of {total}': 'Turno {n} de {total}',
   'The opening': 'La apertura',
   'Play on': 'Seguir jugando',
+  'The game is safe. Reload to try again.': 'La partida está a salvo. Recargá para intentarlo otra vez.',
   'Main menu': 'Menú principal',
   'End game and return to main menu': 'Terminar la partida y volver al menú principal',
   'End this game?': '¿Terminar esta partida?',

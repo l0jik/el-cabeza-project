@@ -86,8 +86,14 @@ function build(which: string, load: () => Promise<World>): Promise<void> {
     .catch((e) => { console.error(e); if (making === mine) session.failure.value = 'world'; })
     .finally(() => { if (making === mine) making = null; settled(); }));
 }
+/** The hour a link asks for, once: another may be chosen afterwards. */
+let time = asked.get('time');
+const hour = (): void => {
+  const o = time ? stage.worldScene?.options?.find((x) => x.id === 'time') : undefined;
+  if (time && o) { o.set(time); time = null; stage.wake(1); }
+};
 /** The player's own world. */
-const home = (): Promise<void> => { const mine = worldById(settings.value.world).id; return build(mine, () => loadWorld(mine)); };
+const home = (): Promise<void> => { const mine = worldById(settings.value.world).id; return build(mine, () => loadWorld(mine)).then(hour); };
 /** The table of the plain game. */
 const table = (): Promise<void> => build('lacquer', async () => (await import('./worlds/lacquer')).worlds.lacquer);
 const ui = document.getElementById('ui')!, showApp = (): void => render(<App />, ui);
@@ -99,7 +105,7 @@ async function open(again: boolean): Promise<void> {
   try {
     const [{ Opening }, { novaMix }] = await Promise.all([import('./opening/Opening'), import('./opening/mix'), again && new Promise((r) => setTimeout(r, 360))]), mix = novaMix(Math.random);
     // Out of sight now: the game that was played is cleared away.
-    if (again) { render(null, ui); session.leavePlain(); }
+    if (again) { render(null, ui); session.leavePlain(); document.title = 'El Cabeza'; }
     const enter = async (way: Way, elsewhere: boolean): Promise<void> => {
       const plainly = way === 'classic' ? !elsewhere : way === 'continue' && session.unfinishedPlain;
       session.failure.value = null;
@@ -129,11 +135,8 @@ async function open(again: boolean): Promise<void> {
   }
 }
 leadOut(() => { if (!opening) void open(true); });
-/** The world a link asks for, or else the player's own, with the hour it asks for. */
-const there = (): Promise<void> => build(worldById(id).id, () => chosen).then(() => {
-  const time = asked.get('time');
-  if (time) { stage.worldScene?.options?.find((o) => o.id === 'time')?.set(time); stage.wake(1); }
-});
+/** The world a link asks for, or else the player's own. */
+const there = (): Promise<void> => build(worldById(id).id, () => chosen).then(hour);
 // `?still` is the board alone, for taking pictures of the worlds.
 if (asked.has('still')) { const fit = () => stage.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); void there(); }
 // A link to somewhere in particular goes straight there.
@@ -147,5 +150,5 @@ if (import.meta.env.DEV || asked.has('debug')) Object.assign(window, { singulari
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
   // What came before the worker was there to keep it is named to it afterwards, so that one visit is enough. Not the music.
-  void Promise.all([navigator.serviceWorker.ready, whole]).then(([r]) => r.active?.postMessage([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.endsWith('.mp3'))]));
+  void Promise.all([navigator.serviceWorker.ready, whole.then(() => import('./worlds/lacquer')).catch(() => {})]).then(([r]) => r.active?.postMessage([location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin) && !u.endsWith('.mp3'))]));
 }

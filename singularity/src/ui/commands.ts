@@ -49,7 +49,7 @@ export const COMMANDS: readonly Command[] = [
 ];
 
 /** What the keyboard can do in the plain game: nothing that opens or says anything. */
-const PLAINLY = new Set(['end-turn', 'undo', 'undo-turn', 'redo', 'player', 'top', 'hide', 'full']);
+const PLAINLY = new Set(['end-turn', 'undo', 'undo-turn', 'redo', 'player', 'top', 'full']);
 
 export const command = (id: string): Command => COMMANDS.find((c) => c.id === id)!;
 

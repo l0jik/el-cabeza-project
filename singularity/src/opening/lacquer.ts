@@ -20,7 +20,7 @@ const LOOK = `
     return mix(${rgb(0x100e0d)}, ${rgb(0xe0b468)}, gGold);
   }`;
 
-function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
+function lacquer(tier: Tier, shine: number): { root: Object3D; dispose(): void } {
   const root = new Group(), body = new MeshStandardMaterial({ roughness: 0.4, envMapIntensity: 0.04 }), top = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), body);
   body.onBeforeCompile = (s) => {
     s.uniforms['uBack'] = { value: new Color(BLACK) };
@@ -43,7 +43,7 @@ function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
           vec2 u = vUv.xy / vUv.w; vec3 s = vec3(0.);
           for (int i = -${reach}; i <= ${reach}; i++) for (int j = -${reach}; j <= ${reach}; j++) s += texture2D(tDiffuse, u + vec2(i, j) * ${high ? '.0011' : '.0018'}).rgb;
           float flat_ = pow(1. - clamp(normalize(vEye).y, 0., 1.), 2.4);
-          gl_FragColor = vec4(max(s / ${taps}. - back * 1.02, 0.) * .8 * (.2 + .8 * flat_) * smoothstep(26., 14., length(vP)), 1.);
+          gl_FragColor = vec4(max(s / ${taps}. - back * 1.02, 0.) * ${(0.8 * shine).toFixed(3)} * (.2 + .8 * flat_) * smoothstep(26., 14., length(vP)), 1.);
           #include <colorspace_fragment>
         }` } });
     const m = polish.material as ShaderMaterial;
@@ -53,9 +53,9 @@ function lacquer(tier: Tier): { root: Object3D; dispose(): void } {
   return { root, dispose: () => { top.geometry.dispose(); body.dispose(); polish?.geometry.dispose(); polish?.dispose(); } };
 }
 
-/** The table and the lamp over it, put into a scene whose board has its top at nought. */
-export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier): { dispose(): void } {
-  const sun = new DirectionalLight(0xfff0dc, 2.6), ground = lacquer(tier);
+/** The table and the lamp over it, put into a scene whose board has its top at nought. `shine`: how much of the pieces is seen again in the polish. */
+export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier, shine = 1): { dispose(): void } {
+  const sun = new DirectionalLight(0xfff0dc, 2.6), ground = lacquer(tier, shine);
   scene.background = new Color(BLACK);
   sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   { const c = sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.near = 1; c.far = 60; }

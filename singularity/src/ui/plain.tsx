@@ -11,10 +11,10 @@ export const leadOut = (way: () => void): void => { out = way; };
 
 export function Plain() {
   const s = app(), over = s.phase.value === 'over', aimed = s.aimed.value;
-  return <>{over ? <Outcome /> : <Way hidden={s.controlsHidden.value} />}<p class="unseen" aria-live="polite">{aimed && !over ? moveLine(aimed.move) : ''}</p></>;
+  return <>{over ? <Outcome /> : <Way />}<p class="unseen" aria-live="polite">{aimed && !over ? moveLine(aimed.move) : ''}</p></>;
 }
 
-function Way({ hidden }: { hidden: boolean }) {
+function Way() {
   const [open, setOpen] = useState(false), at = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!open) return;
@@ -25,7 +25,7 @@ function Way({ hidden }: { hidden: boolean }) {
     return () => off.abort();
   }, [open]);
   return (
-    <div class={`way ${open ? 'open' : ''}`} ref={at} hidden={hidden}>
+    <div class={`way ${open ? 'open' : ''}`} ref={at}>
       {open && <button type="button" class="leave" onClick={out}>{t('End game and return to main menu')}</button>}
       <button type="button" class="mark" aria-label={t('Menu')} aria-expanded={open} onClick={() => setOpen(!open)}><i /></button>
     </div>

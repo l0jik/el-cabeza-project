@@ -22,12 +22,12 @@ Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova
 | `src/game` | A match: turns, undo, options, setting out, replays, threats |
 | `src/ai` | The computer player, in a worker |
 | `src/scene` | Canvas, camera, table, pieces in motion. Knows no particular world |
-| `src/worlds` | Twenty looks, each loaded when visited. How to write one: `docs/WORLDS.md` |
+| `src/worlds` | Twenty looks, each loaded when visited, and `lacquer`, the table of the plain game. How to write one: `docs/WORLDS.md` |
 | `src/interaction` | Pointer, touch, keys |
 | `src/audio` | Sound, made in the browser or recorded; `credits.ts` lists every recording |
 | `src/ui` | Everything that is not the board |
 | `src/opening` | The first screen: the emblem until it is pressed, then the set arriving on a table of black lacquer, with sounds of its own. The emblem is recoloured from the original's `tools/splash/lib/logos.js`. Its music is written in `scripts/swell.ts` and recorded by `node scripts/swell.mjs`. Links with `?world=`, `?nova` or `?still` skip it |
-| `src/app` | Joins the rest |
+| `src/app` | Joins the rest. `plain` in `settings.ts` is the bare game that El Cabeza, then Play, leads to |
 | `android` | The Android app: one full-screen page served from inside the app, no permissions, no network. Installs beside the original's |
 
 ## Documents

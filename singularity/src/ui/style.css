@@ -325,7 +325,7 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 
 /* The plain game: a small mark in the corner, and what it leads to. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.way { position: absolute; top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 2px; } .way[hidden] { display: none; }
+.way { position: absolute; top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 2px; }
 .way .mark { width: 48px; height: 48px; display: grid; place-items: center; opacity: .42; transition: opacity .2s; } .way.open .mark, .way .mark:focus-visible { opacity: 1; } @media (hover: hover) { .way .mark:hover { opacity: 1; } }
 .way .mark i { width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; } .way .mark i::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
 .way .leave { min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 15px; line-height: 1.25; font-weight: 500; animation: rise .18s ease; } .way .leave:active { border-color: var(--ink); }

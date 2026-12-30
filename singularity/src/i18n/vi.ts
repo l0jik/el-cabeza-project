@@ -108,6 +108,7 @@ const table: Table = {
   'Turn {n} of {total}': 'Lượt {n}/{total}',
   'The opening': 'Khai cuộc',
   'Play on': 'Chơi tiếp',
+  'The game is safe. Reload to try again.': 'Ván cờ vẫn an toàn. Tải lại để thử lần nữa.',
   'Main menu': 'Menu chính',
   'End game and return to main menu': 'Kết thúc ván và về menu chính',
   'End this game?': 'Kết thúc ván này?',

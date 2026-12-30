@@ -5,6 +5,9 @@ import { BLACK, furnish } from '../../opening/lacquer';
 import type { World, WorldScene } from '../../scene/world';
 import { blockLook, Board, pocket, sawn } from '../den/wood';
 
+/** Of what the polish shows on the first screen: enough to tell it is glass, too little to draw the eye from a move. */
+const SHINE = 0.09;
+
 const lacquer: World = {
   id: 'lacquer', name: 'Lacquer', about: 'The board, the pieces, and nothing else', apart: true,
   sides: { dark: 'Walnut', light: 'Ash' },
@@ -16,7 +19,7 @@ const lacquer: World = {
   light: 'place', tone: 'none', camera: { maxPitch: 1.4 },
   voice: { substance: 'wood', subdued: { level: 0.5, dull: 1900 } },
   create(ctx): WorldScene {
-    const { tier, renderer } = ctx, root = new Group(), table = furnish(ctx.scene, renderer, tier), board = new Board(renderer, tier);
+    const { tier, renderer } = ctx, root = new Group(), table = furnish(ctx.scene, renderer, tier, SHINE), board = new Board(renderer, tier);
     board.set(ctx.layout, ctx.rules);
     const haze = (ctx.scene.fog = new Fog(BLACK));
     root.add(board.root);
@@ -26,7 +29,7 @@ const lacquer: World = {
       setBoard: (l, r) => board.set(l, r),
       hole: (_at, i) => pocket(Math.floor(i / 2)),
       gap: () => sawn(),
-      // Seen only where a move is being chosen from the keyboard.
+      // Never seen: the plain game draws none.
       marker: { glsl: 'float d = sdBox(p, h - .13) - .035; return vec4(vec3(.88, .7, .4), line(d, .05) * smoothstep(0., .35, age));' },
       // The table is lost in the dark behind the board, from however far one looks.
       update() { const { radius } = ctx.camera.pose; haze.near = 1.09 * radius; haze.far = 2.1 * radius; },

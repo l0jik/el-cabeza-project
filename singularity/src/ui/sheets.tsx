@@ -97,6 +97,8 @@ export function SettingsSheet() {
     const raw = JSON.parse(asked!) as { settings: Settings; game: string | null };
     settings.value = readSettings(JSON.stringify(raw.settings));
     store.set('singularity:game', typeof raw.game === 'string' ? raw.game : null);
+    // It is the one to go on with, whatever was played last here.
+    store.set('singularity:plain-last', null);
     location.reload();
   };
   return (

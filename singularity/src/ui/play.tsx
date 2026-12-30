@@ -2,7 +2,7 @@
 import { computed, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { count, t } from '../i18n';
-import { set, settings } from '../app/settings';
+import { plain, set, settings } from '../app/settings';
 import { SPEEDS } from '../app/session';
 import type { Danger } from '../ai/worker';
 import { app, openRules, sheet } from './app-context';
@@ -194,9 +194,9 @@ export function Failure() {
   const k = f as keyof typeof FAIL, text = FAIL[k];
   return (
     <Card class="question" role="alertdialog" label={t(text.title)} onClose={() => { if (k === 'world') s.failure.value = null; }}>
-      <h2>{t(text.title)}</h2><p>{t(text.text)}</p>
+      <h2>{t(text.title)}</h2><p>{k === 'world' && plain.value ? t('The game is safe. Reload to try again.') : t(text.text)}</p>
       <div class="actions">
-        {k === 'world' && <Button onClick={() => { s.failure.value = null; sheet.value = 'worlds'; }}>{t('Choose a world')}</Button>}
+        {k === 'world' && !plain.value && <Button onClick={() => { s.failure.value = null; sheet.value = 'worlds'; }}>{t('Choose a world')}</Button>}
         <Button kind="solid" onClick={() => { if (k === 'computer') s.retryComputer(); else location.reload(); }}>{k === 'computer' ? t('Try again') : t('Reload')}</Button>
       </div>
     </Card>
