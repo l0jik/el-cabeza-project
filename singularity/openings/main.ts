@@ -57,7 +57,7 @@ async function show(way: (typeof WAYS)[number], asked = false): Promise<void> {
   now = { way, scene, began: Infinity };
   size();
   scene.at(0);
-  await Promise.all([sound.prepare(scene.cues), renderer.compileAsync(scene.scene, scene.camera).catch(() => {}), document.fonts.ready]);
+  await Promise.all([sound.prepare(scene.cues, way.id), renderer.compileAsync(scene.scene, scene.camera).catch(() => {}), document.fonts.ready]);
   if (mine !== run) return;
   // The first picture is slow to draw. The clock starts once it is really there, or the beginning would be missed.
   size();
@@ -65,7 +65,7 @@ async function show(way: (typeof WAYS)[number], asked = false): Promise<void> {
   { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
   await new Promise((next) => requestAnimationFrame(next));
   if (mine !== run) return;
-  const quiet = still.matches && !asked, began = (now.began = performance.now()), ready = way.id === 'names' ? 6.2 : scene.nova + 0.7;
+  const quiet = still.matches && !asked, began = (now.began = performance.now()), ready = scene.nova + 0.7;
   if (!quiet) sound.play(0);
   for (const [s, name] of [[NAMED, 'named'], [scene.nova - 0.2, 'nova'], [ready, 'ready']] as const) after(quiet ? 0 : s, () => screen.classList.add(name));
   const frame = (t: number) => {

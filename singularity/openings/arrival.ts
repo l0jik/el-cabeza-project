@@ -18,7 +18,7 @@ import { blockLook, Board, pocket } from '../src/worlds/den/wood';
 export type Nova = 'names' | 'pieces' | 'holes';
 /** Something heard: `ease` in dB below its usual loudness; what lands on the floor is duller than what lands on the board. */
 export interface Cue { at: number; ask: Ask; ease: number; pan: number; on: 'board' | 'floor' }
-export interface Opening { scene: Scene; camera: PerspectiveCamera; cues: Cue[]; /** When Cabeza Nova has arrived. */ nova: number; pieces: readonly { piece: Piece; o: Object3D }[]; at(t: number): void; fit(aspect: number): void; dispose(): void }
+export interface Opening { scene: Scene; camera: PerspectiveCamera; cues: Cue[]; /** When Cabeza Nova has arrived. */ nova: number; /** When everything is in its place: the height of the music. */ top: number; pieces: readonly { piece: Piece; o: Object3D }[]; at(t: number): void; fit(aspect: number): void; dispose(): void }
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), HALF = new Quaternion().setFromAxisAngle(Y, Math.PI), RIGHT = Math.PI / 2;
 const WOOD = { substance: 'wood' } as const;
@@ -125,7 +125,7 @@ export function arrival(renderer: WebGLRenderer, nova: Nova): Opening {
   scene.add(sun, new HemisphereLight(0xeef4fa, 0x4a625c, 1.25), ground, board.root);
 
   const cues: Cue[] = [], looks: { dispose(): void }[] = [];
-  let arrived = 6;
+  let arrived = 6.4;
   const runs = [...classicOpening(10, 10), ...(nova === 'pieces' ? VISITORS : [])].map((p) => {
     const dark = p.owner === 'dark', { path, from } = cast(dark ? across(p) : p, layout), look = blockLook(p, 'high'), o: Object3D = look.mesh, begins = from + (dark ? 0.24 : 0);
     looks.push(look); scene.add(o);
@@ -155,7 +155,7 @@ export function arrival(renderer: WebGLRenderer, nova: Nova): Opening {
 
   let near = 1;
   return {
-    scene, camera, cues, nova: arrived, pieces: runs,
+    scene, camera, cues, nova: arrived, top: nova === 'holes' ? OPENS : arrived, pieces: runs,
     fit: (a) => { near = Math.max(0.86, 1.2 / Math.min(a, 1.4)) * (a < 0.8 ? 0.94 : 1); },
     at: (t) => {
       for (const { o, legs, dark } of runs) {
