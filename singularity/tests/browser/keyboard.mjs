@@ -7,6 +7,11 @@ export default async ({ p, shot, S, wait, ok }) => {
   const poll = async (fn, ms = 6000) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) return null; await wait(100); } };
   // Chrome's own view of the page: in a tab exact, in full screen short by two bars. It is looked up as the page starts, so it is put in before.
   await p.addInitScript(() => {
+    // The app as Android 14 has it: the page is told nothing of the keyboard, nor that a finger is what points.
+    if (sessionStorage.getItem('kb') === 'quiet') {
+      const was = matchMedia.bind(window); window.CabezaApp = { keepScreenOn() {}, save() {} };
+      window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : was(q));
+    }
     const view = new EventTarget(), get = (f) => ({ get: f }), k = (window.kb = { says: 'none', covers: 0 });
     Object.defineProperties(view, { height: get(() => innerHeight - (k.says === 'tab' ? k.covers : k.says === 'full' && k.covers ? k.covers - 96 : 0)), width: get(() => innerWidth), offsetTop: get(() => 0), offsetLeft: get(() => 0), pageTop: get(() => 0), pageLeft: get(() => 0), scale: get(() => 1) });
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: view });
@@ -15,7 +20,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   const NAME = '.keep input', KEEP = '.keep button';
   /** To the name of a set of rules, in the sheet they are chosen in. */
   const begin = async (says) => {
-    await p.setViewportSize({ width, height });
+    await p.setViewportSize({ width, height }); await S((says) => sessionStorage.setItem('kb', says), says);
     await p.goto(p.url()); await p.waitForFunction(() => window.singularity?.session.world.value && !window.singularity.session.loading.value, null, { timeout: 40000 }); await wait(500);
     await S((says) => { const { session, settings } = window.singularity; window.kb.says = says; settings.value = { ...settings.value, presets: [] }; session.configure({ ...settings.value.options, slide: true, diagonalSlide: true }); }, says);
     await p.locator('.setup .link-row').first().click(); await wait(500);
@@ -32,11 +37,11 @@ export default async ({ p, shot, S, wait, ok }) => {
     await p.keyboard.type('Friday'); await p.keyboard.press('Enter'); ok('typed and kept', !!(await poll(async () => (await kept()) === 'Friday')), await kept());
     return;
   }
-  for (const [says, what] of [['tab', 'in a tab'], ['full', 'in full screen'], ['none', 'in full screen, nobody saying'], ['app', 'in the app'], ['short', 'the page made shorter']]) {
+  for (const [says, what] of [['tab', 'in a tab'], ['full', 'in full screen'], ['none', 'in full screen, nobody saying'], ['app', 'in the app, if it says so'], ['quiet', 'in the app, nobody saying'], ['short', 'the page made shorter']]) {
     await begin(says);
     const before = await at(NAME);
     if (says !== 'short') ok(`${what}: it would be covered`, before.bottom > edge, JSON.stringify(before));
-    if (says === 'short') await p.setViewportSize({ width, height: edge }); else if (says !== 'none') await S((px) => window.kb.set(px), covers);
+    if (says === 'short') await p.setViewportSize({ width, height: edge }); else if (says !== 'none' && says !== 'quiet') await S((px) => window.kb.set(px), covers);
     const up = await poll(async () => { const f = await at(NAME), b = await at(KEEP); return clear(f) && clear(b) ? { f, b } : null; });
     ok(`${what}: the name and its button clear above the keyboard`, !!up, JSON.stringify({ edge, name: await at(NAME), button: await at(KEEP), by: await slidBy() }));
     await shot(says);

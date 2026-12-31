@@ -26,7 +26,7 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
 - Marker GLSL gets `p` (scene units from the middle), `h` (half size), `crush`, `hot`, `age`, `time`. Both kinds must be readable on that world's board at a glance,
   and crush must differ from move by shape as well as colour.
 - Black holes and missing squares have standard looks; give the world its own (`hole`, `gap`) wherever the standard one clashes or a native one would be better.
-  The standard missing square goes on below the board as a column of dark; in a void the owner expects that of a world's own as well (Futuris's `beam`).
+  The standard missing square goes on below the board as a column of dark; in a void the owner expects that of a world's own as well (Futuris's `beam`). Nothing goes on below a black hole.
 - Light that falls off from several lines or edges is added up, never the nearest taken (`max`, `min`): that leaves creases where two are equally near, which
   the owner saw at full brightness as a second, diagonal grid. Where something fades in the dark, add `GRAIN` (futuris/haze.ts) to its colour, so that its steps don't show.
 - `update(dt, time)` returns true only if it wants the next frame too. **A world at rest must stop drawing** unless it is truly alive (rain, sea); a living world

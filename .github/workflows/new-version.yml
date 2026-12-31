@@ -92,9 +92,7 @@ jobs:
       - name: ${{ matrix.part }}
         env:
           NO_HMR: "1"
-          SHOTS: ${{ github.workspace }}/shots
         run: |
-          mkdir -p "$SHOTS"
           npx vite --port 5199 --strictPort > vite.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 0.5; done
           node tests/browser/run.mjs ${{ matrix.part }}

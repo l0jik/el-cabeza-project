@@ -27,7 +27,7 @@ source, and does the Android check on two Androids.
 
 ## Not checked
 
-- Any real phone, tablet or graphics card; Safari and Firefox; screen readers.
+- Any real phone, tablet or graphics card (Android 14 and 16 only as emulators, on CI); Safari and Firefox; screen readers.
 - **Whether the sound is any good.** It has only been measured.
 - Large unusual armies against the computer player's old strength.
 

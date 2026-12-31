@@ -46,8 +46,10 @@ export default async ({ p, shot, S, wait, ok }) => {
   await calm('top'); await two((k) => [[w * .4, h * (.6 - .3 * k)], [w * .6, h * (.6 - .3 * k)]]); ok('two fingers drawn up never turn the board', Math.abs(Math.sin((await g()).theta)) < 0.01);
   await calm('top'); await two((k) => [[w * (.5 - .2 * Math.cos(k)), h * .4 - w * .2 * Math.sin(k)], [w * (.5 + .2 * Math.cos(k)), h * .4 + w * .2 * Math.sin(k)]], 8); ok('a twist does', Math.abs(Math.sin((await g()).theta)) > 0.4 && (await view()) === null);
   await S(() => window.singularity.stage.rig.settle()); await wait(600);
-  const four = [[w * .3, h * .3], [w * .5, h * .3], [w * .3, h * .5], [w * .5, h * .5]]; for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('four fingers hide the controls', await S(() => window.singularity.session.controlsHidden.value));
-  for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('and bring them back', !(await S(() => window.singularity.session.controlsHidden.value)));
+  // A slow machine hears of the fingers a while after they are gone.
+  const hid = (want) => p.waitForFunction((want) => window.singularity.session.controlsHidden.value === want, want, { timeout: 5000 }).then(() => true, () => false);
+  const four = [[w * .3, h * .3], [w * .5, h * .3], [w * .3, h * .5], [w * .5, h * .5]]; for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('four fingers hide the controls', await hid(true));
+  for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('and bring them back', await hid(false));
   // Real fingers land one after another and drift as they do: the view must not follow the first two. The events carry a phone's
   // times, however slowly this machine draws. Frames pass between them, in which a pinch would be acted on.
   await S(() => { const { session: s, stage } = window.singularity; s.controlsHidden.value = false; s.look('player'); stage.rig.settle(); }); await wait(300);

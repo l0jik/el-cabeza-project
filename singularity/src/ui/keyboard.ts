@@ -87,7 +87,7 @@ export function watchKeyboard(): void {
   /** The page as it was before a keyboard. */
   let tall = innerHeight, wide = innerWidth;
 
-  const whole = () => !!document.fullscreenElement || !!androidShell || matchMedia('(display-mode: fullscreen)').matches;
+  const whole = () => !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches;
   /** What can be seen of the page, and whether a keyboard has the rest. */
   const seen = (): { top: number; bottom: number; up: boolean } => {
     // Pinched larger, it is not the keyboard that shortens the view.
@@ -137,12 +137,15 @@ export function watchKeyboard(): void {
     if (Math.abs(to - lift) >= 1) slide(card, to);
   };
 
-  /** Whoever knows of the keyboard says so soon after a finger is in the field. In full screen perhaps nobody does. */
+  /**
+   * Whoever knows of the keyboard says so soon after a finger is in the field. In full screen perhaps nobody does, and in the app nobody does at all
+   * (seen on Android 14 and 16). There the pointer is not asked after either: Android 14's emulator would not call it a finger.
+   */
   const wait = (): void => {
     clearTimeout(late);
     if (guess) return;
     late = window.setTimeout(() => {
-      if (!field || seen().up || !matchMedia('(pointer: coarse)').matches || !whole()) return;
+      if (!field || seen().up || !(androidShell || (whole() && matchMedia('(pointer: coarse)').matches))) return;
       guess = true;
       place();
     }, LATE_MS);

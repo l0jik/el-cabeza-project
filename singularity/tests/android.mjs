@@ -69,17 +69,22 @@ const NOTES = `(() => { const t0 = performance.now(), log = window.__told = [], 
   addEventListener('click', (e) => say('click ' + (e.target.className || e.target.tagName)), true); addEventListener('resize', () => say('resize')); visualViewport?.addEventListener('resize', () => say('view'));
   addEventListener('error', (e) => say('ERROR ' + e.message)); document.addEventListener('focusin', () => say('focus')); document.addEventListener('focusout', () => say('blur')); })()`;
 const NAME = '.keep input', KEEP = '.keep button';
-/** To the setup sheet's foot, a set of rules chosen that can be kept. */
+/** To the first panel, a set of rules chosen that can be kept. */
 async function setUp(page, url) {
   await page.send('Page.enable');
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: NOTES });
   await page.send('Page.navigate', { url });
   if (!(await poll(() => page.run(() => !!window.singularity?.session.world.value && !window.singularity.session.loading.value && !!document.querySelector('.setup .link-row')), 180000, 1000))) throw new Error('the game never opened');
-  await page.run(() => { const { session, settings } = window.singularity; settings.value = { ...settings.value, presets: [] }; session.configure({ ...settings.value.options, slide: true, diagonalSlide: true }); document.querySelector('.setup .link-row').click(); });
+  await page.run(() => { const { session, settings } = window.singularity; settings.value = { ...settings.value, presets: [] }; session.configure({ ...settings.value.options, slide: true, diagonalSlide: true }); });
+  await sleep(1500);
+}
+/** The setup sheet, with rules in it that can be kept. */
+async function openSheet(page) {
+  await page.run(() => document.querySelector('.setup .link-row').click());
   if (!(await poll(() => page.run(() => [...document.querySelectorAll('.sheet-body > button')].some((b) => /Keep these rules/.test(b.textContent))), 20000))) throw new Error('nothing to keep');
   await sleep(1500);
 }
-const state = (page) => page.run((n, k) => { const at = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null; }; return { page: innerHeight, view: Math.round(visualViewport?.height ?? 0), full: !!document.fullscreenElement, app: !!window.CabezaApp, name: at(n), keep: at(k), by: document.querySelector('.sheet')?.style.translate ?? '' }; }, NAME, KEEP);
+const state = (page) => page.run((n, k) => { const at = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null; }; return { page: innerHeight, view: Math.round(visualViewport?.height ?? 0), full: !!document.fullscreenElement, app: !!window.CabezaApp, finger: matchMedia('(pointer: coarse)').matches, name: at(n), keep: at(k), by: document.querySelector('.sheet')?.style.translate ?? '' }; }, NAME, KEEP);
 
 async function clear(page, when, spare) {
   const kb = await poll(keyboard, 8000, 400);
@@ -103,8 +108,9 @@ async function round(tag, open, full) {
   try {
     page = await open();
     if (full) { await page.run(() => document.documentElement.requestFullscreen()); ok('the page is in full screen', !!(await poll(() => page.run(() => !!document.fullscreenElement), 15000))); await sleep(2500); }
-    // A finger on the sheet's title first, for where the page is on the screen.
-    const h = await page.middle('.sheet h2'); await page.tap(h.x, h.y); await sleep(600);
+    // A finger on the board first, where it does nothing, for where the page is on the screen: not known yet, and a tap meant for the sheet's title fell above it and closed it.
+    const o = await page.run(() => [innerWidth / 2, innerHeight * .2]); await page.tap(...o); await sleep(700);
+    await openSheet(page);
     await page.run(() => [...document.querySelectorAll('.sheet-body > button')].find((b) => /Keep these rules/.test(b.textContent)).scrollIntoView({ block: 'center' })); await sleep(900);
     picture(`${tag}-1-before`);
     const b = await page.run(() => { const r = [...document.querySelectorAll('.sheet-body > button')].find((b) => /Keep these rules/.test(b.textContent)).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -122,11 +128,13 @@ async function round(tag, open, full) {
       await clear(page, 'typed in', spare);
       picture(`${tag}-3-typed`);
       sh('input keyevent 4');
-      ok('put away with Back: the sheet down again', !!(await poll(async () => !keyboard() && !(await state(page)).by, 15000, 500)) || full, JSON.stringify(await state(page)));
+      // In the app nobody tells the page that the keyboard is gone: the sheet waits where it is until the name is kept or left.
+      ok(tag === 'app' ? 'put away with Back' : 'put away with Back: the sheet down again', !!(await poll(async () => !keyboard() && (tag === 'app' || !(await state(page)).by), 15000, 500)), JSON.stringify(await state(page)));
       const f = await page.middle(NAME);
       if (ok('...and the name still there', !!f)) { await page.tap(f.x, f.y); await clear(page, 'tapped again', spare); }
       const k = await page.middle(KEEP); if (k) await page.tap(k.x, k.y);
       ok('Keep, tapped where it stands: kept', !!(await poll(() => page.run(() => window.singularity.settings.value.presets.some((x) => /Duel/.test(x.name))), 8000)), JSON.stringify(await state(page)));
+      ok('...and the sheet where it was', !!(await poll(async () => !(await state(page)).by, 8000)), JSON.stringify(await state(page)));
       await sleep(1000); picture(`${tag}-4-kept`);
     }
     console.log('  what the page heard [ms, what, its height, the view\'s height, its top]:\n    ' + (await page.run(() => window.__told.slice(-34))).join('\n    '));

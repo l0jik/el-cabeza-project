@@ -1,4 +1,4 @@
-/** Futuris: the light of the lines has no crease in it, and what is missing from the board goes on below it as a beam of darkness. */
+/** Futuris: the light of the lines has no crease in it; a missing square goes on below the board as a beam of darkness, and a singularity does not. */
 export default async ({ p, shot, S, wait, ok }) => {
   if (!/world=futuris/.test(p.url())) { await p.goto(p.url().replace(/world=\w+/, 'world=futuris')); await p.waitForFunction(() => { const s = window.singularity?.session; return s?.world.value?.id === 'futuris' && !s.loading.value; }, null, { timeout: 40000 }); await wait(700); }
   /** Holds the page still with the camera there, and hands the picture to `how` in the page: brightness by place in the scene, 0 to 255. */
@@ -37,6 +37,6 @@ export default async ({ p, shot, S, wait, ok }) => {
   const light = Math.min(...under.between);
   ok('a light behind the board, below it', light > 25, JSON.stringify(under));
   ok('a beam of darkness under a missing square', Math.max(...under.gap) < 0.65 * light, JSON.stringify(under));
-  ok('and under a singularity', Math.max(...under.hole) < 0.7 * light, JSON.stringify(under));
+  ok('and none under a singularity', Math.min(...under.hole) > 0.8 * light, JSON.stringify(under));
   await shot('beams');
 };

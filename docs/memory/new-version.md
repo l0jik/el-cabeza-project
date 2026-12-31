@@ -87,7 +87,13 @@ missing and wanted, brought over that day:
   scrolls, so the field is scrolled into the sheet's own view again each
   time it's looked at (bringIn; a hand's own scrolling is told from ours
   by where ours ended). And the app says nothing of its keyboard: in it,
-  as in full screen, no word in 700 ms means a guess.
+  as in full screen, no word in 700 ms means a guess, and there without
+  asking whether a finger is what points: Android 14's emulator (its web
+  view 113) wouldn't call it one, and the field stayed covered (CI
+  53017198047; Android 16 slid). With Back pressed the sheet waits up there
+  till the name's kept or left, since nobody says the keyboard's gone: the
+  older app tells its page (MainActivity.java tellKeyboard), and this one
+  could, with a build of its shell.
 
 ### Futuris's light (2026-12-31)
 
@@ -112,11 +118,19 @@ And "beams of darkness below the board", as they remembered them:
 - The older game draws a black square column under every missing square
   (03d-sphere-menu.md). The new version does too, in worlds with no drawing
   of their own for one; Futuris has one (cuts.ts, `shaft`), and lost it.
-  Now `beam`, under the missing squares and the black holes: a volume, the
-  eye's way through it walked in eight steps, sharp where it leaves the
-  board, blurred and thin 13 units down. The first try, flat black columns
-  as in the older game, stood there like table legs, and they'd said "it
-  didn't sit on a pedestal".
+  Now `beam`: a volume, the eye's way through it walked in eight steps,
+  sharp where it leaves the board, blurred and thin 13 units down. The
+  first try, flat black columns as in the older game, stood there like
+  table legs, and they'd said "it didn't sit on a pedestal".
+- **Under the missing squares only.** I'd put one under every black hole
+  as well, for "the black holes or the gaps in the board, or the empty
+  spaces"; user, 2026-12-31: "No, on Futurus, there is supposed to be no
+  beam going down to the black hole, only the empty square. Black hole is
+  just the sphere bending time-space around it on the grid. Nothing
+  expands below."
+- The pieces' glass isn't to be touched meanwhile (user: "You have kept the
+  semi-transparency of the playing pieces in Futurus, right?"): opacity
+  0.72 dark, 0.82 light, as the new version has had it.
 - The background had gone from #0f151c behind the board to #07080c at the
   foot of the screen, darker below the board than the older game's, and
   black on that isn't seen. haze.ts: a faint light with its middle a third of

@@ -1,6 +1,7 @@
 /**
  * A singularity and a missing square, in this world's own terms: light bent round nothing, and a shaft of dark glass.
- * Below the board each goes on as a beam of darkness.
+ * The shaft goes on below the board as a beam of darkness. Nothing goes on below a singularity: it is only the sphere,
+ * bending the grid round it (the owner's word).
  */
 import { AdditiveBlending, BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, type Object3D } from 'three';
 import { Q, SLAB } from '../../scene/layout';
@@ -17,10 +18,10 @@ const EYE = `varying vec3 vP; varying vec3 vEye;
 const DEEP = 13, DARK = 1.6, BLUR = 0.6;
 
 /**
- * Not a wall and not a leg: as wide as the hole it comes from and sharp where it leaves the board, then softer and
- * thinner until it is gone. The eye's way through it is walked in eight steps.
+ * What comes down from a missing square. Not a wall and not a leg: as wide as the square and sharp where it leaves the
+ * board, then softer and thinner until it is gone. The eye's way through it is walked in eight steps.
  */
-function beam(half: number, round: boolean): Mesh {
+function beam(half: number): Mesh {
   const wide = half * (1 + BLUR), m = new Mesh(new BoxGeometry(2 * wide, DEEP, 2 * wide), new ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: EYE,
@@ -32,7 +33,7 @@ function beam(half: number, round: boolean): Mesh {
         for (int i = 0; i < 8; i++) {
           vec3 q = vP + d * each * (float(i) + .5);
           float low = clamp(.5 - q.y / ${DEEP.toFixed(1)}, 0., 1.), soft = mix(.05, ${BLUR.toFixed(2)}, low);
-          vec2 at = ${round ? 'vec2(length(q.xz), 0.)' : 'abs(q.xz)'} / ${half.toFixed(4)}, in_ = 1. - smoothstep(vec2(1. - soft), vec2(1. + soft), at);
+          vec2 in_ = 1. - smoothstep(vec2(1. - soft), vec2(1. + soft), abs(q.xz) / ${half.toFixed(4)});
           dark += in_.x * in_.y * pow(1. - low, 1.6);
         }
         gl_FragColor = vec4(0., 0., 0., 1. - exp(-${DARK.toFixed(2)} * dark * each) + ${GRAIN});
@@ -71,7 +72,7 @@ export function singularity(index: number): Object3D {
   'vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);'));
   foot.position.y = 0.012;
   foot.renderOrder = -5;
-  g.add(dark, halo, foot, beam(0.42, true));
+  g.add(dark, halo, foot);
   return g;
 }
 
@@ -95,6 +96,6 @@ export function shaft(): Object3D {
   }));
   m.position.y = 0.01;
   m.renderOrder = -8;
-  g.add(m, beam(half, false));
+  g.add(m, beam(half));
   return g;
 }
