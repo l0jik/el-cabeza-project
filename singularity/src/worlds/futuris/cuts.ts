@@ -1,8 +1,47 @@
-/** A singularity and a missing square, in this world's own terms: light bent round nothing, and a shaft of dark glass. */
-import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, type Object3D } from 'three';
-import { Q } from '../../scene/layout';
+/**
+ * A singularity and a missing square, in this world's own terms: light bent round nothing, and a shaft of dark glass.
+ * Below the board each goes on as a beam of darkness.
+ */
+import { AdditiveBlending, BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, type Object3D } from 'three';
+import { Q, SLAB } from '../../scene/layout';
+import { GRAIN } from './haze';
 
 const HEIGHT = 0.4, RADIUS = 0.33;
+/** How far on, by either axis, the way `d` from `vP` leaves a square of this half side. Straight along an axis counts as a hair to one side of it: nothing is divided by nothing. */
+const FAR = (half: string): string => `(mix(vec2(-1.), vec2(1.), step(0., d.xz)) * ${half} - vP.xz) / (d.xz + mix(vec2(-1.), vec2(1.), step(0., d.xz)) * 1e-5)`;
+/** Hands on where a point is, and the way the eye looks at it, both as the thing itself sees them. */
+const EYE = `varying vec3 vP; varying vec3 vEye;
+      void main() { vP = position; vEye = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+
+/** How far below the board nothing is left of a beam; how much of the light it swallows in one unit, at the top; how far its edge has blurred by the end, as a share of half its width. */
+const DEEP = 13, DARK = 1.6, BLUR = 0.6;
+
+/**
+ * Not a wall and not a leg: as wide as the hole it comes from and sharp where it leaves the board, then softer and
+ * thinner until it is gone. The eye's way through it is walked in eight steps.
+ */
+function beam(half: number, round: boolean): Mesh {
+  const wide = half * (1 + BLUR), m = new Mesh(new BoxGeometry(2 * wide, DEEP, 2 * wide), new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: EYE,
+    fragmentShader: `varying vec3 vP; varying vec3 vEye;
+      void main() {
+        vec3 d = normalize(vEye);
+        vec2 far = ${FAR(wide.toFixed(4))};
+        float each = max(0., min(far.x, far.y)) / 8., dark = 0.;
+        for (int i = 0; i < 8; i++) {
+          vec3 q = vP + d * each * (float(i) + .5);
+          float low = clamp(.5 - q.y / ${DEEP.toFixed(1)}, 0., 1.), soft = mix(.05, ${BLUR.toFixed(2)}, low);
+          vec2 at = ${round ? 'vec2(length(q.xz), 0.)' : 'abs(q.xz)'} / ${half.toFixed(4)}, in_ = 1. - smoothstep(vec2(1. - soft), vec2(1. + soft), at);
+          dark += in_.x * in_.y * pow(1. - low, 1.6);
+        }
+        gl_FragColor = vec4(0., 0., 0., 1. - exp(-${DARK.toFixed(2)} * dark * each) + ${GRAIN});
+      }`,
+  }));
+  m.position.y = -SLAB - DEEP / 2;
+  m.renderOrder = -12;
+  return m;
+}
 
 /** The lattice bends in towards it (lattice.ts); here are the dark itself and the ring of light held round it. A second pair wears a second ring. */
 export function singularity(index: number): Object3D {
@@ -32,20 +71,19 @@ export function singularity(index: number): Object3D {
   'vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);'));
   foot.position.y = 0.012;
   foot.renderOrder = -5;
-  g.add(dark, halo, foot);
+  g.add(dark, halo, foot, beam(0.42, true));
   return g;
 }
 
 /** The slab cut right through. Looked into, never built: the view ray is followed down to the wall. */
 export function shaft(): Object3D {
-  const half = 0.485 * Q, m = new Mesh(new PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2), new ShaderMaterial({
-    vertexShader: `varying vec3 vP; varying vec3 vEye;
-      void main() { vP = position; vEye = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  const g = new Group(), half = 0.485 * Q, m = new Mesh(new PlaneGeometry(2 * half, 2 * half).rotateX(-Math.PI / 2), new ShaderMaterial({
+    vertexShader: EYE,
     fragmentShader: `varying vec3 vP; varying vec3 vEye; const float R = ${half.toFixed(4)};
       float at(float d, float w) { return 1. - smoothstep(w, w + fwidth(d) * 1.3, abs(d)); }
       void main() {
         vec3 d = normalize(vEye); d.y = min(d.y, -.02);
-        vec2 far = (sign(d.xz) * R - vP.xz) / (d.xz + sign(d.xz) * 1e-5); float t = min(far.x, far.y); vec3 q = vP + d * t;
+        vec2 far = ${FAR('R')}; float t = min(far.x, far.y); vec3 q = vP + d * t;
         float along = far.x < far.y ? q.z : q.x, depth = -q.y, fade = exp(-depth * 1.15);
         // Four edges going down, and a frame of light at every level, each dimmer than the last.
         float corner = at(R - abs(along), .012), level = at((fract(depth / .87 + .5) - .5) * .87, .008) * step(.3, depth);
@@ -57,5 +95,6 @@ export function shaft(): Object3D {
   }));
   m.position.y = 0.01;
   m.renderOrder = -8;
-  return m;
+  g.add(m, beam(half, false));
+  return g;
 }

@@ -11,6 +11,7 @@ import type { World } from './scene/world';
 import type { Way } from './opening/Opening';
 import { App } from './ui/App';
 import { openRules, provide, sheet } from './ui/app-context';
+import { watchKeyboard } from './ui/keyboard';
 import { resumeLesson } from './ui/lesson';
 import { leadOut } from './ui/plain';
 import { followNote, fps } from './ui/play';
@@ -57,6 +58,7 @@ let last = session.phase.peek();
 // An ending taken back brings the place back sooner than a new game does.
 effect(() => { const p = session.phase.value; session.sound.setAlive(p === 'play' || p === 'replay', last === 'over'); last = p; });
 effect(() => { session.sound.setTension(session.held.value ? 1 : session.danger.value ? 0.6 : 0); });
+watchKeyboard();
 keepAwake(() => session.phase.peek() === 'play' || session.phase.peek() === 'replay');
 session.opens = (what) => { if (what === 'rules') openRules(); else sheet.value = what === 'worlds' ? 'worlds' : 'settings'; };
 fps.value = asked.has('fps');

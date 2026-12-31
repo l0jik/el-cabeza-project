@@ -10,6 +10,7 @@ npm run build      # into dist/, any static host will do
 npm run preview
 npm run build:link # into dist-link/, in few files, for hosts that limit them
 npm run build:app  # the Android app; needs the Android SDK and gradle
+python3 scripts/refill-app.py  # without them: today's dist-link/ into the app in download/, one version up
 ```
 
 Useful in the address: `?world=luna`, `?lang=es`, `?quality=low`, `?fps`, `?nova` (opens the rules).

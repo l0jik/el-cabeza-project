@@ -2,9 +2,9 @@
 
 Every feature found in the old game, plus known problems and chances, one line each. Specs are in `spec/`; "07 s3" means section 3 of the file whose name starts with 07. IDs are permanent: add at the end of a group, never renumber. The Status column says how far each has come:
 
-- **tested** (243): an automated test, or somebody saw it work in the running page;
+- **tested** (257): an automated test, or somebody saw it work in the running page;
 - built (55): in the code, not watched working;
-- partial (32): some of it, the note says what is absent;
+- partial (29): some of it, the note says what is absent;
 - missing (7): not made. All are ideas the old game did not have either (Cat 8);
 - dropped (30): left out on purpose: the storyline, hidden or duplicate menus, online play (its relay was never deployed), and old machinery.
 
@@ -16,14 +16,14 @@ The owner's requested rule, the toggle for the Cabeza slipping diagonally betwee
 |---|---|---|
 | 1 | essential gameplay | 111 |
 | 2 | essential AI | 16 |
-| 3 | world / visual | 76 |
-| 4 | UI | 60 |
+| 3 | world / visual | 79 |
+| 4 | UI | 61 |
 | 5 | narrative, drop | 9 |
 | 6 | technical baggage, drop | 9 |
 | 7 | bug or performance problem | 53 |
-| 8 | opportunity | 34 |
+| 8 | opportunity | 40 |
 
-367 rows: GAME 67, AI 21, CAM 38, UI 52, CUSTOM 39, WORLD 76, AUDIO 32, APP 42.
+378 rows: GAME 67, AI 21, CAM 38, UI 58, CUSTOM 39, WORLD 79, AUDIO 32, APP 44.
 
 How this was checked: the old source was searched for state, click and key handlers, gestures, theme hooks, storage keys, URL parameters and pages, and each was matched to a spec by reading. Nothing was run in a browser.
 
@@ -229,6 +229,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-054 | Loudspeaker beside the menu, from the first lesson on: a tap silences, a long press opens the volume and the same finger can set it | 8 | new | **tested**: tests/browser/speaker.mjs, four sizes |
 | UI-055 | Light on the squares and arrows in a colour of their own where the outlines' is too near the board's or the piece's (Den, De Stijl, Fusion, Ciudad, Monolith, Lluvia) | 8 | new | **tested**: Pictures of all six before and after |
 | UI-056 | Den, Lights low: the board floating over the table throws one whole shadow, not a loose stripe | 8 | new | **tested**: Pictures before and after, also with missing squares and singularities |
+| UI-057 | What is being typed (a name for a set of rules, a pasted log) stands clear of a phone's keyboard: its sheet slides up, and down again after | 4 | asked for by the owner; the old game's chassis/keyboard-room.js | **tested**: keyboard test, five ways a phone tells or does not tell of its keyboard; android.mjs on CI's emulators |
 | UI-054 | On a phone set to larger text, the name and every panel still fit | 8 | new | **tested**: text test at 1.3; fits test at 1.3 in all worlds |
 
 ## CUSTOM: Custom game
@@ -295,7 +296,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-014 | Den: leaflet and box open the rules; the book can be looked at | 3 | 11 s14 | **tested**: Real clicks: the papers open the rules, the book is visited, and the camera returns exactly |
 | WORLD-015 | Den: room rebuilt whole on a board size change | 7 | 11 s26 | **tested**: 6x6 then 20x20 in one visit, room and table rebuilt |
 | WORLD-016 | Den: haunting, phone call, drive, hall, void, ending | 5 | 11 s25 | dropped: Narrative |
-| WORLD-017 | Futuris: luminous lattice, glossy dark slab, tinted goal rows | 3 | 10 s3 | **tested**: Pictures at 6, 10 and 20 squares |
+| WORLD-017 | Futuris: luminous lattice, glossy dark slab, tinted goal rows | 3 | 10 s3 | **tested**: Pictures at 6, 10 and 20 squares; the lines' light adds up to one smooth glow, no creases from corner to corner of a square (light test, desktop and phone) |
 | WORLD-018 | Futuris: layered glass pieces, cyan against orange | 3 | 10 s4 | **tested**: Layering and both sides checked in pictures |
 | WORLD-019 | Futuris: reticle marker that locks on | 3 | 10 s5 | **tested**: Brackets and closed crush frame seen; triple strobe left out, single blink kept |
 | WORLD-020 | Futuris: ripple through the grid lines on landing, by weight | 3 | 10 s7.1 | **tested**: Seen after rolls and shoves; strength, speed and reach by weight |
@@ -357,6 +358,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-076 | Lights and shadows that agree with the visible sun, moon or lamps | 8 | 15 s5.6 | **tested**: Luna shadows follow the sun; Futuris and Cromo shadows now fit board size |
 | WORLD-077 | Cromo's end of a game: sparks and heat from a crushed Cabeza, cool light from one that arrives, horns and chimes | 3 | new | **tested**: undo test; pictures of both; heard in no test, only seen to play |
 | WORLD-078 | Cromo's light side is brushed aluminum, not mirror chrome | 3 | changed: the owner found chrome too shiny | **tested**: pictures from two sides, at high and low quality |
+| WORLD-079 | Futuris: under every missing square and singularity a beam of darkness, seen against a faint light behind the board | 3 | asked for by the owner; 10 s3.2 (the old game had them under missing squares) | **tested**: light test, desktop and phone; pictures also from the side, in black and white, and with six and four of them |
 
 ## AUDIO: Sound
 

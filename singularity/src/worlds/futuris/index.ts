@@ -14,7 +14,7 @@ import {
 } from 'three';
 import type { Piece, Player, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
-import { Bin, castShadows, lamps, painted, studio } from '../../scene/kit';
+import { Bin, castShadows, lamps, studio } from '../../scene/kit';
 import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared } from '../../scene/looks';
 import { solidEdges } from '../../scene/solids';
@@ -22,6 +22,7 @@ import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { Arcs, gapBetween, type Style } from './arcs';
 import { shaft, singularity } from './cuts';
 import { Faults, type Level } from './faults';
+import { haze } from './haze';
 import { Lattice } from './lattice';
 import { Inside, type Body } from './inside';
 import { Scan } from './scan';
@@ -54,11 +55,6 @@ const futuris: World = {
 
   create(ctx): WorldScene {
     const bin = new Bin(), root = new Group(), slab = new Group();
-    ctx.scene.background = painted(8, 512, (g, w, h) => {
-      const f = g.createLinearGradient(0, 0, 0, h);
-      f.addColorStop(0, '#151b23'); f.addColorStop(0.55, '#0f151c'); f.addColorStop(1, '#07080c');
-      g.fillStyle = f; g.fillRect(0, 0, w, h);
-    });
     ctx.scene.environment = studio(ctx.renderer, 0x05090d, 0x020304, [
       { color: 0xcfe9ff, level: 2.6, bearing: 35, height: 50, w: 7, h: 2 },
       { color: 0x6ad8ff, level: 1.4, bearing: -120, height: 25, w: 9, h: 1 },
@@ -69,7 +65,8 @@ const futuris: World = {
       ambient: [0xffffff, 0.16], hemisphere: [0x8fd8ff, 0x05070a, 0.24], key: [0xcfe9ff, 1.02], fill: [0xf2e0cc, 0.36], back: [0xdfe8ff, 0.18],
     }, ctx.layout, ctx.shadowSize);
     ctx.rig.add(lights);
-    root.add(slab);
+    const grey = { value: 0 };
+    root.add(bin.tree(haze(grey)), slab);
 
     const lattice = bin.add(new Lattice()), arcs = bin.add(new Arcs(lattice.time)), scan = bin.add(new Scan()), inside = bin.add(new Inside()), shards = bin.add(new Shards(lattice.time));
     root.add(arcs.mesh, shards.mesh);
@@ -165,6 +162,7 @@ const futuris: World = {
     /** The board alone, and the light on it; the pieces keep their colours. */
     const paint = (mono: boolean) => {
       lattice.mono = mono;
+      grey.value = mono ? 1 : 0;
       sides.color.set(mono ? 0x101012 : 0x11151c); face.color.set(mono ? 0x0c0c0e : 0x0b0f14); rimLine.color.set(mono ? 0x6c6c72 : 0x3f6472);
       const [hemisphere, key, fill, back] = lights.children.filter((o) => 'color' in o && !('isAmbientLight' in o)) as (DirectionalLight & HemisphereLight)[];
       hemisphere!.color.set(mono ? 0xd8d8de : 0x8fd8ff); key!.color.set(mono ? 0xf2f2f6 : 0xcfe9ff); fill!.color.set(mono ? 0xe2e2e8 : 0xf2e0cc); back!.color.set(mono ? 0xeceef2 : 0xdfe8ff);

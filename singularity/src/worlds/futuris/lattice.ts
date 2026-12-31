@@ -5,10 +5,16 @@
  */
 import { AdditiveBlending, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { Q } from '../../scene/layout';
+import { GRAIN } from './haze';
 
 export const HITS = 4;
 /** Seconds the slowest wave lasts, and the other events. */
 const WAVE = 2.4, FAULT = 1.1, CRAWL = 6.4, SWEEP = 3.2;
+/**
+ * The lines light the glass as tubes this far above it would, this strongly. All of them together, as light adds up, which
+ * makes one smooth curve; the nearest line alone left a crease wherever another came nearer, down both diagonals of every square.
+ */
+const TUBE = 0.04, GLOW = 0.17, RISE = Math.cosh((2 * Math.PI * TUBE) / Q);
 const many = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
 
 export class Lattice {
@@ -83,6 +89,9 @@ const FRAGMENT = `
   uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawl; uniform float crawlAt; uniform vec4 sweep;
   varying vec2 vP; varying vec3 vWave;
   const float Q = ${Q.toFixed(4)}, SWEEP = ${SWEEP.toFixed(1)};
+  /** The light of one line, so far from it; and of a whole row of them, by the place between two. */
+  float tube(float d) { return ${GLOW.toFixed(3)} / (1. + d * d / ${(TUBE * TUBE).toFixed(6)}); }
+  vec2 tubes(vec2 g) { return ${(GLOW * (RISE - 1)).toFixed(8)} / (${RISE.toFixed(8)} - cos(6.2831853 * g)); }
   float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
     // Near a singularity the lines are seen drawn in towards it.
@@ -93,24 +102,27 @@ const FRAGMENT = `
     if (failing > 0. && fault.x > 1.5 && over < 0. && floor(g.y) == fault.y) g.x += .085 * (step(ft, .10) - step(.17, ft) * step(ft, .25));
     vec2 r = abs(fract(g + .5) - .5) * Q;
     if (over > 0.) r = vec2(length(max(out2, 0.)));
-    vec2 lit = vec2(1.);
+    vec2 lit = vec2(1.), halos = tubes(g);
     if (failing > 0. && fault.x < 1.5) {
       // A tube goes out, catches, goes out and strikes again.
       float level = ft < .08 ? .1 : ft < .2 ? .75 : ft < .55 ? .06 : mix(1.35, 1., smoothstep(.55, 1.05, ft));
-      if (fault.x > .5) { if (abs(floor(g.x + .5) - fault.y) < .1) lit.x = level; } else if (abs(floor(g.y + .5) - fault.y) < .1) lit.y = level;
+      vec2 which = fault.x > .5 ? vec2(1., 0.) : vec2(0., 1.);
+      lit = mix(lit, vec2(level), which * step(abs(floor(g + .5) - fault.y), vec2(.1)));
+      halos -= which * (1. - level) * tube((dot(g, which) - fault.y) * Q);
     }
     float a = max(fwidth(vP.x), fwidth(vP.y)) * 1.1;
-    vec2 cores = (1. - smoothstep(.007, .007 + a, r)) * lit, halos = (exp(-r * 22.) * .15 + exp(-r * 6.) * .02) * lit;
-    float core = max(cores.x, cores.y), halo = max(halos.x, halos.y);
+    vec2 cores = (1. - smoothstep(.007, .007 + a, r)) * lit;
+    float core = max(cores.x, cores.y), halo = halos.x + halos.y;
     float rim = 1. - smoothstep(.014, .014 + a, abs(over)), in_ = step(over, 0.);
-    if (over > 0.) { core = 0.; halo *= .8; }
+    if (over > 0.) { core = 0.; halo = .8 * tube(r.x); }
     float goal = step(size.y * .5 - 1., abs(vP.y / Q)) * in_;
     vec3 c = vec3(.17, .60, .75) * (core * .46 + halo) + vec3(.40, .78, .92) * rim * .5 + vec3(0., .012, .018) * goal;
     c = mix(c, vec3(dot(c, vec3(.3, .45, .25))) * vec3(1.16, 1.16, 1.2), mono);
 
     // The squares light one after another as the weight goes through the floor.
     vec2 cell = floor(vP / Q + size * .5), f = abs(fract(vP / Q + size * .5) - .5), at = (cell + .5 - size * .5) * Q; vec3 floor_ = vec3(0.);
-    float plate = smoothstep(.47, .40, max(f.x, f.y)) * (.45 + .55 * smoothstep(.1, .45, max(f.x, f.y))) * in_;
+    // Brighter towards its sides, each side by itself: no creases from corner to corner here either.
+    vec2 ends = 1. - smoothstep(vec2(.40), vec2(.47), f), hollow = 1. - smoothstep(vec2(.1), vec2(.45), f); float plate = ends.x * ends.y * (1. - .55 * hollow.x * hollow.y) * in_;
     for (int i = 0; i < ${HITS}; i++) {
       float t = time - hits[i].z, m = feet[i].z;
       if (t > ${WAVE.toFixed(1)} || feet[i].w < .5) continue;
@@ -139,4 +151,5 @@ const FRAGMENT = `
     }
     gl_FragColor = vec4(c + vWave * (core * .9 + halo * .8 + .05) + floor_ * plate * .17 + mass, 1.);
     #include <colorspace_fragment>
+    gl_FragColor.rgb += ${GRAIN};
   }`;
