@@ -176,7 +176,7 @@ export const fusion: World = {
           vec2 k = p - vec2(.093, 0.); float x = abs(abs(k.x) - abs(k.y)) * .7071;
           c = mix(c, vec3(.012), crush * step(.2, p.x + b.x) * (1. - smoothstep(.05 - a, .05 + a, x)) * step(abs(k.x), min(b.x, b.y)));
           return vec4(c, body * mix(.80, .97, max(hot, crush)));`,
-        tint: { dark: 0xf2c21a, light: 0xf2c21a },
+        tint: { dark: 0xf2c21a, light: 0xf2c21a }, light: { dark: 0xe28600, light: 0xe28600 },
       },
       gap: () => openSquare('#5a5751', 0.47, 0),
       hole: (_at, i) => sign(i, '#080807', [RED, '#efe9dc'], '#1d1c1b'),

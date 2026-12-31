@@ -226,6 +226,8 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-053a | Landing marks: an outline for each roll or step, and for a slide where the piece cannot roll; no dots or straight arrows; the whole place under the pointer or a resting finger; Next step (default), All (also lights every square within reach, each step further out fainter by the same factor) or Off, which draws nothing; an on/off switch in the menu | 4 | this edition | **tested**: Seen in five worlds; turning them off, tapping places with none drawn and the finger's preview in the browser test |
 | UI-052 | Colour-blind safe marks: shape as well as colour for crush and safe | 8 | 13 s6; 03 s5.3 | **tested**: Crosses for unsafe squares, seen; crush mark not judged |
 | UI-053 | This game: its world, board, opponent, pieces and every rule in force, first in the menu | 8 | new | **tested**: sheets test; pictures in Cromo |
+| UI-054 | Loudspeaker beside the menu, from the first lesson on: a tap silences, a long press opens the volume and the same finger can set it | 8 | new | **tested**: tests/browser/speaker.mjs, four sizes |
+| UI-055 | Light on the squares and arrows in a colour of their own where the outlines' is too near the board's or the piece's (Den, De Stijl, Fusion, Ciudad, Monolith, Lluvia) | 8 | new | **tested**: Pictures of all six before and after |
 | UI-054 | On a phone set to larger text, the name and every panel still fit | 8 | new | **tested**: text test at 1.3; fits test at 1.3 in all worlds |
 
 ## CUSTOM: Custom game

@@ -111,7 +111,7 @@ const ciudad: World = {
           float edge = 1. - smoothstep(w, w + .035, abs(d));
           c = mix(c, tape, band);
           return vec4(mix(vec3(.02), c, max(band, inside)), max(max(band, cross * crush), max(wash, edge * .35)));`,
-        tint: { dark: 0xffd23a, light: 0xffd23a },
+        tint: { dark: 0xffd23a, light: 0xffd23a }, light: { dark: 0xff8600, light: 0xff8600 },
       },
       update(dt) {
         day.ready();

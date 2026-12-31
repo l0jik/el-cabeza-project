@@ -104,6 +104,9 @@ export interface MarkerSkin {
   animated?: boolean;
   /** Of the outlines and the arrows. */
   tint?: Record<Player, number>;
+  /** Of the light on the squares within reach, and of the arrows, where the outlines' own colour is too near the board's or the piece's. */
+  light?: Record<Player, number>;
+  arrow?: Record<Player, number>;
   /** How many times as wide they are drawn, where a fine line would get lost. */
   weight?: number;
 }

@@ -117,7 +117,7 @@ export class Markers {
     this.#material = new ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
       blending: skin.glow ? AdditiveBlending : NormalBlending,
-      uniforms: { time: { value: 0 }, tint: { value: new Color() } },
+      uniforms: { time: { value: 0 }, tint: { value: new Color() }, light: { value: new Color() } },
       vertexShader: `
         attribute vec4 info; attribute vec3 life; attribute vec3 shape; flat out highp vec3 vShape;
         varying vec2 vP; varying vec2 vH; varying vec4 vLife; varying float vKind;
@@ -126,7 +126,7 @@ export class Markers {
           gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(vP.x, 0., vP.y, 1.);
         }`,
       fragmentShader: `
-        uniform float time; uniform vec3 tint; flat in highp vec3 vShape; varying float vKind; varying vec2 vP; varying vec2 vH; varying vec4 vLife;
+        uniform float time; uniform vec3 tint, light; flat in highp vec3 vShape; varying float vKind; varying vec2 vP; varying vec2 vH; varying vec4 vLife;
         float sdBox(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
         float line(float d, float w) { float a = fwidth(d) + 1e-5; return 1. - smoothstep(w * .5 - a * .5, w * .5 + a, abs(d)); }
         vec4 mark(vec2 p, vec2 h, float crush, float hot, float age, float time) { ${skin.glsl} }
@@ -149,7 +149,7 @@ export class Markers {
             float d = sdBox(vP, vH - .1) - .1;
             // A fine dark edge, for a pale light on a pale square.
             float edge = line(d + .03, .035), fill = smoothstep(.01, -.01, d);
-            c = vec4(mix(tint, vec3(.02), edge * .8), fill * mix(.38, .5, edge));
+            c = vec4(mix(light, vec3(.02), edge * .8), fill * mix(.38, .5, edge));
           } else if (vKind > .5) {
             // The dark rim keeps a pale line readable on a pale square.
             float s = edgeOf(vP) + .075, d = abs(s), w = (.04 + .02 * vLife.y) * ${(skin.weight ?? 1).toFixed(2)}, fill = smoothstep(.01, -.01, s) * mix(.09, .3, vLife.y);
@@ -185,7 +185,11 @@ export class Markers {
     if (this.#used + moves.length * 2 + layout.rows * layout.cols > MOST) this.#used = 0;
     if (this.#fadedOut()) this.#used = 0;
     const m4 = new Matrix4(), owner = moves[0]?.from.owner;
-    if (owner) this.#material.uniforms['tint']!.value.setHex(this.#skin.tint?.[owner] ?? (owner === 'dark' ? 0x4de8ff : 0xffb454));
+    if (owner) {
+      const tint = this.#skin.tint?.[owner] ?? (owner === 'dark' ? 0x4de8ff : 0xffb454);
+      this.#material.uniforms['tint']!.value.setHex(tint);
+      this.#material.uniforms['light']!.value.setHex(this.#skin.light?.[owner] ?? tint);
+    }
     const add = (row: number, col: number, w: number, h: number, kind: number, crush: boolean, a: number, b: number, mask: number): number => {
       const i = this.#used++, x = layout.x(col), z = layout.z(row);
       this.#mesh.setMatrixAt(i, m4.makeTranslation(x, (this.heightAt?.(x, z) ?? 0) + 0.012, z));
@@ -265,7 +269,7 @@ export class Markers {
   }
 
   #arrow(move: Move, layout: Layout): Arrow {
-    const arc = arcOf(move, layout), { r } = arc, way = Math.sign(arc.to - arc.from), color = this.#skin.tint?.[move.from.owner] ?? (move.from.owner === 'dark' ? 0x4de8ff : 0xffb454);
+    const arc = arcOf(move, layout), { r } = arc, way = Math.sign(arc.to - arc.from), color = this.#skin.arrow?.[move.from.owner] ?? this.#skin.tint?.[move.from.owner] ?? (move.from.owner === 'dark' ? 0x4de8ff : 0xffb454);
     const paint = (c: number) => new MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
     // The dark rim keeps a pale arrow readable over a pale piece, as it does the outlines.
     const core = paint(color), rim = paint(0x050505), root = new Group();

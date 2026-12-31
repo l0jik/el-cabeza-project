@@ -167,7 +167,7 @@ const lluvia: World = {
           float e = sdBox(p, h * .62 - .05) - .04, s = min(h.x, h.y) * .3;
           float inner = crush * max(line(e, .055), max(line(p.x - p.y, .1), line(p.x + p.y, .1)) * step(max(abs(p.x), abs(p.y)), s));
           return vec4(mix(c, vec3(1.), max(tube, inner) * (.04 + .4 * hot)), max(max(tube, inner), halo + fill) * breath * mix(.92, 1., hot));`,
-        tint: { dark: CYAN, light: 0xff7fd6 },
+        tint: { dark: CYAN, light: 0xff7fd6 }, arrow: { dark: 0xe2fbff, light: 0xffeefa },
       },
       hole: (_at, i) => drain(time, i > 1),
       gap: () => shaft(side),
