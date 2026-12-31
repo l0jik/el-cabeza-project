@@ -19,6 +19,8 @@ import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared } from '../../scene/looks';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { Arcs, gapBetween, type Style } from './arcs';
+import { burst } from './burst';
+import { crackOf, cracked, cubes, WHOLE } from './crack';
 import { shaft, singularity } from './cuts';
 import { edgesOf, farLine } from './edges';
 import { Faults, type Level } from './faults';
@@ -113,13 +115,18 @@ const futuris: World = {
       const g = GLASS[side];
       return [side, {
         // Among the see-through things, though it shows nothing: with the solid ones it would come before the lattice, and no lattice would be seen behind a piece.
-        depth: bin.add(new MeshBasicMaterial({ colorWrite: false, transparent: true, ...back })),
+        depth: bin.add(cracked(new MeshBasicMaterial({ colorWrite: false, transparent: true, ...back }), 'futuris-depth', WHOLE)),
         body: scan.through(new MeshPhysicalMaterial({
           color: g.color, roughness: g.roughness, metalness: g.metalness, emissive: g.emissive, emissiveIntensity: g.level,
           transparent: true, opacity: side === 'dark' ? 0.77 : 0.838, clearcoat: 0.5, clearcoatRoughness: 0.2, depthWrite: false, ...back,
         }), g.line),
       }];
     }));
+
+    // Never seen: it has the shaders for the small cubes made ready with all the others, before one is needed.
+    const first: Piece = { id: 'first', type: 'turrito', owner: 'dark', row: 0, col: 0, w: 1, h: 1, z: 1 }, ready = cubes(first, glass.dark!.body, CYAN, crackOf(first));
+    ready.visible = false;
+    root.add(ready);
 
     const weigh = (p: Piece) => Math.log2(p.vox ? p.vox.split(';').length : p.w * p.h * p.z);
     /** Through the lattice, the squares round it, and out to the nearest pieces: more of everything for more weight. */
@@ -149,7 +156,7 @@ const futuris: World = {
     /** What goes wrong by itself; when is faults.ts's business. */
     const happen: ConstructorParameters<typeof Faults>[1] = (kind) => {
       const { cols, rows } = layout, some = (n: number) => Math.floor(Math.random() * n);
-      if (kind === 'crawl') show(lattice.stray([some(2) ? 1 : cols - 1, some(rows)], [some(cols), some(2) ? 1 : rows - 1]));
+      if (kind === 'crawl') show(lattice.stray());
       else if (kind === 'sweep') show(lattice.sweep(some(8) * (Math.PI / 4)));
       else if (kind === 'tube') { const along = some(2) as 0 | 1; show(some(3) ? lattice.fail(along, 1 + some((along ? cols : rows) - 1)) : lattice.fail(2, some(rows))); }
       else if (pieces.length < 2) return;
@@ -161,7 +168,7 @@ const futuris: World = {
         if (!some(5)) { show(scan.run(lattice.time.value, layout.slabZ, some(2) ? 1 : -1)); return; }
         const left = [...pieces], run = left.splice(some(left.length), 1), far = (p: Piece, q: Piece) => Math.hypot(p.col + p.w / 2 - q.col - q.w / 2, p.row + p.h / 2 - q.row - q.h / 2);
         for (let n = 2 + some(5); n > 0 && left.length; n--) { const last = run.at(-1)!; left.sort((p, q) => far(p, last) - far(q, last)); run.push(left.shift()!); }
-        show(inside.run(lattice.time.value, run.map((p) => p.id), 0.26 + 0.2 * Math.random()));
+        show(inside.run(lattice.time.value, run.map((p) => p.id), 0.26 + 0.2 * Math.random(), some(5) < 3 ? 'break' : 'scan'));
       }
     };
     const faults = bin.add(new Faults(!ctx.reducedMotion, happen));
@@ -178,16 +185,16 @@ const futuris: World = {
     let board = 'blue';
 
     return {
-      root, pieces: 'solid', setBoard,
+      root, pieces: 'solid', setBoard, crush: burst(ctx.reducedMotion, ctx.tier, { dark: CYAN, light: ORANGE }),
       piece(p): PieceLook {
         const g = GLASS[p.owner], mats = glass[p.owner]!, edge = 0.03, geometry = bodyGeometry(p, { edge, detail: 3 }), mesh = new Group();
         const part = <T extends Object3D>(o: T, n: number): T => { o.userData['part'] = n; return o; };
         const front = part(new Mesh(geometry, mats.depth), PART.depth), body = part(new Mesh(geometry, mats.body), PART.glass);
         body.castShadow = true;
         const wire = shared(`fw|${p.type === 'cabeza' ? 'disc' : `${p.w}x${p.h}x${p.z}|${p.vox ?? ''}`}`, () => edgesOf(p));
-        const line = new LineBasicMaterial({ color: g.line, transparent: true, opacity: g.bright }), lines = part(new LineSegments(wire, line), PART.lines), dim = farLine(g.line);
+        const crack = crackOf(p), line = cracked(new LineBasicMaterial({ color: g.line, transparent: true, opacity: g.bright }), 'futuris-line', crack, true), lines = part(new LineSegments(wire, line), PART.lines), dim = cracked(farLine(g.line), 'futuris-far', crack, true);
         mesh.add(part(new LineSegments(wire, dim), PART.far), front, body, lines);
-        const base = new Color(g.line), own: Body = { piece: p, mesh: body, glass: mats.body, line: g.line }, layer: Layer = { root: mesh, boxes: boxesOf(p) };
+        const base = new Color(g.line), own: Body = { piece: p, hull: body, depth: front, glass: mats.body, behind: mats.depth, line: g.line, crack }, layer: Layer = { root: mesh, boxes: boxesOf(p) };
         inside.enter(own);
         layers.add(layer);
         let halo: Mesh<BufferGeometry, MeshBasicMaterial> | null = null;
@@ -222,6 +229,7 @@ const futuris: World = {
       },
       update(dt) {
         const now = lattice.time.value += dt;
+        lattice.tick();
         arcs.tick();
         scan.tick(now);
         inside.tick(now);

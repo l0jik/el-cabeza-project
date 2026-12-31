@@ -10,6 +10,7 @@ import type { Material, Object3D, Ray, Scene, Texture, WebGLRenderer } from 'thr
 import type { Piece, Player, Ruleset, Square } from '../core/types';
 import type { Step } from '../game/match';
 import type { Voice } from '../audio/voice';
+import type { Crush } from './crush';
 import type { Layout } from './layout';
 import type { CameraLimits, Rig } from './rig';
 import type { Woods } from './woods';
@@ -137,6 +138,8 @@ export interface WorldScene {
   onLift?(step: Step): void;
   onLand?(step: Step): void;
   onCrush?(step: Step): void;
+  /** What a crushed Cabeza sets off on the board. The table starts it, runs it, and ends it at once when the crush is taken back. */
+  crush?: Crush;
   onWin?(winner: Player): void;
   /** Whose turn it is, null when nobody's. */
   onTurn?(player: Player | null): void;

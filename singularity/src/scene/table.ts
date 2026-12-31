@@ -64,6 +64,7 @@ export class Table {
     this.markers = new Markers(world.marker);
     this.markers.heightAt = world.heightAt?.bind(world);
     this.root.add(world.root, this.#specials, this.markers.root);
+    if (world.crush) this.root.add(world.crush.root);
     scene.add(this.root);
     this.#dressSquares();
   }
@@ -72,6 +73,7 @@ export class Table {
   get busy(): boolean { return this.#plays.length > 0; }
 
   setBoard(layout: Layout, rules: Ruleset): void {
+    this.#spare();
     this.#layout = layout;
     this.#rules = rules;
     this.#world.setBoard(layout, rules);
@@ -101,6 +103,7 @@ export class Table {
   setPieces(pieces: readonly Piece[]): void {
     this.cancel();
     const keep = new Set(pieces.map((p) => p.id)), stayed = new Set<string>();
+    if (this.#lost && keep.has(this.#lost)) this.#spare();
     for (const [id, a] of this.#actors) if (!keep.has(id)) this.#remove(a);
     for (const p of pieces) {
       const a = this.#actors.get(p.id);
@@ -239,7 +242,7 @@ export class Table {
       const land = () => {
         this.#under = null;
         nudge[0] = nudge[1] = 0;
-        if (victim) { world.onCrush?.(step); this.#remove(victim); }
+        if (victim) { this.#lost = victim.id; world.crush?.start(step, layout, world.heightAt?.bind(world)); world.onCrush?.(step); this.#remove(victim); }
         for (const p of step.pushes) {
           const actor = this.#actors.get(p.id);
           if (!actor) continue;
@@ -287,6 +290,11 @@ export class Table {
     return !this.#plays.length && pieces.length === this.#actors.size && pieces.every((p) => { const a = this.#actors.get(p.id); return a && a.piece.type === p.type && a.piece.owner === p.owner && samePlace(a.piece, p); });
   }
 
+  /** The Cabeza crushed last, for as long as it is gone. */
+  #lost: string | null = null;
+  /** It is back, or there is another board: whatever its end set off is over at once. */
+  #spare(): void { if (this.#lost) { this.#lost = null; this.#world.crush?.clear(); this.stale = true; } }
+
   /** Takes one step back: the same movement, run the other way, to the hair. */
   async back(step: Step): Promise<void> {
     const a = this.#actors.get(step.id), under = this.#under;
@@ -302,6 +310,7 @@ export class Table {
       return over;
     }
     if (!this.shows(step.after)) this.setPieces(step.after);
+    if (step.crushes) this.#spare();
     const cut = this.#cuts;
     let victim: Actor | undefined;
     const lost = step.crushes ? step.before.find((p) => p.id === step.crushes) : undefined;
@@ -417,6 +426,7 @@ export class Table {
       this.#rest(a);
       this.stale = busy = true;
     }
+    if (this.#world.crush?.update(dt)) busy = true;
     if (this.markers.update(dt)) busy = true;
     if (this.#rules.missing.length && !this.#world.gap) this.#gapTime.value += dt;
     return busy;
@@ -428,6 +438,7 @@ export class Table {
     for (const a of this.#actors.values()) this.#remove(a);
     this.markers.dispose();
     disposeTree(this.#specials);
+    this.#world.crush?.dispose();
     this.#world.dispose();
     disposeTree(this.#world.root);
     this.root.removeFromParent();

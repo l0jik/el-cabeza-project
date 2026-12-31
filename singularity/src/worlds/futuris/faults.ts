@@ -12,8 +12,8 @@ export const TIMES = {
   arc: [[7, 18], [13, 38]],
   /** A tube of the lattice, or a row that slips. */
   tube: [[14, 34], [26, 70]],
-  /** Points of light over the floor. */
-  sweep: [[28, 60], [55, 120]],
+  /** Points of light over the whole floor. Seldom and faint: the owner found it too much. */
+  sweep: [[70, 160], [170, 340]],
   /** The crawling charge under the floor. */
   crawl: [[20, 45], [70, 150]],
   /** From piece to piece, through the glass. */

@@ -8,9 +8,10 @@ import { parseVox } from '../src/core/poses';
 import type { Piece } from '../src/core/types';
 import { CUBE, DISC, Layout } from '../src/scene/layout';
 import { solidEdges } from '../src/scene/solids';
+import { BEAT, crawl, SPOTS } from '../src/worlds/futuris/crawl';
 import { edgesOf } from '../src/worlds/futuris/edges';
 import { TIMES } from '../src/worlds/futuris/faults';
-import { grains } from '../src/worlds/futuris/inside';
+import { FINE, grains } from '../src/worlds/futuris/crack';
 import { boxesOf, farthestFirst, type Placed } from '../src/worlds/futuris/layers';
 
 const RATE = 48000, v = { substance: 'digital' } as const;
@@ -29,7 +30,7 @@ it('no cue is a run of notes, and none rings where a chime would', () => {
 it('the small cubes fill the piece and nothing else', () => {
   for (const type of PIECE_TYPES) if (type !== 'cabeza') for (const o of ORIENTATIONS[type]) {
     const list = grains({ id: 'x', type, owner: 'dark', row: 0, col: 0, ...o } as Piece), cubes = o.vox ? parseVox(o.vox) : null;
-    expect(list.length, type).toBe(27 * (cubes?.length ?? o.w * o.h * o.z));
+    expect(list.length, type).toBe(FINE ** 3 * (cubes?.length ?? o.w * o.h * o.z));
     for (const [x, y, z] of list) {
       const c = [Math.floor(x / CUBE + o.w / 2), Math.floor(z / CUBE + o.h / 2), Math.floor(y / CUBE + o.z / 2)];
       expect(c.every((n, i) => n >= 0 && n < [o.w, o.h, o.z][i]!)).toBe(true);
@@ -65,7 +66,11 @@ it('a line runs along every edge of a piece, a hair inside it, and knows which w
   expect(behind(new Vector3(0, 0, 9))).toBe(8);
 });
 
-it('every kind of glitch comes round within a game', () => { for (const [first, next] of Object.values(TIMES)) { expect(first[1]).toBeLessThanOrEqual(90); expect(next[1]).toBeLessThanOrEqual(180); } });
+it('every kind of glitch comes round within a game, the one over the whole floor seldom', () => {
+  const { sweep, ...others } = TIMES;
+  for (const [first, next] of Object.values(others)) { expect(first[1]).toBeLessThanOrEqual(90); expect(next[1]).toBeLessThanOrEqual(180); }
+  expect(sweep[1][0]).toBeGreaterThanOrEqual(2 * others.crawl[1][0]); expect(sweep[1][1]).toBeLessThan(400);
+});
 
 it('from wherever the board is seen, a piece is drawn after every one it covers', () => {
   const layout = new Layout(10, 10), random = seeded(11), some = <T>(l: readonly T[]): T => l[Math.floor(random() * l.length)]!;
@@ -109,4 +114,30 @@ it('from wherever the board is seen, a piece is drawn after every one it covers'
   expect(wrong(all.filter((o) => !o.vox))).toBe(0);
   // Two odd ones may reach round each other, and then no order is right for both; it stays rare.
   expect(wrong(all)).toBeLessThan(0.05);
+});
+
+it('a stray charge wanders any way it likes, over the board, now and then with arms behind it', () => {
+  const random = seeded(5), ways: number[] = [], arms = [0, 0, 0, 0], colours = new Set<string>();
+  let turned = 0;
+  for (let k = 0; k < 400; k++) {
+    const cols = 6 + Math.floor(random() * 14), rows = 6 + Math.floor(random() * 14), c = crawl(cols, rows, random), [ax, ay] = c.way(0), [bx, by] = c.way(c.seconds);
+    expect(c.seconds).toBeGreaterThan(2.5); expect(c.seconds).toBeLessThan(8.1);
+    arms[c.arms]!++; colours.add(c.hues.join());
+    ways.push(Math.floor(((Math.atan2(by - ay, bx - ax) + Math.PI) / (2 * Math.PI)) * 8) % 8);
+    let long = 0;
+    for (let n = 0; n * BEAT <= c.seconds; n++) {
+      const [x, y] = c.way(n * BEAT), [px, py] = c.way((n - 1) * BEAT), spots = c.shape(n);
+      long += Math.hypot(x - px, y - py);
+      expect(x).toBeGreaterThan(-0.6); expect(x).toBeLessThan(cols + 0.6); expect(y).toBeGreaterThan(-0.6); expect(y).toBeLessThan(rows + 0.6);
+      expect(spots.length).toBeLessThanOrEqual(SPOTS); expect(spots.length).toBeGreaterThanOrEqual(3);
+      // An arm reaches further from the middle than the clump ever does.
+      if (c.arms && n > 2) expect(Math.max(...spots.map(([sx, sy]) => Math.hypot(sx - x, sy - y)))).toBeGreaterThan(0.5);
+    }
+    if (Math.hypot(bx - ax, by - ay) < 0.75 * long) turned++;
+  }
+  // Every way about as often, and most go anything but straight across.
+  for (let w = 0; w < 8; w++) expect(ways.filter((v) => v === w).length).toBeGreaterThan(20);
+  expect(turned).toBeGreaterThan(150);
+  for (const n of arms) expect(n).toBeGreaterThan(40);
+  expect(colours.size).toBeGreaterThan(12);
 });

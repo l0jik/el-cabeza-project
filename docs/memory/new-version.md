@@ -248,3 +248,62 @@ doing that? I don't think it should do that."
   Android's word of it lay over the game and took every tap (run
   53026959704). tests/android.mjs turns such messages off and closes
   whoever they're about, unless it's the game or Chrome.
+
+### Futuris: pieces that come apart, a burst, and calmer waves (2026-12-31)
+
+User: "the animations in Futuris, F-U-T-U-R-I-S, where the pieces break
+apart into and then reassemble quickly into smaller cubes. It doesn't look
+right. The old animation from the previous version of the game looked
+better. This just looks like it just has cubes popping out of it. I want it
+to actually look like the pieces, like in some sort of fractured wave
+formation, like quickly disassembling and reassembling into miniature
+cubes."
+
+- The older game turned the whole piece into cubes and jostled most of them;
+  the new one drew only the few that jumped and left the glass whole. Now
+  (worlds/futuris/crack.ts) a ragged wave goes through the piece. Each cell
+  it meets (four to a cube's edge, finer in the Cabeza) lets go, flies out
+  as a cube of the same glass, turns and snaps back; for just as long that
+  much of the hull, its depth and its edge lines is left out in the shader.
+  The seams light up ahead of the wave and heal behind it. A run goes on
+  from piece to piece the way it's heading, and is all of one kind: three in
+  five come apart, the others show their structure (scan.ts).
+
+User: "The color waves that emanate from a piece falling in [Futuris] need
+to be toned down. Also, there is an effect where it shows the large, massive
+color waves moving across the underside of the board. Not the smaller one,
+but the much larger macro one. That needs to be reduced as well in frequency
+and brightness." "Ask questions if you're not absolutely certain as to what
+I'm talking about." Asked with a labelled picture (A the rows of lights that
+cross the whole floor by themselves, B the small wandering patch, C a big
+landing's squares); the answer was A. Then: "colorway of B needs to be more
+varied as well, and perhaps toned down slightly. I mean, as far as varied in
+the sense of, like, I mean, yeah, it globs together, but maybe a little too
+much. Sometimes there needs to be like trailing arms that, and the direction
+it moves in needs to be more randomized."
+
+- A landing: less than half as bright, and an Opa's squares go three squares
+  out instead of five and a bit.
+- A (`sweep`): under a third as bright, every 3 to 5½ minutes instead of 1
+  to 2; the first after 70 s at the soonest.
+- B (`crawl`, worlds/futuris/crawl.ts): three or four loose clumps instead
+  of one round one, none to three arms that trail behind and curl, squares
+  left on the way; it comes in from any side or starts on the floor, and
+  rambles with turns of its own; two of five cold colours each time; a
+  quarter dimmer. "Colorway" may have been dictation for "color wave", so
+  both the colours and the shape vary.
+
+User: "A crush on Futurus needs to have a theme-appropriate effect, similar
+to the one that was implemented on Chromo. All boards need to have a
+theme-appropriate effect for a crushed cabeza."
+
+- scene/crush.ts is what they're all made with: `Bits`, thrown out from under
+  the block, bouncing and coming to rest, every one of them worked out on
+  the graphics chip; and `Stain`, a mark on the board. A world hands the
+  table a `crush`; the table starts it, runs it, and ends it at once when
+  the crush is taken back. With reduced motion nothing flies.
+- Futuris (worlds/futuris/burst.ts): the disc of glass bursts in its own
+  side's colour: slivers with their edges still lit, small cubes of light,
+  and a front of fine squares through the floor.
+- Nothing may be compiled in the middle of play: the shaders for all of it
+  are made ready with the world (counted before and after: the same).

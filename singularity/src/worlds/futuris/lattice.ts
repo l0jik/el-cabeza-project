@@ -5,11 +5,12 @@
  */
 import { AdditiveBlending, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { Q } from '../../scene/layout';
+import { BEAT, crawl, SPOTS, type Crawl } from './crawl';
 import { GRAIN } from './haze';
 
 export const HITS = 4;
 /** Seconds the slowest wave lasts, and the other events. */
-const WAVE = 2.4, FAULT = 1.1, CRAWL = 6.4, SWEEP = 3.2;
+const WAVE = 2.4, FAULT = 1.1, SWEEP = 3.2;
 /**
  * The lines light the glass as tubes this far above it would, this strongly. All of them together, as light adds up, which
  * makes one smooth curve; the nearest line alone left a crease wherever another came nearer, down both diagonals of every square.
@@ -27,7 +28,8 @@ export class Lattice {
     holes: { value: many(4, () => new Vector4()) },
     /** 0 a line across, 1 a line along, 2 a row that slips; which one; when. */
     fault: { value: new Vector4(0, 0, -99, 0) },
-    crawl: { value: new Vector4() }, crawlAt: { value: -99 },
+    /** The two shapes of a stray charge that show just now: where each began to show, its middle and how far it reaches at most; the spots of both; its colours. */
+    crawls: { value: many(2, () => new Vector4(0, 0, 0, -99)) }, spots: { value: many(2 * SPOTS, () => new Vector4(0, 0, 0.1, 0)) }, hues: { value: new Vector2() },
     /** Which way it runs, when, and which squares take part. */
     sweep: { value: new Vector4(1, 0, -99, 0) },
   };
@@ -43,7 +45,8 @@ export class Lattice {
     this.#u.size.value.set(cols, rows);
     this.#u.holes.value.forEach((v, i) => { const h = holes[i]; v.set(h?.[0] ?? 0, h?.[1] ?? 0, h ? 1 : 0, 0); });
     for (const v of this.#u.hits.value) v.z = -99;
-    this.#u.fault.value.z = this.#u.sweep.value.z = this.#u.crawlAt.value = -99;
+    this.#u.fault.value.z = this.#u.sweep.value.z = -99;
+    this.#still();
   }
 
   /** `weight` is 0 for one cube, 3 for eight. Each of these returns how long it shows. */
@@ -56,8 +59,29 @@ export class Lattice {
     return WAVE;
   }
   fail(kind: 0 | 1 | 2, index: number): number { this.#u.fault.value.set(kind, index, this.time.value, 0); return FAULT; }
-  /** Stray charge crossing the board, from one square to another. */
-  stray(from: readonly [number, number], to: readonly [number, number]): number { this.#u.crawl.value.set(from[0], from[1], to[0], to[1]); this.#u.crawlAt.value = this.time.value; return CRAWL; }
+  /** Stray charge that wanders over the board. */
+  stray(random = Math.random): number {
+    const { x, y } = this.#u.size.value, c = crawl(x, y, random);
+    this.#still();
+    this.#stray = { c, from: this.time.value, n: -1 };
+    this.#u.hues.value.set(...c.hues);
+    this.tick();
+    return c.seconds + 2 * BEAT;
+  }
+  #stray: { c: Crawl; from: number; n: number } | null = null;
+  #still(): void { this.#stray = null; for (const v of this.#u.crawls.value) v.w = -99; }
+  /** Gives a stray charge its next shape when it is time for one. */
+  tick(): void {
+    const s = this.#stray;
+    if (!s) return;
+    const n = Math.floor((this.time.value - s.from) / BEAT);
+    if (n * BEAT > s.c.seconds) { if (this.time.value > s.from + s.c.seconds + 2 * BEAT) this.#still(); return; }
+    if (n <= s.n) return;
+    s.n = n;
+    const k = n % 2, spots = s.c.shape(n), [x, y] = s.c.way(n * BEAT);
+    for (let i = 0; i < SPOTS; i++) this.#u.spots.value[k * SPOTS + i]!.set(...(spots[i] ?? ([0, 0, 0.1, 0] as const)));
+    this.#u.crawls.value[k]!.set(x, y, Math.max(...spots.map((p) => Math.hypot(p[0] - x, p[1] - y) + p[2])) + 0.3, s.from + n * BEAT);
+  }
 
   /** Points of light at the crossings and squares, from one side of the floor to the other. */
   sweep(way: number): number { this.#u.sweep.value.set(Math.cos(way), Math.sin(way), this.time.value, Math.random() * 50); return SWEEP; }
@@ -86,13 +110,15 @@ const VERTEX = `
 
 const FRAGMENT = `
   uniform float time; uniform float mono; uniform vec2 size; uniform vec4 hits[${HITS}]; uniform vec4 feet[${HITS}]; uniform vec4 tints[${HITS}];
-  uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawl; uniform float crawlAt; uniform vec4 sweep;
+  uniform vec4 holes[4]; uniform vec4 fault; uniform vec4 crawls[2]; uniform vec4 spots[${2 * SPOTS}]; uniform vec2 hues; uniform vec4 sweep;
   varying vec2 vP; varying vec3 vWave;
   const float Q = ${Q.toFixed(4)}, SWEEP = ${SWEEP.toFixed(1)};
   /** The light of one line, so far from it; and of a whole row of them, by the place between two. */
   float tube(float d) { return ${GLOW.toFixed(3)} / (1. + d * d / ${(TUBE * TUBE).toFixed(6)}); }
   vec2 tubes(vec2 g) { return ${(GLOW * (RISE - 1)).toFixed(8)} / (${RISE.toFixed(8)} - cos(6.2831853 * g)); }
   float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  /** The colours a stray charge can have: all of them cold light, none far from the lattice's own. */
+  vec3 hue(float n) { return n < .5 ? vec3(.34, .84, 1.) : n < 1.5 ? vec3(.30, .55, 1.) : n < 2.5 ? vec3(.22, .92, .74) : n < 3.5 ? vec3(.56, .50, 1.) : vec3(.62, .86, .96); }
   void main() {
     // Near a singularity the lines are seen drawn in towards it.
     vec2 p = vP;
@@ -126,20 +152,24 @@ const FRAGMENT = `
     for (int i = 0; i < ${HITS}; i++) {
       float t = time - hits[i].z, m = feet[i].z;
       if (t > ${WAVE.toFixed(1)} || feet[i].w < .5) continue;
-      vec2 q = (abs(at - hits[i].xy) - feet[i].xy) / Q; float steps = max(0., max(q.x, q.y) + .5), reach = 1.6 + 1.25 * m, u = t * (3.4 + .5 * m) - steps - .5 * die(cell + hits[i].z);
+      vec2 q = (abs(at - hits[i].xy) - feet[i].xy) / Q; float steps = max(0., max(q.x, q.y) + .5), reach = 1.2 + .7 * m, u = t * (3.4 + .5 * m) - steps - .5 * die(cell + hits[i].z);
       floor_ += tints[i].rgb * step(.02, steps) * smoothstep(0., .3, u) * exp(-max(u, 0.) * .75) * smoothstep(reach + 1., .5, steps) * step(.14, die(cell * 1.7 + hits[i].z)) * hits[i].w;
     }
 
-    // Stray charge: a small patch of finer squares that keeps taking a new shape as it goes.
-    float ct = time - crawlAt; vec3 mass = vec3(0.);
-    if (ct < ${CRAWL.toFixed(1)}) for (int j = 0; j < 2; j++) {
-      float n = floor(ct / .49) - float(j), age = (ct - n * .49) / .98, way = n / 11.;
-      if (n < 0. || way > 1.) continue;
-      vec2 fine = (vP / Q + size * .5) * 3., id = floor(fine), h = mix(crawl.xy, crawl.zw, way) + 1.1 * sin(3.1416 * way) * (vec2(die(vec2(n, 3.)), die(vec2(n, 8.))) - .5), e = abs(fract(fine) - .5);
-      float near = 1. - length((id + .5) / 3. - h) / 1.15, on = step(die(id + n * 7.), near * 1.5) * step(0., near);
-      mass += vec3(.34, .84, 1.) * on * sin(3.1416 * age) * (smoothstep(.40, .34, max(e.x, e.y)) * .8 + .2) * (.55 + .45 * die(id + 5.)) * .38 * in_;
+    // Stray charge: small squares near its spots, that keep taking a new shape as it goes.
+    vec3 mass = vec3(0.); vec2 here = vP / Q + size * .5;
+    for (int j = 0; j < 2; j++) {
+      float age = (time - crawls[j].w) / ${(2 * BEAT).toFixed(2)}; if (age <= 0. || age >= 1. || distance(here, crawls[j].xy) > crawls[j].z + 1.) continue;
+      vec2 fine = here * 3., id = floor(fine), at = (id + .5) / 3., e = abs(fract(fine) - .5); float near = 0., glow = 0., show = sin(3.1416 * age), odd = die(id + 5. + float(j) * 3.);
+      for (int i = 0; i < ${SPOTS}; i++) {
+        vec4 s = spots[j * ${SPOTS} + i]; if (s.w <= 0.) continue;
+        near = max(near, (1. - distance(at, s.xy) / s.z) * s.w); vec2 o = here - s.xy; glow = max(glow, exp(-dot(o, o) / (s.z * s.z * 1.7)) * s.w);
+      }
+      float on = step(die(id + crawls[j].w * 7.), near * 1.25) * step(.001, near);
+      vec3 c1 = mix(hue(hues.x), hue(hues.y), step(.68, odd) * .8); c1 = mix(c1, vec3(dot(c1, vec3(.3, .45, .25))) * vec3(1.16, 1.16, 1.2), mono);
+      mass += c1 * on * show * (smoothstep(.40, .34, max(e.x, e.y)) * .8 + .2) * (.42 + .58 * odd) * .30 * in_;
       // The glow under it, soft and wide, as if it ran beneath the glass.
-      mass += vec3(.10, .50, .66) * exp(-1.9 * dot(vP / Q + size * .5 - h, vP / Q + size * .5 - h)) * sin(3.1416 * age) * .3 * in_;
+      mass += c1 * vec3(.32, .60, .66) * glow * show * .19 * in_;
     }
 
     // A front of light goes over the floor and each square answers in its own time; some never do.
@@ -147,9 +177,9 @@ const FRAGMENT = `
     if (st < SWEEP && over < 0.) {
       float across = dot(abs(sweep.xy), size) * .5, along = dot(cell + .5 - size * .5, sweep.xy) / across, u = (st - 1.15 * (along + 1.) - .12 * die(cell + sweep.w)) / .8;
       vec2 o = fract(vP / Q + size * .5) - .5; float blob = exp(-dot(o, o) * 26.), bar = exp(-min(o.x * o.x, o.y * o.y) * 1600.) * step(die(cell * 3.1 + sweep.w), .45);
-      mass += vec3(.30, .74, .92) * (blob * .34 + bar * .12) * step(die(cell + 2. * sweep.w), .85) * (u > 0. && u < 1. ? sin(3.1416 * u) : 0.);
+      mass += vec3(.30, .74, .92) * (blob * .10 + bar * .03) * step(die(cell + 2. * sweep.w), .85) * (u > 0. && u < 1. ? sin(3.1416 * u) : 0.);
     }
-    gl_FragColor = vec4(c + vWave * (core * .9 + halo * .8 + .05) + floor_ * plate * .17 + mass, 1.);
+    gl_FragColor = vec4(c + vWave * (core * .5 + halo * .4 + .02) + floor_ * plate * .075 + mass, 1.);
     #include <colorspace_fragment>
     gl_FragColor.rgb += ${GRAIN};
   }`;
