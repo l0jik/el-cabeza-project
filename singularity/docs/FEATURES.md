@@ -353,6 +353,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-075 | Old colour and light values converted for the current three.js | 7 | 12 s0.2; 15 s1; 10 s2.1 | **tested**: Futuris and Cromo set beside the original pictures; Luna only by eye |
 | WORLD-076 | Lights and shadows that agree with the visible sun, moon or lamps | 8 | 15 s5.6 | **tested**: Luna shadows follow the sun; Futuris and Cromo shadows now fit board size |
 | WORLD-077 | Cromo's end of a game: sparks and heat from a crushed Cabeza, cool light from one that arrives, horns and chimes | 3 | new | **tested**: undo test; pictures of both; heard in no test, only seen to play |
+| WORLD-078 | Cromo's light side is brushed aluminum, not mirror chrome | 3 | changed: the owner found chrome too shiny | **tested**: pictures from two sides, at high and low quality |
 
 ## AUDIO: Sound
 

@@ -3,9 +3,10 @@ import { Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D
 import type { Player } from '../../core/types';
 import { GRID_GLSL, type StoneUniforms } from './stone';
 
-const METAL: Record<Player, { color: number; roughness: number; gain: number }> = {
-  light: { color: 0xf4f5f7, roughness: 0.06, gain: 1.15 },
-  dark: { color: 0x6a6157, roughness: 0.23, gain: 1 },
+/** Steel, and brushed aluminum: chrome gave back too much (the owner). `brush` is how far a brushed face smears what it mirrors across its grain; none is polished. */
+const METAL: Record<Player, { color: number; roughness: number; gain: number; brush: number }> = {
+  light: { color: 0xa4a8ae, roughness: 0.36, gain: 1, brush: 0.3 },
+  dark: { color: 0x6a6157, roughness: 0.23, gain: 1, brush: 0 },
 };
 
 /**
@@ -15,7 +16,15 @@ const METAL: Record<Player, { color: number; roughness: number; gain: number }> 
 const REFLECT = `
   /* The lights stand near, so each block, and each part of a face, sees them from its own place. */
   vec3 room(vec3 d, vec3 p, float r) { d = normalize(d * 9. + p); return textureLod(envMap, envMapRotation * d, roughnessToMip(r)).rgb * envMapIntensity; }
-  vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness) {
+  #ifdef BRUSHED
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    /* Scratches: long along the grain, a hair wide across it. Gone where they would be finer than the picture. */
+    float hairs(vec2 p, float n) {
+      p *= vec2(n * .035, n); float w = 1. - smoothstep(.35, 1.1, fwidth(p.y)), row = floor(p.y), s = p.x + hash(vec2(row, 3.)) * 9.;
+      return (mix(hash(vec2(row, floor(s))), hash(vec2(row, floor(s) + 1.)), smoothstep(0., 1., fract(s))) - .5) * w;
+    }
+  #endif
+  vec3 mirrored(const in vec3 viewDir, const in vec3 normal, const in float roughness) {
     vec3 r = transformDirectionByInverseViewMatrix(normalize(mix(reflect(-viewDir, normal), normal, pow4(roughness))), viewMatrix), p = vAt;
     #ifdef IMAGE
       r.y = -r.y; p.y = -p.y;
@@ -31,16 +40,38 @@ const REFLECT = `
       c = mix(stone, c, smoothstep(-.02, .02 + blur, off) * .9);
     }
     return c * gain;
+  }
+  vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness) {
+    #if defined(BRUSHED) && !defined(IMAGE)
+      /* The grain goes along the piece's own faces, and turns over with it. */
+      bool lid = abs(vFace.y) > .7; vec3 across = normalize(lid ? vAcrossZ : vAcrossY);
+      vec2 p = lid ? vec2(vOwn.x, vOwn.z) : vec2(abs(vFace.x) > abs(vFace.z) ? vOwn.z : vOwn.x, vOwn.y);
+      float hair = hairs(p / Q, 34.) + .8 * hairs(p / Q + 7., 80.);
+      // Not round the edges, where it would ripple.
+      hair *= .75 * smoothstep(.9, .995, max(max(abs(vFace.x), abs(vFace.y)), length(vFace.xz) * step(abs(vFace.y), .1)) / length(vFace));
+      vec3 c = vec3(0.);
+      #ifdef PLAIN
+        c = mirrored(viewDir, normalize(normal + across * hair * .5 * brush), min(1., roughness + .1));
+      #else
+      for (int i = -1; i <= 1; i++) c += mirrored(viewDir, normalize(normal + across * (float(i) * .8 + hair * .5) * brush), roughness) * (i == 0 ? .4 : .3);
+      #endif
+      return c * (1. + hair * .16);
+    #else
+      return mirrored(viewDir, normal, roughness);
+    #endif
   }`;
 
-function steel(side: Player, image: boolean, u: StoneUniforms): MeshStandardMaterial {
+const OWN = '\n#ifdef BRUSHED\nvarying vec3 vOwn; varying vec3 vFace; varying vec3 vAcrossY; varying vec3 vAcrossZ; uniform float brush;\n#endif\n';
+
+function steel(side: Player, image: boolean, u: StoneUniforms, plain: boolean): MeshStandardMaterial {
   const m = METAL[side], mat = new MeshStandardMaterial({ color: m.color, metalness: 1, roughness: m.roughness });
   if (image) mat.defines = { ...mat.defines, IMAGE: '' };
+  if (m.brush) mat.defines = { ...mat.defines, BRUSHED: '', ...(plain ? { PLAIN: '' } : {}) };
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { size: u.size, gain: { value: m.gain } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform float gain; ${GRID_GLSL}`)
+    Object.assign(s.uniforms, { size: u.size, gain: { value: m.gain }, brush: { value: m.brush } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; ${OWN}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.)).xyz;\n#ifdef BRUSHED\nvOwn = position; vFace = normal; vAcrossY = normalMatrix * vec3(0., 1., 0.); vAcrossZ = normalMatrix * vec3(0., 0., 1.);\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform float gain; ${OWN} ${GRID_GLSL}`)
       .replace('#include <envmap_physical_pars_fragment>', `vec3 getIBLIrradiance(const in vec3 n) { return vec3(0.); }\n${REFLECT}`);
     // In the stone: as much as the polish gives back at this angle, dimmer with depth.
     if (image) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
@@ -48,7 +79,7 @@ function steel(side: Player, image: boolean, u: StoneUniforms): MeshStandardMate
       outgoingLight *= (.055 + .25 * pow(graze, 5.)) * exp(vAt.y * .42);
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `cromo-steel-${image}`;
+  mat.customProgramCacheKey = () => `cromo-steel-${image}-${m.brush > 0}`;
   return mat;
 }
 
@@ -60,9 +91,10 @@ export class Steel {
   readonly #image: Record<Player, MeshStandardMaterial>;
   readonly #images = new Map<Object3D, Mesh>();
 
-  constructor(readonly root: Object3D, u: StoneUniforms) {
-    this.metal = { dark: steel('dark', false, u), light: steel('light', false, u) };
-    this.#image = { dark: steel('dark', true, u), light: steel('light', true, u) };
+  /** `plain`: one look into the room for each point, not three. */
+  constructor(readonly root: Object3D, u: StoneUniforms, plain = false) {
+    this.metal = { dark: steel('dark', false, u, plain), light: steel('light', false, u, plain) };
+    this.#image = { dark: steel('dark', true, u, plain), light: steel('light', true, u, plain) };
   }
 
   reflect(of: Object3D, geometry: BufferGeometry, side: Player): void {

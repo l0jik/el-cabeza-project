@@ -23,10 +23,10 @@ import { voice } from './voice';
 const cromo: World = {
   id: 'cromo', name: 'Cromo',
   about: 'Steel and stone, quiet and exact',
-  sides: { dark: 'Steel', light: 'Chrome' },
+  sides: { dark: 'Steel', light: 'Aluminum' },
   skin: {
     page: '#0b0b0c', ink: '#e6e8ec', soft: '#9b9fa7', panel: '#17181b', line: '#3a3c41', accent: '#d4d8de', onAccent: '#0d0e10',
-    dark: '#b7ad9c', light: '#f4f8ff',
+    dark: '#b7ad9c', light: '#d9dde2',
     display: "'Michroma', 'Eurostile', 'Barlow', sans-serif", text: "'Barlow', system-ui, sans-serif",
     title: { weight: 400, tracking: '0.06em', upper: true }, radius: 3, scheme: 'dark',
   },
@@ -35,7 +35,7 @@ const cromo: World = {
   voice,
 
   async create(ctx): Promise<WorldScene> {
-    const bin = new Bin(), root = new Group(), u = stoneUniforms(), stone = bin.add(new Stone(u, await shungite())), steel = bin.add(new Steel(root, u)), random = seeded(7);
+    const bin = new Bin(), root = new Group(), u = stoneUniforms(), stone = bin.add(new Stone(u, await shungite())), steel = bin.add(new Steel(root, u, ctx.tier === 'low')), random = seeded(7);
     const sparks = bin.add(new Sparks(ctx.tier === 'low' ? 90 : 170, random));
     root.add(stone.root, sparks.root);
     ctx.scene.background = backdrop(random);

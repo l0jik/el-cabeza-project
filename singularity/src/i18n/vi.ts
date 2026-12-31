@@ -512,7 +512,7 @@ const table: Table = {
   'Cromo': 'Cromo',
   'Steel and stone, quiet and exact': 'Thép và đá, lặng lẽ và chính xác',
   'Steel': 'Thép',
-  'Chrome': 'Crôm',
+  'Aluminum': 'Nhôm',
   'Orinoco': 'Orinoco',
   'A painting of air and light that never dries': 'Bức tranh của không khí và ánh sáng không bao giờ khô',
   'Watermark': 'Watermark',
