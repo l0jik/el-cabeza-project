@@ -49,8 +49,9 @@ links again like the old way"):
   `npm test` (two minutes), and with the page served
   `node tests/browser/run.mjs [names]`: about twenty minutes in all, in
   three parts side by side (turns moves walks undo setout light; rough
-  sheets help alert speaker keyboard; opening ways back plain woods fits);
-  crush by itself, or with WORLDS= in parts.
+  sheets help alert speaker keyboard; opening ways swipes back plain woods
+  fits); crush by itself, or with WORLDS= in parts. SIZE=fold is the open
+  fold, 852 x 883; run what touches the screen's layout there too.
 - CI does all of it after a push that touches the folder
   (.github/workflows/new-version.yml), builds the app from source, and
   drives it and Chrome on two Androids (tests/android.mjs). The older
@@ -126,7 +127,10 @@ missing and wanted, brought over that day:
   53017198047; Android 16 slid). With Back pressed the sheet waits up there
   till the name's kept or left, since nobody says the keyboard's gone: the
   older app tells its page (MainActivity.java tellKeyboard), and this one
-  could, with a build of its shell.
+  could, with a build of its shell. On the open fold a sheet stands at the
+  side: when the page gets shorter under a finger its top stays and its
+  height changes, so both are looked at (liesElsewhere); the press on Keep
+  was lost there until SIZE=fold ran the keyboard test.
 
 ### Futuris's light (2026-12-31)
 
@@ -379,3 +383,59 @@ What making them taught:
 - tests/browser/crush.mjs goes through all of them: it's seen (the picture
   with it and without it), nothing is compiled in play, taken back it's gone
   at once, and it ends. It works on a built game too.
+
+### The board fills the screen (2026-12-31)
+
+User, with a picture of a finished game on the open fold, seen from above:
+"Something has happened to the 2-finger swipe down because it recenters the
+board, but it's zoomed way out. Same with the 2-finger swept up. It's
+supposed to fill the screen. Maybe it's not realizing it's on an open fold
+phone, but it's supposed to take up as much of the screen as possible
+without losing any of the items on the screen in both cases."
+
+It was three things at once (43 % by 48 % of the screen in the user's
+picture; 47 by 49 here): controls that were hidden were still made room for,
+the result's card above all; a screen as wide as it's high counted as a
+desk, whose board keeps some air (.84); and the fit reckoned with one height
+for every piece, so nothing nearer was safe. Now, from above with the
+controls away, 93 by 97 %; with them, 85 by 82; from the player's side the
+whole width.
+
+- **Rig.handheld** (src/scene/rig.ts): fingers, not a mouse. Set in main.tsx
+  by `(pointer: coarse)` or the app's shell, and by the first touch
+  (gestures.ts), for Android 14's web view calls no finger coarse. A desk
+  keeps its shares and its sky. **upright**: an open fold has a phone's
+  slant (Monolith's 1.35 for wide screens is nearly flat).
+- **Rig.fill(theta, phi)**: as near as one can be with the slab and every
+  piece in the free part of the screen (`standing()`, from the session's
+  #standing), in its middle, a rim of 1 % (4 px at least). It's worked out,
+  not searched for: on each axis the outermost corner on either side says
+  how near the camera may come. (A search by steps, the first try, didn't
+  settle at flat slants with one tower on the board; tests/framing.test.ts.)
+- **keepInSight**: after each step, if something would be out of sight or
+  under a bar the view steps back (a tower of four in a corner costs 6 %),
+  and comes in again when that's worth more than 6 %. Moves otherwise leave
+  the picture alone. Not in a view of the player's own (`touched`), nor
+  where something else leads the camera (`framed` is false: the attack
+  acted out, the stroll through Big Glutts).
+- **What the bars take** (src/ui/App.tsx useInsets): measured, the title's
+  and the buttons' own feet; hidden controls take nothing, and hiding or
+  showing them fits the view again, unless it's the player's own; the
+  device's cut-out is kept clear (`--kept`, style.css); `look()` first
+  measures the bars as they are (`session.measure`), whatever the last
+  picture was fitted to. The insets glide (`#drawn`) with the camera.
+- **So that nothing lies on the board**, on screens of 641 px and more in the
+  hand (style.css, the block after the sideways phones'): what the chosen
+  piece can do (345 letters at the most) is told in the title's place, not
+  on a card over the corner; the badge of an alert put away is in the turn's
+  panel, not above it; and that panel has one height for one line or two,
+  so the picture needn't make room at each step.
+- The printed worlds' pages (swiss/sheet.ts) are set for an upright screen
+  on the fold, above and below the board, and beside it on a tablet as large
+  as the nearer view leaves room for.
+- Setting out by hand, the row beside the board is part of the picture.
+- tests/browser/swipes.mjs: real strokes on six screens, the end of a game,
+  a cut-out, towers, the guide and the badge, an own view, and a desk that
+  keeps its air. A stroke must last no longer than a hand's and yet have
+  pictures drawn in between, or it's no stroke: the events carry their own
+  times.

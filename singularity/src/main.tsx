@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { engine } from './audio/engine';
 import { Session } from './app/session';
 import { keepAwake } from './app/awake';
+import { androidShell } from './app/shell';
 import { hushed, settings } from './app/settings';
 import { LANGUAGES, speak, t } from './i18n';
 import { Gestures } from './interaction/gestures';
@@ -31,6 +32,8 @@ try { stage = new Stage(canvas, wanted === 'auto' ? guessTier() : wanted); } cat
   throw e;
 }
 const session = new Session(stage, engine());
+// Fingers, not a mouse: a phone, an open fold or a tablet. The app's web view may not say so by itself.
+stage.rig.handheld = matchMedia('(pointer: coarse)').matches || !!androidShell;
 const gestures = new Gestures(canvas, stage.rig, session, () => stage.wake());
 provide(session);
 

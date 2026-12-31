@@ -30,4 +30,9 @@ export class Layout {
   rest(p: Pick<Piece, 'type' | 'row' | 'col' | 'w' | 'h' | 'z'>): [x: number, y: number, z: number] {
     return [this.x(p.col + p.w / 2), p.type === 'cabeza' ? DISC.height / 2 : (p.z * CUBE) / 2, this.z(p.row + p.h / 2)];
   }
+  /** The room it takes up there: its left, foot and back, then its right, top and front. */
+  box(p: Pick<Piece, 'type' | 'row' | 'col' | 'w' | 'h' | 'z'>): [number, number, number, number, number, number] {
+    const [x, y, z] = this.rest(p), disc = p.type === 'cabeza', a = disc ? DISC.radius : (p.w * CUBE) / 2, b = disc ? DISC.radius : (p.h * CUBE) / 2;
+    return [x - a, 0, z - b, x + a, 2 * y, z + b];
+  }
 }

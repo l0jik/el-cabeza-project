@@ -68,8 +68,11 @@ function bringIn(field: HTMLElement, card: HTMLElement, ours: Map<Element, numbe
 /** How far down a sheet stands by its `translate`, in the middle of a slide too. */
 const downBy = (el: HTMLElement): number => { const t = getComputedStyle(el).translate; return t && t !== 'none' ? parseFloat(t.split(' ')[1] ?? '0') || 0 : 0; };
 
-interface Press { el: HTMLElement | null; moved: boolean; at: number; on: HTMLElement; top: number }
-interface Spots { at: number; top: number; old: boolean; all: { el: HTMLElement; r: DOMRect }[] }
+/** Where a sheet is. One at the foot of the screen moves when the page gets shorter, one at its side only ends sooner. */
+interface Lies { top: number; height: number }
+const liesElsewhere = (a: Lies, b: Lies, by: number): boolean => Math.abs(a.top - b.top) > by || Math.abs(a.height - b.height) > by;
+interface Press { el: HTMLElement | null; moved: boolean; at: number; on: HTMLElement; lay: Lies }
+interface Spots { at: number; lay: Lies; old: boolean; all: { el: HTMLElement; r: DOMRect }[] }
 
 /** Put up once, for the whole page. */
 export function watchKeyboard(): void {
@@ -153,9 +156,9 @@ export function watchKeyboard(): void {
   /** Where things stand on the sheet, at rest. Moved by something other than a slide, the last look is kept once more, for a finger on its way. */
   const note = (): void => {
     if (!card || now() - slid < GLIDE.duration + 40) return;
-    const { top } = card.getBoundingClientRect();
-    if (spots && spots.at > slid && !spots.old && Math.abs(top - spots.top) > 3) { spots.old = true; return; }
-    spots = { at: now(), top, old: false, all: [...card.querySelectorAll<HTMLElement>(PRESSES)].map((el) => ({ el, r: el.getBoundingClientRect() })) };
+    const lay = card.getBoundingClientRect();
+    if (spots && spots.at > slid && !spots.old && liesElsewhere(lay, spots.lay, 3)) { spots.old = true; return; }
+    spots = { at: now(), lay, old: false, all: [...card.querySelectorAll<HTMLElement>(PRESSES)].map((el) => ({ el, r: el.getBoundingClientRect() })) };
   };
   const take = (el: HTMLElement): void => {
     if (el !== field) {
@@ -180,10 +183,10 @@ export function watchKeyboard(): void {
     if (field && e.target === field) wait();
     if (!there() || !card) return;
     // Moved since it was last looked at, by the page or by a slide just now: the finger was after what stood there.
-    const { top } = card.getBoundingClientRect(), before = spots && Math.abs(top - spots.top) > 3 && (spots.at > slid || now() - slid < AIM_MS) ? spots : null;
+    const lay = card.getBoundingClientRect(), before = spots && liesElsewhere(lay, spots.lay, 3) && (spots.at > slid || now() - slid < AIM_MS) ? spots : null;
     const el = before ? before.all.find(({ r }) => e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom)?.el ?? null : pressed(e.target, card), inside = card.contains(e.target as Node);
     if (!el && !inside) return;
-    press = { el, moved: !!before, at: now(), on: card, top };
+    press = { el, moved: !!before, at: now(), on: card, lay };
     holding = now();
     // Not a press beside the sheet, which would put it away.
     if (before && el && !inside) e.stopImmediatePropagation();
@@ -195,7 +198,7 @@ export function watchKeyboard(): void {
     press = null;
     calm = 0;
     if (now() - p.at > 5000 || !p.on.isConnected || (p.el && (!p.el.isConnected || p.el.contains(e.target as Node)))) return;
-    if (!p.moved && Math.abs(p.on.getBoundingClientRect().top - p.top) < 3) return;
+    if (!p.moved && !liesElsewhere(p.on.getBoundingClientRect(), p.lay, 3)) return;
     if (!p.el && !pressed(e.target, p.on)) return;
     e.preventDefault();
     e.stopImmediatePropagation();

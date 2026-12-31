@@ -55,12 +55,14 @@ export default async ({ p, shot, S, wait, ok }) => {
   await S(() => { const { session: s, stage } = window.singularity; s.controlsHidden.value = false; s.look('player'); stage.rig.settle(); }); await wait(300);
   const land = (steps) => S(async ([steps, w, h]) => {
     const { session: s, stage } = window.singularity, el = document.querySelector('canvas'), frame = () => new Promise((r) => requestAnimationFrame(() => r())), t0 = performance.now();
-    const at = [[.3, .3], [.5, .3], [.3, .5], [.5, .5]].map(([x, y]) => [x * w, y * h]), now = () => JSON.stringify([stage.rig.goal, stage.rig.touched, s.view.value]), was = now(); let most = 0; const r0 = stage.rig.goal.radius;
+    const at = [[.3, .3], [.5, .3], [.3, .5], [.5, .5]].map(([x, y]) => [x * w, y * h]), now = () => JSON.stringify([stage.rig.goal.theta, stage.rig.goal.phi, stage.rig.touched, s.view.value]), was = now(); let most = 0; const r0 = stage.rig.goal.radius;
+    // The view it was, fitted to whatever the controls leave free now.
+    const fitted = () => Object.entries(stage.rig.viewPose(s.view.value ?? 'top', 'light')).every(([k, v]) => Math.abs(v - stage.rig.goal[k]) < 1e-6);
     for (const [t, type, id, off] of steps) {
       const e = new PointerEvent('pointer' + type, { pointerId: 20 + id, isPrimary: id === 0, pointerType: 'touch', bubbles: true, cancelable: true, clientX: at[id][0] + (id % 2 ? off : -off), clientY: at[id][1] });
-      Object.defineProperty(e, 'timeStamp', { value: t0 + t }); el.dispatchEvent(e); await frame(); await frame(); most = Math.max(most, Math.abs(stage.rig.goal.radius / r0 - 1));
+      Object.defineProperty(e, 'timeStamp', { value: t0 + t }); el.dispatchEvent(e); await frame(); await frame(); if (type !== 'up') most = Math.max(most, Math.abs(stage.rig.goal.radius / r0 - 1));
     }
-    return { same: now() === was, most, hidden: s.controlsHidden.value, now: now() + was };
+    return { same: now() === was && fitted(), most, hidden: s.controlsHidden.value, now: now() + was + fitted() };
   }, [steps, w, h]);
   const lift = (t, n) => Array.from({ length: n }, (_, i) => [t + i * 10, 'up', i, 0]), two4 = [[0, 'down', 0, 0], [20, 'move', 0, 12], [40, 'down', 1, 0], [60, 'move', 1, 8], [80, 'move', 0, 18]], late = [[180, 'move', 1, 30], [200, 'move', 0, 40]];
   for (const [what, steps] of [['quick', two4], ['slow', [...two4, ...late]]]) for (const hides of [true, false]) {

@@ -14,7 +14,7 @@ import { Page, type Glyphs } from './type';
 export interface Reader {
   /** Quarter turns from Light's side. */
   quarter: number;
-  /** A tall screen has its room above and below the board, a wide one beside it. */
+  /** A tall screen has its room above and below the board, and so has an open fold, which the board fills from side to side; a wide one beside it. */
   tall: boolean;
   /** Free width beside the board in this reader's own view, level with a point `z` of the board, in scene units. */
   room(z: number): number;
@@ -73,13 +73,14 @@ export class Sheet {
   }
 
   #room(): Reader['room'] {
-    const { camera, limits } = this.camera, side = this.quarter % 2 ? this.layout.slabZ : this.layout.slabX;
-    const radius = this.camera.fit((this.quarter * Math.PI) / 2, limits.pitch, 0.86), spread = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
-    return (z) => (radius - z * Math.sin(limits.pitch)) * spread - side / 2;
+    const { camera } = this, { pitch } = camera.limits, side = this.quarter % 2 ? this.layout.slabZ : this.layout.slabX, theta = (this.quarter * Math.PI) / 2;
+    // Where the board fills the screen it comes nearer, up to the title and the turn's panel.
+    const bars = camera.handheld ? { top: 64, right: 0, bottom: 80, left: 0 } : undefined, at = bars ? camera.fill(theta, pitch, bars) : { radius: camera.fit(theta, pitch, 0.86), z: 0 }, spread = camera.spread(bars);
+    return (z) => (at.radius - (z - at.z) * Math.sin(pitch)) * spread - side / 2;
   }
 
   /** What the page was set for. The screen's shape matters: type is fitted to the room there is. */
-  get #key(): string { return `${this.quarter}|${this.camera.tall}|${this.camera.camera.aspect.toFixed(2)}|${this.layout.cols}x${this.layout.rows}|${this.name}`; }
+  get #key(): string { return `${this.quarter}|${this.camera.upright}|${this.camera.camera.aspect.toFixed(2)}|${this.layout.cols}x${this.layout.rows}|${this.name}`; }
 
   #lay(): void {
     const { cols, rows, slabX, slabZ } = this.layout, q = this.quarter, side = q % 2 === 1;
@@ -88,7 +89,7 @@ export class Sheet {
     const across = side ? ranks : files, down = side ? files : ranks;
     const ground = new Page(this.glyphs), board = new Page(this.glyphs);
     this.compose(ground, board, {
-      quarter: q, tall: this.camera.tall, room: this.#room(), w: side ? slabZ : slabX, d: side ? slabX : slabZ, cols, rows, name: this.name,
+      quarter: q, tall: this.camera.upright, room: this.#room(), w: side ? slabZ : slabX, d: side ? slabX : slabZ, cols, rows, name: this.name,
       across: q === 1 || q === 2 ? [...across].reverse() : across, down: q >= 2 ? [...down].reverse() : down,
     });
     this.#title = ground.title;

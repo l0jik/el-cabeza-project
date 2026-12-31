@@ -24,7 +24,7 @@ import { AMBER, Cues, RED } from '../scene/cues';
 import { CUBE, Q } from '../scene/layout';
 import { moveOn, pick, pieceAt, squareAt } from '../scene/picker';
 import { durationOf } from '../scene/motion';
-import type { Pose, View } from '../scene/rig';
+import type { Box, Pose, View } from '../scene/rig';
 import type { Stage } from '../scene/stage';
 import { plain, set, settings, store } from './settings';
 import { oldLastGame } from './heirlooms';
@@ -113,6 +113,7 @@ export class Session implements Hands {
     try { this.#deal = resolve(settings.value.options, Math.random); } catch { set({ options: CLASSIC_OPTIONS }); this.#deal = resolve(CLASSIC_OPTIONS, Math.random); }
     this.#noteSquares();
     this.match = new Match({ ...this.#deal, first: settings.value.first });
+    stage.rig.standing = () => this.#standing();
     this.#sync();
   }
 
@@ -162,6 +163,16 @@ export class Session implements Hands {
   #shown(): readonly Piece[] {
     const so = this.setOut.value;
     return this.phase.value === 'setout' && so ? [...so.pieces, ...this.#benched(so)] : this.pieces.value;
+  }
+
+  /** The room all of it takes up. While pieces are set out, the row in front of the player's edge belongs to it, empty or not. */
+  #standing(): Box[] {
+    const { layout } = this.stage, shown = this.#shown(), boxes: Box[] = shown.map((p) => layout.box(p)), so = this.phase.value === 'setout' ? this.setOut.value : null;
+    if (so) {
+      const deep = Math.max(...shown.filter((p) => p.owner === so.side).map((p) => p.h)), X = layout.slabX / 2, a = so.side === 'light' ? layout.rows + 0.95 : -0.95 - deep;
+      boxes.push([-X, 0, layout.z(a), X, CUBE, layout.z(a + deep)]);
+    }
+    return boxes;
   }
 
   get #viewer(): Player {
@@ -299,7 +310,14 @@ export class Session implements Hands {
     this.#setOutUndo = [];
     batch(() => { this.phase.value = 'setout'; this.setOut.value = so; this.setOutPick.value = null; this.setOutTrouble.value = null; });
     this.#redraw();
-    this.stage.rig.go({ ...this.stage.rig.viewPose('player', side), phi: 0.5, radius: this.stage.rig.fit(side === 'dark' ? Math.PI : 0, 0.5, 0.86) * 1.12 });
+    this.view.value = null;
+    this.#viewSetOut('glide');
+  }
+  /** Half from above, with the row in front of the player's edge. */
+  #viewSetOut(how: 'glide' | 'ease'): void {
+    const { rig } = this.stage, { side } = this.setOut.value!, theta = side === 'dark' ? Math.PI : 0;
+    rig.go(rig.handheld ? rig.fill(theta, 0.5) : { ...rig.viewPose('player', side), phi: 0.5, radius: rig.fit(theta, 0.5, 0.86) * 1.12 }, how);
+    rig.touched = false;
     this.stage.wake();
   }
 
@@ -321,6 +339,7 @@ export class Session implements Hands {
     if (remember && this.setOut.value) this.#setOutUndo.push(this.setOut.value);
     batch(() => { this.setOut.value = so; this.setOutTrouble.value = null; });
     this.#redraw();
+    this.#keepInSight();
   }
 
   /** Pieces waiting beside the board stand in a row in front of the player's edge. */
@@ -374,6 +393,15 @@ export class Session implements Hands {
       if (s) this.selected.value = m.piece(s.id) ?? null;
     });
     this.#makeRoom();
+    this.#keepInSight();
+  }
+
+  /** Where a view fills the screen, nothing that stands on the board gets out of it, unless the player has a view of their own. */
+  #keepInSight(): void {
+    const v = this.view.value, { rig } = this.stage;
+    if (v) { if (rig.keepInSight(v, this.#side)) this.stage.wake(); }
+    // Pieces taken off the board to be set out may stand in a row that is wider than it.
+    else if (this.setOut.value && rig.handheld && !rig.touched && rig.covered()) this.#viewSetOut('ease');
   }
 
   /** Steps back while an arm hangs out past the edge, unless the player has a view of their own. */
@@ -382,7 +410,7 @@ export class Session implements Hands {
     const over = this.match.pieces.reduce((n, p) => Math.max(n, -p.row, -p.col, p.row + p.h - rows, p.col + p.w - cols), 0) * Q;
     if (over === rig.over) return;
     rig.over = over;
-    if (v && !rig.touched && this.phase.value === 'play') { rig.show(v, this.you.value ?? this.#seat, 'ease'); this.stage.wake(); }
+    if (v && !rig.touched && !rig.handheld && this.phase.value === 'play') { rig.show(v, this.you.value ?? this.#seat, 'ease'); this.stage.wake(); }
   }
 
   /** Forgets the move the keyboard was on: nothing may play it later unasked. */
@@ -635,9 +663,9 @@ export class Session implements Hands {
   async showDanger(): Promise<void> {
     const lines = this.danger.value?.lines.filter((l) => l.length).slice(0, 3), { rig } = this.stage;
     if (!lines?.length || !(this.#mine || this.held.value) || this.moving.value) return;
-    const run = ++this.#demo, was: Pose = { ...rig.goal }, own = rig.touched, view = this.view.value, going = () => run === this.#demo;
+    const run = ++this.#demo, was: Pose = { ...rig.goal }, own = rig.touched, { framed } = rig, view = this.view.value, going = () => run === this.#demo;
     batch(() => { this.moving.value = this.showing.value = true; });
-    this.#backToView = () => { this.#backToView = null; if (view === this.view.value) { rig.go(was); rig.touched = own; } };
+    this.#backToView = () => { this.#backToView = null; if (view === this.view.value) { rig.go(was); rig.touched = own; rig.framed = framed; } };
     this.stage.table?.markers.show([], this.stage.layout);
     rig.go(this.#aside(lines[0]!));
     this.stage.wake();
@@ -1091,7 +1119,10 @@ export class Session implements Hands {
 
   // -------------------------------------------------------------------- views
 
+  /** Tells the camera how much of the screen the bars take up this very moment; the interface sets this. */
+  measure: () => void = () => {};
   look(v: View): void {
+    this.measure();
     this.view.value = v;
     this.stage.rig.show(v, this.#seat = this.#viewer);
     this.stage.wake();
@@ -1101,12 +1132,14 @@ export class Session implements Hands {
     const v = this.view.value, { rig } = this.stage;
     // A world is leading the camera about: only the view it comes back to is fitted.
     if (rig.away) rig.frame(v ?? 'player', this.#viewer);
-    else if (v && !rig.touched && this.phase.value !== 'setout') { this.stage.rig.show(v, this.phase.value === 'setup' || this.you.value ? this.#viewer : this.#seat, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
+    else if (v && !rig.touched && (this.phase.value !== 'setout' || rig.handheld)) { rig.show(v, this.#side, this.#framed ? 'ease' : 'cut'); this.#framed = true; }
+    else if (!v && !rig.touched && rig.handheld && this.setOut.value) this.#viewSetOut('ease');
     this.stage.wake();
   }
   #framed = false;
   /** Whose side the view was last asked for from: with two at one board it doesn't swing round by itself. */
   #seat: Player = 'light';
+  get #side(): Player { return this.phase.value === 'setup' || this.you.value ? this.#viewer : this.#seat; }
   moved(): void { this.view.value = null; this.controlsStir(); }
   keep(): () => void {
     const { rig } = this.stage, goal = { ...rig.goal }, { touched } = rig, view = this.view.value;
@@ -1220,6 +1253,7 @@ export class Session implements Hands {
       turn: at ? list[at - 1]!.turn + 1 : 0, turns: list.at(-1)!.turn + 1,
     };
     this.stage.table?.setPieces(this.pieces.value);
+    this.#keepInSight();
     this.stage.wake();
   }
 

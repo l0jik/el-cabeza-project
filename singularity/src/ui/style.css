@@ -9,6 +9,7 @@
   --warn: #ff7a5c;
   --out: cubic-bezier(.2, .8, .2, 1); --spring: linear(0, .35 14%, .82 30%, 1.02 45%, 1.035 55%, 1.005 75%, 1);
   --gap: max(14px, env(safe-area-inset-left)); --foot: max(14px, env(safe-area-inset-bottom)); --top: max(14px, env(safe-area-inset-top));
+  --kept: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { -webkit-touch-callout: none; margin: 0; height: 100%; overflow: hidden; background: var(--page); color: var(--ink); font: 400 15px/1.45 var(--text); overscroll-behavior: none; }
@@ -312,6 +313,15 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
   .result { left: auto; right: max(14px, env(safe-area-inset-right)); translate: none; width: 280px; }
 }
 @media (max-height: 480px) and (min-width: 641px) { .guide { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(var(--top) + 50px); width: 210px; } .guide h2 { font-size: 17px; } }
+/* On an open fold or a tablet the board reaches from the title to the turn's panel. So that nothing lies on it, what the chosen piece can do is told in the title's place, and the badge goes into the panel; and so that it need not make room, the panel is as high for one line as for two. */
+@media (min-width: 641px) and (max-width: 1160px) and (min-height: 481px), (min-width: 641px) and (min-height: 481px) and (pointer: coarse) {
+  .guide, .plated .guide { bottom: auto; right: calc(var(--gap) + 150px); width: auto; display: grid; grid-template-columns: auto 1fr; gap: 0 16px; align-items: baseline; }
+  .guide { top: calc(var(--top) - 4px); padding: 0; background: none; border: 0; color: var(--over, var(--ink)); } .plated .guide { top: var(--top); padding: 7px 13px 8px; }
+  .guide h2 { margin: 0; font-size: 19px; } .guide p { font-size: 12.5px; line-height: 1.32; } .guide .aimed { grid-column: 2; margin-top: 2px; }
+  .ui:has(.guide) .head { visibility: hidden; }
+  .bar.turn { padding-block: 5px; } .bar.turn p { width: 360px; min-height: 55.5px; align-content: center; }
+  .bar.turn > .recall { position: relative; left: auto; bottom: auto; translate: none; order: 1; margin-right: 6px; } .bar.turn > .buttons { order: 2; }
+}
 
 .now-playing { flex-wrap: wrap; }
 .tracks { flex-basis: 100%; display: grid; margin-top: 4px; }

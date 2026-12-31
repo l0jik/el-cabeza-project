@@ -184,10 +184,11 @@ export class Stage {
   get layout(): Layout { return this.#layout; }
 
   resize(w: number, h: number, insets?: Insets): void {
+    const other = this.#size.w !== w || this.#size.h !== h;
     this.#size = { w, h };
     this.rig.resize(w, h, insets);
-    this.#sharp = false;
-    this.#fitCanvas(this.#ratio);
+    // Setting a canvas's size clears it, so not for a bar that comes or goes.
+    if (other) { this.#sharp = false; this.#fitCanvas(this.#ratio); }
     this.wake();
   }
 

@@ -59,7 +59,7 @@ export function Lesson() {
     look: touch ? t('Your turn again. Drag beside the board to look round it, and pinch to come closer. That is all there is to it.') : t('Your turn again. Drag beside the board to look round it, and scroll to come closer. That is all there is to it.'),
   };
   return (
-    <aside class="panel lesson" aria-label={t('First lesson')}>
+    <aside class="panel lesson" data-panel="top" aria-label={t('First lesson')}>
       <p aria-live="polite" key={step}>{text[step]}</p>
       <Button size="small" kind={step === 'look' ? 'solid' : 'bare'} onClick={() => { lesson.value = null; }}>{step === 'look' ? t('Play on') : t('Skip')}</Button>
     </aside>

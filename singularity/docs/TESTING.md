@@ -4,9 +4,9 @@ Everything ran on Linux in headless Chromium with software drawing.
 
 | Check | Command | Covers |
 |---|---|---|
-| Unit tests | `npm test` | 215 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations, one-tap walks, the diagrams' movements |
+| Unit tests | `npm test` | 232 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations, one-tap walks, the diagrams' movements, views that fill a screen and lose nothing |
 | Types | `npm run typecheck` | |
-| Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks undo setout rough sheets help alert opening ways back plain woods fits speaker light keyboard crush]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small` or `side` |
+| Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks undo setout rough sheets help swipes alert opening ways back plain woods fits speaker light keyboard crush]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small`, `side` or `fold` (a folding phone lying open) |
 | Real Android | `node tests/android.mjs` on CI's emulators | The app starts; a name being typed above the on-screen keyboard, in Chrome in a tab and in full screen, and in the app |
 | Memory | `node tests/browser/memory.mjs [world] [moves]` | Leaks over a long game |
 | Sound in the page | `node scripts/listen.mjs --page` | Levels and order of sounds, not whether they are pleasant |
@@ -26,6 +26,7 @@ source, and does the Android check on two Androids.
 - Browser play, all six parts: Swiss on desktop and phone. Moves and setting out by hand: the den on desktop; setting out in Futuris on both, moves there on phone.
 - All twenty worlds and the plain game's table: what a crushed Cabeza sets off (`crush`): the picture with it and without it, the count of shaders before and during, taking it back, its end. `WORLDS=cromo,luna` for some.
 - All twenty worlds: a hand-made position on a 9 x 13 board with two pairs of singularities and missing squares; a piece sent through, undo, crush, undo of the win. All photographed at desktop and phone size.
+- Two fingers up and down on six screens (`swipes`), an open fold among them: the board from edge to edge, no piece out of sight, with the controls and without them. All twenty worlds photographed that way on the open fold.
 - Closed corners, on and off: tapped, refused with a reason, shown in the rules, obeyed by the computer player, kept in replays and saves.
 - Offline after one visit, in a production build.
 

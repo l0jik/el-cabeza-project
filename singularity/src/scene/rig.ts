@@ -6,14 +6,14 @@
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import type { Player } from '../core/types';
 import { clamp, cubic, damp, wrap } from './ease';
-import type { Layout } from './layout';
+import { SLAB, type Layout } from './layout';
 
 export interface CameraLimits {
-  /** Pitch of the player's view, from straight down, on a wide and on a tall screen. */
+  /** Pitch of the player's view, from straight down, on a wide and on an upright screen. */
   pitch: number;
   tallPitch: number;
   maxPitch: number;
-  /** Height the player's view looks at on a wide screen, so that a place shows its sky. */
+  /** Height the player's view looks at on a desk, so that a place shows its sky. */
   aim: number;
   zoomMin: number;
   /** For a world with a room round the board: how far the aim may wander from the board. */
@@ -33,11 +33,13 @@ export const DEFAULT_LIMITS: CameraLimits = {
 export interface Pose { theta: number; phi: number; radius: number; x: number; y: number; z: number }
 export interface Insets { top: number; right: number; bottom: number; left: number }
 export type View = 'player' | 'top' | 'room';
+/** Something on the board: its left, foot and back, then its right, top and front, in the scene. */
+export type Box = readonly [number, number, number, number, number, number];
 
 const FOV = 42;
 export const FLAT = 0.012;
 const TALLEST = 1.74;
-const KEYS = ['theta', 'phi', 'radius', 'x', 'y', 'z'] as const;
+const KEYS = ['theta', 'phi', 'radius', 'x', 'y', 'z'] as const, SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const v = new Vector3(), ray = new Raycaster(), ndc = new Vector2();
 
 export class Rig {
@@ -55,28 +57,43 @@ export class Rig {
   roomView = false;
   /** How far a piece hangs out past the board's edge. */
   over = 0;
+  /** On a phone, an open fold or a tablet a view fills all that the bars leave free. On a desk it keeps some air, and a place its sky. */
+  handheld = false;
+  /** What stands on the board just now. None of it may be lost where a view fills the screen. */
+  standing: () => readonly Box[] = () => [];
+  /** The camera is, or is on its way, where a view put it: nobody has led it elsewhere since. */
+  framed = false;
+  /** The view has stepped back for something that would have been out of sight. */
+  #stepped = false;
   #layout: Layout;
   #glide: { from: Pose; to: Pose; t: number; s: number; lift: number } | null = null;
   #size = { w: 1, h: 1 };
   #insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** The insets as they are drawn: a bar that comes or goes slides the picture over, it doesn't jump. */
+  #drawn: Insets = { ...this.#insets };
 
   constructor(layout: Layout) { this.#layout = layout; }
 
   set layout(l: Layout) { this.#layout = l; }
 
   resize(w: number, h: number, insets: Insets = this.#insets): void {
+    const { w: was, h: had } = this.#size;
     this.#size = { w: Math.max(1, w), h: Math.max(1, h) };
     this.#insets = insets;
-    this.#project(this.camera);
-    this.#project(this.#scratch);
+    // On another screen there is nothing to slide from.
+    if (was !== this.#size.w || had !== this.#size.h) this.#drawn = { ...insets };
+    this.#project(this.camera, this.#drawn);
+    this.#project(this.#scratch, insets);
   }
 
   get tall(): boolean { return this.#size.h > 1.25 * this.#size.w; }
-  get playerPitch(): number { return this.tall ? this.limits.tallPitch : this.limits.pitch; }
+  /** An open fold is about as wide as it is high, and looked at like a phone. */
+  get upright(): boolean { return this.tall || (this.handheld && this.#size.h > 0.8 * this.#size.w); }
+  get playerPitch(): number { return this.upright ? this.limits.tallPitch : this.limits.pitch; }
 
   /** The picture is centred in the part of the screen no bar covers, at an unchanged scale. */
-  #project(camera: PerspectiveCamera): void {
-    const { w, h } = this.#size, i = this.#insets, free = Math.max(80, h - i.top - i.bottom);
+  #project(camera: PerspectiveCamera, i: Insets): void {
+    const { w, h } = this.#size, free = Math.max(80, h - i.top - i.bottom);
     camera.aspect = w / h;
     camera.fov = (Math.atan((Math.tan((FOV * Math.PI) / 360) * h) / free) * 360) / Math.PI;
     camera.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
@@ -96,7 +113,13 @@ export class Rig {
   /** One frame; true while the picture is still moving. */
   update(dt: number): boolean {
     this.#clampGoal();
-    const { goal, pose } = this, before = { ...pose };
+    const { goal, pose } = this, before = { ...pose }, room = this.#drawn;
+    let slides = false;
+    for (const k of SIDES) {
+      const d = this.#insets[k] - room[k];
+      if (d) { room[k] = Math.abs(d) < 0.25 ? this.#insets[k] : room[k] + d * damp(dt, 9); slides = true; }
+    }
+    if (slides) this.#project(this.camera, room);
     if (this.#glide && KEYS.some((k) => Math.abs(goal[k] - this.#glide!.to[k]) > 1e-6)) this.#glide = null;
     if (this.#glide) {
       const g = this.#glide;
@@ -115,13 +138,15 @@ export class Rig {
     this.#place(this.camera, pose);
     const floor = this.limits.clearance;
     if (this.camera.position.y < floor) { this.camera.position.y = floor; this.camera.updateMatrixWorld(); }
-    return this.#glide !== null || KEYS.some((k) => pose[k] !== before[k]);
+    return slides || this.#glide !== null || KEYS.some((k) => pose[k] !== before[k]);
   }
 
   /** The goal, at once. */
   settle(): void {
     this.#glide = null;
     this.#clampGoal();
+    this.#drawn = { ...this.#insets };
+    this.#project(this.camera, this.#drawn);
     Object.assign(this.pose, this.goal);
     this.#place(this.camera, this.pose);
   }
@@ -135,7 +160,7 @@ export class Rig {
     g.phi = clamp(g.phi, FLAT, this.limits.maxPitch);
     g.radius = clamp(g.radius, this.limits.zoomMin, this.zoomMax);
     if (this.roomView) return;
-    const half = g.radius * Math.tan(Math.min(this.camera.fov / 2, 90) * (Math.PI / 180)) * Math.min(1, this.camera.aspect);
+    const half = g.radius * Math.tan(Math.min(this.#scratch.fov / 2, 90) * (Math.PI / 180)) * Math.min(1, this.#scratch.aspect);
     // At least half the board stays in sight; zoomed in, any part of it may be the middle of the picture.
     const reach = free ? free.reach : Math.max(half, this.#layout.span / 2);
     const far = Math.hypot(g.x, g.z);
@@ -231,9 +256,70 @@ export class Rig {
     return hi;
   }
 
+  /** The board, and all that stands on it. */
+  #everything(): Box[] { const X = this.#layout.slabX / 2, Z = this.#layout.slabZ / 2; return [[-X, -SLAB, -Z, X, 0, Z], ...this.standing()]; }
+
+  /** Where all of it lies on the screen from there, in CSS pixels from the left and the top; null if some of it is behind the camera. */
+  #extent(pose: Pose): Insets | null {
+    this.#place(this.#scratch, pose);
+    const { w, h } = this.#size, e = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const b of this.#everything()) for (let c = 0; c < 8; c++) {
+      v.set(b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]).applyMatrix4(this.#scratch.matrixWorldInverse);
+      if (v.z > -0.5) return null;
+      v.applyMatrix4(this.#scratch.projectionMatrix);
+      const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+      e.left = Math.min(e.left, x); e.right = Math.max(e.right, x); e.top = Math.min(e.top, y); e.bottom = Math.max(e.bottom, y);
+    }
+    return e;
+  }
+
+  /** Half the width of the picture, for each unit of the distance. */
+  spread(i: Insets = this.#insets): number { return (Math.tan((FOV * Math.PI) / 360) * this.#size.w) / Math.max(80, this.#size.h - i.top - i.bottom); }
+
+  /** From this side, at this slant: as near as one can be with all of it in the free part of the screen, in its middle, a hair from its edges. */
+  fill(theta: number, phi: number, i: Insets = this.#insets): Pose {
+    const { w, h } = this.#size, fw = Math.max(80, w - i.left - i.right), fh = Math.max(80, h - i.top - i.bottom), rim = Math.max(4, 0.01 * Math.min(fw, fh));
+    const px = fh / 2 / Math.tan((FOV * Math.PI) / 360), s = Math.sin(theta), c = Math.cos(theta), sp = Math.sin(phi), cp = Math.cos(phi);
+    // Every corner of it as the camera has things: how far across, how far up, how far towards it.
+    const corners = this.#everything().flatMap((b) => Array.from({ length: 8 }, (_, n) => {
+      const x = b[n & 1 ? 3 : 0]!, y = b[n & 2 ? 4 : 1]!, z = b[n & 4 ? 5 : 2]!, out = x * s + z * c;
+      return [x * c - z * s, y * sp - out * cp, y * cp + out * sp] as const;
+    }));
+    const most = (f: (p: readonly [number, number, number]) => number) => corners.reduce((n, p) => Math.max(n, f(p)), -Infinity);
+    // The picture is `wide` for each unit of the distance. So the corner furthest out on either side says how near the camera may come; the axis that keeps it further off decides.
+    const axis = (k: 0 | 1, wide: number) => { const a = most((p) => wide * p[2] + p[k]), b = most((p) => wide * p[2] - p[k]); return { k, wide, a, b, far: (a + b) / (2 * wide) }; };
+    const across = axis(0, (fw / 2 - rim) / px), up = axis(1, (fh / 2 - rim) / px), far = Math.max(across.far, up.far);
+    // On the other axis there is room to spare: as much on one side as on the other.
+    const middle = ({ k, wide, a, b }: typeof up): number => {
+      let lo = a - wide * far, hi = wide * far - b;
+      for (let n = 0; n < 26; n++) { const at = (lo + hi) / 2, seen = (p: readonly [number, number, number]) => (p[k] - at) / (far - p[2]); if (most(seen) > most((p) => -seen(p))) lo = at; else hi = at; }
+      return (lo + hi) / 2;
+    };
+    // The aim is where the middle of the picture meets the board's plane.
+    const high = middle(up);
+    return { theta, phi, radius: far + high * Math.tan(phi), x: middle(across), y: 0, z: -high / cp };
+  }
+
+  /** Would bars of this size lie on any of it, or the screen end before it does, once the camera is where it is going? */
+  covered(i: Insets = this.#insets): boolean {
+    const e = this.#extent(this.goal), { w, h } = this.#size;
+    return !e || e.left < i.left - 1 || e.right > w - i.right + 1 || e.top < i.top - 1 || e.bottom > h - i.bottom + 1;
+  }
+
+  /** In a view that fills the screen: fits it again when something would be out of sight, and once more when that has gone. True if it did. */
+  keepInSight(view: View, side: Player | null): boolean {
+    if (!this.handheld || !this.framed || this.touched || this.away || view === 'room') return false;
+    const lost = this.covered();
+    if (!lost && !(this.#stepped && this.viewPose(view, side).radius < 0.94 * this.goal.radius)) return false;
+    this.show(view, side, 'ease');
+    this.#stepped = lost;
+    return true;
+  }
+
   viewPose(view: View, side: Player | null): Pose {
     const theta = side === null ? this.goal.theta : side === 'dark' ? Math.PI : 0, at = { x: 0, y: 0, z: 0 };
     if (view === 'room' && this.limits.room) return { theta: this.goal.theta, phi: this.limits.room.pitch, radius: this.limits.room.radius, ...at };
+    if (this.handheld) return this.fill(theta, view === 'top' ? FLAT : this.playerPitch);
     if (view === 'top') return { theta, phi: FLAT, radius: this.fit(theta, FLAT, this.tall ? 0.94 : 0.84), ...at };
     const phi = this.playerPitch, y = this.tall ? 0 : this.limits.aim;
     return { theta, phi, radius: this.fit(theta, phi, this.tall ? 1.02 : 0.86, TALLEST, y), ...at, y };
@@ -247,11 +333,13 @@ export class Rig {
   show(view: View, side: Player | null, how: 'glide' | 'cut' | 'ease' = 'glide'): void {
     this.away = null;
     this.roomView = view === 'room' && this.limits.room !== null;
-    this.touched = false;
+    this.touched = this.#stepped = false;
     this.go(this.viewPose(view, side), how);
+    this.framed = true;
   }
 
   go(to: Pose, how: 'glide' | 'cut' | 'ease' = 'glide', ms?: number): void {
+    this.framed = false;
     // By the shortest way round.
     const theta = this.pose.theta + wrap(to.theta - this.pose.theta);
     Object.assign(this.goal, to, { theta });

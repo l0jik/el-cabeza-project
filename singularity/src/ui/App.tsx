@@ -1,5 +1,5 @@
 import { WoodsSheet } from './woods';
-import { useSignalEffect } from '@preact/signals';
+import { effect, untracked, useSignalEffect } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { plain, settings } from '../app/settings';
@@ -13,6 +13,7 @@ import { ThisGame } from './this-game';
 import { Rules } from './rules';
 import { Setup, SetOutBar } from './setup';
 import { Menu, Moves, SettingsSheet, Watch, Worlds } from './sheets';
+import type { Insets } from '../scene/rig';
 
 const IDLE = 4000;
 /** Pixels a panel may grow or shrink during play before the board makes room for it. */
@@ -39,29 +40,50 @@ function useIdle(): boolean {
   return idle;
 }
 
+/** How much of each side the device keeps for itself, for a camera's cut-out or its own bar. */
+const kept = (): number[] => getComputedStyle(document.documentElement).getPropertyValue('--kept').trim().split(/\s+/).map((n) => parseFloat(n) || 0);
+
 /** Tells the picture how much of the screen the panels cover, so the board is centred in the rest. */
 function useInsets(ref: { current: HTMLElement | null }): void {
   useLayoutEffect(() => {
-    const el = ref.current!, seen = new Set<Element>();
-    let last: { w: number; h: number; phase: string; i: { top: number; right: number; bottom: number; left: number } } | null = null;
-    const fit = () => {
-      const w = innerWidth, h = innerHeight, i = { top: plain.peek() ? 0 : Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0 };
+    const el = ref.current!, seen = new Set<Element>(), s = app(), { rig } = s.stage;
+    let last: { w: number; h: number; phase: string; i: Insets } | null = null;
+    /** True once the picture has another part of the screen to itself. `now` is for a view asked for: it goes by the bars as they are. */
+    const measure = (now = false): boolean => {
+      const w = innerWidth, h = innerHeight, phase = s.phase.peek(), { rows, cols } = s.rules.peek(), hand = rig.handheld;
+      // Controls out of sight take no room.
+      const bare = s.controlsHidden.peek(), i = { top: hand || bare || plain.peek() ? 0 : Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0 };
       for (const p of el.querySelectorAll<HTMLElement>('[data-panel]')) {
         const r = resting(p);
         // A sheet arrives with a slide; measure where it will rest.
-        if (!r.width) continue;
+        if (!r.width || p.dataset.panel === 'top' || (bare && p.closest('.chrome'))) continue;
         if (r.width < w * 0.8 && (r.height > h * 0.6 || (h < 480 && r.width < w * 0.6))) { if (r.left + r.right < w) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
       }
       i.bottom = Math.min(i.bottom, h * 0.68);
+      if (hand) {
+        const [top = 0, right = 0, bottom = 0, left = 0] = kept(), square = h > 0.8 * w && h < 1.25 * w;
+        // The board goes right up to the title and the buttons, but not under them. The plain game's one mark is only in its way on a screen as square as itself.
+        if (!bare) for (const p of el.querySelectorAll<HTMLElement>(`.head, .corner-buttons, .lesson${square ? ', .way .mark' : ''}`)) {
+          const r = resting(p);
+          if (r.left + r.width > i.left && r.left < w - i.right) i.top = Math.max(i.top, Math.min(top + h * 0.3, r.top + r.height));
+        }
+        i.top = Math.max(i.top, top); i.right = Math.max(i.right, right); i.bottom = Math.max(i.bottom, bottom); i.left = Math.max(i.left, left);
+      }
       // On a phone held upright the board leaves what height there is to the words above it, and sits by the thumb.
-      if (w <= 640 && !plain.peek() && app().phase.peek() === 'play') i.top = Math.max(i.top, Math.min(150, h - i.bottom - w * 1.06));
-      // The turn's panel is a line taller or shorter from step to step. The picture must not zoom with every one of them.
-      const phase = app().phase.peek();
-      if (last && phase === 'play' && last.phase === phase && last.w === w && last.h === h && last.i.left === i.left && last.i.right === i.right && Math.abs(last.i.bottom - i.bottom) <= STEADY) return;
+      if (w <= 640 && !plain.peek() && !bare && phase === 'play') i.top = Math.max(i.top, Math.min(hand ? 200 : 150, h - i.bottom - w * 1.06 * (hand ? Math.max(1, rows / cols) : 1)));
+      if (last && last.w === w && last.h === h && last.i.left === i.left && last.i.right === i.right) {
+        const moved = Math.max(Math.abs(last.i.top - i.top), Math.abs(last.i.bottom - i.bottom));
+        // The turn's panel is a line taller or shorter from step to step. The picture must not zoom with every one of them, only make room for one that would lie on the board.
+        if (moved < 0.5 || (!now && phase === 'play' && last.phase === phase && moved <= STEADY && !(hand && rig.framed && !rig.touched && rig.covered(i)))) { last.phase = phase; return false; }
+      }
       last = { w, h, phase, i };
-      app().stage.resize(w, h, i);
-      app().reframe();
+      s.stage.resize(w, h, i);
+      return true;
     };
+    const fit = () => { if (measure()) s.reframe(); };
+    // Between two phases the page still shows the one before; it is measured when it has changed.
+    s.measure = () => { if (last?.phase === s.phase.peek()) measure(true); };
+    const hidden = effect(() => { void s.controlsHidden.value; untracked(() => { if (last?.phase === s.phase.peek() && !rig.touched && !s.showing.peek() && measure(true)) s.reframe(); }); });
     const sizes = new ResizeObserver(fit), kids = new MutationObserver(() => {
       for (const p of seen) if (!p.isConnected) { sizes.unobserve(p); seen.delete(p); fit(); }
       for (const p of el.querySelectorAll('[data-panel]')) if (!seen.has(p)) { seen.add(p); sizes.observe(p); }
@@ -70,7 +92,7 @@ function useInsets(ref: { current: HTMLElement | null }): void {
     for (const p of el.querySelectorAll('[data-panel]')) { seen.add(p); sizes.observe(p); }
     addEventListener('resize', fit);
     fit();
-    return () => { sizes.disconnect(); kids.disconnect(); removeEventListener('resize', fit); };
+    return () => { sizes.disconnect(); kids.disconnect(); removeEventListener('resize', fit); hidden(); s.measure = () => {}; };
   }, []);
 }
 

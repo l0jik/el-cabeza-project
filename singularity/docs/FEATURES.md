@@ -136,11 +136,11 @@ How this was checked: the old source was searched for state, click and key handl
 | CAM-005 | Wheel and trackpad zoom, pan and turn | 1 | 02 s3.8 | **tested**: Wheel zoom tested; trackpad pan and turn not |
 | CAM-006 | Wheel zoom anchored at the cursor | 8 | 02 s3.8 | **tested**: The board point under the cursor stayed put to 0.001 units through a wheel zoom |
 | CAM-007 | Twist to turn the board; inertia | 8 | 02 s3.7; 02 s3.6 | **tested**: Twist turns the board, now also in help.mjs. A false twist on quick pulls was fixed. Inertia is only the damping tail |
-| CAM-008 | Two-finger flick up or down: Player or Top view; two-finger double tap (or double right-click): full screen | 4 | 02 s3.9; 02 s3.8 | **tested**: Flick up and down change the view, two-finger double tap and double right-click ask for full screen (counted with a stand-in). Double right-click … |
+| CAM-008 | Two-finger flick up or down: Player or Top view; two-finger double tap (or double right-click): full screen | 4 | 02 s3.9; 02 s3.8 | **tested**: Flick up and down change the view and fill the screen with the board (swipes test, six screens), two-finger double tap and double right-click ask for full screen (counted with a stand-in). Double right-click … |
 | CAM-009 | Player view, Top view, Room view | 1 | 02 s4.1 | **tested**: Player and Top tested; Room view not |
-| CAM-010 | Views fitted to the free part of the screen, clear of bars | 1 | 02 s4.2 | **tested**: Seen on four screen sizes |
+| CAM-010 | Views fitted to the free part of the screen, clear of bars | 1 | 02 s4.2 | **tested**: On a phone, an open fold or a tablet the board fills it, no piece lost, and the whole screen with the controls away (unit: eleven screens, six boards; swipes test); on a desk it keeps some air |
 | CAM-011 | Every game opens in Top view, facing the first mover | 1 | 02 s4.3; 01 s2.2 | **tested**: New games open from above; seen |
-| CAM-012 | View widens when an arm hangs past the edge | 1 | 02 s4.4 | **tested**: With a Codo's arm past the edge the camera went from 15.58 to 18.47 and back after undo; seen |
+| CAM-012 | View widens when an arm hangs past the edge | 1 | 02 s4.4 | **tested**: With a Codo's arm past the edge the camera went from 15.58 to 18.47 and back after undo; seen. In the hand it steps back for whatever would be out of sight, a tower at the edge too |
 | CAM-013 | Free rooms: wander limits, solid things, walls slid along | 3 | 02 s3.5; 11 s13.1 | built: Not walked through by me |
 | CAM-014 | Tap a piece to choose it, tap a marked square to move | 1 | 02 s8; 01 s3.2 | **tested**: Browser turns test |
 | CAM-015 | Drag to slide, swipe to pivot | 1 | 02 s7.1; 02 s7.2 | **tested**: Browser moves test |

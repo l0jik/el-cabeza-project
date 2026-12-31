@@ -74,6 +74,8 @@ export class Gestures {
   #at(e: PointerEvent | WheelEvent): { x: number; y: number } { return { x: e.clientX - this.#rect.left, y: e.clientY - this.#rect.top }; }
 
   #down = (e: PointerEvent): void => {
+    // Whatever the browser takes it for: a screen with fingers on it is one in the hand.
+    if (e.pointerType === 'touch') this.rig.handheld = true;
     if (e.isPrimary) { this.#drop(); this.#fingers.clear(); this.#endless(); this.#mode = 'none'; this.#four = null; }
     const r = this.el.getBoundingClientRect();
     this.#rect = { left: r.left, top: r.top };
