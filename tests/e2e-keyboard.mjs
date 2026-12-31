@@ -174,12 +174,23 @@ for (const [says, what] of WAYS.filter(([w]) => on(w))) {
     await begun(p);
     if (!(await n(p, "lab-rules-change"))) await p.locator(id("lab-hud")).tap({ position: { x: 20, y: 20 } });
     await poll(async () => (await n(p, "lab-save-preset")) > 0, 4000);
+    // Its own place, before a name's being typed: with nothing said of a keyboard, one's guessed at 0.7 s after a finger's in the
+    // field (keyboard-room.js LATE_MS), and the read-out slides up. (Looked at after that by a slow machine, CI 53010600460, the
+    // slide was taken for its place.) At rest: the same a second and more apart, its coming up and being measured again over.
+    const shiftOf = () => p.evaluate(() => document.querySelector('[data-testid="lab-hud"]').style.translate);
+    let hud = null, shift = "";
+    await poll(async () => {
+      const was = JSON.stringify([await box(p, "lab-hud"), await shiftOf()]);
+      await p.waitForTimeout(1300);
+      hud = await box(p, "lab-hud"); shift = await shiftOf();
+      return was === JSON.stringify([hud, shift]);
+    }, 15000);
+    if (!(await n(p, "lab-save-preset"))) await p.locator(id("lab-hud")).tap({ position: { x: 20, y: 20 } }); // (folded by itself meanwhile)
+    await poll(async () => (await n(p, "lab-save-preset")) > 0, 4000);
     await tap(p, "lab-save-preset");
     await poll(async () => (await n(p, "lab-save-name")) > 0, 3000);
     await still(p, "lab-save-name");
-    const shiftOf = () => p.evaluate(() => document.querySelector('[data-testid="lab-hud"]').style.translate);
-    const hud = await box(p, "lab-hud"), shift = await shiftOf();
-    check("(the read-out has a shift of its own, putting it in its corner)", /px/.test(shift), shift);
+    check("(the read-out has a shift of its own, putting it in its corner)", /px/.test(shift) && hud.top >= 0, JSON.stringify({ hud, shift }));
     await p.evaluate((px) => window.__kb(px), KB);
     await clear(p, "the keyboard up", "lab-save-name", ["lab-save-cancel", "lab-save-go"]);
     await shot(p, "lab-save");

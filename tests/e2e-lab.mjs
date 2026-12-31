@@ -699,14 +699,21 @@ if (on("readout")) {
     // Scrolled to its foot by the wheel, turned over the rules (the list
     // there kept it from the read-out: nothing moved), the last move
     // inside it.
-    const list = await page.evaluate(() => { const r = document.querySelector(".lab-rules-list").getBoundingClientRect(); return [r.left + r.width / 2, Math.min(innerHeight - 40, r.top + 30)]; });
-    await page.mouse.move(list[0], list[1], { steps: 2 });
-    await page.mouse.wheel(0, 3000);
-    const seen = await poll(() => page.evaluate(() => {
-      const hud = document.querySelector('[data-testid="lab-hud"]');
-      const hr = hud.getBoundingClientRect(), lr = hud.querySelector(".lab-log li:last-child").getBoundingClientRect();
-      return lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
-    }), 4000);
+    // (Turned again if nothing came of it, as anyone would: on a machine that
+    // draws a frame or two a second the read-out may not be drawn there yet,
+    // and the wheel's the board's, under it; CI 53010600460, two of the nine.
+    // Not the scroll itself that's slow: under a second at an eighth the speed.)
+    let seen = false;
+    for (let turn = 0; turn < 4 && !seen; turn++) {
+      const list = await page.evaluate(() => { const r = document.querySelector(".lab-rules-list").getBoundingClientRect(); return [r.left + r.width / 2, Math.min(innerHeight - 40, r.top + 30)]; });
+      await page.mouse.move(list[0], list[1], { steps: 2 });
+      await page.mouse.wheel(0, 3000);
+      seen = !!(await poll(() => page.evaluate(() => {
+        const hud = document.querySelector('[data-testid="lab-hud"]');
+        const hr = hud.getBoundingClientRect(), lr = hud.querySelector(".lab-log li:last-child").getBoundingClientRect();
+        return lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
+      }), 4000));
+    }
     if (!seen) unreached.push(id);
     await page.evaluate(() => { document.querySelector('[data-testid="lab-hud"]').scrollTop = 0; });
     // The pieces' pictures (user: "Let's just go with option 3"): one for
