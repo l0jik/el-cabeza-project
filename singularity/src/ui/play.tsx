@@ -8,7 +8,7 @@ import type { Danger } from '../ai/worker';
 import { app, sheet } from './app-context';
 import { canEnd, command, endTurn } from './commands';
 import { KeepRules } from './custom';
-import { useFit } from './fit';
+import { useFit, useFitAbove } from './fit';
 import { Icon } from './icons';
 import { Button, Card, Question } from './kit';
 import { lesson } from './lesson';
@@ -93,11 +93,14 @@ export function TurnBar() {
 
 /** What the chosen piece can do. */
 export function Guide() {
-  const s = app(), p = s.selected.value, aimed = s.aimed.value;
-  if (!p || !settings.value.pieceGuide || s.phase.value !== 'play' || s.turn.value.player === settings.value.computer || s.note.value?.kind === 'whynot' || lesson.value) return null;
+  const s = app(), p = s.selected.value, aimed = s.aimed.value, ref = useRef<HTMLElement>(null);
+  const text = !p || !settings.value.pieceGuide || s.phase.value !== 'play' || s.turn.value.player === settings.value.computer || s.note.value?.kind === 'whynot' || lesson.value ? null : guide(p, s.rules.value.laws);
+  // In the title's place (style.css says where that is) it has as much room as the board leaves there.
+  useFitAbove(ref, (el) => { const { rig } = s.stage; return rig.handheld && getComputedStyle(el).getPropertyValue('--strip') ? rig.insets.top + 4 : null; }, 11, [p?.type, text, s.world.value]);
+  if (!p || text === null) return null;
   return (
-    <aside class="guide quiet" key={p.type}>
-      <h2>{pieceName(p.type)}</h2><p>{guide(p, s.rules.value.laws)}</p>
+    <aside ref={ref} class="guide quiet" key={p.type}>
+      <h2>{pieceName(p.type)}</h2><p>{text}</p>
       {aimed && <p class="aimed" aria-live="assertive">{moveLine(aimed.move)} · {aimed.index + 1}/{aimed.of}</p>}
     </aside>
   );

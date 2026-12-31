@@ -222,9 +222,12 @@ function facade(side: Player, seed: number, all: { value: number }): { material:
   m.customProgramCacheKey = () => 'luna-facade';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bay; varying vec4 vBay; attribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBay = bay; vGlow = glow;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bay; varying vec2 vBayAt; flat varying vec2 vBayOf; attribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBayAt = bay.xy; vBayOf = bay.zw; vGlow = glow;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vBay; varying float vGlow; uniform float seed; uniform vec3 glass; uniform vec3 accent; uniform float all; uniform float pick; vec3 shine;
+      // The wall's own number flat: blended it differs from pixel to pixel, and die() throws another each time.
+      varying vec2 vBayAt; flat varying vec2 vBayOf;
+      #define vBay vec4(vBayAt, vBayOf)
+      varying float vGlow; uniform float seed; uniform vec3 glass; uniform vec3 accent; uniform float all; uniform float pick; vec3 shine;
       float die(float n) { return fract(sin(n * 12.9898 + seed * 78.233 + vBay.w * 3.71) * 43758.5453); }
       float round_(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
       float run(float b, float n) { float bays = floor(vBay.z + .5), l = max(2., floor(bays * (.18 + .32 * die(n)) + .5)); return step(mod(b - floor(die(n + 1.) * bays) + bays, bays), l - .5); }`)

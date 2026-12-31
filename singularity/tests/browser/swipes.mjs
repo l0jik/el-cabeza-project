@@ -6,11 +6,11 @@ export default async ({ p, shot, S, wait, ok }) => {
   const touch = !!(await S(() => navigator.maxTouchPoints));
   const settle = async () => { await S(() => { const { stage } = window.singularity; stage.rig.settle(); stage.wake(0.2); }); await wait(120); };
   /** A big board with every sort of piece on it, begun. */
-  const begin = (cols = 12, rows = 13) => S(async ([cols, rows]) => {
+  const begin = (cols = 12, rows = 13, laws = {}) => S(async ([cols, rows, laws]) => {
     const { session: s, settings } = window.singularity;
     settings.value = { ...settings.value, computer: null, first: 'light', checkAlert: false };
-    s.playNova({ ...settings.value.options, cols, rows, slide: true, codo: 1, rayo: 1, arcoChico: 1, hombro: 1 }); s.begin();
-  }, [cols, rows]).then(() => wait(500)).then(settle);
+    s.playNova({ ...settings.value.options, cols, rows, slide: true, codo: 1, rayo: 1, arcoChico: 1, hombro: 1, ...laws }); s.begin();
+  }, [cols, rows, laws]).then(() => wait(500)).then(settle);
   /** Fingers with a hand's own times, and pictures drawn between their movements, however slowly this machine gets round to it. */
   const fingers = (steps) => S(async (steps) => {
     const el = document.querySelector('canvas'), frame = () => new Promise((r) => requestAnimationFrame(() => r())), t0 = performance.now();
@@ -73,9 +73,11 @@ export default async ({ p, shot, S, wait, ok }) => {
   }
 
   // On the open fold once more, where the board reaches from bar to bar: what is said about a piece, and the badge of an alert put away, lie on neither the board nor its pieces.
-  await p.setViewportSize({ width: 852, height: 883 }); await wait(200); await begin(); await swipe(true); const before = await see();
-  await S(() => { const s = window.singularity.session; s.select(s.match.pieces.find((q) => q.owner === 'light' && q.type === 'codo').id); }); await wait(300);
-  const words = await S(() => { const [g, h] = ['.guide', '.head'].map((q) => document.querySelector(q)); return { bottom: g.getBoundingClientRect().bottom, title: getComputedStyle(h).visibility }; }); ok("the piece's guide is above the board, in the title's place", words.bottom <= before.top && words.title === 'hidden', `${words.bottom} ${before.top} ${words.title}`); await shot('guide');
+  await p.setViewportSize({ width: 852, height: 883 }); await wait(200); const every = { diagonalSlide: true, shoving: true, shoveOnRolls: true, cantileverPivot: true };
+  // With every rule on, these have the longest there are. One that is boxed in says why it can't move instead, so deal till one isn't.
+  for (let i = 0, found = false; i < 8 && !found; i++) { await begin(12, 13, every); found = await S(() => { const s = window.singularity.session, q = s.match.pieces.find((q) => q.owner === 'light' && ['codo', 'hombro', 'rayo'].includes(q.type) && s.match.canMove(q.id)); s.select(q?.id ?? null); return !!q; }); }
+  await swipe(true); const before = await see(); await wait(200);
+  const words = await S(() => { const [g, h] = ['.guide', '.head'].map((q) => document.querySelector(q)); return { bottom: g.getBoundingClientRect().bottom, title: getComputedStyle(h).visibility, letters: g.textContent.length }; }); ok("the piece's guide is above the board, in the title's place, however long", words.letters > 260 && words.bottom <= before.top + 2 && words.title === 'hidden', JSON.stringify([words, before.top])); await shot('guide');
   await S(() => { const s = window.singularity.session; s.select(null); s.danger.value = { threats: [{ attacker: s.match.pieces.find((q) => q.owner === 'dark' && q.type === 'turrito').id }], escapes: {}, lines: [] }; s.quieted.value = true; }); await wait(400);
   const badge = await S(() => document.querySelector('.recall').getBoundingClientRect().top); ok('the badge is below it', badge >= before.bottom, `${badge} ${before.bottom}`); await S(() => { const s = window.singularity.session; s.danger.value = null; s.quieted.value = false; }); await wait(200); await settle();
   // What the device keeps for itself, a camera's cut-out say, is kept clear even with the controls away.

@@ -30,3 +30,21 @@ export function useFit(ref: RefObject<HTMLElement | null>, on: boolean, room: (e
     return () => { sizes.disconnect(); removeEventListener('resize', fit); document.fonts.removeEventListener('loadingdone', fit); };
   }, [on, ...again]);
 }
+
+/** Letters small enough for the whole of a text to end above `foot`, if it says where: from their own size down to `least`. */
+export function useFitAbove(ref: RefObject<HTMLElement | null>, foot: (el: HTMLElement) => number | null, least: number, again: readonly unknown[]): void {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      const end = foot(el);
+      if (end === null) return;
+      for (let size = parseFloat(getComputedStyle(el).fontSize) - 0.5; size >= least && el.offsetTop + el.offsetHeight > end; size -= 0.5) el.style.fontSize = `${size}px`;
+    };
+    document.fonts.addEventListener('loadingdone', fit);
+    addEventListener('resize', fit);
+    fit();
+    return () => { document.fonts.removeEventListener('loadingdone', fit); removeEventListener('resize', fit); };
+  }, again);
+}

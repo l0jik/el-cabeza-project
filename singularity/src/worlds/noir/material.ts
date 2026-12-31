@@ -223,20 +223,21 @@ function mirrored(shared: Shared, vertex: [string, string], declare: string, pai
   });
 }
 
-const CELL: [string, string] = ['attribute float tint; attribute vec4 cell; varying float vTint; varying vec4 vCell; varying vec3 vWorld;', 'vTint = tint; vCell = cell; vec4 whole = vec4(position, 1.);\n#ifdef USE_INSTANCING\nwhole = instanceMatrix * whole;\n#endif\nvWorld = (modelMatrix * whole).xyz;'];
-const CELL_IN = `varying float vTint; varying vec4 vCell;\n${SURFACE}`;
-const BLOCK: [string, string] = ['attribute vec4 look; varying vec4 vLook; varying vec3 vQ, vFace, vSize, vWorld;', `
+// A number of a thing's own that others are made from goes to the pixels flat. Blended from corner to corner it comes out a little different at each, and h1 makes of that another window: lit, dark, with blinds and without, all in one.
+const CELL: [string, string] = ['attribute float tint; attribute vec4 cell; varying float vTint; varying vec2 vCell; flat varying vec2 vOwn; varying vec3 vWorld;', 'vTint = tint; vCell = cell.xy; vOwn = cell.zw; vec4 whole = vec4(position, 1.);\n#ifdef USE_INSTANCING\nwhole = instanceMatrix * whole;\n#endif\nvWorld = (modelMatrix * whole).xyz;'];
+const CELL_IN = `varying float vTint; varying vec2 vCell; flat varying vec2 vOwn;\n${SURFACE}`;
+const BLOCK: [string, string] = ['attribute vec4 look; flat varying vec4 vLook; flat varying vec3 vSize; varying vec3 vQ, vFace, vWorld;', `
   vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vLook = look; vQ = position * vSize; vFace = normal; vWorld = (instanceMatrix * vec4(position, 1.)).xyz;`];
-const BLOCK_IN = `varying vec4 vLook; varying vec3 vQ, vFace, vSize;\n${FACADE}`;
+const BLOCK_IN = `flat varying vec4 vLook; flat varying vec3 vSize; varying vec3 vQ, vFace;\n${FACADE}`;
 
 export function masonry(shared: Shared, scenery = false): MeshStandardMaterial {
   return patched(shared, `mason-${scenery}`, {
     vertex: CELL, declare: `varying vec3 vWorld;\n${CELL_IN}`,
     paint: `vec3 at = vWorld; ${scenery ? 'if (hides(at)) discard;' : ''}
-      surface(vCell, vTint, base, rough, metal, glow); ${STREET_GLOW} glow += base * street * ${scenery ? '1.6' : '.55'}; glow *= ${scenery ? 'dim' : '1.'};`,
+      surface(vec4(vCell, vOwn), vTint, base, rough, metal, glow); ${STREET_GLOW} glow += base * street * ${scenery ? '1.6' : '.55'}; glow *= ${scenery ? 'dim' : '1.'};`,
   });
 }
-export const masonryMirror = (shared: Shared): ShaderMaterial => mirrored(shared, [CELL[0].replace('varying vec3 vWorld;', ''), 'vTint = tint; vCell = cell;'], CELL_IN, `surface(vCell, vTint, base, rough, metal, glow); ${STREET_GLOW}`);
+export const masonryMirror = (shared: Shared): ShaderMaterial => mirrored(shared, [CELL[0].replace('varying vec3 vWorld;', ''), 'vTint = tint; vCell = cell.xy; vOwn = cell.zw;'], CELL_IN, `surface(vec4(vCell, vOwn), vTint, base, rough, metal, glow); ${STREET_GLOW}`);
 
 export function blocks(shared: Shared): MeshStandardMaterial {
   return patched(shared, 'blocks', {

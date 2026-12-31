@@ -63,16 +63,17 @@ links again like the old way"):
   counts for a tenth of a second at most, as it does in the game's own
   clock. Ask for `wait`, never for the wall's time, and let nothing depend
   on a sound and a loading page ending in a certain order.
-- Two tests of GitHub's run 53038685637 fell over with "Execution context was
-  destroyed, most likely because of a navigation", each as a position was
-  being put on the board. Never provoked here: 1,200 tries with GitHub's own
-  Playwright (1.56.1) and Chromium, 33,000 module loads under a busy garbage
-  collector. That Playwright says those words for whatever the browser
-  answers that isn't a script's error. The one known thing that can load a
-  page anew under a test is the test server's own script, when its line to
-  the server breaks; tests/browser/run.mjs answers that line itself now. And
-  when a test falls over it prints what went on in the page: look there
-  first if it happens again.
+- Tests on GitHub fell over now and then with "Execution context was
+  destroyed, most likely because of a navigation" (runs 53038685637 and
+  53052919949), always while a call of the test's was waiting for its first
+  `import()` in the page. Nothing had been loaded anew: the browser's own
+  words were "Promise was collected". The Chromium of Playwright 1.56.1
+  (141) lets go of a promise that only the test is waiting for. The same
+  step over and over on GitHub's machines: 5 falls in 91 rounds with it,
+  none in 82 with Playwright 1.63.0, which the workflow uses since, as this
+  repository does. When a test falls over, tests/browser/run.mjs prints
+  what went on in the page and the browser's own last error: go by those,
+  not by Playwright's sentence.
 - Whatever measures Futuris' picture switches its glitches off first (the
   world's option `faults`): one of them thins the glass, and on GitHub's slow
   machine it was running as the test looked through it (run 53044209517:
@@ -430,6 +431,8 @@ whole width.
   on a card over the corner; the badge of an alert put away is in the turn's
   panel, not above it; and that panel has one height for one line or two,
   so the picture needn't make room at each step.
+  The longest guides take smaller letters (12.5 px down to 11) until they
+  end above the board (src/ui/fit.ts useFitAbove).
 - The printed worlds' pages (swiss/sheet.ts) are set for an upright screen
   on the fold, above and below the board, and beside it on a tablet as large
   as the nearer view leaves room for.
@@ -439,3 +442,37 @@ whole width.
   keeps its air. A stroke must last no longer than a hand's and yet have
   pictures drawn in between, or it's no stroke: the events carry their own
   times.
+
+### Windows that flickered (2026-12-31)
+
+User, with a recording from the open fold, Noir seen from low down: "This
+video demonstrates what looks like some Z fighting inside the windows of the
+buildings in the foreground."
+
+Not two surfaces fighting for one place, though it looks like it: the lit
+windows were salt and pepper, with other grains in every picture. Whether a
+window is lit, how brightly, how far its blind is down are dice thrown from
+the building's own random number, and that number reached the pixels as a
+`varying`, blended from corner to corner. It's the same at every corner, but
+a graphics chip blends with few digits: neighbouring pixels get it some ten
+millionths apart, and h1() makes of that another throw for each. Pictures
+drawn by a computer's processor round more finely; here only a few windows
+showed it, on a phone's chip nearly all.
+
+- **What dice are thrown from goes to the pixels flat**: `flat varying`
+  (three makes flat in and out of it). Noir's houses and pieces
+  (noir/material.ts), Lluvia's towers (lluvia/city.ts), Luna's walls
+  (luna/buildings.ts); Ciudad's houses had it. Where a pixel lies on the
+  wall stays blended: which window that is changes at the window's edge
+  only, and there's wall.
+- tests/browser/rounding.mjs imitates the phone. Every blended value in every
+  fragment shader is shaken in its last digits (three millionths), another
+  way at each pixel, and the same picture drawn with and without it; fewer
+  than one pixel in ten thousand may change. Before: 2.2 % of Noir's picture
+  from the player's seat and 4.5 % from low down, 1.6 and 3.5 % of Lluvia's.
+  All twenty worlds pass; those four run each time, WORLDS= for others.
+- With the view gliding by fifths of a pixel, Noir on the open fold: 27,077
+  of three million pixels went up and down again from one picture to the
+  next, all in windows; now 206, spread over the whole city.
+- To see what else such a change does: the same moment drawn by both
+  versions, clocks set and dice loaded. Only the windows differed.

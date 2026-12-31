@@ -45,13 +45,15 @@ function towerMaterial(shared: Shared, mirror: boolean): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: shared, side: mirror ? BackSide : FrontSide,
     vertexShader: `
-      attribute vec4 look; uniform float scale; varying vec3 vAt, vEye, vN, vQ, vSize; varying vec4 vLook; varying float vFar; ${AFAR}
+      attribute vec4 look; uniform float scale; varying vec3 vAt, vEye, vN, vQ; flat varying vec3 vSize; flat varying vec4 vLook; varying float vFar; ${AFAR}
       void main() {
         vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vQ = position * vSize; vN = normal; vLook = look;
         ${place(mirror)}
       }`,
     fragmentShader: `
-      varying vec3 vAt, vEye, vN, vQ, vSize; varying vec4 vLook; varying float vFar;
+      varying vec3 vAt, vEye, vN, vQ; varying float vFar;
+      // Flat, as they are: blended, a tower's own number differs from pixel to pixel, and every window with it.
+      flat varying vec3 vSize; flat varying vec4 vLook;
       ${AIR}
       void main() {
         ${mirror ? '' : 'if (hides(vEye)) discard;'}

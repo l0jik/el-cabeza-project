@@ -75,6 +75,8 @@ export class Rig {
   constructor(layout: Layout) { this.#layout = layout; }
 
   set layout(l: Layout) { this.#layout = l; }
+  /** What the bars take of the screen, once they stand still. */
+  get insets(): Insets { return this.#insets; }
 
   resize(w: number, h: number, insets: Insets = this.#insets): void {
     const { w: was, h: had } = this.#size;

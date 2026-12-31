@@ -29,6 +29,9 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
   The standard missing square goes on below the board as a column of dark; in a void the owner expects that of a world's own as well (Futuris's `beam`). Nothing goes on below a black hole.
 - Light that falls off from several lines or edges is added up, never the nearest taken (`max`, `min`): that leaves creases where two are equally near, which
   the owner saw at full brightness as a second, diagonal grid. Where something fades in the dark, add `GRAIN` (futuris/haze.ts) to its colour, so that its steps don't show.
+- A number the shader throws dice from (a house's own, for which of its windows are lit) goes there as `flat varying`, never blended: a phone's chip makes a
+  blended one a little different at each pixel, and each pixel then throws its own. The owner saw lit windows flicker as if two surfaces fought for one place.
+  `WORLDS=<id> node tests/browser/run.mjs rounding` draws a world the way such a chip does.
 - Three draws whatever isn't `transparent` before everything that is, and only then goes by `renderOrder`. A mesh that lays down depth for see-through pieces
   must therefore be `transparent` itself, or the board's own lights are missing behind every piece. Glass shows only what was drawn before it: Futuris draws its
   pieces one by one, the farthest first (`futuris/layers.ts`); the owner missed the grid and the pieces behind at once.

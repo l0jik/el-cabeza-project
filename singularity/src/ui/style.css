@@ -315,9 +315,9 @@ kbd { font: 500 12px/1 var(--text); color: var(--soft); }
 @media (max-height: 480px) and (min-width: 641px) { .guide { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(var(--top) + 50px); width: 210px; } .guide h2 { font-size: 17px; } }
 /* On an open fold or a tablet the board reaches from the title to the turn's panel. So that nothing lies on it, what the chosen piece can do is told in the title's place, and the badge goes into the panel; and so that it need not make room, the panel is as high for one line as for two. */
 @media (min-width: 641px) and (max-width: 1160px) and (min-height: 481px), (min-width: 641px) and (min-height: 481px) and (pointer: coarse) {
-  .guide, .plated .guide { bottom: auto; right: calc(var(--gap) + 150px); width: auto; display: grid; grid-template-columns: auto 1fr; gap: 0 16px; align-items: baseline; }
-  .guide { top: calc(var(--top) - 4px); padding: 0; background: none; border: 0; color: var(--over, var(--ink)); } .plated .guide { top: var(--top); padding: 7px 13px 8px; }
-  .guide h2 { margin: 0; font-size: 19px; } .guide p { font-size: 12.5px; line-height: 1.32; } .guide .aimed { grid-column: 2; margin-top: 2px; }
+  .guide, .plated .guide { --strip: 1; bottom: auto; right: calc(var(--gap) + 150px); width: auto; font-size: 12.5px; line-height: 1.28; }
+  .guide { top: calc(var(--top) - 6px); padding: 0; background: none; border: 0; color: var(--over, var(--ink)); } .plated .guide { top: var(--top); padding: 4px 12px; }
+  .guide h2, .guide p { display: inline; font-size: 1em; } .guide h2 { margin: 0 .5em 0 0; font-size: 1.25em; line-height: 1; } .guide .aimed { display: block; margin-top: 2px; }
   .ui:has(.guide) .head { visibility: hidden; }
   .bar.turn { padding-block: 5px; } .bar.turn p { width: 360px; min-height: 55.5px; align-content: center; }
   .bar.turn > .recall { position: relative; left: auto; bottom: auto; translate: none; order: 1; margin-right: 6px; } .bar.turn > .buttons { order: 2; }
