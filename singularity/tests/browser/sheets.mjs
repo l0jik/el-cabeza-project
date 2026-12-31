@@ -23,6 +23,26 @@ export default async ({ p, shot, S, wait, ok }) => {
   ok('a preset brings its rules back', await S(() => window.singularity.settings.value.options.closedCorners && !window.singularity.settings.value.options.punto));
   for (let i = 0; i < 60; i++) await p.keyboard.press('Tab'); ok('Tab stays in the sheet', await S(() => !!document.activeElement.closest('[role=dialog]')));
   await p.keyboard.press('Escape'); await wait(300); ok('Escape closes, and focus goes back', !(await sheet().count()) && /Rules and pieces/.test(await focus()), await focus());
+  // Pieces dealt by chance: a rule moves none of them, nor does choosing who plays and who begins.
+  { await S(async () => { const { novaMix } = await import('/src/opening/mix.ts'); window.singularity.session.playNova(novaMix(Math.random).options); }); await wait(700);
+    const board = (squares = true) => S((squares) => { const { session: s, stage } = window.singularity, { rules } = s.match; return [...s.pieces.value.map((p) => { const { x, y, z } = stage.table.actor(p.id).position; return [p.id, p.w, p.h, p.z, p.vox, ...[x, y, z].map((n) => n.toFixed(2))].join(); }).sort(), ...(squares ? [JSON.stringify([rules.blackHoles, rules.missing])] : [])].join('|'); }, squares);
+    const was = await board(), laws = () => S(() => JSON.stringify(window.singularity.session.match.rules.laws)), stirred = [];
+    await p.getByRole('button', { name: 'Rules and pieces' }).click(); await wait(450);
+    const switches = p.getByRole('dialog').getByRole('switch'), names = await switches.evaluateAll((l) => l.slice(0, 10).map((e) => e.getAttribute('aria-label') ?? e.closest('label')?.innerText.split('\n')[0] ?? e.innerText.split('\n')[0]));
+    let changed = 0;
+    for (const again of [1, 2]) for (let i = 0; i < names.length; i++) { const before = await laws(); await switches.nth(i).evaluate((e) => e.click()); await wait(320); if ((await laws()) !== before) changed++; if ((await board()) !== was) stirred.push(`${names[i]} (${again})`); }
+    ok('the rules did change', changed > 14, `${changed} of ${2 * names.length}: ${names}`); ok('a rule leaves every piece and square where it is', !stirred.length, stirred.join(', '));
+    await p.keyboard.press('Escape'); await wait(350);
+    await S(() => { const { session: s } = window.singularity, { first, computer } = window.singularity.settings.value; s.setFirst(first === 'light' ? 'dark' : 'light'); s.setComputer(computer === 'dark' ? 'light' : 'dark'); s.setComputer(null); s.setFirst(first); s.setComputer(computer); }); await wait(300);
+    ok('and so does choosing who plays and who begins', (await board()) === was);
+    await p.getByRole('button', { name: 'Rules and pieces' }).click(); await wait(450); await S(() => { window.beforeRandom = window.singularity.session.pieces.value; });
+    const random = p.getByRole('dialog').getByRole('button', { name: 'Random' }).last(); await random.scrollIntoViewIfNeeded(); await random.click(); await wait(400); ok('a button deals them anew', (await board(false)) !== was.split('|').slice(0, -1).join('|')); await shot('dealt'); await p.keyboard.press('Escape'); await wait(300);
+    // The widest board with both kinds of squares on: the little boards they are picked on shrink with the sheet.
+    await S(async () => { const { MAX_BOARD } = await import('/src/core/types.ts'), { session: s, settings } = window.singularity; s.playNova({ ...settings.value.options, cols: MAX_BOARD, rows: MAX_BOARD, missingSquares: true, blackHoleSquares: true, holeSets: 2 }); }); await wait(500);
+    await p.getByRole('button', { name: 'Rules and pieces' }).click(); await wait(450);
+    const wide = await S(() => { const b = document.querySelector('.sheet-body'), cells = [...b.querySelectorAll('.spot-grid button')].map((e) => e.getBoundingClientRect()); return { wide: b.scrollWidth - b.clientWidth, cells: cells.length, odd: cells.filter((r) => Math.abs(r.width - r.height) > 0.6).length, cut: [...b.querySelectorAll('.spot-grid button')].filter((e) => e.scrollWidth > e.clientWidth + 1).length }; });
+    ok('the picking boards fit the sheet', wide.wide < 1 && wide.cells > 700 && !wide.odd && !wide.cut, JSON.stringify(wide)); await p.locator('.spot-grid').last().scrollIntoViewIfNeeded(); await shot('picking'); await p.keyboard.press('Escape'); await wait(300);
+    await S(() => window.singularity.session.playClassic()); await wait(300); }
   // languages
   for (const [name, play] of [['Español · Argentina', 'Jugar'], ['Tiếng Việt', 'Chơi'], ['English', 'Play']]) {
     await S(() => { [...document.querySelectorAll('.setup-foot button')][2].click(); }); await wait(400);

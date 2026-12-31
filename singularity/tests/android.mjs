@@ -109,7 +109,7 @@ async function round(tag, open, full) {
   console.log(tag);
   let page = null;
   try {
-    page = await open();
+    page = await open(); unblock();
     if (full) { await page.run(() => document.documentElement.requestFullscreen()); ok('the page is in full screen', !!(await poll(() => page.run(() => !!document.fullscreenElement), 15000))); await sleep(2500); }
     // A finger on the board first, where it does nothing, for where the page is on the screen: not known yet, and a tap meant for the sheet's title fell above it and closed it.
     const o = await page.run(() => [innerWidth / 2, innerHeight * .2]); await page.tap(...o); await sleep(700);
@@ -117,7 +117,7 @@ async function round(tag, open, full) {
     await page.run(() => [...document.querySelectorAll('.sheet-body > button')].find((b) => /Keep these rules/.test(b.textContent)).scrollIntoView({ block: 'center' })); await sleep(900);
     picture(`${tag}-1-before`);
     const b = await page.run(() => { const r = [...document.querySelectorAll('.sheet-body > button')].find((b) => /Keep these rules/.test(b.textContent)).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    await page.tap(b.x, b.y);
+    unblock(); await page.tap(b.x, b.y);
     if (!(await poll(() => page.run((s) => !!document.querySelector(s), NAME), 8000))) throw new Error('Keep these rules, tapped: no field');
     if (!(await poll(keyboard, 5000, 400))) { console.log('  (no keyboard as the field opened: a tap in it)'); const f = await page.middle(NAME); await page.tap(f.x, f.y); }
     // Chrome may lay a bar of its own over the keyboard in full screen.
@@ -173,11 +173,14 @@ const inApp = async () => {
   return page;
 };
 
+/** Android's word that something of its own isn't answering lies over everything and takes the taps: whoever it is, but for the game and its browser, is closed. */
+const unblock = () => { for (const who of new Set([...sh('dumpsys window windows').matchAll(/Application Not Responding: ([\w.]+)/g)].map((m) => m[1]))) if (who !== APP && who !== CHROME) { console.log(`  (${who}, the phone's own, wasn't answering: closed)`); sh(`am force-stop ${who}`); } };
+
 const on = (n) => !want.length || want.includes(n);
 console.log('Android', sh('getprop ro.build.version.release').trim(), 'API', sh('getprop ro.build.version.sdk').trim());
 for (const p of [CHROME, 'com.google.android.webview', 'com.google.android.inputmethod.latin']) console.log(' ', p, sh(`dumpsys package ${p}`).match(/versionName=(\S+)/)?.[1] ?? '(none)');
 // The owner's phone: 1080 x 2364, a camera in its screen, the keyboard shown though the emulator has keys of its own.
-sh('wm size 1080x2364'); sh('wm density 440');
+sh('settings put global hide_error_dialogs 1'); sh('wm size 1080x2364'); sh('wm density 440');
 sh('settings put secure show_ime_with_hard_keyboard 1'); sh('settings put secure immersive_mode_confirmations confirmed');
 sh('cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.hole');
 sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 0'); sh('svc power stayon true'); sh('input keyevent 82');

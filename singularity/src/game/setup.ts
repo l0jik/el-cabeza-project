@@ -85,8 +85,8 @@ export function winningMovers(rules: Ruleset, pieces: readonly Piece[], side: Pl
   return line && line.steps.map((s) => pos.ids[s.slot]!);
 }
 
-/** The layout is a mirror of itself, so what holds for one side holds for both. */
-function safeToOpen(rules: Ruleset, pieces: readonly Piece[], depth: number): boolean {
+/** Can neither side win with its first turn? The layout is a mirror of itself, so what holds for one side holds for both. */
+export function safeToOpen(rules: Ruleset, pieces: readonly Piece[], depth: number): boolean {
   if (!pieces.some((p) => p.type === 'cabeza')) return true;
   if (cabezaInDanger(rules, pieces, 'light')) return false;
   // Only past the home band can a Cabeza start within a turn's walk of the far row.
@@ -118,12 +118,17 @@ function squaresUnder(o: Orientation, row: number, col: number, cols: number): n
   return out;
 }
 
-const bothSides = (placed: readonly Placement[], rows: number, cols: number): Piece[] =>
+export const bothSides = (placed: readonly Placement[], rows: number, cols: number): Piece[] =>
   placed.flatMap(({ type, index, vox, ...at }) => {
     const base: Piece = { id: `dark-${type}${index > 0 ? `-${index}` : ''}`, type, owner: 'dark', ...at };
     const dark = vox ? { ...base, vox } : base;
     return [dark, mirrorPiece(dark, rows, cols)];
   });
+
+/** Where the pieces of an opening stand, told by the dark side's: the light side's are their mirror image. */
+export const placesOf = (pieces: readonly Piece[]): Placement[] =>
+  pieces.filter((p) => p.owner === 'dark').map(({ id, type, row, col, w, h, z, vox }) =>
+    ({ type, index: Number(/-(\d+)$/.exec(id)?.[1] ?? 0), row, col, w, h, z, ...(vox !== undefined && { vox }) }));
 
 /** One attempt at dropping every piece on a free spot; null as soon as one has none. */
 function scatter(
@@ -233,6 +238,24 @@ export function shuffledOpening(rules: Ruleset, roster: Roster | null, options: 
   }
   if (unsafe) return unsafe;
   return roster ? shuffledOpening(rules, null, options) : classicOpening(rows, cols);
+}
+
+/**
+ * An opening with some of a roster's pieces where they are told to stand and the others dealt round them. Null where there
+ * is no room for that, or none that keeps either side from winning with its first turn.
+ */
+export function dealRound(
+  rules: Ruleset, roster: Roster, stand: readonly Placement[], { blocked = [], depth: rowsIn = HOME_BAND, random }: ShuffleOptions, tries = SHUFFLES,
+): Piece[] | null {
+  const { rows, cols } = rules, depth = Math.max(1, Math.min(rowsIn, Math.floor(rows / 2)));
+  const taken = [...blocked.flatMap((s) => [s, mirrorSquare(s, rows, cols)]).map((s) => s.row * cols + s.col), ...stand.flatMap((p) => squaresUnder(p, p.row, p.col, cols))];
+  const rest = instancesOf(roster).filter((i) => !stand.some((p) => p.type === i.type && p.index === i.index))
+    .sort((a, b) => largestFootprint(b.type) - largestFootprint(a.type));
+  for (let attempt = 0; attempt < (rest.length ? tries : 1); attempt++) {
+    const placed = scatter(rest, cols, depth, taken, random), pieces = placed && bothSides([...stand, ...placed], rows, cols);
+    if (pieces && safeToOpen(rules, pieces, depth)) return pieces;
+  }
+  return null;
 }
 
 // ------------------------------------------------------------ special squares

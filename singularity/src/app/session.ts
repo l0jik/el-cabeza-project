@@ -13,7 +13,7 @@ import { parseVox } from '../core/poses';
 import type { Piece, Player, Ruleset } from '../core/types';
 import { CLASSIC_RULES, opponentOf, piecesPerTurn } from '../core/types';
 import { applyMove, Match, type Move, type Played, type Status, type Step } from '../game/match';
-import { CLASSIC_OPTIONS, isClassic, normalise, resolve, rulesKey, type GameOptions } from '../game/options';
+import { adjust, asDealt, CLASSIC_OPTIONS, isClassic, normalise, resolve, rulesKey, type GameOptions, type Start } from '../game/options';
 import { decodeReplay, encodeMatch, loadMatch, replayMatch, saveMatch } from '../game/record';
 import * as SO from '../game/setout';
 import { isWalk, walksOf, type Walk } from '../game/walks';
@@ -105,11 +105,13 @@ export class Session implements Hands {
   #replaySteps: { step: Step; turn: number }[] = [];
   #replaying = 0;
   #noteTimer = 0;
-  #deal: { rules: Ruleset; pieces: readonly Piece[] };
+  /** What stands on the board before a game. */
+  #deal: Start;
 
   constructor(readonly stage: Stage, readonly sound: Sounds) {
     // Rules kept from last time may be ones whose pieces never fitted.
     try { this.#deal = resolve(settings.value.options, Math.random); } catch { set({ options: CLASSIC_OPTIONS }); this.#deal = resolve(CLASSIC_OPTIONS, Math.random); }
+    this.#noteSquares();
     this.match = new Match({ ...this.#deal, first: settings.value.first });
     this.#sync();
   }
@@ -168,27 +170,45 @@ export class Session implements Hands {
 
   // ------------------------------------------------------------ before a game
 
-  /** Applies a change of rules or opponent. Only between games. */
+  /** What stands on the board, for whoever changes the options. */
+  get start(): Start { return this.#deal; }
+
+  /** Applies a change of rules. Only between games. Whatever can stay where it stands on the board does. */
   configure(options: GameOptions): void {
+    const { opening, openingDepth } = settings.value.options;
+    // Another way of setting the pieces out sets them out anew.
+    if (options.opening !== opening || options.openingDepth !== openingDepth) this.#anew = true;
     set({ options });
     // Dealing a crowded board can take a moment, so a run of changes is dealt once.
     clearTimeout(this.#dealing);
-    if (this.phase.value === 'setup') this.#dealing = window.setTimeout(() => { this.#dealing = 0; if (this.phase.value === 'setup') this.deal(); }, 180);
+    if (this.phase.value === 'setup') this.#dealing = window.setTimeout(() => { if (this.phase.value === 'setup') this.deal(this.#anew); }, 180);
   }
   #dealing = 0;
+  #anew = false;
 
   setLevel(level: Level): void { set({ level }); if (this.thinking.value) this.#next(); }
 
-  /** Lays out a fresh board for the options as they are. */
-  deal(): void {
+  /** Lays out a fresh board for the options as they are, or brings the one there is up to them. */
+  deal(anew = true): void {
     this.#stop();
-    try { this.#deal = resolve(settings.value.options, Math.random); } catch { this.failure.value = 'fit'; return; }
+    clearTimeout(this.#dealing);
+    this.#dealing = 0;
+    const { options } = settings.value;
+    try { this.#deal = anew ? resolve(options, Math.random) : adjust(options, this.#deal, Math.random); } catch { this.failure.value = 'fit'; return; }
+    this.#anew = false;
+    this.#noteSquares();
     this.failure.value = null;
     this.match = new Match({ ...this.#deal, first: settings.value.first });
     batch(() => { this.phase.value = 'setup'; this.setOut.value = null; this.playback.value = null; this.controlsHidden.value = false; this.#sync(); });
     this.#fitBoard();
     this.#redraw();
     this.stage.worldScene?.onTurn?.(null);
+  }
+
+  /** The options say where the rolled squares are: where they ended up. */
+  #noteSquares(): void {
+    const { options } = settings.value, dealt = asDealt(options, this.#deal.rules);
+    if (dealt !== options) set({ options: dealt });
   }
 
   #fitBoard(): void {
@@ -219,17 +239,17 @@ export class Session implements Hands {
 
   setFirst(first: Player): void {
     set({ first });
-    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); }
+    if (this.phase.value === 'setup') { this.deal(this.#anew); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); }
   }
 
   setComputer(computer: Player | null): void {
     set({ computer });
-    if (this.phase.value === 'setup') { this.deal(); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') { this.#stop(); this.#sync(); this.#redraw(); this.#next(); }
+    if (this.phase.value === 'setup') { this.deal(this.#anew); this.stage.rig.frame('player', this.#viewer, 'glide'); this.stage.wake(); } else if (this.phase.value === 'play') { this.#stop(); this.#sync(); this.#redraw(); this.#next(); }
   }
 
   begin(): void {
     if (this.phase.value !== 'setup') return;
-    if (this.#dealing) { clearTimeout(this.#dealing); this.#dealing = 0; this.deal(); if (this.failure.value) return; }
+    if (this.#dealing) { this.deal(this.#anew); if (this.failure.value) return; }
     const o = settings.value.options;
     if (o.opening === 'byHand') { this.#startSetOut(); return; }
     this.#beginWith(this.#deal);
@@ -326,7 +346,7 @@ export class Session implements Hands {
     return true;
   }
 
-  leaveSetOut(): void { this.deal(); this.look('player'); }
+  leaveSetOut(): void { this.deal(false); this.look('player'); }
 
   // ------------------------------------------------------------- the turn
 

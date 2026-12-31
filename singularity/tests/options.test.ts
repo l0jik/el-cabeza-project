@@ -6,11 +6,12 @@ import { CLASSIC_RULES } from '../src/core/types';
 import type { Laws, Piece, PieceType, Ruleset, Square } from '../src/core/types';
 import { Match } from '../src/game/match';
 import {
-  CLASSIC_OPTIONS, DEFAULT_OPTIONS, OPTIONS, OPTION_TEXT, allRulesOn, change, effective, fillSpots, fit, isClassic, normalise,
+  CLASSIC_OPTIONS, DEFAULT_OPTIONS, OPTIONS, OPTION_TEXT, adjust, allRulesOn, asDealt, change, effective, fillSpots, fit, isClassic, isDealt, normalise,
   rerollAll, rerollSpots, resolve, rulesKey, setAllRules, spotProblem, squaresOf, startRows, summary, warnings,
 } from '../src/game/options';
-import type { GameOptions, OptionId, OptionInfo, OptionValue, RuleId, Spot } from '../src/game/options';
-import { cabezaInDanger, classicOpening, mirrorPiece, mirrorSquare } from '../src/game/setup';
+import type { GameOptions, OptionId, OptionInfo, OptionValue, RuleId, Spot, Start } from '../src/game/options';
+import { cabezaInDanger, classicOpening, mirrorPiece, mirrorSquare, safeToOpen } from '../src/game/setup';
+import { novaMix } from '../src/opening/mix';
 import { rng } from './support/original';
 
 const theirs = selections as Record<string, any>;
@@ -369,4 +370,139 @@ describe('starting a game', () => {
     checkStart(o, rules, pieces);
     expect(rules.missing).toHaveLength(10);
   });
+});
+
+describe('changing a game that has been dealt', () => {
+  const key = (p: Piece): string => [p.id, p.row, p.col, p.w, p.h, p.z, p.vox].join(), ids = (l: readonly Piece[]): string[] => l.map((p) => p.id);
+  /** Those of the first that stand somewhere else in the second, or not at all. */
+  const moved = (a: readonly Piece[], b: readonly Piece[]): Piece[] => { const now = new Set(b.map(key)); return a.filter((p) => !now.has(key(p))); };
+  /** A change as the sheet makes it: squares are rolled clear of what stands on the board, and the options say where they are. */
+  const step = <K extends OptionId>(o: GameOptions, on: Start, id: K, value: GameOptions[K], random: () => number): [GameOptions, Start] => {
+    const next = change(o, id, value, random, on), start = adjust(next, on, random);
+    return [asDealt(next, start.rules), start];
+  };
+  const nova = (random: () => number): [GameOptions, Start] => { const { options } = novaMix(random), start = resolve(options, random); return [asDealt(options, start.rules), start]; };
+
+  it('a rule moves nothing', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const random = rng(seed);
+      let [o, now] = nova(random);
+      for (const id of [...RULE_IDS, ...RULE_IDS]) {
+        const was = now;
+        [o, now] = step(o, now, id, !o[id], random);
+        expect(now.pieces, id).toBe(was.pieces);
+        expect([now.rules.blackHoles, now.rules.missing], id).toEqual([was.rules.blackHoles, was.rules.missing]);
+        expect(now.rules.laws[id], id).toBe(o[id]);
+      }
+      const all = adjust(setAllRules(o, true), now, random);
+      expect(all.pieces).toBe(now.pieces);
+    }
+  });
+
+  it('but for the Cabezas, where one could be lost on the first turn by it', () => {
+    const random = rng(6);
+    let hops = 0;
+    for (let n = 0; n < 40; n++) {
+      let [o, now] = nova(random);
+      o = change(change(o, 'opening', 'shuffled', random), 'openingDepth', 'half', random);
+      now = resolve(o, random); o = asDealt(o, now.rules);
+      for (let k = 0; k < 12; k++) {
+        const was = now, id = RULE_IDS[Math.floor(random() * RULE_IDS.length)]!;
+        [o, now] = step(o, now, id, !o[id], random);
+        if (now.pieces === was.pieces) continue;
+        hops++;
+        expect(new Set(moved(was.pieces, now.pieces).map((p) => p.type))).toEqual(new Set(['cabeza']));
+        expect(safeToOpen(now.rules, was.pieces, startRows(o))).toBe(false);
+        expect(safeToOpen(now.rules, now.pieces, startRows(o))).toBe(true);
+      }
+    }
+    expect(hops).toBeGreaterThan(0);
+    expect(hops).toBeLessThan(24);
+  });
+
+  it('a piece more finds a place beside the others, and one fewer leaves them where they are', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const random = rng(seed);
+      let [o, now] = nova(random);
+      // Room enough for all of them.
+      [o, now] = step(o, now, 'cols', 20, random);
+      for (const id of ['turrito', 'codo', 'block1x3', 'codo'] as const) {
+        const was = now;
+        [o, now] = step(o, now, id, o[id] + 1, random);
+        expect(moved(was.pieces, now.pieces), id).toEqual([]);
+        expect(now.pieces.length).toBe(was.pieces.length + 2);
+        checkStart(o, now.rules, now.pieces);
+      }
+      for (const id of ['codo', 'turrito', 'block1x3'] as const) {
+        const was = now;
+        [o, now] = step(o, now, id, o[id] - 1, random);
+        expect(moved(now.pieces, was.pieces), id).toEqual([]);
+        expect(new Set(ids(now.pieces)).size).toBe(was.pieces.length - 2);
+      }
+    }
+    // In a crowd some have to make way for it, but not all of them.
+    let went = 0, stood = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const random = rng(seed), [o, was] = nova(random), [then, now] = step(o, was, 'block1x3', o.block1x3 + 1, random), n = moved(was.pieces, now.pieces).length;
+      went += n; stood += was.pieces.length - n;
+      checkStart(then, now.rules, now.pieces);
+    }
+    expect(went).toBeGreaterThan(0);
+    expect(went / (went + stood)).toBeLessThan(0.2);
+    // Out of the standard formation, too: only the newcomer is dealt.
+    const [o, now] = step(CLASSIC_OPTIONS, resolve(CLASSIC_OPTIONS, seeded()), 'codo', 1, seeded());
+    expect(moved(classicOpening(10, 10), now.pieces)).toEqual([]);
+    expect(isDealt(o)).toBe(true);
+    // And back into it.
+    expect(step(o, now, 'codo', 0, seeded())[1].pieces).toEqual(classicOpening(10, 10));
+  });
+
+  it('squares are rolled clear of the pieces, and one marked under a piece moves that piece, not the others', () => {
+    let others = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const random = rng(seed);
+      let [o, now] = nova(random);
+      for (const [id, value] of [['missingSquares', true], ['missingPairs', 3], ['holeSets', 1], ['holeSets', 2], ['blackHoleSquares', false], ['blackHoleSquares', true]] as const) {
+        const was = now;
+        [o, now] = step(o, now, id, value, random);
+        expect(moved(was.pieces, now.pieces), `${seed} ${id}`).toEqual([]);
+        expect(squaresOf(o, 'missing')).toEqual(now.rules.missing);
+        expect(squaresOf(o, 'hole')).toEqual(now.rules.blackHoles);
+      }
+      const p = now.pieces.find((q) => q.owner === 'dark' && q.type !== 'cabeza' && q.row === 0 && !spotProblem(o, 'missing', q, o.missingSpots.slice(1)))!, was = now;
+      [o, now] = step(o, now, 'missingSpots', [mark(p.row, p.col), ...o.missingSpots.slice(1)], random);
+      const gone = new Set(moved(was.pieces, now.pieces).map((q) => q.type));
+      expect(gone, `${seed}`).toContain(p.type);
+      others += gone.size - 1;
+      checkStart(o, now.rules, now.pieces);
+    }
+    // Where it has nowhere to go another makes way.
+    expect(others).toBeLessThan(8);
+  });
+
+  it('the board grows and shrinks round them', () => {
+    const random = rng(4);
+    let [o, now] = nova(random);
+    const first = now.pieces, at = (l: readonly Piece[]) => l.filter((p) => p.owner === 'dark').map((p) => `${p.id} ${p.row} ${p.col}`);
+    for (const [id, value] of [['rows', 15], ['cols', 14], ['cols', 15], ['rows', 13], ['cols', 14], ['cols', 13], ['rows', 14]] as const) { [o, now] = step(o, now, id, value, random); checkStart(o, now.rules, now.pieces); }
+    expect(at(now.pieces)).toEqual(at(first));
+  });
+
+  it('whatever is changed, there is a legal start, and the options say what is on the board', () => {
+    const random = rng(17);
+    let kept = 0, all = 0;
+    let o: GameOptions = DEFAULT_OPTIONS, now = resolve(o, random);
+    for (let n = 0; n < 1500; n++) {
+      const info = KNOWN[Math.floor(random() * KNOWN.length)]!, next = change(o, info.id, anyValue(info, o, random) as never, random, now);
+      if (!fit(next).fits) { expect(() => adjust(next, now, random)).toThrow(RangeError); continue; }
+      const was = now;
+      now = adjust(next, was, random);
+      o = asDealt(next, now.rules);
+      checkStart(o, now.rules, now.pieces);
+      expect([squaresOf(o, 'hole'), squaresOf(o, 'missing')]).toEqual([now.rules.blackHoles, now.rules.missing]);
+      if (info.group === 'rules') { all++; if (now.pieces === was.pieces || !isDealt(o)) kept++; }
+    }
+    expect(all).toBeGreaterThan(300);
+    expect(kept / all).toBeGreaterThan(0.97);
+  }, 60_000);
 });

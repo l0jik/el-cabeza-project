@@ -209,3 +209,42 @@ And the pieces see-through again:
   the big block against that beside it, the small block shown and hidden
   behind it, and that a chosen piece's halo doesn't fill it (it would, if
   the halo weren't `transparent` too).
+
+### Rules and pieces: what a change moves (2026-12-31)
+
+User: "In rules and pieces, I'm in futurist. Every time I change a rule,
+just change the toggle, it reshuffles the pieces on the board. Why is it
+doing that? I don't think it should do that."
+
+- Every change in that sheet, and picking the opponent or who begins on the
+  first panel, called `deal()`: the whole start thrown away and dealt again.
+  With the standard formation nobody noticed, since there's only one of it;
+  with other pieces (Cabeza Nova as it comes has nine a side) everything
+  jumped, every time.
+- Now (game/options.ts, `adjust`) whatever can stay where it stands stays.
+  A rule moves nothing. A new piece finds a place beside the others; one
+  taken out leaves them; squares are rolled clear of the pieces (`change`
+  is told what's on the board), and one marked by hand under a piece moves
+  that piece; the board grows and shrinks round them evenly. In a crowded
+  home row others make way, as few as will do: a Codo more in Cabeza Nova
+  moves 0.7 of 9 a side, an Opa 2.8.
+- One exception, since a start in which somebody loses a Cabeza on the
+  first turn is never dealt: where a new rule would make it one, the two
+  Cabezas alone find another place. Never in 750 changes with the pieces in
+  their home rows, about 1 in 100 when they're spread over half the board.
+- Still dealt afresh: another choice under Opening, its Random button
+  (there now whenever chance sets the pieces out, not for "Shuffled start"
+  only, as changing something no longer does it), a new game, playing
+  again, and the games proposed on the first screen.
+- The options say where the rolled squares ended up (`asDealt`), so the
+  little board in the sheet shows what's on the big one; they could differ
+  before, when squares had to make way for pieces.
+- Seen on the way, on phones: from 13 squares wide on, the little boards on
+  which missing squares and black holes are picked wouldn't get narrower
+  than what's written in them, and pushed that part of the sheet past the
+  screen's edge. Their columns are `minmax(0, 1fr)` now;
+  tests/browser/sheets.mjs measures the widest board, 20 × 20.
+- And on CI's Android 16 the emulator's own home screen stopped answering;
+  Android's word of it lay over the game and took every tap (run
+  53026959704). tests/android.mjs turns such messages off and closes
+  whoever they're about, unless it's the game or Chrome.

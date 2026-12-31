@@ -5,10 +5,10 @@
  */
 import type { Laws, Piece, PieceType, Ruleset, Square } from '../core/types';
 import { MAX_BOARD, MIN_BOARD, NO_LAWS, makeLaws } from '../core/types';
-import type { Random, Roster } from './setup';
+import type { Placement, Random, Roster } from './setup';
 import {
-  HOME_BAND, MAX_ARMY, blackHoleRowAllowed, cabezaInDanger, classicOpening, holesTouch, mirrorSquare, missingKeepsPath,
-  packHomeBand, pickBlackHoles, pickMissing, shuffledOpening,
+  HOME_BAND, MAX_ARMY, blackHoleRowAllowed, bothSides, cabezaInDanger, classicOpening, dealRound, holesTouch, mirrorSquare, missingKeepsPath,
+  packHomeBand, pickBlackHoles, pickMissing, placesOf, safeToOpen, shuffledIndices, shuffledOpening,
 } from './setup';
 
 // ------------------------------------------------------------------ the value
@@ -242,20 +242,24 @@ export function fillSpots(o: GameOptions, kind: SpotKind, random: Random, { rero
   return withSpots(o, kind, taken(best));
 }
 
-const under = (pieces: readonly Piece[], { row, col }: Square): boolean =>
+const under = (pieces: readonly Pick<Piece, 'row' | 'col' | 'w' | 'h'>[], { row, col }: Square): boolean =>
   pieces.some((p) => row >= p.row && row < p.row + p.h && col >= p.col && col < p.col + p.w);
 
+/** Fills a feature's spots clear of the pieces on the board, if there are any, and under them only where there is no other room. */
+const fillRound = (o: GameOptions, kind: SpotKind, random: Random, on: Start | undefined, reroll = false): GameOptions =>
+  (on ? fillSpots(fillSpots(o, kind, random, { reroll, clear: standing(on, o) }), kind, random, { clear: [] }) : fillSpots(o, kind, random, { reroll }));
+
 /** The Random button: rolls again what was rolled, or everything if all was marked by hand. */
-export function rerollSpots(o: GameOptions, kind: SpotKind, random: Random): GameOptions {
+export function rerollSpots(o: GameOptions, kind: SpotKind, random: Random, on?: Start): GameOptions {
   const spots = spotsOf(o, kind), allMarked = spots.length >= spotCount(o, kind) && spots.every((s) => !s.random);
-  return fillSpots(allMarked ? withSpots(o, kind, []) : o, kind, random, { reroll: true });
+  return fillRound(allMarked ? withSpots(o, kind, []) : o, kind, random, on, true);
 }
 
 /** Rolls every random spot afresh and keeps the marked ones: a preset or a new size made ready. */
-export function rerollAll(o: GameOptions, random: Random): GameOptions {
+export function rerollAll(o: GameOptions, random: Random, on?: Start): GameOptions {
   // Holes are harder to place, so they go first, without minding squares about to move.
   let out = withSpots(o, 'missing', o.missingSpots.filter((s) => !s.random));
-  for (const kind of ['hole', 'missing'] as const) if (spotsOn(out, kind)) out = fillSpots(out, kind, random, { reroll: true });
+  for (const kind of ['hole', 'missing'] as const) if (spotsOn(out, kind)) out = fillRound(out, kind, random, on, true);
   return out;
 }
 
@@ -329,16 +333,16 @@ export const normalise = (raw: unknown): Normalised => settle(readValues(raw));
 
 // --------------------------------------------------------------------- editing
 
-/** Sets one option and everything that goes with it, as a press in the menu does. */
-export function change<K extends OptionId>(o: GameOptions, id: K, value: GameOptions[K], random: Random): GameOptions {
+/** Sets one option and everything that goes with it, as a press in the menu does. Squares are rolled clear of the pieces `on` the board. */
+export function change<K extends OptionId>(o: GameOptions, id: K, value: GameOptions[K], random: Random, on?: Start): GameOptions {
   let next = readValues({ ...o, [id]: value });
   if (id === 'splitMovement' && next.splitMovement) next = { ...next, splitThree: false };
   if (id === 'threeActions' && !next.threeActions) next = { ...next, splitThree: false };
   // With slides gone, a shove on slides only would never happen.
   if (id === 'slide' && !next.slide && next.shoving) next = { ...next, shoveOnRolls: true };
-  if ((id === 'missingSquares' || id === 'missingPairs' || id === 'missingSpots') && next.missingSquares) next = fillSpots(next, 'missing', random);
-  if ((id === 'blackHoleSquares' || id === 'holeSets' || id === 'holeSpots') && next.blackHoleSquares) next = fillSpots(next, 'hole', random);
-  if ((id === 'rows' || id === 'cols') && next[id] !== o[id]) next = rerollAll(next, random);
+  if ((id === 'missingSquares' || id === 'missingPairs' || id === 'missingSpots') && next.missingSquares) next = fillRound(next, 'missing', random, on);
+  if ((id === 'blackHoleSquares' || id === 'holeSets' || id === 'holeSpots') && next.blackHoleSquares) next = fillRound(next, 'hole', random, on);
+  if ((id === 'rows' || id === 'cols') && next[id] !== o[id]) next = rerollAll(next, random, on);
   return settle(next).options;
 }
 
@@ -396,6 +400,9 @@ const blocksOpening = (o: GameOptions, squares: readonly Square[]): boolean => {
   return squares.some((s) => under(pieces, s));
 };
 const openingBlocked = (o: GameOptions): boolean => blocksOpening(o, specialSquares(o));
+
+/** Does chance say where the pieces stand? If not, they stand in the standard formation. */
+export const isDealt = (o: GameOptions): boolean => o.opening === 'shuffled' || !classicArmy(o) || openingBlocked(o);
 
 const halfOf = (o: GameOptions): number => Math.floor(o.rows / 2);
 
@@ -484,6 +491,8 @@ const fillAll = (o: GameOptions, random: Random, clear?: readonly Piece[]): Game
 };
 
 const SAFE_ROLLS = 20;
+/** How many different handfuls of pieces are asked to make way before a bigger one is. */
+const WAYS = 40;
 
 /**
  * The game these options describe, ready to play. For an opening set by hand it is
@@ -495,8 +504,7 @@ export function resolve(options: GameOptions, random: Random): Start {
   if (depth === null) throw new RangeError('pieces do not fit');
 
   const o = fillAll(chosen, random), rules = rulesOf(o);
-  const dealt = o.opening === 'shuffled' || !classicArmy(o) || openingBlocked(o);
-  if (!dealt) return { rules, pieces: classicOpening(o.rows, o.cols) };
+  if (!isDealt(o)) return { rules, pieces: classicOpening(o.rows, o.cols) };
   const blocked = specialSquares(o);
   if (packs(o, depth, blocked)) return { rules, pieces: shuffledOpening(rules, rosterOf(o), { blocked, depth, random }) };
 
@@ -507,6 +515,55 @@ export function resolve(options: GameOptions, random: Random): Start {
   // A hole can open a short way to a Cabeza that was safe without it.
   for (let i = 0; i < SAFE_ROLLS && cabezaInDanger(last, pieces, 'light'); i++) last = rulesOf(fillAll(bare, random, pieces));
   return { rules: last, pieces };
+}
+
+/**
+ * The pieces of a start that can stay where they are under these options: as many of each as there still are, those that
+ * are on the board and in the rows their side starts in. The board grows and shrinks evenly at both sides.
+ */
+function standing(was: Start, o: GameOptions): Piece[] {
+  // The standard formation stands three deep, and may go on standing there with others beside it.
+  const by = Math.floor(o.cols / 2) - Math.floor(was.rules.cols / 2), rows = o.opening === 'shuffled' ? startRows(o) : Math.max(startRows(o), Math.min(HAND_ROWS, halfOf(o)));
+  return bothSides(placesOf(was.pieces).map((p) => ({ ...p, col: p.col + by }))
+    .filter((p) => p.index < o[p.type] && p.col >= 0 && p.col + p.w <= o.cols && p.row + p.h <= rows), o.rows, o.cols);
+}
+
+/**
+ * The game after a change of its options, with no more of the last start changed than has to be: a rule moves nothing. A
+ * piece finds a new place if it is new, if a square marked by hand is under it, or if the board has shrunk away from it;
+ * the Cabezas, if one could now be lost on the first turn. In a crowd, others make way for it, as few as will do. Throws
+ * as `resolve` does.
+ */
+export function adjust(options: GameOptions, was: Start, random: Random): Start {
+  const chosen = normalise(options).options, depth = layoutRows(chosen);
+  if (depth === null) throw new RangeError('pieces do not fit');
+
+  const formation = chosen.opening !== 'shuffled' && classicArmy(chosen) && !blocksOpening(chosen, markedSquares(chosen));
+  const there = formation ? classicOpening(chosen.rows, chosen.cols) : standing(was, chosen);
+  const o = fillAll(fillAll(chosen, random, there), random, []), rules = rulesOf(o), blocked = specialSquares(o);
+  const stay = placesOf(there).filter((p) => !blocked.some((s) => under([p], s))), all = stay.length === totalPieces(o);
+  if (all && formation) return { rules, pieces: there };
+  const key = (places: readonly Placement[]) => JSON.stringify([...places].sort((a, b) => (a.type === b.type ? a.index - b.index : a.type < b.type ? -1 : 1)));
+  // Where no start is safe, one that wasn't before is as good as any.
+  if (all && o.rows === was.rules.rows && key(stay) === key(placesOf(was.pieces)) && o.cols === was.rules.cols
+    && (safeToOpen(rules, was.pieces, depth) || !safeToOpen(was.rules, was.pieces, depth))) return { rules, pieces: was.pieces };
+  const round = (kept: readonly Placement[], tries?: number): Piece[] | null => dealRound(rules, rosterOf(o), kept, { blocked, depth, random }, tries);
+  let pieces = round(stay) ?? round(stay.filter((p) => p.type !== 'cabeza'));
+  for (let go = 1; !pieces && go < stay.length; go = Math.ceil(go * 1.4)) {
+    for (let way = 0; !pieces && way < WAYS; way++) { const out = new Set(shuffledIndices(stay.length, random).slice(0, go)); pieces = round(stay.filter((_, i) => !out.has(i)), 4); }
+  }
+  return pieces ? { rules, pieces } : resolve(o, random);
+}
+
+/** The options with every rolled square where the board has it: some are rolled again to make room for the pieces. */
+export function asDealt(o: GameOptions, rules: Ruleset): GameOptions {
+  let out = o;
+  for (const [kind, squares] of [['hole', rules.blackHoles], ['missing', rules.missing]] as const) {
+    if (!spotsOn(o, kind)) continue;
+    const spots = squares.filter((_, i) => i % 2 === 0).map((s): Spot => ({ ...s, random: !spotsOf(o, kind).some((m) => !m.random && same(m, s)) }));
+    if (JSON.stringify(spots) !== JSON.stringify(spotsOf(o, kind))) out = withSpots(out, kind, spots);
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------- the words

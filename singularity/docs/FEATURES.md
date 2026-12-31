@@ -255,7 +255,7 @@ How this was checked: the old source was searched for state, click and key handl
 | CUSTOM-017 | Pick squares on the real board | 8 | 05 s2.6 | missing: Small grid in the sheet, not the real board |
 | CUSTOM-018 | Shuffled start, always symmetric | 1 | 05 s3.3 | **tested**: Setup and options unit tests |
 | CUSTOM-019 | Anywhere in your half | 1 | 05 s3.6; 05 s3.1 | **tested**: Options unit tests |
-| CUSTOM-020 | Anomaly: deals the same pieces a new opening each tap | 1 | 05 s3.6; 10 s8.2 | **tested**: There was no way to deal again: tapping Shuffled twice did nothing. Added a Random button under Opening; it dealt anew in the page |
+| CUSTOM-020 | Anomaly: deals the same pieces a new opening each tap | 1 | 05 s3.6; 10 s8.2 | **tested**: There was no way to deal again: tapping Shuffled twice did nothing. Added a Random button under Opening, there whenever chance sets the pieces out; it deals anew in the page (sheets test) |
 | CUSTOM-021 | Anomaly ignores Anywhere in your half | 7 | 05 s3.6 | **tested**: Shuffle with half depth in options unit tests |
 | CUSTOM-022 | Openings leave no Cabeza in immediate danger | 1 | 05 s3 | **tested**: Setup unit tests |
 | CUSTOM-023 | Pieces placed by hand, mirrored for the other side | 1 | 05 s5 | **tested**: Browser setout test |
@@ -273,7 +273,7 @@ How this was checked: the old source was searched for state, click and key handl
 | CUSTOM-035 | Sphere's fast full-screen strobe | 7 | 05 s8.3 | dropped: Strobe is unsafe and unneeded |
 | CUSTOM-036 | Buying rules in Lluvia, order forms, locked extras | 5 | 12 s2.6; 14 s7.5 | dropped: Everything is open |
 | CUSTOM-037 | Seeded setups that can be shared as a link | 8 | 05 s3.3 | missing: No link for a setup |
-| CUSTOM-038 | Live preview of the opening while choosing | 8 | 05 s6.2 | built: Board shows behind the sheet; not compared |
+| CUSTOM-038 | Live preview of the opening while choosing. A rule moves nothing on it, nor does choosing who plays and who begins; a new piece finds a place beside the others, and a square marked under one moves that one, the fewest possible making way | 8 | 05 s6.2; asked for by the owner | **tested**: Options unit tests over random games; every rule's switch pressed twice with a dealt board (sheets test, desktop and phone) |
 | CUSTOM-039 | Reopen the custom game from a replay code | 8 | 04 s5.1 | partial: Play on keeps the rules; no fresh game from a code |
 
 ## WORLD: The twenty places

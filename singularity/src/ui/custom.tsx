@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { PieceType } from '../core/types';
 import {
-  allRulesOn, BOARD_PRESETS, change, CLASSIC_OPTIONS, DEFAULT_OPTIONS, isClassic, OPTION_TEXT, OPTIONS, PIVOT_CAPABLE, rerollSpots, rulesKey, setAllRules,
+  allRulesOn, BOARD_PRESETS, change, CLASSIC_OPTIONS, DEFAULT_OPTIONS, isClassic, isDealt, OPTION_TEXT, OPTIONS, PIVOT_CAPABLE, rerollSpots, rulesKey, setAllRules,
   spotProblem, squaresOf, totalPieces, warnings, type GameOptions, type NumberInfo, type OptionId, type SpotKind, type SpotProblem, type Warning,
 } from '../game/options';
 import { count, t } from '../i18n';
@@ -29,7 +29,7 @@ export const PROBLEM: Record<SpotProblem, string> = {
 };
 
 const apply = (o: GameOptions) => app().configure(o);
-const put = <K extends OptionId>(id: K, value: GameOptions[K]) => apply(change(settings.value.options, id, value, Math.random));
+const put = <K extends OptionId>(id: K, value: GameOptions[K]) => apply(change(settings.value.options, id, value, Math.random, app().start));
 const label = (id: OptionId) => t(OPTION_TEXT[id].label), text = (id: OptionId) => t(OPTION_TEXT[id].text);
 
 function Rule({ id, children }: { id: OptionId & keyof GameOptions; children?: preact.ComponentChildren }) {
@@ -74,7 +74,7 @@ function Spots({ kind }: { kind: SpotKind }) {
         })}
       </div>
       <small class="spot-side">{sideName(app().world.value, 'light')}</small>
-      <div class="actions"><Button size="small" icon="dice" onClick={() => { setWhy(''); apply(rerollSpots({ ...o, [field]: [] }, kind, Math.random)); }}>{t('Random')}</Button><small aria-live="polite">{why || text(field)}</small></div>
+      <div class="actions"><Button size="small" icon="dice" onClick={() => { setWhy(''); apply(rerollSpots({ ...o, [field]: [] }, kind, Math.random, app().start)); }}>{t('Random')}</Button><small aria-live="polite">{why || text(field)}</small></div>
     </div>
   );
 }
@@ -184,7 +184,7 @@ export function Custom() {
         </section>
         <Pieces />
         <section><h3>{t('Board')}<small>{boardSize(o)}</small></h3>
-          <Field label={t('Size')}><Segmented label={t('Size')} value={square ? String(square.cols) : ''} options={BOARD_PRESETS.map((b) => ({ value: String(b.cols), label: `${b.cols} × ${b.rows}` }))} onChange={(v) => apply(change(change(o, 'cols', Number(v), Math.random), 'rows', Number(v), Math.random))} /></Field>
+          <Field label={t('Size')}><Segmented label={t('Size')} value={square ? String(square.cols) : ''} options={BOARD_PRESETS.map((b) => ({ value: String(b.cols), label: `${b.cols} × ${b.rows}` }))} onChange={(v) => { const { start } = app(); apply(change(change(o, 'cols', Number(v), Math.random, start), 'rows', Number(v), Math.random, start)); }} /></Field>
           {(['cols', 'rows'] as const).map((id) => { const i = info[id] as NumberInfo; return <div class="row" key={id}><span class="row-text"><b>{label(id)}</b><small>{text(id)}</small></span><Stepper label={label(id)} value={o[id]} min={i.min} max={i.max} onChange={(v) => put(id, v)} /></div>; })}
           <Rule id="missingSquares">
             <div class="row"><span class="row-text"><b>{label('missingPairs')}</b></span><Stepper label={label('missingPairs')} value={o.missingPairs} min={1} max={(info.missingPairs as NumberInfo).max} onChange={(v) => put('missingPairs', v)} /></div>
@@ -197,7 +197,7 @@ export function Custom() {
           </Rule>
         </section>
         <section><h3>{t('Opening')}</h3><Choice id="opening" />{o.opening !== 'standard' && <Choice id="openingDepth" />}
-          {o.opening === 'shuffled' && !trouble && <div class="actions"><Button size="small" icon="dice" onClick={() => app().deal()}>{t('Random')}</Button></div>}</section>
+          {o.opening !== 'byHand' && isDealt(o) && !trouble && <div class="actions"><Button size="small" icon="dice" onClick={() => app().deal()}>{t('Random')}</Button></div>}</section>
         <KeepRules options={o} />
       </Sheet>
       <NoRoom />
