@@ -29,6 +29,9 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
   The standard missing square goes on below the board as a column of dark; in a void the owner expects that of a world's own as well (Futuris's `beam`). Nothing goes on below a black hole.
 - Light that falls off from several lines or edges is added up, never the nearest taken (`max`, `min`): that leaves creases where two are equally near, which
   the owner saw at full brightness as a second, diagonal grid. Where something fades in the dark, add `GRAIN` (futuris/haze.ts) to its colour, so that its steps don't show.
+- Three draws whatever isn't `transparent` before everything that is, and only then goes by `renderOrder`. A mesh that lays down depth for see-through pieces
+  must therefore be `transparent` itself, or the board's own lights are missing behind every piece. Glass shows only what was drawn before it: Futuris draws its
+  pieces one by one, the farthest first (`futuris/layers.ts`); the owner missed the grid and the pieces behind at once.
 - `update(dt, time)` returns true only if it wants the next frame too. **A world at rest must stop drawing** unless it is truly alive (rain, sea); a living world
   should be cheap per frame and honour `ctx.reducedMotion`.
 

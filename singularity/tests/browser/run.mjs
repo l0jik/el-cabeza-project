@@ -11,21 +11,37 @@ let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'walks', 'undo', 'setout', 'rough', 'sheets', 'help', 'alert', 'opening', 'ways', 'back', 'plain', 'woods', 'fits', 'speaker', 'light', 'keyboard'];
 const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, small: { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, side: { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true } };
+/** The tests that read the picture itself. */
+const LOOKS = ['light'];
 let failed = 0;
 
 const run = async (name, size) => {
   const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await browser.newPage(SIZES[size]), tag = `${name}/${size}`;
   const ok = (what, good, extra = '') => { if (!good) failed++; console.log(good ? 'ok  ' : 'FAIL', tag, what, good ? '' : extra); };
-  p.setDefaultTimeout(15_000);
+  p.setDefaultTimeout(45_000);
+  // A page is only as quick to leave as the last pictures it asked for are drawn.
+  p.setDefaultNavigationTimeout(90_000);
+  // The picture is drawn by the processor, which on a slow machine takes most of the time there is; where no one looks at it, it is drawn small.
+  if (!LOOKS.includes(name) && !process.env.SHOTS) await p.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.3 }));
   p.on('pageerror', (e) => ok(`no page errors: ${e}`, false));
   p.on('console', (m) => { if (m.type() === 'error') ok(`no console errors: ${m.text().slice(0, 300)}`, false); });
+  /** As much time as the page has had itself: one that gets round to a picture a second is given as many pictures, not as many seconds. */
+  const wait = async (ms) => {
+    const end = Date.now() + ms;
+    await p.evaluate((ms) => new Promise((done) => {
+      let had = 0, last = performance.now();
+      const next = (now) => { had += Math.min(100, Math.max(0, now - last)); last = now; if (had < ms) requestAnimationFrame(next); else done(); };
+      requestAnimationFrame(next); setTimeout(done, ms + 20_000);
+    }), ms).catch(() => {});
+    if (Date.now() < end) await p.waitForTimeout(end - Date.now());
+  };
   const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${size}-${n}.png` }); };
   try {
     await p.goto(`http://localhost:${process.env.PORT ?? 5199}/?debug&world=${process.env.WORLD ?? 'futuris'}`);
     await p.waitForFunction(() => window.singularity?.session.world.value && !window.singularity.session.loading.value, null, { timeout: 60_000 });
-    await p.waitForTimeout(700);
-    await (await import(`./${name}.mjs`)).default({ p, shot, ok, S: (f, a) => p.evaluate(f, a), wait: (ms) => p.waitForTimeout(ms) });
+    await wait(700);
+    await (await import(`./${name}.mjs`)).default({ p, shot, ok, S: (f, a) => p.evaluate(f, a), wait });
   } catch (e) { ok(`finished: ${String(e).slice(0, 400)}`, false); await shot('fail'); }
   await browser.close();
 };

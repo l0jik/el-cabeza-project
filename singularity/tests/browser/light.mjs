@@ -1,16 +1,22 @@
-/** Futuris: the light of the lines has no crease in it; a missing square goes on below the board as a beam of darkness, and a singularity does not. */
+/**
+ * Futuris: the light of the lines has no crease in it; the pieces are glass, with the lattice and whatever stands behind
+ * them seen through them; a missing square goes on below the board as a beam of darkness, and a singularity does not.
+ */
 export default async ({ p, shot, S, wait, ok }) => {
   if (!/world=futuris/.test(p.url())) { await p.goto(p.url().replace(/world=\w+/, 'world=futuris')); await p.waitForFunction(() => { const s = window.singularity?.session; return s?.world.value?.id === 'futuris' && !s.loading.value; }, null, { timeout: 40000 }); await wait(700); }
-  /** Holds the page still with the camera there, and hands the picture to `how` in the page: brightness by place in the scene, 0 to 255. */
+  /** Holds the page still with the camera there, and hands the picture to `how` in the page: brightness by place in the scene, 0 to 255. `again` takes a new picture. */
   const look = async (pose, how) => {
     await S((pose) => { const { stage: s } = window.singularity; Object.assign(s.rig.goal, s.rig.viewPose('player', 'light'), { x: 0, y: 0, z: 0 }, pose); s.rig.settle(); s.shade(); s.wake(0.2); }, pose);
     await wait(900);
     return p.evaluate(`(() => {
-      const { stage: s } = window.singularity, r = s.renderer, gl = r.getContext(), l = s.layout; s.paused = true; r.render(s.scene, s.rig.camera);
-      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4), v = s.rig.camera.position.clone(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); s.paused = false; s.wake();
+      const { stage: s } = window.singularity, r = s.renderer, gl = r.getContext(), l = s.layout; s.paused = true;
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4), v = s.rig.camera.position.clone(), again = () => { r.render(s.scene, s.rig.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+      again();
       const one = (x, y) => { const i = 4 * (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))); return (px[i] + px[i + 1] + px[i + 2]) / 3; };
       const at = (x, y, z) => { v.set(x, y, z).project(s.rig.camera); const a = (v.x * .5 + .5) * w - .5, b = (v.y * .5 + .5) * h - .5, i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j; return (one(i, j) * (1 - f) + one(i + 1, j) * f) * (1 - g) + (one(i, j + 1) * (1 - f) + one(i + 1, j + 1) * f) * g; };
-      return (${how})(at, l);
+      const said = (${how})(at, l, again);
+      s.paused = false; s.wake();
+      return said;
     })()`);
   };
   await S(() => { const { session, settings } = window.singularity; settings.value = { ...settings.value, computer: null }; session.playClassic(); session.begin(); }); await wait(900);
@@ -25,6 +31,28 @@ export default async ({ p, shot, S, wait, ok }) => {
   }`);
   ok('no crease down the diagonals of a square', dip.wide > 50 && dip.share < 0.1, JSON.stringify(dip));
   await shot('lines');
+  // Through each side's big block, from the far side of the board: the lines under it, and the small block behind it.
+  for (const [side, theta] of [['dark', 0], ['light', Math.PI]]) {
+    const glass = await look({ theta, phi: 1, radius: 12 }, `(at, l, again) => {
+      const { session, stage: s } = window.singularity, eye = s.rig.camera.position, find = (type) => session.match.pieces.find((p) => p.owner === '${side}' && p.type === type), big = find('opa'), small = find('turrito');
+      const box = (p, less = 0) => { const [x, y, z] = l.rest(p), c = .87; return [[x - p.w * c / 2 + less, y - p.z * c / 2 + less, z - p.h * c / 2 + less], [x + p.w * c / 2 - less, y + p.z * c / 2 - less, z + p.h * c / 2 - less]]; };
+      // How far along the way from the eye to a point a box begins, or nothing where the way misses it.
+      const meets = (to, [lo, hi]) => { let a = 0, b = 1; ['x', 'y', 'z'].forEach((k, i) => { const d = to[i] - eye[k], p = (lo[i] - eye[k]) / d, q = (hi[i] - eye[k]) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }); return a < b ? a : null; };
+      const others = session.match.pieces.filter((p) => p !== big), through = (to, but) => meets(to, box(big, .12)) !== null && others.every((p) => p === but || meets(to, box(p, -.06)) === null);
+      const mean = (list, f) => list.reduce((n, x) => n + f(x), 0) / list.length, Q = l.x(1) - l.x(0);
+      const lines = []; for (let c = 1; c < 10; c++) for (let r = .5; r < 10; r += .1) { if (Math.abs(r - Math.round(r)) < .2) continue; const on = [l.x(c), 0, l.z(r)], by = [-.3, .3].map((d) => [on[0] + d * Q, 0, on[2]]); if ([on, ...by].every((p) => through(p))) lines.push([on, ...by]); }
+      const line = mean(lines, ([on, a, b]) => at(...on) - (at(...a) + at(...b)) / 2);
+      const [lo, hi] = box(small, .1), spots = []; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const p = [lo[0] + (hi[0] - lo[0]) * i / 6, lo[1] + (hi[1] - lo[1]) * j / 6, eye.z > 0 ? hi[2] + .1 : lo[2] - .1]; if (through(p, small)) spots.push(p); }
+      const show = (p, on) => { s.table.actor(p.id).visible = on; }, look = () => { again(); return spots.map((p) => at(...p)); }, far = (a, b) => mean(a.map((x, i) => Math.abs(x - b[i])), (x) => x);
+      const both = look(); show(small, false); const alone = look(); show(big, false); const none = look(); show(small, true); const bare = look(); show(big, true);
+      s.table.highlight((id) => (id === big.id ? 2 : 0)); const chosen = far(both, look()); s.table.highlight(() => 0); again();
+      return { lines: lines.length, line, spots: spots.length, behind: far(both, alone), bare: far(bare, none), chosen };
+    }`);
+    ok(`the lattice is seen through the ${side} glass`, glass.lines > 5 && glass.line > 5, JSON.stringify(glass));
+    ok('and so is a piece behind it, dimly', glass.spots > 10 && glass.behind > 0.12 * glass.bare && glass.behind < 0.4 * glass.bare, JSON.stringify(glass));
+    ok('a chosen one is lit round its edge, not inside', glass.chosen < 4, JSON.stringify(glass));
+    await shot(`glass-${side}`);
+  }
   await S(async () => {
     const { session, settings } = window.singularity, spot = (row, col) => [{ row, col, random: false }];
     session.endGame?.(); session.playNova({ ...settings.value.options, cols: 10, rows: 10, missingSquares: true, missingPairs: 1, missingSpots: spot(4, 7), blackHoleSquares: true, holeSets: 1, holeSpots: spot(3, 3) });

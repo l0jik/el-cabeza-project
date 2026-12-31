@@ -7,6 +7,7 @@ import { Box3, BoxGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Me
 import type { Piece } from '../../core/types';
 import { cellsOf } from '../../scene/solids';
 import { CUBE, DISC } from '../../scene/layout';
+import { PART } from './layers';
 import { structured, type Plane } from './scan';
 
 /** Small cubes along the edge of a unit cube. */
@@ -63,7 +64,7 @@ export class Inside {
       jump[i * 4 + 3] = back ? 1 - way : way;
     });
     const side = (b.piece.type === 'cabeza' ? 0.13 : GRAIN) * 0.86, g = new BoxGeometry(side, side, side).setAttribute('jump', new InstancedBufferAttribute(jump, 4)) as BoxGeometry, { glass } = b;
-    const m = new MeshStandardMaterial({ color: glass.color, roughness: glass.roughness, metalness: glass.metalness, emissive: b.line, emissiveIntensity: 0.09 });
+    const m = new MeshStandardMaterial({ color: glass.color, roughness: glass.roughness, metalness: glass.metalness, emissive: b.line, emissiveIntensity: 0.09, transparent: true });
     m.customProgramCacheKey = () => 'futuris-shatter';
     m.onBeforeCompile = (s) => {
       s.uniforms['u'] = u;
@@ -74,7 +75,7 @@ export class Inside {
     };
     const mesh = new InstancedMesh(g, m, cubes.length), at = new Matrix4();
     cubes.forEach((c, i) => mesh.setMatrixAt(i, at.makeTranslation(...c)));
-    mesh.frustumCulled = false; mesh.renderOrder = 1.1; mesh.visible = false;
+    mesh.frustumCulled = false; mesh.userData['part'] = PART.bits; mesh.visible = false;
     b.mesh.add(mesh);
     return mesh;
   }

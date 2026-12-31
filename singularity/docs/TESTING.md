@@ -4,7 +4,7 @@ Everything ran on Linux in headless Chromium with software drawing.
 
 | Check | Command | Covers |
 |---|---|---|
-| Unit tests | `npm test` | 206 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations, one-tap walks, the diagrams' movements |
+| Unit tests | `npm test` | 207 tests, about two minutes. Rules move for move against the old engine (1,289,210 moves in 400 games), scores and turns of the computer player against the old one, corners, replay codes, saves, options, sound, translations, one-tap walks, the diagrams' movements |
 | Types | `npm run typecheck` | |
 | Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks undo setout rough sheets help alert opening ways back plain woods fits speaker light keyboard]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small` or `side` |
 | Real Android | `node tests/android.mjs` on CI's emulators | The app starts; a name being typed above the on-screen keyboard, in Chrome in a tab and in full screen, and in the app |
@@ -14,6 +14,9 @@ Everything ran on Linux in headless Chromium with software drawing.
 | Strength of the computer player | `scripts/ai-match.ts`, `scripts/ai-bench.ts` | See AI.md |
 
 The tests against the old engine read it from the folder above this one.
+
+The browser play waits by the page's own time, not the wall's (`wait` in `run.mjs`: a frame counts for a tenth of a second at most), and draws the picture at a
+third of its size wherever no test reads it: a machine that takes a second to a picture would otherwise be asked before it had got round to anything.
 
 After every push that touches this folder, `.github/workflows/new-version.yml` runs the unit tests, the browser play in four parts, builds the app from
 source, and does the Android check on two Androids.

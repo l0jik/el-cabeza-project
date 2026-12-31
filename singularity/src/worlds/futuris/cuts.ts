@@ -3,9 +3,10 @@
  * The shaft goes on below the board as a beam of darkness. Nothing goes on below a singularity: it is only the sphere,
  * bending the grid round it (the owner's word).
  */
-import { AdditiveBlending, BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, type Object3D } from 'three';
+import { AdditiveBlending, Box3, BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
 import { Q, SLAB } from '../../scene/layout';
 import { GRAIN } from './haze';
+import type { Layer } from './layers';
 
 const HEIGHT = 0.4, RADIUS = 0.33;
 /** How far on, by either axis, the way `d` from `vP` leaves a square of this half side. Straight along an axis counts as a hair to one side of it: nothing is divided by nothing. */
@@ -45,7 +46,7 @@ function beam(half: number): Mesh {
 }
 
 /** The lattice bends in towards it (lattice.ts); here are the dark itself and the ring of light held round it. A second pair wears a second ring. */
-export function singularity(index: number): Object3D {
+export function singularity(index: number): { root: Object3D; glow: Layer } {
   const g = new Group(), second = index > 1 ? 1 : 0;
   const dark = new Mesh(new SphereGeometry(RADIUS, 36, 20), new MeshBasicMaterial({ color: 0x010203 }));
   dark.position.y = HEIGHT;
@@ -65,7 +66,6 @@ export function singularity(index: number): Object3D {
     c = vec3(.80, .95, 1.) * (ring(r, R * 1.07, .011) + second * ring(r, R * 1.42, .006) * .7) * swing + vec3(.16, .62, .85) * (.5 * exp(-max(d, 0.) * 13.) + .1 * exp(-max(d, 0.) * 4.5)) * swing * smoothstep(1.1, .7, r);`,
   'vP = position.xy; vec4 at = modelViewMatrix * vec4(0., 0., 0., 1.); at.xyz += vec3(position.xy, .0); gl_Position = projectionMatrix * at;'));
   halo.position.y = HEIGHT;
-  halo.renderOrder = 0.4;
   // On the glass: where it stands, readable from above and behind other pieces.
   const foot = new Mesh(new PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), light(`
     c = vec3(.45, .85, 1.) * (ring(r, .455, .009) + second * ring(r, .405, .006)) * .75;`,
@@ -73,7 +73,7 @@ export function singularity(index: number): Object3D {
   foot.position.y = 0.012;
   foot.renderOrder = -5;
   g.add(dark, halo, foot);
-  return g;
+  return { root: g, glow: { root: halo, boxes: [new Box3().setFromCenterAndSize(new Vector3(), new Vector3().setScalar(2 * RADIUS))] } };
 }
 
 /** The slab cut right through. Looked into, never built: the view ray is followed down to the wall. */

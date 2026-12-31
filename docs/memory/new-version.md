@@ -44,6 +44,13 @@ which one is meant.
   (.github/workflows/new-version.yml), builds the app from source, and
   drives it and Chrome on two Androids (tests/android.mjs). The older
   game's two workflows leave such a push alone, and one of docs only.
+- GitHub's machine draws a picture in a second or more, and the first runs
+  failed a dozen checks that pass here, all of them asked too soon. So in
+  tests/browser/run.mjs the picture is drawn at a third of its size where
+  no test reads it, and `wait(ms)` is time as the page has had it: a frame
+  counts for a tenth of a second at most, as it does in the game's own
+  clock. Ask for `wait`, never for the wall's time, and let nothing depend
+  on a sound and a loading page ending in a certain order.
 - `?debug` gives the page `window.singularity` { session, stage, settings }.
   `session.configure(options)` deals a moment later, so wait before
   `begin()`; holes may be moved to where the rules allow them, so ask
@@ -128,9 +135,6 @@ And "beams of darkness below the board", as they remembered them:
   beam going down to the black hole, only the empty square. Black hole is
   just the sphere bending time-space around it on the grid. Nothing
   expands below."
-- The pieces' glass isn't to be touched meanwhile (user: "You have kept the
-  semi-transparency of the playing pieces in Futurus, right?"): opacity
-  0.72 dark, 0.82 light, as the new version has had it.
 - The background had gone from #0f151c behind the board to #07080c at the
   foot of the screen, darker below the board than the older game's, and
   black on that isn't seen. haze.ts: a faint light with its middle a third of
@@ -139,3 +143,44 @@ And "beams of darkness below the board", as they remembered them:
 - What a frame costs, drawn by the processor on a phone-sized page: the
   same on a plain board; a tenth more with six missing squares and four
   black holes seen from low down.
+
+And the pieces see-through again:
+
+- User, the same day: "You have kept the semi-transparency of the playing
+  pieces in Futurus, right?", and then "Agreed, the pieces don't seem to be
+  very transparent anymore". The glass was as thin as ever, and there was
+  nothing in it: no grid behind a piece, no piece behind another. It had
+  been so since the world was written (8b3576a); its own first comment
+  promised the lattice.
+- Why: three.js draws everything that isn't `transparent` before anything
+  that is, whatever its renderOrder. The pieces' depth is laid down by a
+  mesh that draws no colour, and that one wasn't: it came before the
+  lattice, which then failed the depth test behind every piece. (The older
+  game's twin is `transparent`: themes/futuris.js, PIECE_DEPTH_MATERIAL.)
+- Now (futuris/layers.ts) the pieces are drawn one after another, the
+  farthest first, each with its depth, its glass, its lines and its halo
+  together, after the marks on the board (5) and before what flies over it
+  (6). So the lattice, the landing marks, a black hole with its rings and
+  the pieces behind all show through, dimly; one in front covers one behind
+  pixel by pixel; and none shows its own far side. The order is worked out
+  just before each picture (`farthestFirst`): one thing can't hide another
+  if a plane along the board's axes parts them with the eye on the other's
+  side. For boxes that's always right (unit test: 60 random boards, seen
+  from anywhere); two odd shapes that reach round each other have no right
+  order, some 2 in 100 of the overlaps, and then one just isn't seen
+  through the other. The light round a black hole has its place in the
+  same order. The older game did it with the stencil and two copies of
+  every piece; this takes neither.
+- The pale glass is 0.788, not 0.82: the number the owner arrived at in the
+  older game. The dark stays at 0.72, thinner than the older game's.
+- **A piece's own back edges don't show**, as they do in the older game:
+  they were taken out in the other session, the day before ("Pieces are
+  drawn as one solid", 0436ce9), read as lines dividing the piece. Not
+  brought back; said so to the user.
+- A frame seen low costs a quarter more when the processor draws it (25 to
+  32 ms), since what's behind the pieces is now drawn; from above 5%.
+  Putting them in order is well under a tenth of a millisecond.
+- tests/browser/light.mjs reads it off the picture: a line's light through
+  the big block against that beside it, the small block shown and hidden
+  behind it, and that a chosen piece's halo doesn't fill it (it would, if
+  the halo weren't `transparent` too).

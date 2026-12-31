@@ -55,8 +55,10 @@ async function connect(port) {
   };
   /** Where the page begins on the screen is read off the last touch. */
   const tap = async (x, y) => { const o = await run(() => ({ at: window.__at ?? [0, 0], dpr: devicePixelRatio, pan: visualViewport?.offsetTop ?? 0 })); sh(`input tap ${Math.round((x + o.at[0]) * o.dpr)} ${Math.round((y - o.pan + o.at[1]) * o.dpr)}`); await sleep(200); };
-  const middle = (s) => run((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
-  return { send, run, tap, middle, close: () => ws.close() };
+  const where = (s) => run((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
+  /** The middle of something, once it has come to rest: a sheet on its way down is not where it was asked for. */
+  const middle = async (s) => { let was = await where(s); for (let i = 0; i < 20 && was; i++) { await sleep(400); const now = await where(s); if (now && Math.hypot(now.x - was.x, now.y - was.y) < 1) return now; was = now; } return was; };
+  return { send, run, tap, middle, gone: () => lost, close: () => ws.close() };
 }
 /** Where Android says its keyboard is, in the screen's own pixels; null when it is away. */
 const keyboard = () => {
@@ -74,7 +76,8 @@ async function setUp(page, url) {
   await page.send('Page.enable');
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: NOTES });
   await page.send('Page.navigate', { url });
-  if (!(await poll(() => page.run(() => !!window.singularity?.session.world.value && !window.singularity.session.loading.value && !!document.querySelector('.setup .link-row')), 180000, 1000))) throw new Error('the game never opened');
+  const there = await poll(() => page.gone() || page.run(() => !!window.singularity?.session.world.value && !window.singularity.session.loading.value && !!document.querySelector('.setup .link-row')), 180000, 1000);
+  if (there !== true) throw new Error(there || 'the game never opened');
   await page.run(() => { const { session, settings } = window.singularity; settings.value = { ...settings.value, presets: [] }; session.configure({ ...settings.value.options, slide: true, diagonalSlide: true }); });
   await sleep(1500);
 }
@@ -145,12 +148,17 @@ async function round(tag, open, full) {
   } finally { page?.close(); }
 }
 
-const inChrome = async () => {
-  sh(`am force-stop ${CHROME}`); await sleep(1000);
+const inChrome = async (again = false) => {
+  sh(`am force-stop ${CHROME}`); await sleep(1000); sh('logcat -c');
   sh(`am start -a android.intent.action.VIEW -d http://localhost:${PORT}/nothing ${CHROME}`); await sleep(6000);
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
   const page = await connect(9333);
-  await setUp(page, `http://localhost:${PORT}/index.html${QUERY}`);
+  try { await setUp(page, `http://localhost:${PORT}/index.html${QUERY}`); } catch (e) {
+    if (again || !page.gone()) throw e;
+    // Android closed Chrome under the game: said, with its reason, and tried once more.
+    console.log(`  (Chrome was gone before the game was there; once more)\n    ${sh('logcat -d').split('\n').filter((l) => /lowmemorykiller|has died|am_kill|Killing \d+|Fatal signal|FATAL EXCEPTION/.test(l)).slice(-12).join('\n    ')}`);
+    return inChrome(true);
+  }
   return page;
 };
 const inApp = async () => {
@@ -179,8 +187,8 @@ if (on('tab') || on('full')) {
   sh(`pm grant ${CHROME} android.permission.POST_NOTIFICATIONS`); sh(`am set-debug-app --persistent ${CHROME}`);
   sh('echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line'); sh('chmod 644 /data/local/tmp/chrome-command-line');
 }
-if (on('tab')) await round('tab', inChrome, false);
-if (on('full')) await round('full', inChrome, true);
+if (on('tab')) await round('tab', () => inChrome(), false);
+if (on('full')) await round('full', () => inChrome(), true);
 if (on('app') && HANDED) {
   console.log('the app as people get it');
   let said = '';

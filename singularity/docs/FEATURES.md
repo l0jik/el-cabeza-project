@@ -297,7 +297,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-015 | Den: room rebuilt whole on a board size change | 7 | 11 s26 | **tested**: 6x6 then 20x20 in one visit, room and table rebuilt |
 | WORLD-016 | Den: haunting, phone call, drive, hall, void, ending | 5 | 11 s25 | dropped: Narrative |
 | WORLD-017 | Futuris: luminous lattice, glossy dark slab, tinted goal rows | 3 | 10 s3 | **tested**: Pictures at 6, 10 and 20 squares; the lines' light adds up to one smooth glow, no creases from corner to corner of a square (light test, desktop and phone) |
-| WORLD-018 | Futuris: layered glass pieces, cyan against orange | 3 | 10 s4 | **tested**: Layering and both sides checked in pictures |
+| WORLD-018 | Futuris: layered glass pieces, cyan against orange; the lattice, the marks on the board and the pieces behind show dimly through them | 3 | 10 s4 | **tested**: read off the picture through both sides' big blocks (light test, desktop and phone); the order they are drawn in, on random boards seen from anywhere (unit test); both sides in pictures |
 | WORLD-019 | Futuris: reticle marker that locks on | 3 | 10 s5 | **tested**: Brackets and closed crush frame seen; triple strobe left out, single blink kept |
 | WORLD-020 | Futuris: ripple through the grid lines on landing, by weight | 3 | 10 s7.1 | **tested**: Seen after rolls and shoves; strength, speed and reach by weight |
 | WORLD-021 | Futuris: arcs, floor wave, crawling mass, x-ray and voxel passes | 3 | 10 s7.2 | **tested**: Arcs, floor wave, crawling charge, x-ray and cubes that jump out of a piece all seen; all come round at the default setting; cubes only where a piece has a body |
