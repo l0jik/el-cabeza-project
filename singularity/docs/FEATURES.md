@@ -196,7 +196,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-022 | Masthead: El Cabeza, or Cabeza Nova as soon as anything differs | 4 | 20 s2.1; 05 s7.3 | **tested**: Changes with rules; seen |
 | UI-023 | Masthead shrinks and fades in play; tap opens the rules | 4 | 03 s3 | **tested**: Pressing the name opened the rules at This game; fade seen |
 | UI-024 | Controls fade after 4 s still; any input brings them back and still acts | 4 | 03 s6.2 | **tested**: Fade measured after 4.8 s in page |
-| UI-025 | Hide controls (H, four fingers) | 4 | 03 s6.3 | **tested**: H, Esc and four fingers |
+| UI-025 | Hide controls (H, four fingers) | 4 | 03 s6.3 | **tested**: H, Esc and four fingers; fingers that land one by one and drift leave the view as it was |
 | UI-026 | Focus: the room dims, the board stays lit (den only so far) | 4 | 11 s15; 03 s6.1 | built: Not looked at by me |
 | UI-027 | Focus in every world | 8 | 06 s7.3 | partial: Shown only where a world supports it; count unknown |
 | UI-028 | Full screen button; first tap can enter; a refusal is remembered | 4 | 03 s6.1; 06 s6 | partial: Button built; no first-tap entry or remembered refusal |

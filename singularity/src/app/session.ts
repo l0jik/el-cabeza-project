@@ -1088,6 +1088,10 @@ export class Session implements Hands {
   /** Whose side the view was last asked for from: with two at one board it doesn't swing round by itself. */
   #seat: Player = 'light';
   moved(): void { this.view.value = null; this.controlsStir(); }
+  keep(): () => void {
+    const { rig } = this.stage, goal = { ...rig.goal }, { touched } = rig, view = this.view.value;
+    return () => { Object.assign(rig.goal, goal); rig.touched = touched; this.view.value = view; };
+  }
   controlsStir: () => void = () => {};
 
   toggleFullscreen(): void {

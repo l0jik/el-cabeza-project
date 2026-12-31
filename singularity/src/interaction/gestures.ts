@@ -31,9 +31,15 @@ export interface Hands {
   toggleFullscreen(): void;
   toggleControls(): void;
   moved(): void;
+  /** Remembers the view as it is now; what it returns puts it back. */
+  keep(): () => void;
 }
 
 const SLOP = 10;
+/** Four fingers are down and up again within this time, and never land all at once. */
+const TAP = 800;
+/** So long two fingers wait for others to land, unless they mean business: ms, and pixels travelled. */
+const LANDING = 120, MEANT = 24;
 
 interface Finger { id: number; x: number; y: number; x0: number; y0: number; t0: number }
 
@@ -45,6 +51,8 @@ export class Gestures {
   #hold: { ms: number; t0: number; raf: number } | null = null;
   #pinch: { span: number; radius: number; mid: { x: number; y: number }; anchor: { x: number; z: number } | null; angle: number; theta: number; twist: boolean; t0: number; most: number; told: boolean; /** Sideways, and how much the fingers came apart: a pinch or a pull is no stroke. */ across: number; spread: number; now: number; raf: number; trail: [at: number, y: number][] } | null = null;
   #lastTwoTap = 0;
+  /** The view from before the first finger, which may have been moved while the others were landing. */
+  #before: { t: number; back: () => void } | null = null;
   #four: { t: number; ok: boolean } | null = null;
   #off = new AbortController();
   #rect = { left: 0, top: 0 };
@@ -66,13 +74,14 @@ export class Gestures {
   #at(e: PointerEvent | WheelEvent): { x: number; y: number } { return { x: e.clientX - this.#rect.left, y: e.clientY - this.#rect.top }; }
 
   #down = (e: PointerEvent): void => {
-    if (e.isPrimary) { this.#drop(); this.#fingers.clear(); this.#mode = 'none'; }
+    if (e.isPrimary) { this.#drop(); this.#fingers.clear(); this.#endless(); this.#mode = 'none'; this.#four = null; }
     const r = this.el.getBoundingClientRect();
     this.#rect = { left: r.left, top: r.top };
     try { this.el.setPointerCapture(e.pointerId); } catch { /* gone already */ }
     const { x, y } = this.#at(e);
     this.#fingers.set(e.pointerId, { id: e.pointerId, x, y, x0: x, y0: y, t0: e.timeStamp });
     if (this.#fingers.size === 1) {
+      this.#before = { t: e.timeStamp, back: this.hands.keep() };
       if (e.button === 2 || e.button === 1 || e.altKey) { this.#mode = 'pan'; return; }
       this.#mode = 'wait';
       this.#grip = this.hands.grip(x, y, e.pointerType !== 'mouse');
@@ -82,7 +91,13 @@ export class Gestures {
     } else {
       this.#drop();
       if (this.#fingers.size === 2) this.#startPinch(e.timeStamp);
-      else this.#mode = 'dead';
+      else {
+        // The first two were no pinch, only the first of several to land.
+        if (this.#before && e.timeStamp - this.#before.t < TAP) { this.#before.back(); this.wake(); }
+        this.#before = null; this.#lastTwoTap = 0;
+        this.#endless();
+        this.#mode = 'dead';
+      }
       if (this.#fingers.size === 4) this.#four = { t: Math.min(...[...this.#fingers.values()].map((f) => f.t0)), ok: true };
       if (this.#fingers.size > 4) this.#four = null;
     }
@@ -147,7 +162,7 @@ export class Gestures {
     if (mode === 'pinch') { this.#endPinch(e.timeStamp); this.#mode = this.#fingers.size ? 'dead' : 'none'; return; }
     if (this.#fingers.size) return;
     this.#mode = 'none';
-    if (this.#four) { const { t, ok } = this.#four; this.#four = null; if (ok && e.timeStamp - t < 600) this.hands.toggleControls(); return; }
+    if (this.#four) { const { t, ok } = this.#four; this.#four = null; if (ok && e.timeStamp - t < TAP) this.hands.toggleControls(); return; }
     this.el.style.cursor = 'grab';
     const grip = this.#grip;
     this.#grip = null;
@@ -159,7 +174,8 @@ export class Gestures {
   #cancel = (e: PointerEvent): void => {
     this.#fingers.delete(e.pointerId);
     this.#drop();
-    this.#pinch = null;
+    this.#endless();
+    this.#four = null;
     this.#mode = this.#fingers.size ? 'dead' : 'none';
   };
 
@@ -218,7 +234,7 @@ export class Gestures {
     p.across = Math.abs(mid.x - p.mid.x); p.spread = Math.max(p.spread, Math.abs(span - p.span));
     p.trail.push([t, mid.y]);
     if (p.trail.length > 20) p.trail.shift();
-    if (p.most < 4) return;
+    if (p.most < 4 || (t - p.t0 < LANDING && p.most < MEANT)) return;
     if (!p.told) { p.told = true; this.hands.moved(); }
     rig.touched = true;
     // Measured from where the pinch began, not step by step, or jitter would ratchet.
@@ -229,6 +245,9 @@ export class Gestures {
     if (p.anchor) rig.hold(p.anchor, mid);
     this.wake();
   }
+
+  /** Lets go of a pinch without asking what it was. */
+  #endless(): void { if (this.#pinch?.raf) cancelAnimationFrame(this.#pinch.raf); this.#pinch = null; }
 
   #endPinch(t: number): void {
     const p = this.#pinch;

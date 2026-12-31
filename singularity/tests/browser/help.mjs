@@ -48,6 +48,25 @@ export default async ({ p, shot, S, wait, ok }) => {
   await S(() => window.singularity.stage.rig.settle()); await wait(600);
   const four = [[w * .3, h * .3], [w * .5, h * .3], [w * .3, h * .5], [w * .5, h * .5]]; for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('four fingers hide the controls', await S(() => window.singularity.session.controlsHidden.value));
   for (let i = 1; i <= 4; i++) await touch('touchStart', four.slice(0, i)); await touch('touchEnd', []); await wait(300); ok('and bring them back', !(await S(() => window.singularity.session.controlsHidden.value)));
+  // Real fingers land one after another and drift as they do: the view must not follow the first two. The events carry a phone's
+  // times, however slowly this machine draws. Frames pass between them, in which a pinch would be acted on.
+  await S(() => { const { session: s, stage } = window.singularity; s.controlsHidden.value = false; s.look('player'); stage.rig.settle(); }); await wait(300);
+  const land = (steps) => S(async ([steps, w, h]) => {
+    const { session: s, stage } = window.singularity, el = document.querySelector('canvas'), frame = () => new Promise((r) => requestAnimationFrame(() => r())), t0 = performance.now();
+    const at = [[.3, .3], [.5, .3], [.3, .5], [.5, .5]].map(([x, y]) => [x * w, y * h]), now = () => JSON.stringify([stage.rig.goal, stage.rig.touched, s.view.value]), was = now(); let most = 0; const r0 = stage.rig.goal.radius;
+    for (const [t, type, id, off] of steps) {
+      const e = new PointerEvent('pointer' + type, { pointerId: 20 + id, isPrimary: id === 0, pointerType: 'touch', bubbles: true, cancelable: true, clientX: at[id][0] + (id % 2 ? off : -off), clientY: at[id][1] });
+      Object.defineProperty(e, 'timeStamp', { value: t0 + t }); el.dispatchEvent(e); await frame(); await frame(); most = Math.max(most, Math.abs(stage.rig.goal.radius / r0 - 1));
+    }
+    return { same: now() === was, most, hidden: s.controlsHidden.value, now: now() + was };
+  }, [steps, w, h]);
+  const lift = (t, n) => Array.from({ length: n }, (_, i) => [t + i * 10, 'up', i, 0]), two4 = [[0, 'down', 0, 0], [20, 'move', 0, 12], [40, 'down', 1, 0], [60, 'move', 1, 8], [80, 'move', 0, 18]], late = [[180, 'move', 1, 30], [200, 'move', 0, 40]];
+  for (const [what, steps] of [['quick', two4], ['slow', [...two4, ...late]]]) for (const hides of [true, false]) {
+    const r = await land([...steps, [230, 'down', 2, 0], [260, 'down', 3, 0], ...lift(330, 4)]);
+    ok(`four ${what} sloppy fingers ${hides ? 'hide' : 'bring back'} the controls`, r.hidden === hides); ok('and leave the view alone', r.same, r.now); if (what === 'quick') ok('without so much as a twitch', r.most === 0, r.most);
+  }
+  { const r = await land([...two4, ...late, [230, 'down', 2, 0], ...lift(330, 3)]); ok('three fingers do nothing', r.same && !r.hidden, r.now); }
+  { const r = await land([...two4, ...late, ...lift(330, 2)]); ok('two still pinch', r.most > 0.05 && !r.same, r.most); }
   await S(() => window.singularity.session.look('top')); await wait(1500);
   await touch('touchStart', [[w * .4, h * .4]]); await touch('touchCancel', []); const t = await S(() => { const { stage } = window.singularity, l = stage.layout, q = window.singularity.session.match.piece('light-turrito'), [x, , z] = l.rest(q); return stage.rig.toScreen(x, 0.4, z); }); await touch('touchStart', [[t.x, t.y]]); await touch('touchEnd', []); await wait(200); ok('no ghost finger after a cancelled touch', await S(() => window.singularity.session.selected.value?.id) === 'light-turrito');
   await S(() => { window.singularity.settings.value = { ...window.singularity.settings.value, motion: 'reduced' }; window.singularity.session.look('top'); }); await wait(500); ok('calm movement: the view is there at once', await S(() => Math.abs(window.singularity.stage.rig.pose.phi - 0.012) < 0.01));
