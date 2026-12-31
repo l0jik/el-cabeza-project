@@ -228,6 +228,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-053 | This game: its world, board, opponent, pieces and every rule in force, first in the menu | 8 | new | **tested**: sheets test; pictures in Cromo |
 | UI-054 | Loudspeaker beside the menu, from the first lesson on: a tap silences, a long press opens the volume and the same finger can set it | 8 | new | **tested**: tests/browser/speaker.mjs, four sizes |
 | UI-055 | Light on the squares and arrows in a colour of their own where the outlines' is too near the board's or the piece's (Den, De Stijl, Fusion, Ciudad, Monolith, Lluvia) | 8 | new | **tested**: Pictures of all six before and after |
+| UI-056 | Den, Lights low: the board floating over the table throws one whole shadow, not a loose stripe | 8 | new | **tested**: Pictures before and after, also with missing squares and singularities |
 | UI-054 | On a phone set to larger text, the name and every panel still fit | 8 | new | **tested**: text test at 1.3; fits test at 1.3 in all worlds |
 
 ## CUSTOM: Custom game
@@ -375,7 +376,7 @@ How this was checked: the old source was searched for state, click and key handl
 | AUDIO-012 | Futuris: hum, sparks and misfires, all synthesised | 3 | 10 s9.3; 10 s9.4 | **tested**: Hum background rendered 40 s and measured |
 | AUDIO-013 | Futuris: glass landing, bell and collapse into the sphere | 3 | 10 s9.5; 10 s9.7 | partial: Landing there; turn, alert, refusal and ending are now current and static without notes; collapse and the way into the sphere absent |
 | AUDIO-014 | Futuris: crackle timers running at zero volume | 7 | 10 s9.3 | **tested**: Zero volume: context suspended, no sounds made (checked entering Noir) |
-| AUDIO-015 | Den: recorded fire, ticking clock, hourly melody | 3 | 11 s17.2; 11 s17.3 | built: Fire heard in page; clock and melody only rendered in unit tests |
+| AUDIO-015 | Den: recorded fire, ticking clock, hourly melody | 3 | 11 s17.2; 11 s17.3 | built: Fire heard in page; clock 5 dB softer (measured), it and the melody only rendered in unit tests |
 | AUDIO-016 | Den: records and 8-tracks, choose, pause, next | 3 | 11 s10; 11 s17.4 | built: Choose, pause, next; list of tracks in Settings, seen, not heard |
 | AUDIO-017 | Store: ceiling-speaker muzak, far-off shoppers, register | 3 | 14 s6.4; 14 s6.5 | **tested**: Reel plays in page; till seen in spectrogram; footsteps and trolley built |
 | AUDIO-018 | Cromo: recorded damped steel | 3 | 12 s1.7 | **tested**: Recorded steel in page; cube landing under 0.3 s, no ringing |

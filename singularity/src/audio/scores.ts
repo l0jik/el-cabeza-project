@@ -305,7 +305,7 @@ export const ticktock = (): Score => [{ at: 0, make(rate, rand) {
   const t = new Tape(rate, 2, rand), away = (x: number): number => Math.min(1, x * 30) * (1 - x) ** 3;
   t.hiss(0, 0.022, 'band', () => 1900, 5, 0.5, away); t.hiss(0, 0.03, 'band', () => 690, 2, 0.32, away);
   t.hiss(1, 0.03, 'band', () => 1350, 4, 0.52, away); t.hiss(1, 0.045, 'band', () => 520, 2, 0.4, away);
-  return t.finish(-46, 0.07);
+  return t.finish(-51, 0.0394);
 } }];
 /** On the hour: the four phrases of the melody, without the strokes. */
 export const chimes = (): Score => [[4, 2, 0, -5], [0, 2, 4, 0], [4, 0, 2, -5], [-5, 2, 4, 0]].map((phrase, k) => ({ at: k * 3.43, make(rate, rand) {

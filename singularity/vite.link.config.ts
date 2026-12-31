@@ -11,10 +11,16 @@ const fonts: Plugin = {
 };
 const plain: Plugin = { name: 'plain-page', transformIndexHtml: (html) => html.replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '').replace('</title>', `</title>\n    <meta name="claude:search" content="${ABOUT}" />`) };
 
+/** Files of different worlds that share a name. Left to itself the build gives either one the plain name, and a browser would keep the wrong one. */
+const SECOND: Record<string, string> = {
+  'cromo/assets/hits.mp3': 'hits2.mp3',
+  'noir/assets/rain.mp3': 'rain2.mp3',
+};
+
 export default defineConfig({
   base: './', plugins: [fonts, plain], publicDir: false,
   define: { 'import.meta.env.PROD': 'false' },
-  build: { target: 'es2022', outDir: 'dist-link', modulePreload: false, chunkSizeWarningLimit: 4000, assetsInlineLimit: (file: string) => /\.woff2$/.test(file), rollupOptions: { output: { entryFileNames: 'a/[name].js', chunkFileNames: 'a/[name].js', assetFileNames: 'a/[name][extname]' } } },
+  build: { target: 'es2022', outDir: 'dist-link', modulePreload: false, chunkSizeWarningLimit: 4000, assetsInlineLimit: (file: string) => /\.woff2$/.test(file), rollupOptions: { output: { entryFileNames: 'a/[name].js', chunkFileNames: 'a/[name].js', assetFileNames: (f) => { const pin = Object.keys(SECOND).find((k) => f.originalFileNames.some((n) => n.endsWith(k))); return pin ? `a/${SECOND[pin]}` : 'a/[name][extname]'; } } } },
   // Two workers share a name, and one would overwrite the other without the hash.
   worker: { format: 'es', rollupOptions: { output: { entryFileNames: 'a/[name]-[hash].js' } } },
 });

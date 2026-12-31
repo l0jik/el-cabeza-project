@@ -176,14 +176,18 @@ function slab(layout: Layout, rules: Ruleset): BufferGeometry {
   const { slabX: X, slabZ: Z, rows, cols } = layout, parts: BufferGeometry[] = [], pos: number[] = [], nor: number[] = [], uv: number[] = [];
   const key = (r: number, c: number) => r * 64 + c, gone = new Set(rules.missing.map((s) => key(s.row, s.col))), bored = new Set(rules.blackHoles.map((s) => key(s.row, s.col)));
   const at = (x: number, y: number, z: number, n: readonly [number, number, number], tx = x, tz = z) => { pos.push(x, y, z); nor.push(...n); uv.push(tx / X + 0.5, 0.5 - tz / Z); };
-  const up = [0, 1, 0] as const, x1 = X / 2 - RIM, z1 = Z / 2 - RIM;
-  const quad = (x0: number, z0: number, xb: number, zb: number) => { for (const [x, z] of [[x0, z0], [x0, zb], [xb, zb], [x0, z0], [xb, zb], [xb, z0]] as const) at(x, 0, z, up); };
+  const up = [0, 1, 0] as const, down = [0, -1, 0] as const, x1 = X / 2 - RIM, z1 = Z / 2 - RIM;
+  // Its underside, out to the foot of the sides, is never seen, but shadows are drawn from the faces turned away from the lamp: without it only the far sides would
+  // throw one, a loose stripe beside the board when the table sinks away.
+  const under = (x0: number, z0: number, xb: number, zb: number) => { for (const [x, z] of [[x0, z0], [xb, zb], [x0, zb], [x0, z0], [xb, z0], [xb, zb]] as const) at(Math.abs(x) === x1 ? Math.sign(x) * X / 2 : x, -SLAB, Math.abs(z) === z1 ? Math.sign(z) * Z / 2 : z, down); };
+  const quad = (x0: number, z0: number, xb: number, zb: number) => { for (const [x, z] of [[x0, z0], [x0, zb], [xb, zb], [x0, z0], [xb, zb], [xb, z0]] as const) at(x, 0, z, up); under(x0, z0, xb, zb); };
   // The frame, then the field in runs of whole squares.
   const fx = layout.width / 2, fz = layout.depth / 2;
   quad(-x1, -z1, x1, -fz); quad(-x1, fz, x1, z1); quad(-x1, -fz, -fx, fz); quad(fx, -fz, x1, fz);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     if (gone.has(key(r, c))) continue;
     if (!bored.has(key(r, c))) { quad(layout.x(c), layout.z(r), layout.x(c + 1), layout.z(r + 1)); continue; }
+    under(layout.x(c), layout.z(r), layout.x(c + 1), layout.z(r + 1));
     const s = new Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new Vector2((x! * Q) / 2, (y! * Q) / 2))), [mx, mz] = layout.centre({ row: r, col: c });
     s.holes.push(new Path().absarc(0, 0, BORE, 0, 2 * Math.PI));
     const g = new ShapeGeometry(s, 20).rotateX(-Math.PI / 2).translate(mx, 0, mz).toNonIndexed(), p = g.getAttribute('position');
