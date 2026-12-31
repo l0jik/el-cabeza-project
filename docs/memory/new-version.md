@@ -33,6 +33,16 @@ End turn button; the old one has the corner badge, the ruleset read-out and
 the points' lamps. When they speak of "the game", look here first, and say
 which one is meant.
 
+**What a reply to the user ends with**: two links, the play page and the
+app's download, with its version. Not the long list of the older game's
+pages, which every reply here had ended with since the days when that was
+the game (user, 2026-12-31: "why are you showing me all the links like
+before? I thought that in the other chat you were giving me the APK to
+either play it live or to download the APK, and now we're getting all the
+links again like the old way"):
+`**Play:** [El Cabeza](https://claude.ai/artifact/UEZ5VCpsXj8T3gifq9VKgf) ·
+**App:** [download version N](https://github.com/l0jik/el-cabeza-project/raw/claude/artifact-code-update-u6amyw/singularity/download/cabeza-singularity.apk)`
+
 ### Working on it
 
 - `cd singularity && npm ci`, `NO_HMR=1 npx vite --port 5199`,
@@ -175,8 +185,12 @@ And the pieces see-through again:
   older game. The dark stays at 0.72, thinner than the older game's.
 - **A piece's own back edges don't show**, as they do in the older game:
   they were taken out in the other session, the day before ("Pieces are
-  drawn as one solid", 0436ce9), read as lines dividing the piece. Not
-  brought back; said so to the user.
+  drawn as one solid", 0436ce9), read as lines dividing the piece. The user
+  asked to see both; shown side by side, their answer to come. (Tried so:
+  the edges between two faces both turned away, a hair inside the glass,
+  drawn before the piece's own depth. Close up a block looks hollow, like
+  the older game's; seen straight on, the far foot of it is a line across
+  its front.)
 - A frame seen low costs a quarter more when the processor draws it (25 to
   32 ms), since what's behind the pieces is now drawn; from above 5%.
   Putting them in order is well under a tenth of a millisecond.
