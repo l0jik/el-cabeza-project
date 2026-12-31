@@ -11,6 +11,7 @@ import { MARGIN, Q, SLAB } from '../../scene/layout';
 import { shared } from '../../scene/looks';
 import type { World } from '../../scene/world';
 import { build, type Direction } from './build';
+import { discs } from './crush';
 import { Flaps, FLAPS } from './flaps';
 import { engraved, flatInk, glsl, pen } from './ink';
 import { two } from './sheet';
@@ -116,9 +117,9 @@ const direction = (still: boolean): Direction => {
       c = mix(c, ${glsl('#eef3ff')}, second * max(ring, rule(r - .22, .04, px)));
       return vec4(c, max(max(disc, lip), ring));`,
     gap: () => pen('#7f9bd0', 1.2),
+    crush: (still) => discs(still, '#ff5a36', YELLOW, '#1a2c4c'),
     effects: `
       float inside = smoothstep(.01, -.01, sdBox(p, h));
-      if (kind > .5 && kind < 1.5) { float r = mix(.45, 1.7, 1. - (1. - t) * (1. - t)); return vec4(${glsl('#ff5a36')}, line(length(p) - r, .07) * (1. - t)); }
       // A read-out line sweeps across what has arrived.
       float x = mix(-h.x, h.x, smoothstep(0., 1., t)), behind = x - p.x;
       float trail = step(0., behind) * exp(-behind / (h.x * .5)) * .4, front = line(p.x - x, .035);

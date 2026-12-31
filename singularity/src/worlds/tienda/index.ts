@@ -20,17 +20,19 @@ import {
   MirroredRepeatWrapping, type BufferGeometry, type Ray,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { asideOf } from '../../scene/crush';
 import { Bin, castShadows, lamps, painted, seeded, studio } from '../../scene/kit';
 import { SLAB, type Layout } from '../../scene/layout';
 import type { RoomObject, World, WorldContext, WorldScene } from '../../scene/world';
 import { printAtlas, type Atlas } from './atlas';
 import { BadTube, ceilingTiles, floorTiles, Televisions, WallClock } from './live';
 import { Mesher } from './mesher';
+import { crush } from './crush';
 import { AISLE, BACK, CEIL, EAST, FLOOR, FOG, FRONT, LAMP, TILE } from './plan';
 import { Dust } from './dust';
 import { buildStore } from './store';
 import { Stroll } from './stroll';
-import { plank, woodMarker, woodSet } from './wood';
+import { lookOf, plank, woodMarker, woodSet } from './wood';
 import { voice } from './voice';
 import couple from './assets/ad-couple.jpg';
 import boxArt from './assets/box-art.jpg';
@@ -147,7 +149,7 @@ async function createTienda(ctx: WorldContext, atlas: Atlas): Promise<WorldScene
     setBoard(l, rules) { layout = l; wood.setBoard(l, rules); setTable(l); },
     onTurn(player) { if (player) stroll.end(); else if (!still) stroll.ready(); },
     onLand(step) { if (!still && !step.crushes && dust.land(step, layout)) ctx.wake(1); },
-    onCrush(step) { if (!still) { dust.crush(step, layout); ctx.wake(1); } },
+    crush: crush(still, tier, (lost) => lookOf(lost, ctx.woods()), { value: asideOf(light.key.position) }, bin),
     /** The card and the boxed sets tell the rules; the sets by the records show other places; the lamps overhead go low. */
     object(ray) {
       const x = layout.slabX / 2, z = Math.min(9.4, layout.slabZ - 1) / 2 + 0.3, { origin: o, direction: d } = ray;

@@ -1,5 +1,5 @@
 /** The table of the opening: black lacquer under a warm lamp, stepped gold lines let in round the board, and in the polish the pieces a second time. */
-import { AdditiveBlending, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, type Object3D, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { AdditiveBlending, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, type Object3D, type Scene, type ShaderMaterial, type Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { SLAB } from '../scene/layout';
@@ -20,7 +20,7 @@ const LOOK = `
     return mix(${rgb(0x100e0d)}, ${rgb(0xe0b468)}, gGold);
   }`;
 
-function lacquer(tier: Tier, shine: number): { root: Object3D; dispose(): void } {
+function lacquer(tier: Tier, shine: number): { root: Object3D; mirror: WebGLRenderTarget | null; dispose(): void } {
   const root = new Group(), body = new MeshStandardMaterial({ roughness: 0.4, envMapIntensity: 0.04 }), top = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), body);
   body.onBeforeCompile = (s) => {
     s.uniforms['uBack'] = { value: new Color(BLACK) };
@@ -50,11 +50,11 @@ function lacquer(tier: Tier, shine: number): { root: Object3D; dispose(): void }
     m.transparent = true; m.blending = AdditiveBlending; m.depthWrite = false;
     polish.rotateX(-Math.PI / 2); polish.position.y = 0.004; root.add(polish);
   }
-  return { root, dispose: () => { top.geometry.dispose(); body.dispose(); polish?.geometry.dispose(); polish?.dispose(); } };
+  return { root, mirror: polish?.getRenderTarget() ?? null, dispose: () => { top.geometry.dispose(); body.dispose(); polish?.geometry.dispose(); polish?.dispose(); } };
 }
 
-/** The table and the lamp over it, put into a scene whose board has its top at nought. `shine`: how much of the pieces is seen again in the polish. */
-export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier, shine = 1): { dispose(): void } {
+/** The table and the lamp over it, put into a scene whose board has its top at nought. `shine`: how much of the pieces is seen again in the polish, which is drawn on `mirror`. */
+export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier, shine = 1): { lamp: Vector3; mirror: WebGLRenderTarget | null; dispose(): void } {
   const sun = new DirectionalLight(0xfff0dc, 2.6), ground = lacquer(tier, shine);
   scene.background = new Color(BLACK);
   sun.position.set(-13, 15, 6); sun.castShadow = true; sun.shadow.mapSize.setScalar(tier === 'low' ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
@@ -65,5 +65,5 @@ export function furnish(scene: Scene, renderer: WebGLRenderer, tier: Tier, shine
   gen.dispose(); room.dispose();
   scene.environment = light.texture; scene.environmentIntensity = 0.32;
   scene.add(sun, new HemisphereLight(0xfff6ea, 0x3a332c, 1.15), ground.root);
-  return { dispose: () => { ground.dispose(); light.dispose(); sun.dispose(); } };
+  return { lamp: sun.position, mirror: ground.mirror, dispose: () => { ground.dispose(); light.dispose(); sun.dispose(); } };
 }

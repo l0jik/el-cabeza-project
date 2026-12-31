@@ -6,6 +6,7 @@ import { MeshBasicMaterial } from 'three';
 import { MARGIN, Q } from '../../scene/layout';
 import type { World } from '../../scene/world';
 import { build, type Direction } from './build';
+import { dots } from './crush';
 import { glsl, matte, paper, pen } from './ink';
 
 const INK = '#0a0a0a', UNIT = Q.toFixed(4);
@@ -52,11 +53,12 @@ const direction: Direction = {
   },
   hole: 'return vec4(vec3(second * rule(r - .22, .045, px)), span(r, -1., .43, px));',
   gap: () => pen(INK, 1),
-  // Landings pass without comment. A crush and a win each get one circle.
+  crush: (still, tier) => dots(still, tier, INK),
+  // Landings pass without comment. A win gets one line round the row it was won on.
   effects: `
     if (kind < .5) return vec4(0.);
-    float e = 1. - (1. - t) * (1. - t), r = kind < 1.5 ? mix(.45, 1.6, e) : mix(0., h.x + .4, e);
-    return vec4(vec3(0.), line(kind < 1.5 ? length(p) - r : sdBox(p, vec2(r, h.y)), .024) * (1. - t));`,
+    float e = 1. - (1. - t) * (1. - t);
+    return vec4(vec3(0.), line(sdBox(p, vec2(e * (h.x + .4), h.y)), .024) * (1. - t));`,
 };
 
 export const mono: World = {

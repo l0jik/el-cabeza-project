@@ -5,11 +5,12 @@
  * at once when the crush is taken back.
  */
 import {
-  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector2, Vector3,
-  type Blending, type BufferGeometry, type IUniform, type Material, type Object3D,
+  BoxGeometry, Color, DoubleSide, ExtrudeGeometry, FrontSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector2, Vector3,
+  type Blending, type BufferGeometry, type ColorRepresentation, type IUniform, type Material, type Object3D, type ShaderMaterialParameters, type Shape,
 } from 'three';
 import type { Player } from '../core/types';
 import type { Step } from '../game/match';
+import { seeded } from './kit';
 import { Q, type Layout } from './layout';
 
 /** Where it happened, in the scene. */
@@ -33,6 +34,10 @@ export function blowOf(step: Step, layout: Layout, ground?: (x: number, z: numbe
 /** From the middle of it to the edge of the block, in this direction. */
 export const edgeOf = ({ box }: Blow, dx: number, dz: number): number =>
   Math.min((dx < 0 ? box[0] : box[1]) / Math.max(1e-3, Math.abs(dx)), (dz < 0 ? box[2] : box[3]) / Math.max(1e-3, Math.abs(dz)));
+
+/** A colour for each side's, or worked out when it is wanted: a player may have the pieces cut from other wood. */
+export type Tint = Record<Player, ColorRepresentation> | ((lost: Player) => ColorRepresentation);
+const dip = (into: IUniform, tint: Tint | undefined, lost: Player): void => { if (tint) (into.value as Color).set(typeof tint === 'function' ? tint(lost) : tint[lost]); };
 
 export interface Part { readonly root: Object3D; start(b: Blow): void; update(dt: number): boolean; clear(): void; dispose(): void }
 
@@ -58,7 +63,7 @@ export interface Flight {
   drag: number;
   /** What a bounce leaves of the way up. */
   bounce?: number;
-  /** Light as paper: it rises, then sinks no faster than this, rocking to and fro. */
+  /** Light as paper: the air stops it soon (`fall` is how soon), and it sinks no faster than this, rocking to and fro. */
   sinks?: number;
   /** How far the middle of a bit is off the ground, for its size, when it lies flat, and when it stands on its edge. */
   lies?: number;
@@ -80,17 +85,17 @@ export interface Throw {
   pick?: number;
 }
 
-/** `thrown()` works out `put`, `tumble` and `big`: a vertex then belongs at tumble * (q * big) + put. */
+/** `thrown()` works out `put`, `tumble` and `big`: a vertex then belongs at tumble * (q * big) + put. `aloft` goes from 1 to 0 as a bit comes to rest. */
 const flight = (f: Flight): string => `
   attribute vec4 way; attribute vec4 how; attribute vec4 turn;
   uniform vec3 from; uniform float age; uniform vec2 slab;
   varying float vLeft; varying float vPick;
-  mat3 tumble; vec3 put; float big;
+  mat3 tumble; vec3 put; float big; float aloft;
   const float FALL = ${f.fall.toFixed(4)}, DRAG = ${f.drag.toFixed(4)}, BOUNCE = ${(f.bounce ?? 0).toFixed(4)}, LIES = ${(f.lies ?? 0).toFixed(4)}, STANDS = ${(f.stands ?? 0.5).toFixed(4)};
   float past(vec2 p) { vec2 o = abs(p) - slab; return max(o.x, o.y); }
   vec2 over(float t) { return from.xz + way.xy * (way.z + how.x * (1. - exp(-DRAG * t)) / DRAG); }
   void thrown() {
-    float t = age - way.w; vLeft = 1. - t / how.z; vPick = turn.w; tumble = mat3(1.); put = from; big = 0.;
+    float t = age - way.w; vLeft = 1. - t / how.z; vPick = turn.w; tumble = mat3(1.); put = from; big = 0.; aloft = 1.;
     if (t <= 0. || vLeft <= 0.) return;
     vec2 p = over(t); float up = how.y, y, by;
     ${f.sinks === undefined ? `
@@ -101,12 +106,12 @@ const flight = (f: Flight): string => `
       if (u > second && past(over(first + second)) < 0.) { u -= second; v *= BOUNCE; if (u > 2. * v / FALL && past(p) < 0.) u = 0.; }
       y = v * u - .5 * FALL * u * u; rest = max(rest, 0.);
     }
-    by = turn.y * rest;` : `
-    const float SINKS = ${f.sinks.toFixed(4)}, HOLD = ${(f.fall / f.sinks).toFixed(4)};
-    float high = (up + SINKS) / HOLD, down = high / SINKS, sway = turn.w * 40. + t * (3.2 + 2.2 * fract(turn.w * 7.3)), air = smoothstep(down, down - .3, t);
-    y = high * (1. - exp(-HOLD * t)) - SINKS * t; if (past(p) < 0.) y = max(y, 0.); else air = 1.;
+    by = turn.y * rest; aloft = smoothstep(0., .06, rest);` : `
+    const float SINKS = ${f.sinks.toFixed(4)};
+    float high = (up + SINKS) / FALL, down = high / SINKS, sway = turn.w * 40. + t * (3.2 + 2.2 * fract(turn.w * 7.3)), air = smoothstep(down, down - .3, t);
+    y = high * (1. - exp(-FALL * t)) - SINKS * t; if (past(p) < 0.) y = max(y, 0.); else air = 1.;
     p += vec2(-way.y, way.x) * sin(sway) * .22 * air * (1. - exp(-2. * t));
-    by = (turn.y * exp(-2.6 * t) + .85 * sin(sway * 1.35 + 1.)) * air;`}
+    by = (turn.y * exp(-2.6 * t) + .85 * sin(sway * 1.35 + 1.)) * air; aloft = air;`}
     float c = cos(by), s = sin(by), k = 1. - c, x = cos(turn.x), z = sin(turn.x), cy = cos(turn.z), sy = sin(turn.z);
     tumble = mat3(c + x * x * k, z * s, x * z * k, -z * s, c, x * s, x * z * k, -x * s, c + z * z * k) * mat3(cy, 0., -sy, 0., 1., 0., sy, 0., cy);
     big = how.w; put = vec3(p.x, from.y + y + mix(LIES, STANDS, abs(s)) * big, p.y);
@@ -129,18 +134,25 @@ export interface BitsOptions {
   bend?: string;
   /** With a material of three's: fragment GLSL that may change `diffuseColor`. */
   dye?: string;
-  /** Colours of a bit, by whose Cabeza it was: `tint` in the shaders. */
-  tint?: Record<Player, number>;
+  /** Its colour: `tint` in the shaders. */
+  tint?: Tint;
   blending?: Blending;
   order?: number;
   /** It grows smaller at the end of its life; false: it only goes. */
   shrink?: boolean;
+  /** With a shader of its own: it hides what is behind it. */
+  solid?: boolean;
+  /** The shadow it throws on the board: how far aside for its height, and how dark. */
+  shadow?: { aside: IUniform<Vector2>; dark: number };
   uniforms?: Record<string, IUniform>;
+  /** GLSL before the shader of its own: functions, and the uniforms it asks for. */
+  head?: string;
   random?: () => number;
 }
 
 export class Bits implements Part {
-  readonly root: Mesh<InstancedBufferGeometry, Material>;
+  readonly root = new Group();
+  readonly #mesh: Mesh<InstancedBufferGeometry, Material>;
   readonly #o: BitsOptions;
   readonly #u: Record<string, IUniform> & { from: IUniform<Vector3>; age: IUniform<number>; slab: IUniform<Vector2>; tint: IUniform<Color> };
   readonly #at: Record<'way' | 'how' | 'turn', InstancedBufferAttribute>;
@@ -155,14 +167,16 @@ export class Bits implements Part {
     this.#at = { way: at(), how: at(), turn: at() };
     for (const [name, a] of Object.entries(this.#at)) g.setAttribute(name, a);
     g.instanceCount = o.most;
-    const place = `thrown(); vec3 q = position; ${o.bend ?? ''} ${o.shrink === false ? '' : 'big *= smoothstep(0., .22, vLeft);'}`;
+    const place = `thrown(); vec3 q = position; ${o.bend ?? ''} ${o.shrink === false ? '' : 'big *= smoothstep(0., .22, vLeft);'}`, own = typeof o.look === 'string' ? o.look : '';
+    const inputs = 'varying float vLeft; varying float vPick; varying vec3 vQ; varying vec3 vN; varying vec3 eye; uniform vec3 tint; uniform float age;';
     const m = typeof o.look === 'string' ? new ShaderMaterial({
-      transparent: true, depthWrite: false, side: DoubleSide, blending: o.blending ?? NormalBlending, uniforms: this.#u,
+      transparent: !o.solid, depthWrite: o.solid === true, side: DoubleSide, blending: o.blending ?? NormalBlending, uniforms: this.#u,
       vertexShader: `${flight(o.flight)}
         varying vec3 vQ; varying vec3 vN; varying vec3 eye;
         void main() { ${place} vQ = position; vN = tumble * normal; vec4 w = modelMatrix * vec4(tumble * (q * big) + put, 1.); eye = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying float vLeft; varying float vPick; varying vec3 vQ; varying vec3 vN; varying vec3 eye; uniform vec3 tint; uniform float age;
-        void main() { ${o.look}
+      fragmentShader: `${inputs}
+        ${o.head ?? ''}
+        void main() { ${own}
           #include <colorspace_fragment>
         }`,
     }) : o.look;
@@ -178,10 +192,26 @@ export class Bits implements Part {
       };
       m.customProgramCacheKey = () => `bits|${JSON.stringify(o.flight)}|${o.bend ?? ''}|${o.dye ?? ''}|${o.shrink ?? true}`;
     }
-    this.root = new Mesh(g, m);
-    this.root.frustumCulled = this.root.visible = false;
-    this.root.receiveShadow = typeof o.look !== 'string';
-    if (o.order !== undefined) this.root.renderOrder = o.order;
+    this.#mesh = new Mesh(g, m);
+    this.#mesh.frustumCulled = false;
+    this.#mesh.receiveShadow = !own;
+    if (o.order !== undefined) this.#mesh.renderOrder = o.order;
+    this.root.add(this.#mesh);
+    if (o.shadow) {
+      // The bit itself, pressed flat along the light. Only what faces the light is drawn, so nothing is darkened twice.
+      const pressed = new Mesh(g, new ShaderMaterial({
+        transparent: true, depthWrite: false, side: own ? DoubleSide : FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { ...this.#u, aside: o.shadow.aside },
+        vertexShader: `${flight(o.flight)}
+          uniform vec2 aside; varying vec3 vQ; varying vec3 vN; varying vec3 eye; varying vec2 vAt;
+          void main() { ${place} vQ = position; vN = tumble * normal; vec3 w = tumble * (q * big) + put; w.xz += aside * max(0., w.y - from.y); vAt = w.xz; w.y = from.y + .006; eye = w - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+        fragmentShader: `${inputs} varying vec2 vAt; uniform vec2 slab;
+          ${o.head ?? ''}
+          void main() { if (max(abs(vAt.x) - slab.x, abs(vAt.y) - slab.y) > 0.) discard; gl_FragColor = vec4(1.); ${own} gl_FragColor = vec4(0., 0., 0., gl_FragColor.a * ${o.shadow.dark.toFixed(3)}); }`,
+      }));
+      pressed.frustumCulled = false; pressed.renderOrder = 4;
+      this.root.add(pressed);
+    }
+    this.root.visible = false;
   }
 
   start(b: Blow): void {
@@ -197,7 +227,7 @@ export class Bits implements Part {
     for (const a of [way, how, turn]) a.needsUpdate = true;
     this.#u.from.value.set(b.x, b.y, b.z);
     this.#u.slab.value.set(b.layout.slabX / 2, b.layout.slabZ / 2);
-    if (tint) this.#u.tint.value.set(tint[b.lost]);
+    dip(this.#u.tint, tint, b.lost);
     this.#u.age.value = 0;
     this.root.visible = true;
   }
@@ -206,7 +236,7 @@ export class Bits implements Part {
     return (this.root.visible = (this.#u.age.value += dt) < this.#long);
   }
   clear(): void { this.root.visible = false; }
-  dispose(): void { this.root.geometry.dispose(); this.root.material.dispose(); }
+  dispose(): void { this.#mesh.geometry.dispose(); for (const o of this.root.children) ((o as Mesh).material as Material).dispose(); }
 }
 
 // ------------------------------------------------------------------ the mark
@@ -222,13 +252,15 @@ export interface StainOptions {
   /** How far it reaches from the middle; everything past the slab is left out. */
   reach: number;
   seconds: number;
-  tint?: Record<Player, number>;
+  tint?: Tint;
   blending?: Blending;
   high?: number;
   order?: number;
   /** GLSL before the look: functions of its own. */
   head?: string;
   uniforms?: Record<string, IUniform>;
+  /** Anything else about how it is laid over the board. */
+  material?: ShaderMaterialParameters;
   random?: () => number;
 }
 
@@ -238,7 +270,7 @@ export class Stain implements Part {
   constructor(o: StainOptions) {
     this.#o = o;
     this.root = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5, blending: o.blending ?? NormalBlending,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5, blending: o.blending ?? NormalBlending, ...o.material,
       uniforms: {
         t: { value: 0 }, seed: { value: 0 }, reach: { value: o.reach }, tint: { value: new Color(1, 1, 1) }, box: { value: [0, 0, 0, 0] }, mid: { value: new Vector2() }, slab: { value: new Vector2() }, cells: { value: new Vector2() }, ...o.uniforms,
       },
@@ -265,7 +297,7 @@ export class Stain implements Part {
   start(b: Blow): void {
     const u = this.root.material.uniforms, [l, r, back, front] = b.box, { layout } = b;
     u['t']!.value = 0; u['seed']!.value = (this.#o.random ?? Math.random)();
-    if (this.#o.tint) (u['tint']!.value as Color).set(this.#o.tint[b.lost]);
+    dip(u['tint']!, this.#o.tint, b.lost);
     u['box']!.value = [(l + r) / 2, (back + front) / 2, (r - l) / 2, (front - back) / 2];
     (u['mid']!.value as Vector2).set(b.x, b.z); (u['slab']!.value as Vector2).set(layout.slabX / 2, layout.slabZ / 2); (u['cells']!.value as Vector2).set(layout.cols, layout.rows);
     this.root.position.set(b.x, b.y + (this.#o.high ?? 0.012), b.z);
@@ -278,3 +310,98 @@ export class Stain implements Part {
   clear(): void { this.root.visible = false; }
   dispose(): void { this.root.geometry.dispose(); this.root.material.dispose(); }
 }
+
+// ------------------------------------------------------------------ the dust
+
+export interface SmokeOptions {
+  most: number;
+  seconds: number;
+  /** How far the puffs roll out, how high they climb, and how wide they are at first and at last. */
+  reach: number;
+  rise: number;
+  size: readonly [number, number];
+  tint: Tint;
+  /** How dense, 0 to 1. */
+  full: number;
+  order?: number;
+  random?: () => number;
+}
+
+/** A cloud that rolls out from under the block along the ground, and thins where it hangs. */
+export class Smoke implements Part {
+  readonly root: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  readonly #o: SmokeOptions;
+  readonly #way: InstancedBufferAttribute;
+  readonly #own: InstancedBufferAttribute;
+  constructor(o: SmokeOptions) {
+    this.#o = o;
+    const g = new InstancedBufferGeometry(), plane = new PlaneGeometry(2, 2);
+    g.index = plane.index; g.setAttribute('position', plane.getAttribute('position'));
+    g.setAttribute('way', (this.#way = new InstancedBufferAttribute(new Float32Array(o.most * 4), 4)));
+    g.setAttribute('own', (this.#own = new InstancedBufferAttribute(new Float32Array(o.most * 4), 4)));
+    g.instanceCount = o.most;
+    this.root = new Mesh(g, new ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { from: { value: new Vector3() }, age: { value: 0 }, tint: { value: new Color() } },
+      vertexShader: `attribute vec4 way; attribute vec4 own; uniform vec3 from; uniform float age; varying vec2 vP; varying vec2 vN; varying float vA; varying float vHigh;
+        void main() {
+          float t = max(0., age - way.w), k = t / ${(o.seconds * 0.9).toFixed(3)}, go = 1. - exp(-3.4 * t), size = mix(${o.size[0].toFixed(3)}, ${o.size[1].toFixed(3)}, go) * (.65 + .7 * own.x), a = own.w * 6.2832 + t * (own.x - .5);
+          vec3 c = from + vec3(way.x, 0., way.y) * (way.z + go * ${o.reach.toFixed(3)} * (.25 + .75 * own.y)); c.y += size * .40 + (go * .7 + t * .3) * ${o.rise.toFixed(3)} * own.z;
+          vP = position.xy; vN = mat2(cos(a), sin(a), -sin(a), cos(a)) * vP * 1.5 + own.zw * 19.;
+          vA = smoothstep(0., .05, k) * pow(max(0., 1. - k), 1.4); vHigh = c.y - from.y + vP.y * size * length(vec2(viewMatrix[1].y, .001));
+          vec4 v = viewMatrix * vec4(c, 1.); v.xy += vP * size; gl_Position = vA > 0. ? projectionMatrix * v : vec4(2., 2., 2., 1.);
+        }`,
+      fragmentShader: `uniform vec3 tint; varying vec2 vP; varying vec2 vN; varying float vA; varying float vHigh;
+        float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
+        void main() {
+          float d = length(vP); if (d > 1.) discard;
+          float n = n1(vN) * .6 + n1(vN * 2.3) * .4, a = smoothstep(1., .2, d + (n - .5) * .9) * vA * ${o.full.toFixed(3)} * smoothstep(.0, .22, vHigh);
+          // Lit from above.
+          gl_FragColor = vec4(tint * (.60 + .46 * clamp(vP.y * .45 + .5 + (n - .5) * .9, 0., 1.)), a);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.root.frustumCulled = this.root.visible = false;
+    this.root.renderOrder = o.order ?? 6;
+  }
+  start(b: Blow): void {
+    const { most, random = Math.random, tint } = this.#o, u = this.root.material.uniforms;
+    for (let i = 0; i < most; i++) {
+      const a = ((i + random()) / most) * 2 * Math.PI, dx = Math.cos(a), dz = Math.sin(a);
+      this.#way.setXYZW(i, dx, dz, edgeOf(b, dx, dz) * 0.92, 0.12 * random() * random()); this.#own.setXYZW(i, random(), random(), random(), random());
+    }
+    this.#way.needsUpdate = this.#own.needsUpdate = true;
+    (u['from']!.value as Vector3).set(b.x, b.y, b.z); u['age']!.value = 0;
+    dip(u['tint']!, tint, b.lost);
+    this.root.visible = true;
+  }
+  update(dt: number): boolean { return this.root.visible && (this.root.visible = (this.root.material.uniforms['age']!.value += dt) < this.#o.seconds); }
+  clear(): void { this.root.visible = false; }
+  dispose(): void { this.root.geometry.dispose(); this.root.material.dispose(); }
+}
+
+// ------------------------------------------------------------------- shapes
+
+const flat = (g: BufferGeometry): BufferGeometry => { const f = g.index ? g.toNonIndexed() : g; if (f !== g) g.dispose(); f.computeVertexNormals(); return f; };
+/** A rough lump about 1 across: stone, concrete, whatever breaks without a grain. */
+export function lump(seed = 3): BufferGeometry {
+  const g = new IcosahedronGeometry(0.5, 0), p = g.getAttribute('position'), random = seeded(seed), by = new Map<string, number>();
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(), k = by.get(key) ?? 0.62 + 0.5 * random();
+    by.set(key, k);
+    p.setXYZ(i, p.getX(i) * k * 1.1, p.getY(i) * k * 0.8, p.getZ(i) * k);
+  }
+  return flat(g);
+}
+/** A sliver torn off along the grain, 1 long, thinning to a point. */
+export function splinter(): BufferGeometry {
+  const g = new BoxGeometry(1, 0.1, 0.15), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const end = p.getX(i) > 0; p.setXYZ(i, p.getX(i) + (end && p.getZ(i) > 0 ? -0.16 : 0), p.getY(i) * (end ? 0.2 : 1), p.getZ(i) * (end ? 0.25 : 1)); }
+  return flat(g);
+}
+/** A sheet lying flat, in so many parts that it can bend. */
+export const sheet = (w: number, h: number, parts = 4): BufferGeometry => new PlaneGeometry(w, h, parts, parts).rotateX(-Math.PI / 2);
+/** An outline cut from a plate, lying flat. */
+export const plate = (outline: Shape, thick: number, curves = 6): BufferGeometry => flat(new ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false, curveSegments: curves }).translate(0, 0, -thick / 2).rotateX(-Math.PI / 2));
+/** Which way shadows fall, for every unit of height, from where the lamp stands. */
+export const asideOf = (lamp: Vector3): Vector2 => new Vector2(-lamp.x / lamp.y, -lamp.z / lamp.y);

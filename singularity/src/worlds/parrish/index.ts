@@ -15,6 +15,7 @@ import { CUBE, SLAB } from '../../scene/layout';
 import type { Voice } from '../../audio/voice';
 import type { MarkerSkin, Skin, World, WorldContext, WorldScene } from '../../scene/world';
 import { woodSet } from '../tienda/wood';
+import { splash } from './crush';
 import { ORINOCO, WATERMARK, type Look, type Rgb } from './looks';
 import { Painter, SHOWN } from './painter';
 import { Ripple } from './ripple';
@@ -61,15 +62,17 @@ async function createParrish(ctx: WorldContext, look: Look, glsl: string): Promi
   measure(ctx.layout);
 
   const before = new Matrix4();
-  let layout = ctx.layout, shade = false, timer = 0, last = 0, moving = 0;
+  let layout = ctx.layout, shade = false, timer = 0, last = 0, moving = 0, wet = 0;
 
   return {
-    root: wood.root, pieces: 'solid', piece: wood.piece,
+    root: wood.root, onto: [painter.film], pieces: 'solid', piece: wood.piece,
     marker: { glsl, tint: { dark: look.select, light: look.select }, weight: 2 } satisfies MarkerSkin,
     hole: (at, i) => claim(wood.hole(at, i)),
     gap: (at) => claim(wood.gap(at)),
     setBoard(l, rules) { layout = l; wood.setBoard(l, rules); measure(l); castShadows(light.key, l, ctx.shadowSize, 3); claim(wood.root); },
-    onLand(step) { if (!ctx.reducedMotion && ripple.land(step, layout)) ctx.wake(0.1); },
+    onLand(step) { if (!ctx.reducedMotion && !step.crushes && ripple.land(step, layout)) ctx.wake(0.1); },
+    crush: splash(ctx.reducedMotion, ctx.tier, look.splash),
+    onCrush() { if (!ctx.reducedMotion) wet = 3; },
     /** The stage draws only the sheet; the scene itself is filmed here, when a painting is due. */
     update(dt, time) {
       const now = performance.now(), shadows = renderer.shadowMap;
@@ -77,7 +80,9 @@ async function createParrish(ctx: WorldContext, look: Look, glsl: string): Promi
       last = now;
       shade ||= shadows.needsUpdate;
       shadows.needsUpdate = false;
-      if (ripple.update(dt) || shade || !before.equals(camera.matrixWorld)) moving = now;
+      // While paint is about it is painted as often as a piece that moves.
+      wet = Math.max(0, wet - dt);
+      if (ripple.update(dt) || wet || shade || !before.equals(camera.matrixWorld)) moving = now;
       before.copy(camera.matrixWorld);
       const busy = now - moving < 250;
       let painted = false;

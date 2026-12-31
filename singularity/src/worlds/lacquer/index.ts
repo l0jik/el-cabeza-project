@@ -2,8 +2,10 @@
 import '@fontsource/cinzel/latin-600.css';
 import { Fog, Group } from 'three';
 import { BLACK, furnish } from '../../opening/lacquer';
+import { asideOf } from '../../scene/crush';
 import type { World, WorldScene } from '../../scene/world';
 import { blockLook, Board, pocket, sawn } from '../den/wood';
+import { crush } from './crush';
 
 /** Of what the polish shows on the first screen: enough to tell it is glass, too little to draw the eye from a move. */
 const SHINE = 0.09;
@@ -24,8 +26,9 @@ const lacquer: World = {
     const haze = (ctx.scene.fog = new Fog(BLACK));
     root.add(board.root);
     return {
-      root, pieces: 'solid',
+      root, pieces: 'solid', onto: [null, table.mirror],
       piece: (p) => blockLook(p, tier),
+      crush: crush(ctx.reducedMotion, tier, { value: asideOf(table.lamp) }),
       setBoard: (l, r) => board.set(l, r),
       hole: (_at, i) => pocket(Math.floor(i / 2)),
       gap: () => sawn(),

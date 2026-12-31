@@ -59,6 +59,8 @@ Look from the player's view, from above, from a low angle, close up, on a phone 
 
 - `object?(ray)` returns a thing in the room that can be touched (`{ id, label, act }`), asked only when the ray misses the board and pieces. `act` is `'rules' | 'worlds' | 'focus' | 'sound'` or a function. Labels are translated, so add them to `src/i18n/es.ts` and `vi.ts`.
 - `onCarry?(id)`: a piece was picked up by hand before play.
+- `crush?`: what a crushed Cabeza sets off, in the world's own material (`src/scene/crush.ts`: `Bits` that fly, bounce and lie still, `Stain` for a mark on the board, `Smoke`). The table starts it, runs it, and ends it when the crush is taken back. Each world has one (Cromo its own sparks); `tests/browser/crush.mjs` checks them. `onWin` follows in the same moment, so a world's own end must wait or stand aside.
+- `onto?`: the targets the scene is drawn on, where that isn't the screen (`null`) alone: a painting's film, a mirror. Shaders are made ready for each; without it they are made again in the middle of play.
 - `skin.plate: true` when words can't be read straight on the scene.
 - The stage frees `root`, lights and their shadow maps, `scene.environment` and `scene.background` when a world is left. `pictureOf(target)` in the kit ties a render target to its texture.
 - A world that draws at its own pace (a timer that calls `ctx.wake()`) no longer counts as slow.

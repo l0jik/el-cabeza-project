@@ -9,6 +9,7 @@ import { MARGIN, Q } from '../../scene/layout';
 import { shared } from '../../scene/looks';
 import type { World } from '../../scene/world';
 import { build, type Direction } from './build';
+import { type as upset } from './crush';
 import { flatInk, glsl, matte, paper, pen } from './ink';
 import { Page, width, type Glyphs } from './type';
 
@@ -92,9 +93,9 @@ const direction: Direction = {
     float disc = span(r, -1., .44, px), in2 = length(p - vec2(.05, -.05)), ring = mix(rule(in2 - .27, .028, px), span(in2, -1., .19, px), second);
     return vec4(mix(${glsl(INK)}, ${glsl(RED)}, ring), disc);`,
   gap: () => pen(INK, 1.4),
+  crush: (still, tier, glyphs, aside) => upset(still, tier, glyphs, INK, RED, aside),
   effects: `
     float left = 1. - smoothstep(.45, 1., t), s = smoothstep(0., .35, t);
-    if (kind > .5 && kind < 1.5) { float r = mix(.45, 1.7, 1. - (1. - t) * (1. - t)); return vec4(${glsl(RED)}, line(length(p) - r, .12 * (1. - t)) * (1. - t)); }
     vec2 b = kind < .5 ? vec2(h.x, .07) : h, c = kind < .5 ? vec2(0., h.y + .08) : vec2(0.);
     return vec4(${glsl(RED)}, smoothstep(.008, -.008, sdBox(p - c, b)) * step(p.x + b.x, 2. * b.x * s) * left);`,
 };

@@ -1,11 +1,12 @@
 /** What the four printed worlds have in common: a page, a board on it, blocks, and answers in ink. Each world is a Direction. */
-import { CircleGeometry, Group, Mesh, Vector2, type Material, type Object3D } from 'three';
+import { CircleGeometry, Group, Mesh, Vector2, Vector3, type IUniform, type Material, type Object3D } from 'three';
 import type { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { goalRow, type Piece, type PieceType, type Player, type Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
+import type { Crush } from '../../scene/crush';
 import { Bin, disposeTree, lamps, type Lighting } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
-import type { MarkerSkin, RoomObject, WorldContext, WorldScene } from '../../scene/world';
+import type { MarkerSkin, RoomObject, Tier, WorldContext, WorldScene } from '../../scene/world';
 import { Effects, type Event } from './effects';
 import { hole, opening, slab, type SlabParts } from './ink';
 import { Pieces, type PieceStyle } from './pieces';
@@ -26,10 +27,14 @@ export interface Direction {
   hole: string;
   gap(): LineMaterial;
   effects?: string;
+  /** What a crushed Cabeza sets off; `aside` is the way shadows fall. */
+  crush(still: boolean, tier: Tier, glyphs: Glyphs, aside: IUniform<Vector2>): Crush;
   /** A working instrument on the page. */
   fixture?(bin: Bin): { object: Object3D; turn(p: Player | null, won: boolean): void; update(dt: number): boolean };
 }
 
+/** Seconds a win waits when a crush made it. */
+const AFTER = 0.95;
 const CLASSIC: readonly PieceType[] = ['cabeza', 'turrito', 'opa', 'flaco', 'chato'];
 const plain = (r: Ruleset): boolean =>
   r.rows === 10 && r.cols === 10 && !r.missing.length && !r.blackHoles.length && !Object.entries(r.laws).some(([k, on]) => on && k !== 'shoveOnRolls' && k !== 'shoveOwn');
@@ -76,10 +81,14 @@ export async function build(ctx: WorldContext, d: Direction): Promise<WorldScene
     effects.show(event, layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), p.w * Q, p.h * Q);
     ctx.wake(0.1);
   };
+  let won: Player | null = null;
+  const goal = () => { if (won) show('win', { row: goalRow(rules, won), col: 0, w: layout.cols, h: 1 }); won = null; };
   // The name on the page is the name of the rules in play, so it opens them.
+  const aside = { value: new Vector2() }, lamp = new Vector3(), crush = d.crush(ctx.reducedMotion, ctx.tier, glyphs, aside);
+  let fell = 0;
   const heading: RoomObject = { id: 'heading', label: 'Rules', act: 'rules' };
   return {
-    root, pieces: d.standing, marker: d.marker, setBoard,
+    root, pieces: d.standing, marker: d.marker, setBoard, crush,
     piece: (p) => pieces.make(p),
     hole: (_at, i) => hole(d.hole, i > 1),
     gap: () => opening(cross),
@@ -90,18 +99,24 @@ export async function build(ctx: WorldContext, d: Direction): Promise<WorldScene
       army = classic;
       if (sheet.name !== name()) { sheet.name = name(); ctx.wake(); }
     },
-    onLand: (step: Step) => show('land', step.to),
-    onCrush: (step: Step) => show('crush', step.from.type === 'cabeza' ? step.to : step.before.find((p) => p.id === step.crushes) ?? step.to),
+    onLand(step: Step) { if (!step.crushes) show('land', step.to); },
+    onLift() { fell = 0; won = null; },
+    onCrush() { fell = AFTER; },
     onWin(winner) {
-      show('win', { row: goalRow(rules, winner), col: 0, w: layout.cols, h: 1 });
+      // After a crush, once that has been seen.
+      won = winner;
+      if (!fell) goal();
       fixture?.turn(winner, true);
       ctx.wake(0.1);
     },
     onTurn(player) { fixture?.turn(player, false); ctx.wake(0.1); },
     setFocus(on) { sheet.dim(on); ctx.wake(0.1); },
     update(dt) {
+      // The lamp goes round with whoever looks.
+      light.key.getWorldPosition(lamp); aside.value.set(-lamp.x / lamp.y, -lamp.z / lamp.y);
+      if (fell > 0 && (fell = Math.max(0, fell - dt)) === 0) goal();
       const a = sheet.update(dt), b = pieces.update(dt), c = effects?.update(dt) ?? false, e = fixture?.update(dt) ?? false;
-      return a || b || c || e;
+      return a || b || c || e || fell > 0;
     },
     dispose() { disposeTree(root); pieces.dispose(); bin.dispose(); },
   };

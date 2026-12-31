@@ -50,6 +50,8 @@ const BLOCK: Record<Player, { pale: string; deep: string; vein: string; rings: n
   light: { pale: '#d3ab6d', deep: '#8e6330', vein: '#5f3c1b', rings: 4.2, porous: 1, coat: 0.5, outline: 0x2c1a0e },
 };
 export const SELECT = 0xffc22e;
+/** The colour of a side's pieces from across the room, whatever they are cut from. */
+export const lookOf = (side: Player, woods: Woods): Color => new Color(woodById(woods[side])?.look ?? new Color(BLOCK[side].pale).lerp(new Color(BLOCK[side].deep), 0.3));
 /** Grain runs the length of a block. The columns turn the block's own axes into the log's. */
 const LIE = { x: [1, 0, 0, 0, 1, 0, 0, 0, 1], y: [0, 1, 0, 1, 0, 0, 0, 0, 1], z: [0, 0, 1, 0, 1, 0, 1, 0, 0] } as const;
 

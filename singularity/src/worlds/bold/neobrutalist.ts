@@ -13,6 +13,7 @@ import { Bin, lamps, studio } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
+import { stickers } from './crush';
 import { clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, paintedBoxes, pressedShadow, sign, Stand, type Slab } from './parts';
 
 const PINK = '#ff4f9a', YELLOW = '#ffe14d', VIOLET = '#7b5cff', MINT = '#c9f2dd', GOAL = '#a5edc9', LILAC = '#d8ccff', LILAC2 = '#c8b8ff', INK = '#000000';
@@ -44,7 +45,7 @@ export const neobrutalist: World = {
     const flat = bin.add(new MeshLambertMaterial({ vertexColors: true })), black = bin.add(new MeshBasicMaterial({ color: INK }));
     const paints = [PINK, VIOLET, YELLOW, '#ffffff'].map((c) => bin.add(new MeshBasicMaterial({ color: c })));
     const plastic = Object.fromEntries((['dark', 'light'] as const).map((s) => [s, bin.add(new MeshPhysicalMaterial({ color: s === 'dark' ? '#ff4292' : YELLOW, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.03, envMap, envMapIntensity: 0.3 }))]));
-    const slab = { value: new Vector2() }, aside = { value: new Vector2(1, 1) }, shadow = bin.add(pressedShadow(INK, aside, slab, 0.1, 0.16));
+    const slab = { value: new Vector2() }, aside = { value: new Vector2(1, 1) }, lean = { value: new Vector2(0.3, 0.3) }, shadow = bin.add(pressedShadow(INK, aside, slab, 0.1, 0.16));
     const sticker = (tilt: number) => bin.add(new MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, map: markAtlas(bin, (g, t) => {
       const text = letterOf(t);
       g.rotate(tilt);
@@ -89,7 +90,7 @@ export const neobrutalist: World = {
     /** Which way "down and to the right" lies from here. */
     const throwShadows = () => {
       const a = ctx.camera.pose.theta, x = Math.cos(a) + Math.sin(a), z = Math.cos(a) - Math.sin(a), under = board.getObjectByName('under');
-      aside.value.set(x, z);
+      aside.value.set(x, z); lean.value.set(0.3 * x, 0.3 * z);
       under?.position.set(x * 0.42, -SLAB - 0.05, z * 0.42);
     };
     setBoard(layout, ctx.rules);
@@ -101,13 +102,14 @@ export const neobrutalist: World = {
     const flash = bin.add(new Flash(root, `
       float s = 1. - pow(1. - t, 3.) * cos(t * 9.); vec3 c = kind > 1.5 ? vec3(1., .75, .075) : vec3(1., .077, .32);
       if (kind < .5) { float d = sdBox(p, h * (.95 + .25 * s)); return vec4(vec3(0.), line(d, .07 * (1. - t))); }
-      // A comic-book burst.
+      // What a crush does is in crush.ts. For a win, a comic-book burst.
+      if (kind < 1.5) return vec4(0.);
       float a = atan(p.y, p.x), r = length(p), tooth = abs(fract(a / 6.2832 * 14.) - .5) * 2., R = (.62 + .8 * s) * (.82 + .24 * tooth);
       float gone = smoothstep(.35, 1., t), body = fill(r - R) * (1. - fill(r - R * gone * 1.02)), edge = fill(r - R) - fill(r - R + .07);
       return vec4(mix(c, vec3(0.), max(edge, fill(r - R * gone * 1.02 - .06))), body);`));
 
     return {
-      root, pieces: 'solid', setBoard,
+      root, pieces: 'solid', setBoard, crush: stickers(ctx.reducedMotion, ctx.tier, lean),
       piece(p) {
         const opts = { edge: 0.085, detail: 3 }, look = solidLook(p, { body: plastic[p.owner]!, ...opts, outline: { color: INK, width: 0.032 }, select: VIOLET, castShadow: false, receiveShadow: false });
         const geometry = bodyGeometry(p, { ...opts, grow: 0.032 }), pressed = new Mesh(geometry, shadow), free = marks.attach(p, look.mesh), drop = look.dispose, raise = look.highlight!;

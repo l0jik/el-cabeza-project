@@ -8,11 +8,13 @@ import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/800.css';
 import { Color, Fog, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry } from 'three';
 import type { Ruleset } from '../../core/types';
+import { asideOf } from '../../scene/crush';
 import { Bin, lamps, painted, seeded, studio } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
 import { Dust } from '../monolith/dust';
+import { concrete } from './crush';
 import { boxes, breathe, byPlace, castSkins, clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, mist, openSquare, sheetSize, sign, squareName, Stand, tiles, type Skin2, type Slab } from './parts';
 
 const FONT = "800 $px 'JetBrains Mono'", ORANGE = '#ff3b00';
@@ -111,13 +113,13 @@ export const brutalist: World = {
       float f = abs(sdBox(p, h + .12)) - .05, s = abs(sdBox(p - .07, h + .12)) - .05;
       return vec4(mix(vec3(.006), vec3(1., .044, 0.), fill(f)), max(fill(f), fill(s)));`));
     const flash = bin.add(new Flash(root, `
-      if (kind < .5) return vec4(0.);
+      if (kind < 1.5) return vec4(0.);
       float s = 1. - pow(1. - t, 4.), d = sdBox(p, h * (.9 + .8 * s)), w = .16 * (1. - t);
       return vec4(vec3(1., .044, 0.), line(d, w) * (1. - t * t));`));
     const events = flashes(flash, () => layout, ctx.wake);
 
     return {
-      root, pieces: 'solid', setBoard,
+      root, pieces: 'solid', setBoard, crush: concrete(ctx.reducedMotion, ctx.tier, { value: asideOf(light.key.position) }),
       piece(p) {
         const look = solidLook(p, { body: blocks[p.owner], edge: 0.014, detail: 1, select: ORANGE }), free = marks.attach(p, look.mesh), drop = look.dispose;
         return { ...look, highlight(level) { look.highlight!(level); stand.under(look.mesh, p, level); }, dispose() { stand.under(look.mesh, p, 0); free(); drop(); } };
@@ -139,8 +141,7 @@ export const brutalist: World = {
       hole: (_at, i) => sign(i, '#050505', [ORANGE, '#f0ece2'], '#111111'),
       update(dt) { mist(fog, ctx.camera.pose.radius, 9, 80); marks.update(); stand.update(); const a = flash.update(dt), b = dust.update(dt); return a || b; },
       ...events,
-      onLand(step) { events.onLand(step); const p = step.to; if (p.type !== 'cabeza' && !ctx.reducedMotion) dust.puff(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, 0.45 + 0.09 * p.w * p.h * p.z, 'dust'); },
-      onCrush(step) { events.onCrush(step); const v = step.before.find((q) => q.id === step.crushes); if (v && !ctx.reducedMotion) dust.puff(...layout.centre(v), 0.45, 0.45, 1.1, 'crush', v.owner); },
+      onLand(step) { events.onLand(step); const p = step.to; if (p.type !== 'cabeza' && !step.crushes && !ctx.reducedMotion) dust.puff(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, 0.45 + 0.09 * p.w * p.h * p.z, 'dust'); },
       dispose() { clearOut(board); print.map?.dispose(); dust.dispose(); bin.dispose(); },
     };
   },

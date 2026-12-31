@@ -6,6 +6,7 @@ import { MeshBasicMaterial } from 'three';
 import { MARGIN, Q } from '../../scene/layout';
 import type { World } from '../../scene/world';
 import { build, type Direction } from './build';
+import { arcs } from './crush';
 import { glsl, matte, paper, pen } from './ink';
 import { two } from './sheet';
 
@@ -85,10 +86,10 @@ const direction: Direction = {
     float disc = span(r, -1., .4, px), ring = rule(r - .47, .03, px), inner = second * rule(r - .22, .045, px);
     return vec4(mix(mix(${glsl(RED)}, ${glsl(INK)}, max(second, step(r, .435))), vec3(1.), inner), max(disc, ring));`,
   gap: () => pen(INK, 1.2),
+  crush: (still) => arcs(still, RED),
   effects: `
     float out1 = 1. - t; out1 *= out1;
     if (kind < .5) return vec4(${glsl(RED)}, line(sdBox(p, h), .07) * out1);
-    if (kind < 1.5) { float r = mix(.45, 1.7, 1. - out1); return vec4(${glsl(RED)}, line(length(p) - r, .09 * (1. - t)) * (1. - t)); }
     float s = smoothstep(0., .45, t) * 2. * h.x; return vec4(${glsl(RED)}, smoothstep(.01, -.01, sdBox(p, h)) * step(p.x + h.x, s) * smoothstep(1., .6, t));`,
 };
 

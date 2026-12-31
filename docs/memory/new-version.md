@@ -49,7 +49,8 @@ links again like the old way"):
   `npm test` (two minutes), and with the page served
   `node tests/browser/run.mjs [names]`: about twenty minutes in all, in
   three parts side by side (turns moves walks undo setout light; rough
-  sheets help alert speaker keyboard; opening ways back plain woods fits).
+  sheets help alert speaker keyboard; opening ways back plain woods fits);
+  crush by itself, or with WORLDS= in parts.
 - CI does all of it after a push that touches the folder
   (.github/workflows/new-version.yml), builds the app from source, and
   drives it and Chrome on two Androids (tests/android.mjs). The older
@@ -61,6 +62,16 @@ links again like the old way"):
   counts for a tenth of a second at most, as it does in the game's own
   clock. Ask for `wait`, never for the wall's time, and let nothing depend
   on a sound and a loading page ending in a certain order.
+- Two tests of GitHub's run 53038685637 fell over with "Execution context was
+  destroyed, most likely because of a navigation", each as a position was
+  being put on the board. Never provoked here: 1,200 tries with GitHub's own
+  Playwright (1.56.1) and Chromium, 33,000 module loads under a busy garbage
+  collector. That Playwright says those words for whatever the browser
+  answers that isn't a script's error. The one known thing that can load a
+  page anew under a test is the test server's own script, when its line to
+  the server breaks; tests/browser/run.mjs answers that line itself now. And
+  when a test falls over it prints what went on in the page: look there
+  first if it happens again.
 - `?debug` gives the page `window.singularity` { session, stage, settings }.
   `session.configure(options)` deals a moment later, so wait before
   `begin()`; holes may be moved to where the rules allow them, so ask
@@ -307,3 +318,59 @@ theme-appropriate effect for a crushed cabeza."
   and a front of fine squares through the floor.
 - Nothing may be compiled in the middle of play: the shaders for all of it
   are made ready with the world (counted before and after: the same).
+
+### Every board's own crush (2026-12-31)
+
+"All boards need to have a theme-appropriate effect for a crushed cabeza."
+What each one does, in its side's own colour or material:
+
+- Den (scene/splinters.ts): the wood bursts into splinters, lumps and
+  sawdust, cut from whatever wood the player chose, and the fire leaps.
+  Big Glutts (tienda/crush.ts): the same, and a flurry of price tags.
+- Ciudad (ciudad/crush.ts): a building comes down: rubble, slabs, panes, a
+  cloud of dust down the streets, and a flock of pigeons that takes off and
+  wheels round the place. Plano (struck.ts): the drawing is undone, its own
+  lines and arcs fly off, and a red pencil scribbles the lot out; the
+  APROBADO stamp waits till then.
+- Noir (noir/crush.ts): front pages (EXTRA, MURDER) from under the block,
+  shutter slats, a splash; lightning. Lluvia (lluvia/crush.ts): the tube
+  breaks: glass, lengths of neon that stutter out, rain that leaps, rings.
+- Luna (luna/crush.ts): the dome is breached: a rush of air as white ice,
+  panes, and the garden in it, leaves, oranges and soil, at the moon's pace.
+- Monolith (monolith/crush.ts): stone bursts, and the ground splits in
+  cracks that burn, then cool, with embers out of them.
+- Orinoco and Watermark (parrish/crush.ts): paint: a splash and gouts of it,
+  blue in one, verdigris in the other with gold leaf; the brush paints all
+  of it. (Wine red first, and that looked like blood.)
+- Swiss, Corporate, Mono, New Typography (swiss/crush.ts): the arcs of a
+  concert poster; a wave through a field of flip discs; the disc come apart
+  into a sunflower's dots; a forme of type upset, with a heavy red rule.
+- De Stijl, Brutalist, Neo-Brutalist, Fusion (bold/crush.ts): the squares
+  round about take colours, blocks run off along the lines as in Broadway
+  Boogie Woogie, and fields fly off; concrete, its bent iron, and a cracked
+  slab; a comic burst and die-cut stickers; the press's hazard line, nuts,
+  washers and enamelled plates.
+- The plain game's lacquer table (lacquer/crush.ts), which had nothing at
+  all: splinters of its walnut or ash, and gold dust and torn leaf, as it's
+  sprinkled into lacquer, that glint under the lamp and settle.
+- Cromo's sparks stay as they were (its own worlds/cromo/sparks.ts).
+
+What making them taught:
+
+- Made from close up they were right and, from the player's seat on a phone,
+  four could hardly be seen. Look there first: 390 wide, the whole board.
+- On bright ground added light only turns white: embers and sparks there are
+  painted (normal blending).
+- What lies flat needs `lies` to hold it clear of its own shadow and of the
+  board, or it's cut to pieces by both.
+- `onWin` comes in the same moment as the crush, and three worlds' own end
+  (Monolith's puff, Noir's and Lluvia's lightning) wiped the crush out: it
+  waits a second now, or stays away.
+- The painted worlds film their scene on a canvas of their own, and the
+  lacquer table's polish draws everything a second time: shaders made ready
+  for the screen are made again for those, in the middle of play.
+  `WorldScene.onto` tells the stage what to make them ready for.
+- `?quality=low` (not tier=) shows a world as a weak phone has it.
+- tests/browser/crush.mjs goes through all of them: it's seen (the picture
+  with it and without it), nothing is compiled in play, taken back it's gone
+  at once, and it ends. It works on a built game too.

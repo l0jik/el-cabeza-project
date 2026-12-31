@@ -9,10 +9,12 @@ import '@fontsource/karla/500.css';
 import '@fontsource/karla/700.css';
 import { Color, Group, Mesh, MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import type { Ruleset } from '../../core/types';
+import { asideOf } from '../../scene/crush';
 import { Bin, lamps, studio } from '../../scene/kit';
 import { MARGIN, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
+import { composition } from './crush';
 import { bars, clearOut, Flash, flashes, markAtlas, Marks, paintedBoxes, sign, Stand, type Slab } from './parts';
 
 const RED = '#d7261e', BLUE = '#1b3fa0', YELLOW = '#f2c914', BLACK = '#0e0e0e', WHITE = '#f6f5f0', PAGE = '#f1efe8', GREY = '#d9dcdd';
@@ -86,13 +88,14 @@ export const destijl: World = {
       float d = sdBox(p, h + .2);
       return vec4(mix(vec3(.0044), vec3(.88, .58, .007), fill(d + .055)), fill(d));`));
     const flash = bin.add(new Flash(root, `
-      // The field answers in four steps, like everything here.
+      // The field answers in four steps, like everything here. What a crush does is in crush.ts.
+      if (kind > .5 && kind < 1.5) return vec4(0.);
       float s = floor(t * 5.) / 4.; vec3 c = kind > .5 ? vec3(.68, .02, .013) : vec3(.88, .58, .007);
       float d = sdBox(p, h + .02 + s * (kind > .5 ? .42 : .16)), frame = fill(d) * (1. - fill(d + .11 * (1. - s * .8)));
       return vec4(c, frame * step(s, .99) * (1. - s * .35));`));
 
     return {
-      root, pieces: 'solid', setBoard,
+      root, pieces: 'solid', setBoard, crush: composition(ctx.reducedMotion, ctx.tier, { value: asideOf(light.key.position) }),
       piece(p) {
         const look = solidLook(p, { body: enamel[p.owner]!, edge: 0.018, detail: 2, outline: { color: BLACK, width: 0.016 }, select: YELLOW });
         const free = p.type === 'cabeza' ? marks.attach(p, look.mesh) : null, drop = look.dispose;

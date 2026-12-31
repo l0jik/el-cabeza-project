@@ -26,6 +26,8 @@ const BLOCK: Record<Player, { light: number; dark: number; streak: number; rings
   dark: { light: 0x4e2f1b, dark: 0x24130a, streak: 0x3a2213, rings: 7.5, coat: 0.5, line: 0x120a05 },
   light: { light: 0xb08a55, dark: 0x6e4e28, streak: 0x957343, rings: 5.5, coat: 0.45, line: 0x2c1a0e },
 };
+/** The colour of a side's pieces from across the room, whatever they are cut from. */
+export const lookOf = (side: Player, woods?: Woods): string | number => woodById(woods?.[side])?.look ?? BLOCK[side].light;
 const PLIES = ['#c9a878', '#8e6a40', '#b99562', '#6e4e2c', '#c4a070', '#8a653a', '#b08a58'];
 /** One pair of black holes is ringed in plain brass; a second pair is told apart by its blue enamel. */
 const ENAMEL = [0xa33f33, 0x2f5fae];

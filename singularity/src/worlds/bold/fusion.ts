@@ -10,10 +10,12 @@ import '@fontsource/martian-mono/700.css';
 import { Color, CylinderGeometry, Fog, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry } from 'three';
 import { PIECE_NAMES } from '../../core/pieces';
 import type { Ruleset } from '../../core/types';
+import { asideOf } from '../../scene/crush';
 import { Bin, lamps, painted, seeded, studio } from '../../scene/kit';
 import { MARGIN, Q, SLAB, type Layout } from '../../scene/layout';
 import { solidLook } from '../../scene/looks';
 import type { World, WorldScene } from '../../scene/world';
+import { press } from './crush';
 import { bars, boxes, breathe, byPlace, castSkins, clearOut, Flash, flashes, fonts, letter, letterOf, markAtlas, Marks, mist, openSquare, sheetSize, sign, squareName, Stand, tiles, type Skin2, type Slab } from './parts';
 
 const RED = '#c8160b', YELLOW = '#e3aa06', BONE = '#e8e4da';
@@ -146,7 +148,8 @@ export const fusion: World = {
       c = mix(c, vec3(.73, .022, .012), fill(abs(p.x + h.x + .11) - .055));
       return vec4(c, fill(d));`));
     const flash = bin.add(new Flash(root, `
-      // Four jaws close on a landing; a crush rings red.
+      // Four jaws close on a landing; what a crush does is in crush.ts.
+      if (kind > .5 && kind < 1.5) return vec4(0.);
       vec2 q = abs(p); float snap = t < .35 ? 1. - pow(1. - t / .35, 3.) : 1., fade = 1. - smoothstep(.6, 1., t);
       if (kind < .5) {
         vec2 c = h + .34 - .30 * snap; float arm = min(.34, min(h.x, h.y) * .7), d = sdBox(q - (c - vec2(arm, 0.) * .5), vec2(arm * .5, .035)), e = sdBox(q - (c - vec2(0., arm) * .5), vec2(.035, arm * .5));
@@ -156,7 +159,7 @@ export const fusion: World = {
       return vec4(kind > 1.5 ? vec3(.88, .54, .01) : vec3(.75, .022, .012), line(d, .13 * (1. - t)));`));
 
     return {
-      root, pieces: 'solid', setBoard,
+      root, pieces: 'solid', setBoard, crush: press(ctx.reducedMotion, ctx.tier, { value: asideOf(light.key.position) }),
       piece(p) {
         const look = solidLook(p, { body: blocks[p.owner], edge: 0.024, detail: 1, select: YELLOW }), free = marks.attach(p, look.mesh), drop = look.dispose;
         return { ...look, highlight(level) { look.highlight!(level); stand.under(look.mesh, p, level); }, dispose() { stand.under(look.mesh, p, 0); free(); drop(); } };

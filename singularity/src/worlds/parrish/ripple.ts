@@ -32,11 +32,11 @@ export class Ripple {
   /** What slides or glides leaves the paint as it was. */
   land(step: Step, layout: Layout): boolean {
     const p = step.to, cubes = p.vox ? p.vox.split(';').length : p.w * p.h * p.z;
-    if (p.type === 'cabeza' || (isSlide(step.key) && !step.crushes)) return false;
+    if (p.type === 'cabeza' || isSlide(step.key)) return false;
     const [x, , z] = layout.rest(p), u = this.mesh.material.uniforms;
     this.mesh.position.x = x; this.mesh.position.z = z;
     (u['half_']!.value as Vector2).set((p.w * Q) / 2 - 0.1, (p.h * Q) / 2 - 0.1);
-    u['reach']!.value = step.crushes ? 2.2 : 0.35 + 0.11 * cubes;
+    u['reach']!.value = 0.35 + 0.11 * cubes;
     this.#age = 0;
     this.mesh.visible = true;
     return true;

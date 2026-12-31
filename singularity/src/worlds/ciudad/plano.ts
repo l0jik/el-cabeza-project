@@ -24,6 +24,7 @@ import { lettering, type Word } from './lettering';
 import { clock } from './life';
 import { Mason, masses, onFloor } from './massing';
 import { INK, NAVY, PAPER, drawPlan } from './plan';
+import { struck } from './struck';
 
 const PLAZA = '#2a5d9e', PENCIL = '#ff8f73', RED = '#ff6a4d';
 const BODY: Record<Player, { fill: string; line: string; alpha: number; rim: string }> = {
@@ -86,6 +87,7 @@ export const plano: World = {
     let plan = drawPlan(layout, ctx.tier, paper, pen, ticking);
     root.add(plan.root);
 
+    let later: (() => void) | null = null, wait = 0;
     const pencil = new Pencil();
     root.add(pencil.root);
     const fills = Object.fromEntries((['dark', 'light'] as const).map((s) => [s, new MeshLambertMaterial({ color: BODY[s].fill })])) as Record<Player, MeshLambertMaterial>;
@@ -155,23 +157,27 @@ export const plano: World = {
         // The words turn round for whoever looks from the far side.
         const z = Math.cos(pose.theta), turned = away ? z < 0.12 : z < -0.12;
         if (turned !== away) { away = turned; plan.turn(away); text?.face(away); }
-        const drawing = pencil.update(dt);
+        if (later && (wait -= dt) <= 0) { later(); later = null; }
+        const drawing = pencil.update(dt) || later !== null;
         if (!still) ticking.time.value += dt;
         return !still || drawing;
       },
       onLand(step: Step) {
-        if (ctx.reducedMotion) return;
+        if (ctx.reducedMotion || step.crushes) return;
         const p = step.to;
         pencil.circle(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), Math.hypot(p.w, p.h) * Q * 0.62);
         ctx.wake(2.3);
       },
+      crush: struck(ctx.reducedMotion, ctx.tier, INK),
+      onLift() { later = null; wait = 0; },
       onCrush(step) {
         if (ctx.reducedMotion) return;
         const p = step.to;
-        pencil.strike(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), Q * 0.95); ctx.wake(2.6);
+        pencil.strike(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), Q * (0.95 + 0.6 * Math.max(p.w, p.h))); wait = 1.1; ctx.wake(2.6);
       },
-      onWin(winner) { pencil.stamp(winner === 'dark' ? Math.PI : 0, Math.min(layout.width, layout.depth) * 0.42, ctx.reducedMotion); ctx.wake(1); },
-      onTurn(player) { if (player) pencil.clear(); },
+      // Approved once the red pencil is done.
+      onWin(winner) { const press = () => pencil.stamp(winner === 'dark' ? Math.PI : 0, Math.min(layout.width, layout.depth) * 0.42, ctx.reducedMotion); if (wait > 0) later = press; else press(); ctx.wake(1); },
+      onTurn(player) { if (player) { later = null; wait = 0; pencil.clear(); } },
       dispose() {
         bare(); dark(); plan.dispose(); pencil.dispose();
         for (const m of [pen, shade, flat, ...Object.values(fills), ...Object.values(rims)]) m.dispose();

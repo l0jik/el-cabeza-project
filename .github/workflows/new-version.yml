@@ -2,7 +2,7 @@ name: New version
 
 # The game's new version (singularity/, docs/memory/new-version.md) after
 # every push that touches it: its types and unit tests, its browser tests in
-# five parts, its Android app built from source, and that app and Chrome on
+# six parts, its Android app built from source, and that app and Chrome on
 # two Androids with a name typed over the on-screen keyboard. It puts nothing
 # anywhere: the website is the older game's (deploy-pages.yml).
 
@@ -72,6 +72,7 @@ jobs:
           - opening ways
           - back plain woods
           - fits
+          - crush
     defaults:
       run:
         working-directory: singularity

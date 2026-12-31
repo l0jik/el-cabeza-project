@@ -7,15 +7,17 @@ import '@fontsource-variable/fraunces/full.css';
 import { AmbientLight, Color, DirectionalLight, Frustum, Group, HemisphereLight, Matrix4, Mesh, PMREMGenerator, Scene, Sphere, Vector3 } from 'three';
 import type { Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
+import { asideOf, Crush } from '../../scene/crush';
 import { castShadows, LEGACY } from '../../scene/kit';
 import type { Layout } from '../../scene/layout';
+import { splinters } from '../../scene/splinters';
 import type { RoomObject, World, WorldScene } from '../../scene/world';
 import { CEIL, FLOOR, LAMPS, PIT, RX, RZ, SWAGS } from './light';
 import { house, pit, stepAside } from './room';
 import { flames, glows, hands, picture, pictures, roomMaterial, wetGlass, type Mood } from './surfaces';
 import { CoffeeTable, tableWidth } from './table';
 import { enters, hinge, Stereo, Television, things, Visits, type Thing } from './things';
-import { blockLook, Board, pocket, sawn } from './wood';
+import { blockLook, Board, lookOf, pocket, sawn } from './wood';
 import { voice } from './voice';
 import { Dust } from '../tienda/dust';
 import sheet from './assets/table.webp';
@@ -121,7 +123,7 @@ const den: World = {
 
     // What moves by itself, and where it is: it only asks for frames while it can be seen.
     const steam = new Sphere(table.steam, 1.6), alive = [new Sphere(new Vector3(0, FLOOR + 9, -RZ + 3), 9), new Sphere(new Vector3(RX, FLOOR + 20, 0), 26)], view = new Frustum(), m4 = new Matrix4();
-    let focus = 0, wanted = 0, glow = 0, timer = 0, tint = new Color(0xffffff), minute = -1;
+    let focus = 0, wanted = 0, glow = 0, leap = 0, timer = 0, tint = new Color(0xffffff), minute = -1;
     const tell = (): void => {
       const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60;
       if (d.getMinutes() === minute) return;
@@ -155,7 +157,8 @@ const den: World = {
         const { camera } = ctx.camera;
         time.value += dt;
         const t = time.value;
-        mood.fire.value = 0.92 + 0.07 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 13.1 + 1.3) + 0.05 * Math.sin(t * 2.1);
+        leap = Math.max(0, leap - dt / 1.3);
+        mood.fire.value = 0.92 + 0.07 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 13.1 + 1.3) + 0.05 * Math.sin(t * 2.1) + 0.7 * leap * leap;
         stepAside(rooms, camera, half);
         for (const o of rooms.children) shown[o.userData['side'] as string] = o.visible;
         television.root.visible = shown['wallS'] ?? true;
@@ -191,7 +194,9 @@ const den: World = {
       onCarry: (id) => table.shades.lift(id),
       onLift(step: Step) { table.shades.lift(step.id); for (const p of step.pushes) table.shades.lift(p.id); },
       onLand(step: Step) { table.shades.pieces(step.after, layout, 'soon'); if (!still && !step.crushes && dust.land(step, layout)) ctx.wake(1); },
-      onCrush(step) { if (still) return; dust.crush(step, layout); ctx.wake(1); },
+      crush: new Crush(still, splinters((lost) => lookOf(lost, ctx.woods()), tier, { value: asideOf(key.position) })),
+      // The fire leaps at the blow.
+      onCrush() { if (still) return; leap = 1; ctx.wake(1.5); },
       onWin(winner) { tint = winning[winner]; glow = 1; ctx.wake(3); },
       setFocus(on) { wanted = on ? 1 : 0; ctx.wake(1.5); },
       object(ray) {

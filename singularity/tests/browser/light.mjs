@@ -1,6 +1,7 @@
 /**
  * Futuris: the light of the lines has no crease in it; the pieces are glass, with their own back edges, the lattice and
- * whatever stands behind them seen through them, as dimly as the owner set it; a missing square goes on below the board as a beam of darkness, and a singularity does not.
+ * whatever stands behind them seen through them, as dimly as the owner set it; a missing square goes on below the board as a beam of darkness, and a singularity does not;
+ * a piece that comes apart is the same afterwards.
  */
 export default async ({ p, shot, S, wait, ok }) => {
   if (!/world=futuris/.test(p.url())) { await p.goto(p.url().replace(/world=\w+/, 'world=futuris')); await p.waitForFunction(() => { const s = window.singularity?.session; return s?.world.value?.id === 'futuris' && !s.loading.value; }, null, { timeout: 40000 }); await wait(700); }
@@ -73,4 +74,18 @@ export default async ({ p, shot, S, wait, ok }) => {
   ok('a beam of darkness under a missing square', Math.max(...under.gap) < 0.65 * light, JSON.stringify(under));
   ok('and none under a singularity', Math.min(...under.hole) > 0.8 * light, JSON.stringify(under));
   await shot('beams');
+  // The fault that takes the pieces apart, run by hand: half way through, and once it is over.
+  await S(() => { const { session } = window.singularity; session.endGame?.(); session.playClassic(); session.begin(); session.look('player'); }); await wait(1500);
+  const apart = await S(async () => {
+    const { session, stage: s } = window.singularity, { Inside } = await import('/src/worlds/futuris/inside.ts'), { tick } = Inside.prototype, r = s.renderer, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    s.worldScene.options.find((o) => o.id === 'faults').set('off'); s.paused = true;
+    let inside = null, now = 0; Inside.prototype.tick = function (n) { inside = this; now = n; return tick.call(this, n); };
+    const on = (seconds) => { for (let t = 0; t < seconds; t += 1 / 30) s.worldScene.update(1 / 30, 0); }, look = () => { const px = new Uint8Array(w * h * 4); r.render(s.scene, s.rig.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    /** The share of the picture that is not the same, in hundredths. */
+    const other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 8) n++; return (100 * n) / (w * h); };
+    on(6); const before = look(), lasts = inside.run(now, session.match.pieces.map((p) => p.id), 0, 'break'); on(lasts / 2); const half = look(); on(lasts); const over = look();
+    Inside.prototype.tick = tick; s.paused = false; s.wake();
+    return { half: other(before, half), over: other(before, over) };
+  });
+  ok('a fault takes the pieces apart', apart.half > 0.5, JSON.stringify(apart)); ok('and puts them together again to the hair', apart.over < 0.01, JSON.stringify(apart));
 };

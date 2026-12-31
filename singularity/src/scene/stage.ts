@@ -137,7 +137,7 @@ export class Stage {
         // Shaders are linked while the old world is still up, so the new one appears at once and whole.
         const r = this.renderer, was = r.toneMapping;
         r.toneMapping = TONES[world.tone ?? 'film'];
-        const ready = r.compileAsync(scene, this.rig.camera).catch(() => {});
+        const ready = this.#link(scene, made);
         r.toneMapping = was;
         await ready;
       }
@@ -268,7 +268,13 @@ export class Stage {
   }
 
   /** Compiles every shader in the scene up front, so the first move doesn't stutter. */
-  async warm(): Promise<void> { await this.renderer.compileAsync(this.scene, this.rig.camera).catch(() => {}); }
+  async warm(): Promise<void> { await this.#link(this.scene, this.worldScene); }
+  #link(scene: Scene, world: WorldScene | null): Promise<unknown> {
+    const r = this.renderer;
+    const ready = [...new Set(world?.onto ?? [null])].map((to) => { r.setRenderTarget(to); return r.compileAsync(scene, this.rig.camera).catch(() => {}); });
+    r.setRenderTarget(null);
+    return Promise.all(ready);
+  }
 
   get stats(): FrameStats {
     const f = [...this.#frames].sort((a, b) => a - b), mean = f.reduce((a, b) => a + b, 0) / (f.length || 1), { render, memory } = this.renderer.info;

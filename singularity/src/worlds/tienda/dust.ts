@@ -38,7 +38,6 @@ export class Dust {
     this.#puff(layout, p, 0.5, 0.12 + 0.055 * cubes);
     return true;
   }
-  crush(step: Step, layout: Layout): void { this.#puff(layout, step.to, 0.42, 1); }
 
   #puff(layout: Layout, p: Step['to'], share: number, power: number): void {
     const [x, , z] = layout.rest(p);

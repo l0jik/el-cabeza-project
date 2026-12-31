@@ -10,11 +10,13 @@ import '@fontsource/overpass/800.css';
 import { Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, NormalBlending, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import type { Piece } from '../../core/types';
 import type { Step } from '../../game/match';
+import { asideOf } from '../../scene/crush';
 import { disposeTree } from '../../scene/kit';
 import { Q, type Layout } from '../../scene/layout';
 import type { World, WorldScene } from '../../scene/world';
 import { Builder } from './buildings';
 import { buildCity, trafficMaterial, type City, type Sight } from './city';
+import { crush } from './crush';
 import { StreetClocks } from './dial';
 import { District } from './district';
 import { Daylight, type HourId } from './hours';
@@ -74,11 +76,11 @@ const ciudad: World = {
 
     const land = (step: Step) => {
       const p = step.to;
-      if (!ctx.reducedMotion) dust.puff(layout, p, day.night);
+      if (!ctx.reducedMotion && !step.crushes) dust.puff(layout, p, day.night);
       district.settle(step.after);
       ctx.wake(1.6);
     };
-    const focus = sight.focus.value;
+    const focus = sight.focus.value, aside = { value: asideOf(day.sun.position) };
     return {
       root, pieces: 'upright',
       // On a large board every building is far off.
@@ -134,7 +136,8 @@ const ciudad: World = {
       },
       onLift: () => district.hold(),
       onLand: land,
-      onCrush: (step) => { if (!ctx.reducedMotion) dust.puff(layout, step.to, day.night, 2); },
+      crush: crush(ctx.reducedMotion, ctx.tier, () => day.night, aside),
+      onCrush() { aside.value.copy(asideOf(day.sun.position)); },
       onPieces: (pieces: readonly Piece[]) => district.settle(pieces),
       // The hour is known by now.
       onTurn: () => day.ready(),

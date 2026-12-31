@@ -13,11 +13,13 @@ import { BufferAttribute, BufferGeometry, CylinderGeometry, DirectionalLight, Gr
 import { ORIENTATIONS } from '../../core/pieces';
 import { parseVox } from '../../core/poses';
 import type { Piece, PieceType, Player, Ruleset } from '../../core/types';
+import { asideOf } from '../../scene/crush';
 import { Bin, castShadows, hash, LEGACY } from '../../scene/kit';
 import { CUBE, DISC, Q, type Layout } from '../../scene/layout';
 import { attitude } from '../../scene/orient';
 import type { PieceLook, RoomObject, World, WorldScene } from '../../scene/world';
 import { bake, cast, MOON, roomOf, SUN, type Cast, type Ground, type Size } from './bake';
+import { crush } from './crush';
 import { Dust } from './dust';
 import type { Tris } from './ground';
 import type { Land } from './land';
@@ -189,6 +191,7 @@ const monolith: World = {
       void bake('land', size(l), signal).then(show(raise)).catch(dropped);
     };
 
+    let fell = false;
     const moon: RoomObject = { id: 'moon', label: 'Lights low', act: 'focus' }, moonward = new Vector3(...MOON);
     return {
       root, pieces: 'solid', setBoard,
@@ -223,19 +226,18 @@ const monolith: World = {
       hole: (_at, i) => shaft(i > 1 ? 'cold' : 'burning'),
       gap: () => shaft(),
       onPieces(list) { pieces = list; footing(); },
-      onLift(step) { pieces = step.before.filter((p) => p.id !== step.id); footing(); embers(null); },
+      onLift(step) { fell = false; pieces = step.before.filter((p) => p.id !== step.id); footing(); embers(null); },
       onLand(step) {
         pieces = step.after; footing();
         const slid = step.from.w === step.to.w && step.from.z === step.to.z && step.from.h === step.to.h && step.to.type === 'cabeza';
-        if (!slid && !ctx.reducedMotion) { const p = step.to; dust.puff(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, 0.5 + 0.12 * p.w * p.h * p.z, 'dust'); ctx.wake(1); }
+        if (!slid && !step.crushes && !ctx.reducedMotion) { const p = step.to; dust.puff(layout.x(p.col + p.w / 2), layout.z(p.row + p.h / 2), (p.w * Q) / 2, (p.h * Q) / 2, 0.5 + 0.12 * p.w * p.h * p.z, 'dust'); ctx.wake(1); }
       },
-      onCrush(step) {
-        const v = step.before.find((p) => p.id === step.crushes);
-        if (v && !ctx.reducedMotion) { const [x, z] = layout.centre(v); dust.puff(x, z, 0.45, 0.45, 1.3, 'crush', v.owner); ctx.wake(1.6); }
-      },
+      crush: crush(ctx.reducedMotion, ctx.tier, { value: asideOf(aim) }),
+      onCrush() { fell = true; },
       onWin(winner) {
         const c = pieces.find((p) => p.type === 'cabeza' && p.owner === winner);
-        if (c && !ctx.reducedMotion) { const [x, z] = layout.centre(c); dust.puff(x, z, 0.5, 0.5, 1.6, 'crush', winner); ctx.wake(1.6); }
+        // After a crush all eyes are there, and what it threw up is still falling.
+        if (c && !fell && !ctx.reducedMotion) { const [x, z] = layout.centre(c); dust.puff(x, z, 0.5, 0.5, 1.6, 'crush', winner); ctx.wake(1.6); }
       },
       setFocus(on) { u.focus.value = on ? 1 : 0; ctx.wake(); },
       update: (dt) => dust.update(dt),

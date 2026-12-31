@@ -12,6 +12,7 @@ import { Color, DirectionalLight, Group, HemisphereLight, LinearFilter, LinearMi
 import { parseVox } from '../../core/poses';
 import type { Piece, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
+import { asideOf } from '../../scene/crush';
 import { Bin, castShadows, hash, LEGACY, studio } from '../../scene/kit';
 import type { Layout } from '../../scene/layout';
 import type { World, WorldScene } from '../../scene/world';
@@ -19,6 +20,7 @@ import groundUrl from './assets/regolith.jpg';
 import { Base } from './base';
 import { Buildings } from './buildings';
 import { Corridors } from './corridors';
+import { crush } from './crush';
 import { Dust } from './dust';
 import { collapse, well } from './pits';
 import { createSky, EARTH } from './sky';
@@ -107,6 +109,7 @@ const luna: World = {
     return {
       root, pieces: 'upright', setBoard,
       heightAt: (x, z) => terrain.heightAt(x, z),
+      crush: crush(ctx.reducedMotion, ctx.tier, { value: asideOf(SUN) }),
       piece: (p) => buildings.make(p),
       hole: (_at, index) => well(index, SUN),
       gap: (at) => collapse(SUN, (hash(`${at.row},${at.col}`) % 97) + 1),

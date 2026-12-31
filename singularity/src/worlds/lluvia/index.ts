@@ -11,6 +11,7 @@ import {
 } from 'three';
 import type { Player, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
+import { asideOf } from '../../scene/crush';
 import { Bin, disposeTree, lamps, LEGACY, seeded, studio } from '../../scene/kit';
 import { Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared as sharedGeometry } from '../../scene/looks';
@@ -20,6 +21,7 @@ import { pool } from '../noir/pool';
 import { beams, film, rain, sky, steam } from '../noir/weather';
 import { glassBlock, glassDisc } from './blocks';
 import { buildCity, DROP, HALF, type Shared } from './city';
+import { crush } from './crush';
 import { voice } from './voice';
 import signSheet from './assets/signs.webp';
 
@@ -123,7 +125,7 @@ const lluvia: World = {
     let fallen = ctx.reducedMotion ? 1 : 0, hurry = 1;
     const descend = (dt: number) => { fallen = Math.min(1, fallen + (dt * hurry) / DESCENT); const left = (1 - fallen) ** 3; distant.position.y = -ABOVE * left * shared.scale.value; };
     descend(0);
-    let layout = ctx.layout, next = 0, struck = -9, thunder = 18 + random() * 20;
+    let layout = ctx.layout, next = 0, struck = -9, again = Infinity, thunder = 18 + random() * 20;
     const strike = (after = 0) => { if (!ctx.reducedMotion) struck = time.value + after; };
     const splash = (step: Step) => {
       const p = step.to;
@@ -177,6 +179,7 @@ const lluvia: World = {
         if (fallen < 1) descend(dt);
         city.update(dt);
         thunder -= dt;
+        if (t > again) { again = Infinity; strike(); }
         if (thunder < 0) { strike(); thunder = 26 + random() * 45; }
         const flare = (u: number) => (u < 0 || u > 1 ? 0 : u < 0.15 ? u / 0.15 : (1 - u) / 0.85), level = flare((t - struck) / 0.22) + 0.7 * flare((t - struck - 0.24) / 0.22);
         flash.value = level;
@@ -185,8 +188,10 @@ const lluvia: World = {
       },
       onLift() { hurry = 9; },
       onLand: splash,
+      crush: crush(ctx.reducedMotion, ctx.tier, { value: asideOf(light.key.position) }),
       onCrush() { strike(0.02); },
-      onWin() { strike(0.35); },
+      // After a blow the sky answers twice.
+      onWin() { const t = time.value; if (struck <= t - 0.1) strike(0.35); else again = t + 1.15; },
       setFocus(on) { dim.value = on ? 0.3 : 1; },
       dispose() { light.key.dispose(); city.dispose(); special.value?.dispose(); bin.dispose(); disposeTree(root); },
     };

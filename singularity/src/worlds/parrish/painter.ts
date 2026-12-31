@@ -130,6 +130,9 @@ export class Painter {
     this.sheet.layers.set(SHOWN);
   }
 
+  /** What the scene is filmed on. */
+  get film(): WebGLRenderTarget { return this.#footage; }
+
   /** Strokes laid in one painting, before the ones that fall outside their place. */
   get count(): number { return this.#brush.reduce((n, b) => n + b.mesh.geometry.instanceCount, 0); }
 

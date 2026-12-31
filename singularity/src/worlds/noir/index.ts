@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { Piece, Ruleset } from '../../core/types';
 import type { Step } from '../../game/match';
+import { asideOf } from '../../scene/crush';
 import { Bin, disposeTree, lamps as lampset, LEGACY, noiseField, seeded, studio } from '../../scene/kit';
 import { Q, type Layout } from '../../scene/layout';
 import { bodyGeometry, release } from '../../scene/looks';
@@ -19,6 +20,7 @@ import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { building, newsstand } from './buildings';
 import { AVENUE, buildCity, type City } from './city';
 import { parked, Traffic } from './cars';
+import { crush } from './crush';
 import { M, Mason } from './mason';
 import { blocks, blocksMirror, ground, HITS, makeShared, masonry, masonryMirror, NOIR_FOG } from './material';
 import { pool } from './pool';
@@ -126,7 +128,7 @@ const noir: World = {
       return hotel === p.id;
     };
 
-    let next = 0, thunder = ctx.reducedMotion ? Infinity : 14 + random() * 20, struck = -9;
+    let next = 0, thunder = ctx.reducedMotion ? Infinity : 14 + random() * 20, struck = -9, again = Infinity;
     const strike = (after = 0) => { if (!ctx.reducedMotion) struck = shared.time.value + after; };
     const splash = (step: Step) => {
       const p = step.to;
@@ -181,6 +183,7 @@ const noir: World = {
         traffic.update(dt);
         if (city) city.train.position.z = -34 + ((t + 20) % 46) * 5.2 - 60;
         thunder -= dt;
+        if (t > again) { again = Infinity; strike(); }
         if (thunder < 0) { strike(); thunder = 24 + random() * 40; }
         const u = (t - struck) / 0.55, level = u < 0 || u > 1 ? 0 : u < 0.12 ? 1 : u < 0.22 ? 0.25 : u < 0.32 ? 0.75 : 0.5 * (1 - u);
         shared.flash.value = level;
@@ -189,8 +192,10 @@ const noir: World = {
       },
       onLift() { traffic.busy = true; },
       onLand(step) { traffic.busy = false; splash(step); },
+      crush: crush(ctx.reducedMotion, ctx.tier, shared, { value: asideOf(light.key.position) }),
       onCrush() { strike(0.02); },
-      onWin() { strike(0.4); },
+      // After a blow the sky answers twice.
+      onWin() { const t = shared.time.value; if (struck <= t - 0.1) strike(0.4); else again = t + 1.15; },
       onPieces(list) { pieces = list; traffic.survey(layout, rules, list); traffic.busy = false; },
       setFocus(on) { shared.dim.value = on ? 0.3 : 1; },
       dispose() { city?.dispose(); traffic.dispose(); shared.special.value?.dispose(); shared.pools.value?.dispose(); bin.dispose(); light.key.dispose(); disposeTree(root); },

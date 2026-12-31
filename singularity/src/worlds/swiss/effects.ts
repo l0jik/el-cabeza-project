@@ -1,16 +1,16 @@
-/** Short printed answers to a landing, a crush and a win: at most four squares of paper, each gone within a second or so. */
+/** Short printed answers to a landing and a win: at most four squares of paper, each gone within a second or so. What a crush does is in crush.ts. */
 import { Group, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from 'three';
 import { Q } from '../../scene/layout';
 
-export type Event = 'land' | 'crush' | 'win';
-const KIND: Record<Event, number> = { land: 0, crush: 1, win: 2 }, SECONDS: Record<Event, number> = { land: 0.62, crush: 0.9, win: 1.5 };
+export type Event = 'land' | 'win';
+const KIND: Record<Event, number> = { land: 0, win: 2 }, SECONDS: Record<Event, number> = { land: 0.62, win: 1.5 };
 
 export class Effects {
   readonly root = new Group();
   readonly #slots: { mesh: Mesh<PlaneGeometry, ShaderMaterial>; t: number; length: number }[];
   #next = 0;
 
-  /** `body` is GLSL returning colour and alpha from p, h (half size), t (0..1) and kind (0 land, 1 crush, 2 win). */
+  /** `body` is GLSL returning colour and alpha from p, h (half size), t (0..1) and kind (0 land, 2 win). */
   constructor(body: string) {
     const plane = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.#slots = Array.from({ length: 4 }, () => {
@@ -42,7 +42,7 @@ export class Effects {
     s.mesh.visible = true;
     s.mesh.position.x = x; s.mesh.position.z = z;
     (u['h']!.value as Vector2).set(w / 2, d / 2);
-    u['reach']!.value = event === 'crush' ? 1.4 * Q : 0.3 * Q;
+    u['reach']!.value = 0.3 * Q;
     u['kind']!.value = KIND[event];
   }
 

@@ -6,7 +6,7 @@
  * asks for `light: 'viewer'`, and its lights and reflections follow the camera round,
  * as if the board were turning on a stand. A world that is a place asks for `'place'`.
  */
-import type { Material, Object3D, Ray, Scene, Texture, WebGLRenderer } from 'three';
+import type { Material, Object3D, Ray, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from 'three';
 import type { Piece, Player, Ruleset, Square } from '../core/types';
 import type { Step } from '../game/match';
 import type { Voice } from '../audio/voice';
@@ -115,6 +115,8 @@ export interface MarkerSkin {
 export interface WorldScene {
   /** Everything the world owns: board, surroundings. Added to the scene by the table. */
   root: Object3D;
+  /** What the scene is drawn on, where that isn't the screen (null) alone: its shaders have to be made ready for each, or they are made again in the middle of play. */
+  onto?: readonly (WebGLRenderTarget | null)[];
   /**
    * How pieces are made. 'solid': made once and tumbled about, so its surface moves
    * with it. 'upright': made afresh for each way of standing (buildings), tipped
