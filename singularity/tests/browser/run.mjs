@@ -4,9 +4,20 @@
  * WORLD=den picks a world, SIZE=phone one size (small and side are a small phone, and one on its side, fold a folding one lying open), SHOTS=dir keeps pictures. Exits 1 if anything fails.
  */
 import { execSync } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
+// Playwright keeps its talk with the browser here: of an error it doesn't know it only says "Execution context was destroyed, most likely because of a navigation".
+const talk = join(tmpdir(), `cabeza-talk-${process.pid}.log`);
+Object.assign(process.env, { DEBUG: 'pw:protocol', DEBUG_FILE: talk });
+/** The browser's own last error, and what was said just before it. */
+const said = () => {
+  const lines = readFileSync(talk, 'utf8').split('\n'), at = lines.findLastIndex((l) => l.includes('"error":{'));
+  return at < 0 ? ['no error from the browser'] : lines.slice(Math.max(0, at - 14), at + 3).map((l) => l.replace(/pw:protocol |"sessionId":"\w+",?/g, '').slice(0, 260));
+};
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'walks', 'undo', 'setout', 'rough', 'sheets', 'help', 'swipes', 'alert', 'opening', 'ways', 'back', 'plain', 'woods', 'fits', 'speaker', 'light', 'keyboard', 'crush'];
@@ -47,9 +58,10 @@ const run = async (name, size) => {
     await p.waitForFunction(() => window.singularity?.session.world.value && !window.singularity.session.loading.value, null, { timeout: 60_000 });
     await wait(700);
     await (await import(`./${name}.mjs`)).default({ p, shot, ok, S: (f, a) => p.evaluate(f, a), wait });
-  } catch (e) { ok(`finished: ${String(e).slice(0, 400)}`, false); console.log(`     at ${((Date.now() - began) / 1000).toFixed(2)} s, after\n     ${diary.slice(-14).join('\n     ')}`); await shot('fail'); }
+  } catch (e) { ok(`finished: ${String(e).slice(0, 400)}`, false); await new Promise((r) => setTimeout(r, 200)); console.log(`     at ${((Date.now() - began) / 1000).toFixed(2)} s, after\n     ${diary.slice(-14).join('\n     ')}\n     and between Playwright and the browser\n     ${said().join('\n     ')}`); await shot('fail'); }
   await browser.close();
 };
 for (const size of process.env.SIZE ? [process.env.SIZE] : ['desktop', 'phone']) for (const n of names) await run(n, size);
 console.log(failed ? `${failed} failed` : 'All passed');
+rmSync(talk, { force: true });
 process.exit(failed ? 1 : 0);

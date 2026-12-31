@@ -99,6 +99,42 @@ jobs:
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 0.5; done
           node tests/browser/run.mjs ${{ matrix.part }}
 
+  # For one run only: the step at which two tests fell over here and nowhere
+  # else, again and again, on the browser used so far and on the newer one.
+  fall:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        playwright: [1.56.1, 1.63.0]
+        n: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: singularity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Only Ubuntu's archive in apt
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -qF packages.microsoft.com "$f" && ! grep -qiE 'ubuntu\.com|mirror\+file' "$f"; then sudo rm -f "$f"; echo "apt: left out $f"; fi
+          done
+      - run: npm install -g playwright@${{ matrix.playwright }} && playwright install --with-deps chromium
+      - name: Again and again
+        env:
+          NO_HMR: "1"
+        run: |
+          npx vite --port 5199 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 0.5; done
+          end=$((SECONDS + 480)); n=0
+          while [ $SECONDS -lt $end ]; do n=$((n+1)); for s in phone desktop; do SIZE=$s node tests/browser/run.mjs fall > one.txt 2>&1 || { echo "=== $n $s"; cat one.txt; }; done; done
+          echo "$n times each"
+
   app:
     needs: build
     runs-on: ubuntu-24.04
