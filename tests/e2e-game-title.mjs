@@ -92,8 +92,8 @@ const title = (p) => p.evaluate(() => {
   return { says: t.textContent, name: t.dataset.name, card: (document.querySelector(".ec-rules-title") || {}).textContent, letters: [...t.querySelectorAll(".ec-letter")].map((e) => e.textContent).join(""), corner: !!t.closest(".ec-masthead-relocated"), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), w: innerWidth, hit };
 });
 const says = (p, words, ms = 8000) => poll(async () => { const t = await title(p); return t.says === words ? t : null; }, ms);
-// In its corner, and there to stay.
-const inCorner = async (p) => { const there = (t) => t.corner && !t.gliding, t = await reads(p, async () => ({ ...(await title(p)), gliding: await gliding(p, ".ec-title") }), there, 12000); return there(t) ? t : null; };
+// In its corner, and there to stay. (Parrish painted by the processor, twice at once, took CI past 12 s.)
+const inCorner = async (p) => { const there = (t) => t.corner && !t.gliding, t = await reads(p, async () => ({ ...(await title(p)), gliding: await gliding(p, ".ec-title") }), there, 40000); return there(t) ? t : null; };
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/title-${name}.png` }); };
 const play = (p, code) => poll(() => p.evaluate((c) => !!window.__EC_TEST_REPLAY__ && window.__EC_TEST_REPLAY__(c, 1), code), 20000, 400);
 async function press(p, t, touch) { const l = p.locator(id(t)).first(); await (touch ? l.tap() : l.click()); }
