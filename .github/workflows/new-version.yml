@@ -1,0 +1,180 @@
+name: New version
+
+# The game's new version (singularity/, docs/memory/new-version.md) after
+# every push that touches it: its types and unit tests, its browser tests in
+# four parts, its Android app built from source, and that app and Chrome on
+# two Androids with a name typed over the on-screen keyboard. It puts nothing
+# anywhere: the website is the older game's (deploy-pages.yml).
+
+on:
+  push:
+    branches:
+      - claude/artifact-code-update-u6amyw
+    paths:
+      - "singularity/**"
+      - "engine/**"
+      - ".github/workflows/new-version.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-version-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # (The unit tests play the new rules against the old engine's, in the
+  # folder above: the whole repository is checked out.)
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: singularity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:link
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game
+          path: singularity/dist-link
+          retention-days: 3
+      - run: npm test
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - turns moves walks undo setout light
+          - rough sheets help alert speaker keyboard
+          - opening ways back plain woods
+          - fits
+    defaults:
+      run:
+        working-directory: singularity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      # (As in e2e.yml: Microsoft's apt server isn't used here, and one that
+      # answers 403 stops the install.)
+      - name: Only Ubuntu's archive in apt
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -qF packages.microsoft.com "$f" && ! grep -qiE 'ubuntu\.com|mirror\+file' "$f"; then sudo rm -f "$f"; echo "apt: left out $f"; fi
+          done
+      # (Not among the game's own packages: the tests take it from npm's global ones.)
+      - run: npm install -g playwright@1.56.1 && playwright install --with-deps chromium
+      - name: ${{ matrix.part }}
+        env:
+          NO_HMR: "1"
+          SHOTS: ${{ github.workspace }}/shots
+        run: |
+          mkdir -p "$SHOTS"
+          npx vite --port 5199 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 0.5; done
+          node tests/browser/run.mjs ${{ matrix.part }}
+
+  app:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: singularity/dist-link
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # (The older app's gradle; this one has none of its own. The debug
+      # build has its page open to DevTools, for the check below to drive.)
+      - name: Build it, as it ships and to be driven
+        run: |
+          android/gradlew --no-daemon -p singularity/android assembleRelease assembleDebug
+          cp singularity/android/app/build/outputs/apk/debug/app-debug.apk app-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for a in singularity/android/app/build/outputs/apk/release/app-release.apk singularity/download/cabeza-singularity.apk; do
+            echo "== $a"
+            "$BT"/aapt2 dump badging "$a" | grep -E "^package|sdkVersion|application-label:" || true
+            "$BT"/apksigner verify --print-certs "$a" | head -2
+            "$BT"/zipalign -c 4 "$a" && echo "aligned"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app-debug.apk
+          retention-days: 3
+
+  # (Set up by hand as in deploy-pages.yml, android-keyboard, which says why.)
+  phone:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["34", "36.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: singularity/dist-link
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-debug
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: A phone
+        env:
+          IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+        run: |
+          python3 -m pip install -q --break-system-packages pillow || true
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          mkdir -p "$ANDROID_AVD_HOME"
+          BIN=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $BIN/sdkmanager --licenses > /dev/null 2>&1 || true
+          $BIN/sdkmanager --install "$IMAGE" emulator platform-tools > sdk.log 2>&1 || (tail -20 sdk.log; exit 1)
+          echo no | $BIN/avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 --force
+          printf 'hw.ramSize=4096\nhw.cpu.ncore=4\nhw.keyboard=no\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics > emulator.log 2>&1 &
+          timeout 120 adb wait-for-device || (tail -30 emulator.log; exit 1)
+          for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          adb shell getprop sys.boot_completed
+          sleep 15
+      - name: The app started, and a name typed over the keyboard
+        working-directory: singularity
+        env:
+          SITE: dist-link
+          APK: ${{ github.workspace }}/app-debug.apk
+          HANDED: download/cabeza-singularity.apk
+          OUT: ${{ github.workspace }}/android
+          THUMBS: "360"
+        run: node tests/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-${{ matrix.api }}
+          path: android
+          retention-days: 7

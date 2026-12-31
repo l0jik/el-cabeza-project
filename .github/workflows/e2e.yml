@@ -14,6 +14,12 @@ on:
     branches:
       - main
       - claude/artifact-code-update-u6amyw
+    # (Nothing of the older game's in these: the new version has its own, new-version.yml.)
+    paths-ignore:
+      - "singularity/**"
+      - ".github/workflows/new-version.yml"
+      - "docs/**"
+      - "*.md"
   workflow_dispatch:
 
 permissions:
