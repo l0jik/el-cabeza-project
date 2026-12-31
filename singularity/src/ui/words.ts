@@ -52,11 +52,18 @@ export function moveLine(m: Move): string {
 
 // ------------------------------------------------------------------ why not
 
-export function whyNot(reason: Reason, piece: Piece, w: World | null): { title: string; text: string } {
+/** `crush`: the piece could crush a Cabeza right now, by another move. */
+export function whyNot(reason: Reason, piece: Piece, w: World | null, crush = false): { title: string; text: string } {
   const me = pieceName(piece.type), who = (b: Brief) => (b.owner === piece.owner ? t('your {piece}', { piece: pieceName(b.type) }) : t('the {side} {piece}', { side: sideName(w, b.owner), piece: pieceName(b.type) }));
   const names = (l: readonly Brief[]) => list(l.map(who)), up = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
   const inTheWay = (l: readonly Brief[]) => up(l.length === 1 ? t('{who} is in the way', { who: names(l) }) : t('{who} are in the way', { who: names(l) }));
   const say = (title: string, text: string) => ({ title, text });
+
+  /** Only the rule that is off keeps a straight slide from pushing. On a diagonal nothing is ever pushed. */
+  const noPushing = (l: readonly Brief[], dir: number, hint = '') => {
+    const never = t("Pieces can't be pushed in this game.");
+    return dir & 1 ? say(inTheWay(l), [never, hint].filter(Boolean).join(' ')) : say(t('Shoving is turned off'), [`${inTheWay(l)}.`, never, hint].filter(Boolean).join(' '));
+  };
 
   if (reason.code === 'boxed') {
     const causes = [...new Set(reason.reasons.map(cause))];
@@ -77,8 +84,8 @@ export function whyNot(reason: Reason, piece: Piece, w: World | null): { title: 
           : reason.mass === reason.cubes ? count(reason.mass, 'It has one cube, as many as your {piece}.', 'It has {n} cubes, as many as your {piece}.', { piece: me }) : t("It has {mass} cubes, more than your {piece}'s {cubes}.", { mass: reason.mass, piece: me, cubes: reason.cubes }),
       t('A piece can only push pieces with fewer cubes, all together.')].join(' '));
     case 'own': return say(inTheWay(reason.blockers), t("In this game a push moves only the other side's pieces."));
-    case 'inTheWay': return say(inTheWay(reason.blockers), reason.why === 'cabeza' ? t('A Cabeza only steps onto open squares.') : reason.why === 'slidesOnly' ? t('In this game only a slide pushes, never a roll.') : t("Pieces can't be pushed in this game."));
-    case 'noCrushBySlide': return say(t("A slide can't crush"), t('To crush {who}, roll a cube down onto it.', { who: names(reason.blockers) }));
+    case 'inTheWay': return reason.why === 'noPushing' ? noPushing(reason.blockers, reason.dir) : say(inTheWay(reason.blockers), reason.why === 'cabeza' ? t('A Cabeza only steps onto open squares.') : t('In this game only a slide pushes, never a roll.'));
+    case 'noCrushBySlide': return noPushing(reason.blockers, reason.dir, crush ? t('To crush {who}, roll a cube down onto it.', { who: names(reason.blockers) }) : '');
     case 'diagonalPush': return say(t('No pushing on a diagonal'), t('Pieces are only pushed straight along a row or a column.'));
     case 'closedCorner': return say(t('Closed corner'), reason.blockers.length > 1
       ? up(t("{who} touch at their corners, and in this game a Cabeza can't step between them.", { who: names(reason.blockers) }))

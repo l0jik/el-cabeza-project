@@ -33,7 +33,7 @@ import type { RoomObject, World } from '../scene/world';
 export type Phase = 'setup' | 'setout' | 'play' | 'over' | 'replay';
 export interface TurnInfo { player: Player; left: number; budget: number; steps: number; turn: number }
 export type Note =
-  | { kind: 'whynot'; id: string; reason: Reason; at: { x: number; y: number; z: number } }
+  | { kind: 'whynot'; id: string; reason: Reason; crush: boolean; at: { x: number; y: number; z: number } }
   | { kind: 'hold'; left: number }
   | { kind: 'unused'; left: number }
   | { kind: 'text'; text: string };
@@ -1114,7 +1114,7 @@ export class Session implements Hands {
     if (!reason) return;
     const { layout } = this.stage, [x, , z] = layout.rest(p), cells = reason.cells;
     const at = cells.length ? { x: layout.x(cells.reduce((n, c) => n + c.col + 0.5, 0) / cells.length), y: reason.top * CUBE, z: layout.z(cells.reduce((n, c) => n + c.row + 0.5, 0) / cells.length) } : { x, y: p.z * CUBE, z };
-    this.#say({ kind: 'whynot', id: p.id, reason, at });
+    this.#say({ kind: 'whynot', id: p.id, reason, crush: this.match.moves(p.id).some((m) => !!m.crushes), at });
     this.#cues.refuse(cells, reason.top, layout);
     this.stage.wake();
   }

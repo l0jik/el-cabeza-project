@@ -116,7 +116,7 @@ export function Notes() {
   if (n.kind === 'whynot') {
     const p = s.match.piece(n.id), at = spot.value;
     if (!p || !at) return null;
-    const { title: head, text } = whyNot(n.reason, p, w), wide = Math.min(300, innerWidth - 24), low = innerHeight < 480, x = Math.max(12, Math.min(innerWidth - wide - 12, low ? (at.x > innerWidth / 2 ? at.x - wide - 30 : at.x + 30) : at.x - wide / 2)), below = at.y < 230;
+    const { title: head, text } = whyNot(n.reason, p, w, n.crush), wide = Math.min(300, innerWidth - 24), low = innerHeight < 480, x = Math.max(12, Math.min(innerWidth - wide - 12, low ? (at.x > innerWidth / 2 ? at.x - wide - 30 : at.x + 30) : at.x - wide / 2)), below = at.y < 230;
     return (
       <div class={`why ${low ? 'beside' : below ? 'below' : ''}`} role="status" style={{ width: `${wide}px`, transform: `translate(${x}px, ${low ? Math.max(56, Math.min(innerHeight - 170, at.y - 60)) : at.y}px)`, '--tip': `${at.x - x}px` }}>
         <div><h2>{head}</h2><p>{text}</p><Button kind="bare" size="small" icon="close" label={t('Close')} onClick={() => s.dismiss()} /></div>

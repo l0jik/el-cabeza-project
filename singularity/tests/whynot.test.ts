@@ -8,6 +8,7 @@ import { Position } from '../src/core/position';
 import type { Laws, Piece, Ruleset } from '../src/core/types';
 import { makeLaws } from '../src/core/types';
 import { whyNoMove, whyNotCorner, whyNotSlide } from '../src/game/whynot';
+import { whyNot as words } from '../src/ui/words';
 import { original, randomWalk, scenario, useRules } from './support/original';
 
 /** Both engines' reasons in one shape: directions by name, squares as pairs, unset flags dropped. */
@@ -116,5 +117,17 @@ describe('why a move is refused', () => {
     expect(whyNoMove(pos, 'nobody')).toBeNull();
     expect(whyNotSlide(pos, 'dark-opa', 4)).toBeNull();
     expect(whyNoMove(pos, 'dark-opa', 1)).toMatchObject({ code: 'cost', whole: true, opa: true, cost: 2, left: 1 });
+  });
+
+  it('a slide into the other Cabeza with shoving off says so, and speaks of crushing only where that can be done', () => {
+    const rules = (shoving: boolean): Ruleset => ({ rows: 10, cols: 10, laws: makeLaws({ slide: true, shoving }), missing: [], blackHoles: [] });
+    const me: Piece = { id: 'light-turrito', type: 'turrito', owner: 'light', row: 5, col: 5, w: 1, h: 1, z: 1 };
+    const foe: Piece = { id: 'dark-cabeza', type: 'cabeza', owner: 'dark', row: 4, col: 5, w: 1, h: 1, z: 1 };
+    const why = whyNotSlide(new Position(rules(false), [me, foe]), me.id, 0, 2)!;
+    expect(why.code).toBe('noCrushBySlide');
+    expect(words(why, me, null).title).toBe('Shoving is turned off');
+    expect(words(why, me, null).text).toMatch(/is in the way\. Pieces can't be pushed in this game\.$/);
+    expect(words(why, me, null, true).text).toMatch(/roll a cube down onto it\.$/);
+    expect(whyNotSlide(new Position(rules(true), [me, foe]), me.id, 0, 3)?.code).not.toBe('noCrushBySlide');
   });
 });

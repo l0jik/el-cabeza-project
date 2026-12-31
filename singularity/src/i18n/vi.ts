@@ -258,7 +258,7 @@ const table: Table = {
   'A Cabeza only steps onto open squares.': 'Cabeza chỉ bước vào ô trống.',
   'In this game only a slide pushes, never a roll.': 'Trong ván này chỉ cú trượt mới đẩy, cú lăn thì không.',
   "Pieces can't be pushed in this game.": 'Trong ván này không được đẩy quân.',
-  "A slide can't crush": 'Trượt không thể đè bẹp',
+  'Shoving is turned off': 'Luật đẩy đang tắt',
   'To crush {who}, roll a cube down onto it.': 'Muốn đè bẹp {who}, hãy lăn một khối đè lên nó.',
   'No pushing on a diagonal': 'Không đẩy theo đường chéo',
   'Pieces are only pushed straight along a row or a column.': 'Quân chỉ bị đẩy thẳng theo hàng hoặc cột.',

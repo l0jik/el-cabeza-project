@@ -258,7 +258,7 @@ const table: Table = {
   'A Cabeza only steps onto open squares.': 'La Cabeza solo avanza a casillas libres.',
   'In this game only a slide pushes, never a roll.': 'En esta partida solo empuja un deslizamiento, nunca un vuelco.',
   "Pieces can't be pushed in this game.": 'En esta partida no se pueden empujar piezas.',
-  "A slide can't crush": 'Un deslizamiento no aplasta',
+  'Shoving is turned off': 'El empuje está desactivado',
   'To crush {who}, roll a cube down onto it.': 'Para aplastar {who}, volcá un cubo encima.',
   'No pushing on a diagonal': 'No se empuja en diagonal',
   'Pieces are only pushed straight along a row or a column.': 'Las piezas solo se empujan en línea recta, por una fila o una columna.',
