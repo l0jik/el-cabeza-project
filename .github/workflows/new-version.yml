@@ -23,11 +23,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # (The unit tests play the new rules against the old engine's, in the
-  # folder above: the whole repository is checked out.)
-  unit:
+  # The game as the app and the play page have it.
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: singularity
@@ -43,7 +42,23 @@ jobs:
           name: game
           path: singularity/dist-link
           retention-days: 3
+
+  # (The unit tests hold the new game against the old one's own files, in the
+  # folder above: the whole repository is checked out, and the old game's
+  # packages are there too, which two of them can't be read without.)
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci
+        working-directory: singularity
       - run: npm test
+        working-directory: singularity
 
   browser:
     runs-on: ubuntu-24.04
@@ -85,7 +100,7 @@ jobs:
           node tests/browser/run.mjs ${{ matrix.part }}
 
   app:
-    needs: unit
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
