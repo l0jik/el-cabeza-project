@@ -33,20 +33,24 @@ export function pieceAt(ray: Ray, pieces: readonly Piece[], layout: Layout): Ext
   return best;
 }
 
+/** How near an arrow a tap must come: over a piece or a place it could go, and over anything else. */
+const CLOSE = 0.12 * Q, BESIDE = 0.3 * Q;
+
 /** What a click means: a piece on a marked square is that move; otherwise the piece in front wins. */
 export function pick(ray: Ray, pieces: readonly Piece[], layout: Layout, markers: Markers, selected: string | null): Hit {
-  const piece = pieceAt(ray, pieces, layout), moves = markers.moves;
+  const piece = pieceAt(ray, pieces, layout), moves = markers.moves, turn = markers.arrowAt(ray);
+  // An arrow hangs over the piece it turns and over the squares beside it: on the piece itself it has to be hit more nearly.
+  const at = squareAt(ray, layout), on = at && moveOn(moves, at.row, at.col), turns = turn !== null && turn.off < (piece || on ? CLOSE : BESIDE);
   if (piece) {
-    if (piece.piece.id === (selected ?? moves[0]?.id)) return piece;
-    const on = moves.find((m) => m.crushes === piece.piece.id || m.pushes.some((x) => x.id === piece.piece.id) || overlaps(m.to, piece.piece));
-    if (on) return { kind: 'move', move: on };
+    if (piece.piece.id === (selected ?? moves[0]?.id)) return turns ? { kind: 'move', move: turn.move } : piece;
+    const met = moves.find((m) => m.crushes === piece.piece.id || m.pushes.some((x) => x.id === piece.piece.id) || overlaps(m.to, piece.piece));
+    if (met) return { kind: 'move', move: met };
+    if (turns && turn.at < piece.at) return { kind: 'move', move: turn.move };
     // A place hidden behind one of the other side's pieces can be pressed through it.
-    const at = moves[0] && moves[0].from.owner !== piece.piece.owner ? squareAt(ray, layout) : null, behind = at && moveOn(moves, at.row, at.col);
-    return behind ? { kind: 'move', move: behind } : piece;
+    return on && on.from.owner !== piece.piece.owner ? { kind: 'move', move: on } : piece;
   }
-  const at = squareAt(ray, layout);
+  if (turns) return { kind: 'move', move: turn.move };
   if (!at) return null;
-  const on = moveOn(moves, at.row, at.col);
   if (on) return { kind: 'move', move: on };
   const row = Math.floor(at.row), col = Math.floor(at.col);
   return row >= 0 && col >= 0 && row < layout.rows && col < layout.cols ? { kind: 'square', row, col } : null;

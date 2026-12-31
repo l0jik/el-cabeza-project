@@ -102,7 +102,10 @@ export interface MarkerSkin {
   glow?: boolean;
   /** Runs all the time while markers are up. */
   animated?: boolean;
+  /** Of the outlines and the arrows. */
   tint?: Record<Player, number>;
+  /** How many times as wide they are drawn, where a fine line would get lost. */
+  weight?: number;
 }
 
 export interface WorldScene {

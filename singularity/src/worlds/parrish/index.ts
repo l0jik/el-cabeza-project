@@ -65,7 +65,7 @@ async function createParrish(ctx: WorldContext, look: Look, glsl: string): Promi
 
   return {
     root: wood.root, pieces: 'solid', piece: wood.piece,
-    marker: { glsl } satisfies MarkerSkin,
+    marker: { glsl, tint: { dark: look.select, light: look.select }, weight: 2 } satisfies MarkerSkin,
     hole: (at, i) => claim(wood.hole(at, i)),
     gap: (at) => claim(wood.gap(at)),
     setBoard(l, rules) { layout = l; wood.setBoard(l, rules); measure(l); castShadows(light.key, l, ctx.shadowSize, 3); claim(wood.root); },

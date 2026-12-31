@@ -406,7 +406,7 @@ export class Session implements Hands {
     this.#cues.clear('zone');
     table.markers.shown = settings.value.marks;
     // Only once a piece is chosen: resting the pointer on one shows just its next step.
-    table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout);
+    table.markers.show(id && this.#free ? [...this.#offered(id), ...(this.selected.value ? this.#walks(id) : [])] : [], layout, this.selected.value !== null);
     // In the plain game only the piece in the player's own hand is told apart, and barely.
     table.highlight((x) => (plain.value ? (x === this.selected.value?.id && this.#mine ? 1 : 0) : x === this.selected.value?.id ? 2 : x === this.#hover && this.#free ? 1 : 0));
     const d = this.danger.value;

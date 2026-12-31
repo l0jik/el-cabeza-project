@@ -150,7 +150,7 @@ How this was checked: the old source was searched for state, click and key handl
 | CAM-019 | Lost pointer-ups leave a ghost finger | 7 | 20 s6 | **tested**: Cancelled touch, then a tap still works |
 | CAM-020 | Hover shows the landing (mouse only) | 4 | 02 s5.1 | **tested**: Hovering a piece showed its markers without choosing it; seen |
 | CAM-021 | Markers: one per legal move, stronger for a crush, one per hole exit | 1 | 02 s9 | **tested**: Markers checked against rules in help test; exits not counted |
-| CAM-022 | Curved arrows for pivots | 1 | 02 s9.1 | dropped: Removed at the owner's wish; a piece is turned by dragging its arm |
+| CAM-022 | Curved arrows for pivots | 1 | 02 s9.1 | **tested**: Back at the owner's wish, thin and faint, on the chosen piece only, with the outlines' switch; tapped, or the arm dragged |
 | CAM-023 | Roll animated about the real edge, eased, weight by size | 1 | 02 s10; 02 s10.1 | **tested**: Roll seen mid-air in Show me; weight not judged |
 | CAM-024 | Slides and Cabeza steps glide without tipping | 1 | 02 s10 | built: Motion code; not watched closely |
 | CAM-025 | Shoved pieces move from contact, not before | 8 | 02 s10.3 | built: Not watched |
@@ -223,7 +223,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-049 | Focus trapped in dialogs, and returned after | 8 | 03 s17 | **tested**: Tab trap and focus return in sheets test |
 | UI-050 | One registry of commands and settings feeds every menu | 8 | 03 s0 | built: commands.ts feeds menu and keys |
 | UI-051 | One settings screen with everything in one place | 8 | 03 s1 | **tested**: Seen in three languages |
-| UI-053a | Landing marks: an outline for each roll or step, and for a slide where the piece cannot roll; no arrows; the whole place under the pointer or a resting finger; Next step (default), All (also lights what is several steps off) or Off, which draws nothing; an on/off switch in the menu | 4 | this edition | **tested**: Seen in five worlds; turning them off, tapping places with none drawn and the finger's preview in the browser test |
+| UI-053a | Landing marks: an outline for each roll or step, and for a slide where the piece cannot roll; no dots or straight arrows; the whole place under the pointer or a resting finger; Next step (default), All (also lights every square within reach, each step further out fainter by the same factor) or Off, which draws nothing; an on/off switch in the menu | 4 | this edition | **tested**: Seen in five worlds; turning them off, tapping places with none drawn and the finger's preview in the browser test |
 | UI-052 | Colour-blind safe marks: shape as well as colour for crush and safe | 8 | 13 s6; 03 s5.3 | **tested**: Crosses for unsafe squares, seen; crush mark not judged |
 | UI-053 | This game: its world, board, opponent, pieces and every rule in force, first in the menu | 8 | new | **tested**: sheets test; pictures in Cromo |
 | UI-054 | On a phone set to larger text, the name and every panel still fit | 8 | new | **tested**: text test at 1.3; fits test at 1.3 in all worlds |
