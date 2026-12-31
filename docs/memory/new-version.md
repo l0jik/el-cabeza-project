@@ -72,6 +72,11 @@ links again like the old way"):
   the server breaks; tests/browser/run.mjs answers that line itself now. And
   when a test falls over it prints what went on in the page: look there
   first if it happens again.
+- Whatever measures Futuris' picture switches its glitches off first (the
+  world's option `faults`): one of them thins the glass, and on GitHub's slow
+  machine it was running as the test looked through it (run 53044209517:
+  0.64 came through where 0.23 was wanted; the same here with that glitch
+  held half way).
 - `?debug` gives the page `window.singularity` { session, stage, settings }.
   `session.configure(options)` deals a moment later, so wait before
   `begin()`; holes may be moved to where the rules allow them, so ask

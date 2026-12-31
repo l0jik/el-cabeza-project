@@ -5,6 +5,8 @@
  */
 export default async ({ p, shot, S, wait, ok }) => {
   if (!/world=futuris/.test(p.url())) { await p.goto(p.url().replace(/world=\w+/, 'world=futuris')); await p.waitForFunction(() => { const s = window.singularity?.session; return s?.world.value?.id === 'futuris' && !s.loading.value; }, null, { timeout: 40000 }); await wait(700); }
+  // No glitch may run while the glass is measured: one of them thins it, and let 0.64 through where 0.23 was wanted.
+  await S(() => window.singularity.stage.worldScene.options.find((o) => o.id === 'faults').set('off'));
   /** Holds the page still with the camera there, and hands the picture to `how` in the page: brightness by place in the scene, 0 to 255. `again` takes a new picture. */
   const look = async (pose, how) => {
     await S((pose) => { const { stage: s } = window.singularity; Object.assign(s.rig.goal, s.rig.viewPose('player', 'light'), { x: 0, y: 0, z: 0 }, pose); s.rig.settle(); s.shade(); s.wake(0.2); }, pose);
@@ -78,7 +80,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   await S(() => { const { session } = window.singularity; session.endGame?.(); session.playClassic(); session.begin(); session.look('player'); }); await wait(1500);
   const apart = await S(async () => {
     const { session, stage: s } = window.singularity, { Inside } = await import('/src/worlds/futuris/inside.ts'), { tick } = Inside.prototype, r = s.renderer, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    s.worldScene.options.find((o) => o.id === 'faults').set('off'); s.paused = true;
+    s.paused = true;
     let inside = null, now = 0; Inside.prototype.tick = function (n) { inside = this; now = n; return tick.call(this, n); };
     const on = (seconds) => { for (let t = 0; t < seconds; t += 1 / 30) s.worldScene.update(1 / 30, 0); }, look = () => { const px = new Uint8Array(w * h * 4); r.render(s.scene, s.rig.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
     /** The share of the picture that is not the same, in hundredths. */
