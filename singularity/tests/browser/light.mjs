@@ -1,6 +1,6 @@
 /**
- * Futuris: the light of the lines has no crease in it; the pieces are glass, with the lattice and whatever stands behind
- * them seen through them; a missing square goes on below the board as a beam of darkness, and a singularity does not.
+ * Futuris: the light of the lines has no crease in it; the pieces are glass, with their own back edges, the lattice and
+ * whatever stands behind them seen through them, as dimly as the owner set it; a missing square goes on below the board as a beam of darkness, and a singularity does not.
  */
 export default async ({ p, shot, S, wait, ok }) => {
   if (!/world=futuris/.test(p.url())) { await p.goto(p.url().replace(/world=\w+/, 'world=futuris')); await p.waitForFunction(() => { const s = window.singularity?.session; return s?.world.value?.id === 'futuris' && !s.loading.value; }, null, { timeout: 40000 }); await wait(700); }
@@ -32,7 +32,7 @@ export default async ({ p, shot, S, wait, ok }) => {
   ok('no crease down the diagonals of a square', dip.wide > 50 && dip.share < 0.1, JSON.stringify(dip));
   await shot('lines');
   // Through each side's big block, from the far side of the board: the lines under it, and the small block behind it.
-  for (const [side, theta] of [['dark', 0], ['light', Math.PI]]) {
+  for (const [side, theta, lets] of [['dark', 0, 0.23], ['light', Math.PI, 0.162]]) {
     const glass = await look({ theta, phi: 1, radius: 12 }, `(at, l, again) => {
       const { session, stage: s } = window.singularity, eye = s.rig.camera.position, find = (type) => session.match.pieces.find((p) => p.owner === '${side}' && p.type === type), big = find('opa'), small = find('turrito');
       const box = (p, less = 0) => { const [x, y, z] = l.rest(p), c = .87; return [[x - p.w * c / 2 + less, y - p.z * c / 2 + less, z - p.h * c / 2 + less], [x + p.w * c / 2 - less, y + p.z * c / 2 - less, z + p.h * c / 2 - less]]; };
@@ -46,10 +46,16 @@ export default async ({ p, shot, S, wait, ok }) => {
       const show = (p, on) => { s.table.actor(p.id).visible = on; }, look = () => { again(); return spots.map((p) => at(...p)); }, far = (a, b) => mean(a.map((x, i) => Math.abs(x - b[i])), (x) => x);
       const both = look(); show(small, false); const alone = look(); show(big, false); const none = look(); show(small, true); const bare = look(); show(big, true);
       s.table.highlight((id) => (id === big.id ? 2 : 0)); const chosen = far(both, look()); s.table.highlight(() => 0); again();
-      return { lines: lines.length, line, spots: spots.length, behind: far(both, alone), bare: far(bare, none), chosen };
+      // Along the foot of its far side, with that line and without it.
+      const back = []; s.table.actor(big.id).traverse((o) => { if (o.isLineSegments && o.userData.part === 0) back.push(o); });
+      const [low, high] = box(big), foot = Array.from({ length: 24 }, (_, i) => [low[0] + (high[0] - low[0]) * (i + 1) / 25, low[1] + .007, eye.z > 0 ? low[2] + .007 : high[2] - .007]).filter((p) => through(p));
+      const along = () => foot.map(([x, y, z]) => Array.from({ length: 13 }, (_, i) => at(x, y + (i - 6) * .005, z))), on = along(); back.forEach((o) => { o.visible = false; }); again(); const off = along(); back.forEach((o) => { o.visible = true; }); again();
+      const edge = foot.filter((_, i) => Math.max(...on[i].map((v, k) => Math.abs(v - off[i][k]))) > 3).length / foot.length;
+      return { lines: lines.length, line, spots: spots.length, behind: far(both, alone), bare: far(bare, none), chosen, foot: foot.length, edge };
     }`);
     ok(`the lattice is seen through the ${side} glass`, glass.lines > 5 && glass.line > 5, JSON.stringify(glass));
-    ok('and so is a piece behind it, dimly', glass.spots > 10 && glass.behind > 0.12 * glass.bare && glass.behind < 0.4 * glass.bare, JSON.stringify(glass));
+    ok('and so is a piece behind it, as dimly as it was set', glass.spots > 10 && Math.abs(glass.behind / glass.bare - lets) < 0.03, JSON.stringify(glass));
+    ok('and so are its own back edges', glass.foot > 8 && glass.edge > 0.8, JSON.stringify(glass));
     ok('a chosen one is lit round its edge, not inside', glass.chosen < 4, JSON.stringify(glass));
     await shot(`glass-${side}`);
   }

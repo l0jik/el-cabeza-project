@@ -2,7 +2,7 @@
  * What is seen through what. Glass shows only what was drawn before it, so the pieces are drawn one after another, the
  * farthest first, and each lays its own depth down before its glass. The lattice, the marks on the board and the pieces
  * further back then show dimly through a piece (the owner misses it when they don't), while a piece in front covers one
- * behind, pixel by pixel, and none shows its own far side.
+ * behind, pixel by pixel. Of its own far side a piece shows the edges, no more (edges.ts).
  */
 import { Box3, Vector3, type Camera, type Object3D } from 'three';
 import type { Piece } from '../../core/types';
@@ -14,7 +14,7 @@ const FROM = 5.05, TO = 5.95;
 /** Pieces that touch are still beside each other. */
 const HAIR = 0.02;
 /** The order in which the parts of one thing are drawn, kept in `userData.part`. */
-export const PART = { depth: 0, bits: 1, glass: 2, lines: 3, halo: 4 } as const;
+export const PART = { far: 0, depth: 1, bits: 2, glass: 3, lines: 4, halo: 5 } as const;
 
 /** One piece, or the light round a singularity, and the boxes it fills in its own frame. */
 export interface Layer { root: Object3D; boxes: readonly Box3[] }
@@ -60,6 +60,6 @@ export class Layers {
       l.boxes.forEach((b, i) => b.copy(boxes[i]!).applyMatrix4(matrixWorld));
       l.far = Math.hypot(e[12]! - eye.x, e[13]! - eye.y, e[14]! - eye.z);
     }
-    farthestFirst(this.#all, eye).forEach(({ of }, i) => of.root.traverse((o) => { o.renderOrder = FROM + each * (i + ((o.userData['part'] as number | undefined) ?? 0) / 5); }));
+    farthestFirst(this.#all, eye).forEach(({ of }, i) => of.root.traverse((o) => { o.renderOrder = FROM + each * (i + ((o.userData['part'] as number | undefined) ?? 0) / 6); }));
   }
 }

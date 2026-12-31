@@ -17,10 +17,10 @@ import type { Step } from '../../game/match';
 import { Bin, castShadows, lamps, studio } from '../../scene/kit';
 import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import { bodyGeometry, release, shared } from '../../scene/looks';
-import { solidEdges } from '../../scene/solids';
 import type { PieceLook, World, WorldScene } from '../../scene/world';
 import { Arcs, gapBetween, type Style } from './arcs';
 import { shaft, singularity } from './cuts';
+import { edgesOf, farLine } from './edges';
 import { Faults, type Level } from './faults';
 import { haze } from './haze';
 import { Lattice } from './lattice';
@@ -107,14 +107,16 @@ const futuris: World = {
     const rimLine = bin.add(new LineBasicMaterial({ color: 0x3f6472, transparent: true, opacity: 0.6 }));
     setBoard(ctx.layout, ctx.rules);
 
+    /** As far back as a pixel's worth of its slope, so that a line along an edge is never broken by the glass beside it. */
+    const back = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
     const glass = Object.fromEntries((['dark', 'light'] as const).map((side) => {
       const g = GLASS[side];
       return [side, {
         // Among the see-through things, though it shows nothing: with the solid ones it would come before the lattice, and no lattice would be seen behind a piece.
-        depth: bin.add(new MeshBasicMaterial({ colorWrite: false, transparent: true })),
+        depth: bin.add(new MeshBasicMaterial({ colorWrite: false, transparent: true, ...back })),
         body: scan.through(new MeshPhysicalMaterial({
           color: g.color, roughness: g.roughness, metalness: g.metalness, emissive: g.emissive, emissiveIntensity: g.level,
-          transparent: true, opacity: side === 'dark' ? 0.72 : 0.788, clearcoat: 0.5, clearcoatRoughness: 0.2, depthWrite: false,
+          transparent: true, opacity: side === 'dark' ? 0.77 : 0.838, clearcoat: 0.5, clearcoatRoughness: 0.2, depthWrite: false, ...back,
         }), g.line),
       }];
     }));
@@ -182,24 +184,23 @@ const futuris: World = {
         const part = <T extends Object3D>(o: T, n: number): T => { o.userData['part'] = n; return o; };
         const front = part(new Mesh(geometry, mats.depth), PART.depth), body = part(new Mesh(geometry, mats.body), PART.glass);
         body.castShadow = true;
-        const wire = shared(`fw|${p.type === 'cabeza' ? 'disc' : `${p.w}x${p.h}x${p.z}|${p.vox ?? ''}`}`, () => (p.type === 'cabeza' ? rings() : new BufferGeometry().setAttribute('position', new BufferAttribute(solidEdges(p, 0.002), 3))));
-        const line = new LineBasicMaterial({ color: g.line, transparent: true, opacity: g.bright }), lines = part(new LineSegments(wire, line), PART.lines);
-        // Only the edges that face the eye: its far ones, seen through the glass, would read as lines dividing the piece.
-        mesh.add(front, body, lines);
+        const wire = shared(`fw|${p.type === 'cabeza' ? 'disc' : `${p.w}x${p.h}x${p.z}|${p.vox ?? ''}`}`, () => edgesOf(p));
+        const line = new LineBasicMaterial({ color: g.line, transparent: true, opacity: g.bright }), lines = part(new LineSegments(wire, line), PART.lines), dim = farLine(g.line);
+        mesh.add(part(new LineSegments(wire, dim), PART.far), front, body, lines);
         const base = new Color(g.line), own: Body = { piece: p, mesh: body, glass: mats.body, line: g.line }, layer: Layer = { root: mesh, boxes: boxesOf(p) };
         inside.enter(own);
         layers.add(layer);
         let halo: Mesh<BufferGeometry, MeshBasicMaterial> | null = null;
         return {
-          mesh, materials: [line],
+          mesh, materials: [line, dim],
           highlight(l) {
-            line.color.copy(base).lerp(WHITE, l * 0.4); line.opacity = l ? 1 : g.bright;
+            line.color.copy(base).lerp(WHITE, l * 0.4); line.opacity = l ? 1 : g.bright; dim.color.copy(line.color);
             if (l && !halo) { halo = part(new Mesh(bodyGeometry(p, { edge, detail: 3, grow: 0.04 }), new MeshBasicMaterial({ side: BackSide, toneMapped: false, transparent: true })), PART.halo); mesh.add(halo); }
             if (!halo) return;
             halo.visible = l > 0;
             halo.material.color.copy(base).lerp(WHITE, 0.55).multiplyScalar(l === 2 ? 1 : 0.4);
           },
-          dispose() { inside.leave(own); layers.drop(layer); release(geometry); release(wire); line.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
+          dispose() { inside.leave(own); layers.drop(layer); release(geometry); release(wire); line.dispose(); dim.dispose(); if (halo) { release(halo.geometry); halo.material.dispose(); } },
         };
       },
       hole(_at, index) { const { root, glow } = singularity(index); layers.add(glow); glows.push(glow); return root; },
@@ -248,9 +249,3 @@ const futuris: World = {
 };
 
 export const worlds: Record<string, World> = { futuris };
-
-function rings(): BufferGeometry {
-  const out: number[] = [], r = 0.4335, y = 0.1035, n = 72;
-  for (const h of [-y, y]) for (let i = 0; i < n; i++) for (const k of [i, i + 1]) { const a = (k / n) * 2 * Math.PI; out.push(Math.cos(a) * r, h, Math.sin(a) * r); }
-  return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(out), 3));
-}

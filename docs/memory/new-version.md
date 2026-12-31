@@ -172,7 +172,8 @@ And the pieces see-through again:
   together, after the marks on the board (5) and before what flies over it
   (6). So the lattice, the landing marks, a black hole with its rings and
   the pieces behind all show through, dimly; one in front covers one behind
-  pixel by pixel; and none shows its own far side. The order is worked out
+  pixel by pixel; and of its own far side a piece shows the edges, no more
+  (below). The order is worked out
   just before each picture (`farthestFirst`): one thing can't hide another
   if a plane along the board's axes parts them with the eye on the other's
   side. For boxes that's always right (unit test: 60 random boards, seen
@@ -181,16 +182,26 @@ And the pieces see-through again:
   through the other. The light round a black hole has its place in the
   same order. The older game did it with the stencil and two copies of
   every piece; this takes neither.
-- The pale glass is 0.788, not 0.82: the number the owner arrived at in the
-  older game. The dark stays at 0.72, thinner than the older game's.
-- **A piece's own back edges don't show**, as they do in the older game:
-  they were taken out in the other session, the day before ("Pieces are
-  drawn as one solid", 0436ce9), read as lines dividing the piece. The user
-  asked to see both; shown side by side, their answer to come. (Tried so:
-  the edges between two faces both turned away, a hair inside the glass,
-  drawn before the piece's own depth. Close up a block looks hollow, like
-  the older game's; seen straight on, the far foot of it is a line across
-  its front.)
+- **How much of what's behind it the glass lets through is the owner's
+  number**: 23% dark, 16.2% pale (opacity 0.77 and 0.838, index.ts). It had
+  been 28% and 21.2% for an hour (the pale one the older game's own 0.788),
+  and then: "Keep the back edges showing, but decrease piece ransparency by
+  5%." Taken as five points of a hundred. light.mjs holds it to that.
+- **A piece's own back edges show** (futuris/edges.ts). The other session
+  had taken them out the day before ("Pieces are drawn as one solid",
+  0436ce9): with nothing else to be seen in the glass they read as lines
+  dividing the piece. With the grid in it they read as its far side. The
+  user asked to see both ways, was shown them side by side, and chose this,
+  though I'd have kept them hidden (seen straight on, the far foot of a
+  block is a line across its front). Every edge knows the two faces it runs
+  between; those whose faces are both turned away are drawn before the
+  piece's own depth, and the glass dims them like anything behind it.
+- The outline moved with it: it had stood off the rounded corners by a
+  pixel or two, and at the foot it lay 0.002 below the board's top, so that
+  it came and went in dashes. Now it lies 0.007 inside the corners, on the
+  rounding and above the board, and the glass is set back by a pixel's
+  worth of its own slope (polygonOffset 1, 1, on the depth and the glass
+  alike) or the far outlines broke into dashes instead.
 - A frame seen low costs a quarter more when the processor draws it (25 to
   32 ms), since what's behind the pieces is now drawn; from above 5%.
   Putting them in order is well under a tenth of a millisecond.

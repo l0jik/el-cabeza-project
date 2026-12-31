@@ -1,12 +1,14 @@
-/** Futuris: its sounds strike no notes, what jumps out of a piece starts inside it, and a piece is drawn after those it covers. */
-import { Vector3, type Box3 } from 'three';
+/** Futuris: its sounds strike no notes, what jumps out of a piece starts inside it, a line runs along each of its edges, and a piece is drawn after those it covers. */
+import { Vector3, type Box3, type BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
 import { ending, refusal, ticking, touching, turnCue, warning } from '../src/audio/scores';
 import { seeded } from '../src/audio/synth';
 import { ORIENTATIONS, PIECE_TYPES } from '../src/core/pieces';
 import { parseVox } from '../src/core/poses';
 import type { Piece } from '../src/core/types';
-import { CUBE, Layout } from '../src/scene/layout';
+import { CUBE, DISC, Layout } from '../src/scene/layout';
+import { solidEdges } from '../src/scene/solids';
+import { edgesOf } from '../src/worlds/futuris/edges';
 import { TIMES } from '../src/worlds/futuris/faults';
 import { grains } from '../src/worlds/futuris/inside';
 import { boxesOf, farthestFirst, type Placed } from '../src/worlds/futuris/layers';
@@ -34,6 +36,33 @@ it('the small cubes fill the piece and nothing else', () => {
       if (cubes) expect(cubes.some((q) => q.join() === c.join()), `${type} ${c}`).toBe(true);
     }
   }
+});
+
+it('a line runs along every edge of a piece, a hair inside it, and knows which way its faces look', () => {
+  const make = (type: Piece['type'], o: object): Piece => ({ id: 'x', type, owner: 'dark', row: 0, col: 0, ...o }) as Piece;
+  const lines = (p: Piece) => {
+    const g = edgesOf(p), read = (name: string, i: number) => new Vector3().fromBufferAttribute(g.getAttribute(name) as BufferAttribute, i);
+    return Array.from({ length: g.getAttribute('position').count / 2 }, (_, i) => ({ ends: [read('position', 2 * i), read('position', 2 * i + 1)] as const, one: read('one', 2 * i), two: read('two', 2 * i) }));
+  };
+  for (const type of PIECE_TYPES) for (const o of ORIENTATIONS[type]) {
+    const p = make(type, o), all = lines(p), half = type === 'cabeza' ? new Vector3(DISC.radius, DISC.height / 2, DISC.radius) : new Vector3(o.w, o.z, o.h).multiplyScalar(CUBE / 2);
+    // Inside it on every side, so none is lost in the board, whichever way it lies.
+    for (const { ends } of all) for (const e of ends) for (const k of ['x', 'y', 'z'] as const) expect(half[k] - Math.abs(e[k]), `${type} ${k}`).toBeGreaterThan(0.0015);
+    if (type === 'cabeza') continue;
+    const own = solidEdges(p), left = [...all];
+    expect(all).toHaveLength(own.length / 6);
+    for (let i = 0; i < own.length; i += 6) {
+      const a = new Vector3().fromArray(own, i), b = new Vector3().fromArray(own, i + 3), k = left.findIndex(({ ends: [c, d] }) => (a.distanceTo(c) < 0.0125 && b.distanceTo(d) < 0.0125) || (a.distanceTo(d) < 0.0125 && b.distanceTo(c) < 0.0125));
+      expect(k, `${type} ${a.toArray()} to ${b.toArray()}`).toBeGreaterThanOrEqual(0);
+      const [{ ends: [c, d], one, two }] = left.splice(k, 1) as [(typeof all)[0]], along = d.clone().sub(c).normalize();
+      for (const f of [one, two]) { expect(f.length()).toBe(1); expect(Math.abs(f.dot(along))).toBeLessThan(1e-3); }
+      expect(one.dot(two)).toBe(0);
+    }
+  }
+  // From off one corner three of a block's twelve edges are behind it; from straight before it all but the four round its front.
+  const behind = (eye: Vector3) => lines(make('opa', { w: 2, h: 2, z: 2 })).filter(({ ends: [c], one, two }) => { const way = c.clone().sub(eye); return one.dot(way) > 0 && two.dot(way) > 0; }).length;
+  expect(behind(new Vector3(5, 6, 7))).toBe(3);
+  expect(behind(new Vector3(0, 0, 9))).toBe(8);
 });
 
 it('every kind of glitch comes round within a game', () => { for (const [first, next] of Object.values(TIMES)) { expect(first[1]).toBeLessThanOrEqual(90); expect(next[1]).toBeLessThanOrEqual(180); } });
