@@ -6,6 +6,8 @@ name: New version
 # two Androids with a name typed over the on-screen keyboard; and the finished
 # game in Safari and in Chrome on two Macs. It puts nothing anywhere: the
 # website is the older game's (deploy-pages.yml).
+# A commit with [mac look] in its message only has the Macs look at the game
+# (tests/mac.mjs, `look`), for when something is wrong there alone.
 
 on:
   push:
@@ -48,6 +50,7 @@ jobs:
   # folder above: the whole repository is checked out, and the old game's
   # packages are there too, which two of them can't be read without.)
   unit:
+    if: "!contains(github.event.head_commit.message, '[mac look]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -62,6 +65,7 @@ jobs:
         working-directory: singularity
 
   browser:
+    if: "!contains(github.event.head_commit.message, '[mac look]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -128,10 +132,11 @@ jobs:
           path: singularity/dist-link
       - if: matrix.browser == 'safari'
         run: sudo safaridriver --enable
-      - run: node tests/mac.mjs ${{ matrix.browser }}
+      - run: node tests/mac.mjs ${{ matrix.browser }} ${{ contains(github.event.head_commit.message, '[mac look]') && 'look' || '' }}
         working-directory: singularity
 
   app:
+    if: "!contains(github.event.head_commit.message, '[mac look]')"
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
