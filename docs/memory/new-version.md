@@ -74,6 +74,11 @@ links again like the old way"):
   repository does. When a test falls over, tests/browser/run.mjs prints
   what went on in the page and the browser's own last error: go by those,
   not by Playwright's sentence.
+- In run 53058836517 the Android 14 phone didn't open Chrome again after the
+  first of the two checks in it had closed it: a picture of its home screen,
+  no page to drive, the game never asked for. tests/android.mjs now starts
+  Chrome once more, there and where Android closes it under the game, and
+  prints what Android says about it: if it stays away twice, read that.
 - Whatever measures Futuris' picture switches its glitches off first (the
   world's option `faults`): one of them thins the glass, and on GitHub's slow
   machine it was running as the test looked through it (run 53044209517:
@@ -468,8 +473,8 @@ showed it, on a phone's chip nearly all.
 - tests/browser/rounding.mjs imitates the phone. Every blended value in every
   fragment shader is shaken in its last digits (three millionths), another
   way at each pixel, and the same picture drawn with and without it; fewer
-  than one pixel in ten thousand may change. Before: 2.2 % of Noir's picture
-  from the player's seat and 4.5 % from low down, 1.6 and 3.5 % of Lluvia's.
+  than one pixel in ten thousand may change. Before: 1.6 % of Noir's picture
+  from the player's seat and 4.3 % from low down, 1.3 and 2.8 % of Lluvia's.
   All twenty worlds pass; those four run each time, WORLDS= for others.
 - With the view gliding by fifths of a pixel, Noir on the open fold: 27,077
   of three million pixels went up and down again from one picture to the

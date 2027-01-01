@@ -23,7 +23,7 @@ try { playwright = require('playwright'); } catch { playwright = require(`${exec
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'walks', 'undo', 'setout', 'rough', 'sheets', 'help', 'swipes', 'alert', 'opening', 'ways', 'back', 'plain', 'woods', 'fits', 'speaker', 'light', 'rounding', 'keyboard', 'crush'];
 const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, small: { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, side: { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }, fold: { viewport: { width: 852, height: 883 }, hasTouch: true, isMobile: true } };
 /** The tests that read the picture itself. */
-const LOOKS = ['light', 'rounding'];
+const LOOKS = ['light'];
 let failed = 0;
 
 const run = async (name, size) => {

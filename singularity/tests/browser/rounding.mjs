@@ -36,11 +36,15 @@ export default async ({ p, shot, S, wait, ok }) => {
     // From the player's seat, and from low behind it, where a city's houses stand close to the eye.
     for (const low of [false, true]) {
       const r = await S(async (low) => {
-        const { stage } = window.singularity, { rig, renderer, scene } = stage, gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        const { stage } = window.singularity, { rig, renderer, scene } = stage;
         if (low) { Object.assign(rig.goal, { theta: rig.goal.theta - 0.12, phi: Math.min(rig.limits.maxPitch, 1.2), radius: rig.goal.radius * 1.12 }); rig.touched = true; rig.settle(); }
         stage.wake(0.5); await new Promise((r) => setTimeout(r, 700)); stage.paused = true; await new Promise((r) => setTimeout(r, 150));
+        // Small until here (run.mjs), for the sake of slow machines; only what is compared is drawn in its full size.
+        const small = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight, false);
+        const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
         const look = (by) => { const px = new Uint8Array(w * h * 4), n = window.shake(by); renderer.render(scene, rig.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px, n]; };
-        look(0); const [a, shaders] = look(0), [b] = look(3e-6); look(0); stage.paused = false; stage.wake();
+        const [a, shaders] = look(0), [b] = look(3e-6); window.shake(0);
+        renderer.setPixelRatio(small); renderer.setSize(innerWidth, innerHeight, false); stage.paused = false; stage.wake();
         let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 24) n++;
         return { of: (n / (w * h)) * 100, shaders };
       }, low);

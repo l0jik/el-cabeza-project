@@ -148,18 +148,19 @@ async function round(tag, open, full) {
   } finally { page?.close(); }
 }
 
+/** Chrome with the game in it. Now and then the phone doesn't open Chrome after the last one was closed, or closes it under the game: said, with Android's own words on it, and tried once more. */
 const inChrome = async (again = false) => {
-  sh(`am force-stop ${CHROME}`); await sleep(1000); sh('logcat -c');
-  sh(`am start -a android.intent.action.VIEW -d http://localhost:${PORT}/nothing ${CHROME}`); await sleep(6000);
+  sh(`am force-stop ${CHROME}`); await poll(() => !sh(`pidof ${CHROME}`).trim(), 10000); await sleep(1000); sh('logcat -c');
+  const answer = sh(`timeout 40 am start -W -a android.intent.action.VIEW -d http://localhost:${PORT}/nothing ${CHROME}`).trim(); await sleep(6000);
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
-  const page = await connect(9333);
-  try { await setUp(page, `http://localhost:${PORT}/index.html${QUERY}`); } catch (e) {
-    if (again || !page.gone()) throw e;
-    // Android closed Chrome under the game: said, with its reason, and tried once more.
-    console.log(`  (Chrome was gone before the game was there; once more)\n    ${sh('logcat -d').split('\n').filter((l) => /lowmemorykiller|has died|am_kill|Killing \d+|Fatal signal|FATAL EXCEPTION/.test(l)).slice(-12).join('\n    ')}`);
+  let page = null;
+  try { page = await connect(9333); await setUp(page, `http://localhost:${PORT}/index.html${QUERY}`); return page; } catch (e) {
+    if (again || (page && !page.gone())) throw e;
+    const why = page ? 'it was gone before the game was there' : `no page of it, and it ${sh(`pidof ${CHROME}`).trim() ? 'runs' : "doesn't run"}; its start was answered: ${answer.replace(/\s*\n\s*/g, '; ')}`;
+    const told = sh('logcat -d').split('\n').filter((l) => /lowmemorykiller|has died|am_kill|Killing \d+|Fatal signal|FATAL EXCEPTION/.test(l) || (l.includes(CHROME) && /Activity(Task)?Manager/.test(l)));
+    console.log(`  (Chrome, once more: ${why})\n    ${told.slice(-16).join('\n    ')}`);
     return inChrome(true);
   }
-  return page;
 };
 const inApp = async () => {
   sh(`am force-stop ${APP}`); sh(`am start -W -n ${APP}/.Game`); await sleep(8000);
