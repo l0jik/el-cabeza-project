@@ -21,8 +21,8 @@ const title = computed(() => { void app().pieces.value; const m = app().match; r
 /** Top left: the game's name, and what makes this one different. */
 export function Head() {
   const diff = title.value, world = app().world.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza', ref = useRef<HTMLSpanElement>(null);
-  // Up to the buttons on the right, whose size does not depend on the text's.
-  useFit(ref, true, () => innerWidth - 194 - (!hours() ? 0 : innerWidth > 420 ? 46 : 30), [name, world]);
+  // Up to the buttons on the right, whose size does not depend on the text's, and inside its own plate where it has one.
+  useFit(ref, true, (el) => { const s = getComputedStyle(el.parentElement!); return innerWidth - 178 - (!hours() ? 0 : innerWidth > 420 ? 46 : 30) - (['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const).reduce((sum, k) => sum + parseFloat(s[k]), 0); }, [name, world]);
   return (
     <button type="button" class="head quiet" onClick={() => { sheet.value = 'game'; }} aria-label={`${name}. ${t('This game')}`}>
       <span ref={ref} class="wordmark">{name}</span>

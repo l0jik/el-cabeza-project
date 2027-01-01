@@ -63,6 +63,9 @@ small { font-size: 13px; line-height: 1.4; color: var(--soft); font-weight: 400;
 .segmented > i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); translate: calc(100% * var(--at)); background: color-mix(in oklab, var(--ink) 14%, transparent); border-radius: max(0px, calc(var(--radius) - 6px)); transition: translate .34s var(--spring); }
 .segmented button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px; font-weight: 500; font-size: 14px; line-height: 1.15; color: var(--soft); text-align: center; min-width: 0; overflow-wrap: anywhere; transition: color .16s; }
 .segmented button[aria-checked='true'] { color: var(--ink); font-weight: 600; }
+/* Four or five in a row on a phone: smaller letters rather than a word in two. */
+.segmented:has(> button:nth-of-type(4)) button { padding-inline: 2px; font-size: clamp(11px, 3.5vw, 14px); }
+.segmented:has(> button:nth-of-type(5)) button { padding-inline: 1px; font-size: clamp(11px, 3.3vw, 14px); letter-spacing: -0.01em; }
 .segmented:not(:has([aria-checked='true'])) > i { display: none; }
 .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--line); }
 
@@ -128,7 +131,7 @@ textarea { resize: vertical; font-size: 14px; }
 .idle .quiet:has(.volume, .hours) { opacity: 1; }
 /* The clock of a world with a time of day: one button more at the top, and its dial. */
 .ui:has(.clock-corner) { --clock: 46px; }
-@media (max-width: 420px) { .ui:has(.clock-corner) { --clock: 30px; } .corner-buttons:has(.clock-corner) > .btn, .corner-buttons:has(.clock-corner) > * > .btn { width: 40px; } .ui:has(.clock-corner) .head small { font-size: 12.5px; letter-spacing: -.01em; } }
+@media (max-width: 420px) { .ui:has(.clock-corner) { --clock: 30px; } .corner-buttons:has(.clock-corner) > .btn, .corner-buttons:has(.clock-corner) > * > .btn { width: 40px; } .ui:has(.clock-corner) .head small { font-size: 12.5px; letter-spacing: -.01em; } .plated .ui:has(.clock-corner) .head { padding-inline: 10px; } }
 .timepiece { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 7.1; stroke-linecap: round; }
 .timepiece .tick { stroke-width: 5; } .timepiece .hand { transform-origin: 50px 50px; transition: transform 2.2s cubic-bezier(.22, .7, .25, 1); }
 .hours { position: absolute; right: 0; top: calc(100% + 8px); width: 262px; padding: 11px 14px 13px; display: grid; justify-items: center; color: var(--ink); animation: rise .18s ease; }

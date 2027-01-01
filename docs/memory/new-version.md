@@ -540,7 +540,13 @@ says so by itself.
   times are the older game's (ciudad/hours.ts CLOCK), and the street clocks
   show the same.
 - Four buttons instead of three: the title at the left gives up that much
-  room, and on a phone as narrow as 360 they stand a little closer.
+  room, and on a phone as narrow as 360 they stand a little closer. The
+  title's letters are fitted to the inside of its plate; before, where there
+  is a plate, they ran 11 px over its margin.
+- The row in the menu broke "Afternoon" and "Overcast" in the middle of the
+  word on a phone. Four or more choices in a row now have smaller letters
+  there, in every sheet (also "Automatic" in Settings), in the three languages
+  down to 320 px.
 - tests/browser/clock.mjs.
 
 ### Hollow walls, and two surfaces in one place (2027-01-01)
@@ -581,8 +587,7 @@ board of 12 x 13 only.
 
 Then every world from nine sides, the rooms from four more, on a board of 10 x
 10 and one of 18 x 18, and every piece in all 82 ways it can stand, from above
-and below. Found
-and mended:
+and below. Found and mended:
 
 | World | What |
 |---|---|
