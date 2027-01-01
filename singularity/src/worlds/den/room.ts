@@ -382,8 +382,8 @@ export async function pit(material: ShaderMaterial, furniture: readonly Block[],
     b.add('floor', box(ph * 2 + 5.2, 0.8, 2.6, 0, yF + 0.3, s * (ph + 1.3), 5), { ...WALNUT, gloss: 0.6 });
     b.add('floor', box(2.6, 0.8, ph * 2, s * (ph + 1.3), yF + 0.3, 0, 5), { ...WALNUT, along: Z, gloss: 0.6 });
   }
-  // Two steps up to the glass.
-  for (const [x, h] of [[ph - 9, 2.4], [ph - 3, 4.8]] as const) { b.add('floor', box(6, h, 22, x, PIT + h / 2, 0, 2.5), rust); b.add('floor', box(0.9, 0.5, 22, x - 2.6, PIT + h + 0.1, 0, 4), { ...WALNUT, along: Z }); b.blocks.push(block(6, h, 22, x, PIT + h / 2, 0)); }
+  // Two steps up to the glass. Their wooden edge stands out at the ends, or it would be in one plane with the carpet.
+  for (const [x, h] of [[ph - 9, 2.4], [ph - 3, 4.8]] as const) { b.add('floor', box(6, h, 22, x, PIT + h / 2, 0, 2.5), rust); b.add('floor', box(0.9, 0.5, 22.2, x - 2.6, PIT + h + 0.1, 0, 4), { ...WALNUT, along: Z }); b.blocks.push(block(6, h, 22, x, PIT + h / 2, 0)); }
   // Seats along three sides, backs against the pit's walls, piped along their front edges.
   const run = (length: number, each: (at: number, w: number, i: number, n: number) => void) => { const n = Math.max(2, Math.round(length / 15)); for (let i = 0; i < n; i++) each(-length / 2 + (length / n) * (i + 0.5), length / n - 0.35, i, n); };
   const across: Surface = { ...CORD, along: X }, seat = (group: string, g: BufferGeometry, s: Surface) => b.add(group, g, { ...s, fine: true });

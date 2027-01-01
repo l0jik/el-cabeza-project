@@ -152,7 +152,7 @@ export function build(j: Job, floor: readonly [number, number]): { position: Flo
   const f = weathered(shape.field, { seed, wear: j.wear, freq: j.freq, layer: j.layer, strata: j.strata, tilt: j.tilt, joints: j.joints, notch: j.notch, cuts, fresh: 0.4 });
   // A wide one goes deeper, for the ground falls away under it.
   const pad = cell * 1.6, { position, index } = mesh(f, [-W / 2 - pad, Math.max(W, D) > 30 ? -2.6 : -1.6, -D / 2 - pad], [W / 2 + pad, H + pad, D / 2 + pad], cell);
-  if (cuts.length) sharpen(position, cuts, shape.field, cell, () => {});
+  if (cuts.length) sharpen(position, index, cuts, shape.field, cell, () => {});
   const nor = normals(position, index), color = new Uint8Array((position.length / 3) * 4), step = Math.max(cell * 2.5, 1.2);
   const c = Math.cos(j.turn), s = Math.sin(j.turn), cl = Math.cos(j.lean), sl = Math.sin(j.lean), base = groundAt(j.at[0], j.at[1], floor) - j.sink;
   for (let i = 0, k = 0; i < position.length; i += 3, k += 4) {

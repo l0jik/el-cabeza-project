@@ -182,8 +182,8 @@ export function mesh(f: Field, lo: V3, hi: V3, cell: number): { position: Float3
 }
 
 /** Rock breaks to an edge, but meshing rounds it off: points near two or three planes go onto all of them. */
-export function sharpen(pos: Float32Array, cuts: readonly Plane[], block: Field, cell: number, inside: (p: [number, number, number]) => void): void {
-  const tol = cell * 0.6, e = cell * 0.2, ks = new Float64Array(cuts.length);
+export function sharpen(pos: Float32Array, index: Uint32Array, cuts: readonly Plane[], block: Field, cell: number, inside: (p: [number, number, number]) => void): void {
+  const tol = cell * 0.6, e = cell * 0.2, ks = new Float64Array(cuts.length), was = pos.slice(), moved = new Uint8Array(pos.length / 3);
   for (let i = 0; i < pos.length; i += 3) {
     const x = pos[i]!, y = pos[i + 1]!, z = pos[i + 2]!, b = block(x, y, z);
     let top = b;
@@ -201,6 +201,22 @@ export function sharpen(pos: Float32Array, cuts: readonly Plane[], block: Field,
     const p: [number, number, number] = [x - d[0]!, y - d[1]!, z - d[2]!];
     inside(p);
     pos.set(p, i);
+    moved[i / 3] = 1;
+  }
+  // Drawn past one another, points turn the face between them over, and the rock lies in folds. Those go back to where they were.
+  const across = (at: Float32Array, a: number, b: number, c: number): V3 => {
+    const ux = at[b]! - at[a]!, uy = at[b + 1]! - at[a + 1]!, uz = at[b + 2]! - at[a + 2]!, vx = at[c]! - at[a]!, vy = at[c + 1]! - at[a + 1]!, vz = at[c + 2]! - at[a + 2]!;
+    return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  };
+  for (let again = true; again;) {
+    again = false;
+    for (let t = 0; t < index.length; t += 3) {
+      const face = [index[t]!, index[t + 1]!, index[t + 2]!] as const;
+      if (!moved[face[0]] && !moved[face[1]] && !moved[face[2]]) continue;
+      const [a, b, c] = face, m = across(was, a * 3, b * 3, c * 3), n = across(pos, a * 3, b * 3, c * 3);
+      if (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0) continue;
+      for (const p of face) if (moved[p]) { moved[p] = 0; for (let k = 0; k < 3; k++) pos[p * 3 + k] = was[p * 3 + k]!; again = true; }
+    }
   }
 }
 
@@ -314,7 +330,7 @@ export function cutStone({ cells, disc, cube: S, stone, seed, fine }: Cut): Surf
   const f: Field = (x, y, z) => Math.max(rough(x, y, z), bound(x, y, z)), cell = unit / fine, pad = cell * 1.5;
   const { position, index } = mesh(f, [-W / 2 - pad, -H / 2 - pad, -D / 2 - pad], [W / 2 + pad, H / 2 + pad, D / 2 + pad], cell);
   const hold = (v: number, h: number) => clamp(v, -h, h);
-  sharpen(position, cuts, block, cell, (p) => {
+  sharpen(position, index, cuts, block, cell, (p) => {
     p[1] = hold(p[1], H / 2);
     if (disc) { const k = Math.min(1, disc.r / Math.hypot(p[0], p[2])); p[0] *= k; p[2] *= k; } else { p[0] = hold(p[0], W / 2); p[2] = hold(p[2], D / 2); }
   });

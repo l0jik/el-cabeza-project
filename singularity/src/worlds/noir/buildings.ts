@@ -38,15 +38,17 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
       const ends = [-1, 1].map((k) => (inner(k) ? CUBE / 2 + INSET : beside(k) ? CUBE / 2 : half)) as [number, number];
       const at: Face = (a, b, out) => [u[0] * a + n[0] * (half + out), b, u[2] * a + n[2] * (half + out)];
       wall(m, s, at, u, n, ends, y === 0, busy, random, [x * n[2] * n[2] + z * n[0] * n[0], y]);
-      if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * half, k * 2 - 1);
+      if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * (half - 0.005), k * 2 - 1);
       for (const k of [0, 1]) if (!beside(k * 2 - 1) && !inner(k * 2 - 1)) quoins(m, s, at, u, n, (k * 2 - 1) * half, k * 2 - 1);
       if (!has(x, y + 1, z)) cornice(m, s, at, u, n, [-1, 1].map((k) => (inner(k) ? 0 : beside(k) ? 1 : 2)) as [number, number]);
       if (sign && !hung && n[0] === 1 && !beside(-1) && !inner(-1)) { hung = true; blade(m, at, u, n, 0.04 - half, Math.min(0.8 * tall, 1.05)); }
     }
-    if (!has(x, y + 1, z)) m.quad([-CUBE / 2, CUBE - 0.012, CUBE / 2], [CUBE, 0, 0], [0, 0, -CUBE], s.roof, M.roof, [x, z, x + 1, z + 1]);
+    /** How far a roof or an underside reaches on each side: to the walls, which stand back from the cubes' own; so beside a part that goes on up, or down, further than its cube. */
+    const reach = (on: number) => [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([i, k]) => CUBE / 2 + (!has(x + i!, y, z + k!) ? -INSET : has(x + i!, y + on, z + k!) ? INSET : 0)) as [number, number, number, number];
+    if (!has(x, y + 1, z)) { const [e, w, b, f] = reach(1).map((v) => Math.max(v, CUBE / 2)) as [number, number, number, number]; m.quad([-w, CUBE - 0.012, f], [w + e, 0, 0], [0, 0, -b - f], s.roof, M.roof, [x + 0.5 - w / CUBE, z + 0.5 - f / CUBE, x + 0.5 + e / CUBE, z + 0.5 + b / CUBE]); }
     if (!has(x, y - 1, z)) {
       // On the ground too: a roll tips it up into view.
-      const [e, w, b, f] = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([i, k]) => CUBE / 2 - (has(x + i!, y, z + k!) ? 0 : INSET)) as [number, number, number, number];
+      const [e, w, b, f] = reach(-1);
       m.quad([-w, 0, -b], [w + e, 0, 0], [0, 0, b + f], s.trim * 0.4);
       if (y) for (const k of [-0.25, 0, 0.25]) m.box(k * CUBE, -0.03, 0, 0.035, 0.03, CUBE - 0.06, s.trim * 0.5, M.plain, true);
     }
@@ -102,7 +104,8 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
     }
   }
   // A stone course over the shops, and one half way up.
-  for (const f of street ? [1] : [0]) ledge(m, at, u, n, -e0, e1, f * BAY - 0.006, 0.018, 0.012, s.trim);
+  // A hair past the corner: it hangs a little below the cube, and its end would lie in the plane of a wall down there.
+  for (const f of street ? [1] : [0]) ledge(m, at, u, n, -e0 - 0.002, e1 + 0.002, f * BAY - 0.006, 0.018, 0.012, s.trim);
 }
 
 /** A stone standing out from the wall: front, top and underside. */
@@ -127,13 +130,14 @@ function awningEnd(m: Mason, s: Stone, at: Face, n: V3, a: number, way: number):
 function quoins(m: Mason, s: Stone, at: Face, u: V3, n: V3, corner: number, way: number): void {
   const n6 = 9, h = CUBE / n6;
   for (let i = 0; i < n6; i++) {
-    const l = i % 2 ? 0.036 : 0.06, a = way > 0 ? corner - l : corner;
+    // A hair short of the corner, in whose plane the ends of ledges and awnings lie.
+    const l = (i % 2 ? 0.036 : 0.06) - 0.002, end = corner - 0.002 * way, a = way > 0 ? end - l : end;
     m.quad(at(a, i * h + 0.004, 0.004), [u[0] * l, 0, u[2] * l], [0, h - 0.008, 0], s.trim * (s.kind === M.brick ? 0.95 : 1.05));
     const edge = way > 0 ? a : a + l;
     if (m.plain) continue;
     m.quad(at(edge, i * h + 0.004, way > 0 ? 0 : 0.004), [n[0] * 0.004 * way, 0, n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.4);
     // And at the corner itself: from the next wall one looked in behind them.
-    m.quad(at(corner, i * h + 0.004, way > 0 ? 0.004 : 0), [-n[0] * 0.004 * way, 0, -n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.7);
+    m.quad(at(end, i * h + 0.004, way > 0 ? 0.004 : 0), [-n[0] * 0.004 * way, 0, -n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.7);
     m.quad(at(a, (i + 1) * h - 0.004, 0.004), [u[0] * l, 0, u[2] * l], [-n[0] * 0.004, 0, -n[2] * 0.004], s.trim);
     m.quad(at(a, i * h + 0.004, 0), [u[0] * l, 0, u[2] * l], [n[0] * 0.004, 0, n[2] * 0.004], s.trim * 0.3);
   }

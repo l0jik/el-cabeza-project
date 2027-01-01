@@ -69,19 +69,25 @@ console.log(`== ${b.name}`);
 /** Until the page says so, or for `s` seconds. */
 const until = async (f, s, ...args) => { const end = Date.now() + s * 1000; let v; do { v = await b.run(f, ...args).catch((e) => { if (!/window\.singularity|null|undefined/.test(String(e))) throw e; }); if (v) return v; await pause(250); } while (Date.now() < end); return v; };
 const wrong = () => b.run(() => window.wrong.splice(0));
-/** Clicks the middle of what a selector finds, once it is there. */
-const tap = async (what, s = 30) => { const at = await until((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, s, what); if (!at) throw new Error(`nothing to press: ${what}`); await b.click(...at); };
-/** A button by what is on it; the last one, as a question stands over all else. */
-const press = async (name) => { const at = await b.run((name) => { const e = [...document.querySelectorAll('button')].reverse().find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === name && x.getBoundingClientRect().width); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, name); if (!at) throw new Error(`no button "${name}"`); await b.click(...at); };
+/** Clicks the middle of something once it is there, has come to rest and nothing covers it: by selector, or a button by what is on it (`=Play`; the last one, as a question stands over all else). */
+const tap = async (what, s = 30) => {
+  const find = (q) => { const e = q[0] === '=' ? [...document.querySelectorAll('button')].reverse().find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim() === q.slice(1) && x.getBoundingClientRect().width) : document.querySelector(q), r = e?.getBoundingClientRect(); if (!r?.width) return null; const x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); return [x, y, e.contains(top) ? '' : `${top?.tagName} ${top?.className}`]; };
+  const end = Date.now() + s * 1000; let was = null, at = null;
+  while (Date.now() < end) { at = await b.run(find, what); if (at && was && !at[2] && Math.hypot(at[0] - was[0], at[1] - was[1]) < 0.5) break; was = at; await pause(200); }
+  if (!at) throw new Error(`nothing to press: ${what}`); if (at[2]) console.log(`     over ${what} lies ${at[2]}`); await b.click(at[0], at[1]);
+};
+const press = (name) => tap(`=${name}`);
+/** What is on the Mac's screen, as somebody sitting there sees it. */
 const keep = async (name) => {
-  const png = await b.picture();
-  if (process.env.SHOTS) { writeFileSync(join(process.env.SHOTS, `mac-${which}-${name}.png`), png); return; }
+  if (process.env.SHOTS) { writeFileSync(join(process.env.SHOTS, `mac-${which}-${name}.png`), await b.picture()); return; }
   if (process.platform !== 'darwin') return;
   const dir = mkdtempSync(join(tmpdir(), 'mac-')), from = join(dir, 'a.png'), to = join(dir, 'a.jpg');
-  writeFileSync(from, png); execFileSync('sips', ['-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', from, '--out', to], { stdio: 'ignore' });
+  try { execFileSync('screencapture', ['-x', from]); statSync(from); } catch (e) { console.log(`     no picture of the screen: ${String(e).slice(0, 120)}`); writeFileSync(from, await b.picture()); }
+  execFileSync('sips', ['-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', from, '--out', to], { stdio: 'ignore' });
   const text = readFileSync(to).toString('base64'), n = Math.ceil(text.length / 20_000); for (let i = 0; i < n; i++) console.log(`PIC ${name} ${i + 1}/${n} ${text.slice(i * 20_000, (i + 1) * 20_000)}`);
 };
 /** Is there a picture, and not one colour or nothing? Drawn and read in one go, as a browser throws it away after. */
+const speed = () => b.run(() => new Promise((done) => { let n = 0; const t = performance.now(), next = () => { n++; if (performance.now() - t < 1500) requestAnimationFrame(next); else done(Math.round((n * 1000) / (performance.now() - t))); }; requestAnimationFrame(next); }));
 const drawn = () => b.run(() => { const { stage } = window.singularity, { renderer: r } = stage, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); r.render(stage.scene, stage.rig.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); const seen = new Set(); for (let i = 0; i < px.length; i += 4 * 97) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]); const info = gl.getExtension('WEBGL_debug_renderer_info'); return { colours: seen.size, w, h, error: gl.getError(), by: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '' }; });
 const title = () => until(() => !!document.querySelector('.opening.drawn .begin'), 60);
 /** From the title to the board, as anybody goes the first time. */
@@ -105,6 +111,7 @@ try {
   // As it comes: the link, the title, the board. (`debug` changes nothing but lets the test ask the game where its pieces stand.)
   await b.go(`http://localhost:${PORT}/?debug`);
   ok('the link opens the game at its title', await title(), JSON.stringify(await wrong())); await pause(1500); await keep('title');
+  console.log(`     ${await b.run(() => `a window of ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, ${document.visibilityState}, ${document.hasFocus() ? 'in front' : 'not in front'}`)}, ${await speed()} pictures a second`);
   ok('from the title to the board', await through(), JSON.stringify(await wrong())); await pause(1500); await keep('board');
   const heard = () => b.run(() => window.ears.map((c) => `${c.state} at ${c.currentTime.toFixed(1)} s`).join()), was = await heard(); await pause(700); const is = await heard(); ok(`sound is on: ${is}`, /running/.test(is) && is !== was, was);
   await move('on the first board'); await keep('moved'); ok('with nothing wrong', !(await b.run(() => window.wrong.length)), JSON.stringify(await wrong()));
@@ -113,7 +120,7 @@ try {
   const game = (world) => `http://localhost:${PORT}/?debug&world=${world}`, entered = (id) => until((id) => { const s = window.singularity.session; return s.world.value.id === id && !s.loading.value; }, 90, id);
   await b.go(game('ciudad')); await entered('ciudad');
   const sound = await b.run(() => { const { session: s, settings } = window.singularity; settings.value = { ...settings.value, computer: 'dark', first: 'light' }; s.newGame(); return s.phase.value; }); ok('a new game', sound === 'setup', sound); await pause(600);
-  await press('Play'); await playing(); await pause(2200);
+  await press('Play'); ok('Play begins it', await playing(), JSON.stringify(await wrong())); await pause(2200);
   await move('in Ciudad');
   // With an action left the game asks once whether that is meant.
   await tap('.end-turn'); await pause(700); if (!(await state()).turns) await press('End turn'); await until(() => { const s = window.singularity.session; return s.match.turns.length === 2 && !s.moving.value && !s.thinking.value; }, 60); ok('the computer answers', (await state()).turns === 2, JSON.stringify(await state()));
@@ -124,7 +131,7 @@ try {
   // Every world: there, drawn, and nothing wrong.
   for (const id of WORLDS) {
     const from = Date.now(); await b.go(game(id)); const there = await entered(id), s = ((Date.now() - from) / 1000).toFixed(1); await pause(700);
-    const d = there ? await drawn() : { colours: 0 }, bad = await wrong(), rate = there ? await b.run(() => new Promise((done) => { window.singularity.session.begin(); window.singularity.stage.wake(3); let n = 0; const t = performance.now(), next = () => { n++; if (performance.now() - t < 1500) requestAnimationFrame(next); else done(Math.round((n * 1000) / (performance.now() - t))); }; requestAnimationFrame(next); })) : 0;
+    const d = there ? await drawn() : { colours: 0 }, bad = await wrong(), rate = there ? await b.run(() => { window.singularity.session.begin(); window.singularity.stage.wake(3); }).then(speed) : 0;
     ok(`${id}: there after ${s} s, drawn in ${d.colours} colours at ${d.w} x ${d.h}, ${rate} pictures a second`, there && d.colours > 40 && !d.error && !bad.length, JSON.stringify([there, d, bad]));
     if (id === 'swiss') console.log(`     drawn by ${d.by}`);
     if (['ciudad', 'noir', 'futuris', 'den', 'orinoco'].includes(id)) { await pause(900); await keep(id); }

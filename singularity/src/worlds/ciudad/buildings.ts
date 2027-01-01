@@ -97,8 +97,9 @@ function storeys(w: Wall, foot: number, at: (y: number) => void): void {
 }
 
 function ribs(b: Mason, w: Wall, bays: number, foot: number, wide: number, out: number, color: ColorRepresentation): void {
-  const n = Math.round(w.width / (CUBE / bays));
-  for (let i = 0; i <= n; i++) { const a = Math.min(w.width - wide, Math.max(0, (i * w.width) / n - wide / 2)); b.bar(w, a, foot, a + wide, w.height, 0, out, color); }
+  // At a corner a hair in from it: flush with it, a rib would stand in the plane of the low wall on a part further down.
+  const n = Math.round(w.width / (CUBE / bays)), from = w.corners[0] ? 0.002 : 0, to = w.width - wide - (w.corners[1] ? 0.002 : 0);
+  for (let i = 0; i <= n; i++) { const a = Math.min(to, Math.max(from, (i * w.width) / n - wide / 2)); b.bar(w, a, foot, a + wide, w.height, 0, out, color); }
 }
 
 /** The street door: glass set back under the building, lit behind. */
@@ -123,7 +124,7 @@ function lobby(b: Mason, w: Wall, f: Family, frame: ColorRepresentation): void {
 function roofs(b: Mason, m: Massing, f: Family, id: number, tower: boolean): void {
   const random = seeded(id);
   // Not as thick as a rib is wide: where two cubes touch along an edge, the one would stand in the other's plane.
-  b.parapet(m, 0.034, 0.025, f.slab);
+  b.parapet(m, 0.03, 0.025, f.slab);
   const largest = [...m.roofs].sort((a, c) => c.level - a.level || c.w * c.d - a.w * a.d)[0]!;
   for (const r of m.roofs) {
     b.slab(r, 0, f.roof);
