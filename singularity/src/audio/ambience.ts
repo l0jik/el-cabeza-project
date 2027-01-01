@@ -147,14 +147,15 @@ export class Ambience {
   /** A recording, each pass laid softly over the end of the last, so the seam of the file is never played. */
   record(buffer: AudioBuffer, level: number, seconds = 4): void {
     const { ctx } = this, [from, to] = spoken(buffer), long = to - from, lap = Math.min(LAP, long / 4);
-    const pass = (at: number, first: boolean): void => {
+    if (!(long > 0)) return;
+    const pass = (planned: number, first: boolean): void => {
       if (this.#over) return;
-      const s = ctx.createBufferSource(), g = ctx.createGain();
+      const { at, into, rise, falls } = passAt(planned, ctx.currentTime + 0.02, long, lap), s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = buffer; s.connect(g).connect(this.#out);
       const up = Float32Array.from({ length: 33 }, (_, i) => level * Math.sin((i / 32) * (Math.PI / 2))), down = up.slice().reverse();
-      if (first) g.gain.value = level; else { g.gain.value = 0; g.gain.setValueCurveAtTime(up, at, lap); }
-      g.gain.setValueCurveAtTime(down, at + long - lap - 0.01, lap);
-      s.start(at, from, long);
+      if (first) g.gain.value = level; else { g.gain.value = 0; g.gain.setValueCurveAtTime(up, at + into, rise); }
+      g.gain.setValueCurveAtTime(down, falls, lap);
+      s.start(at + into, from + into, long - into);
       this.#keep(s, () => { s.disconnect(); g.disconnect(); pass(at + 2 * (long - lap), false); });
     };
     const at = ctx.currentTime + 0.05;
@@ -281,6 +282,17 @@ export class Ambience {
     s.connect(p).connect(this.#out); s.start(Math.max(at, ctx.currentTime));
     this.#keep(s, () => { s.disconnect(); p.disconnect(); });
   }
+}
+
+/**
+ * Which pass of a recording is played when one is asked for at `now` that should have begun at `at`: that one, joined where it would be by now (`into`), or if it's as good as over the next
+ * of its kind. Asked for too late, when the page has stood still for longer than a pass, both its fades would lie in the past: a browser lets them begin now, one on the other, and refuses.
+ */
+export function passAt(at: number, now: number, long: number, lap: number): { at: number; into: number; rise: number; falls: number } {
+  const falls = (t: number) => t + long - lap - 0.01;
+  while (falls(at) - now < 0.25) at += 2 * (long - lap);
+  const into = Math.max(0, now - at);
+  return { at, into, rise: Math.min(lap, falls(at) - at - into - 0.01), falls: falls(at) };
 }
 
 /** Where a recording really begins and ends (s): encoders pad files with silence. */

@@ -677,3 +677,20 @@ computer?"
   Only where canvases don't work: on GitHub's Intel Mac Safari can paint (it's
   WebGL that hangs there), and there the same call works. The grit is laid tile
   by tile now all the same, which looks alike to the dot and can't fail so.
+
+### The rain after a long standstill (2027-01-01)
+
+Found by the test for hollow places, on GitHub's slow machine, not by the user:
+"setValueCurveAtTime overlaps". A background recording (the rain, the city) is
+played in passes, each planned when the last but one ends. If the page stands
+still for longer than a pass, both fades of the next lie in the past; a browser
+lets what's asked for in the past begin now, so they fall on one another, and
+that it refuses. From then on every other pass was missing. A pass asked for
+too late is joined where it would be by now (src/audio/ambience.ts `passAt`;
+tests/audio.test.ts plays it with a clock that stands still for 3 seconds to
+over an hour).
+
+The crush test looked at Plano once, 0.18 s after the crush, when its strokes
+of ink have only begun to fly: 0.25 to 0.3 % of the picture, at a limit of
+0.25. At their fullest they're 0.3 to 0.5 %. It looks again now if it saw too
+little.

@@ -5,7 +5,7 @@ import { Engine } from '../src/audio/engine';
 import { BUDGET, sliced } from '../src/audio/slices';
 import { Bench, Workshop, type Reply } from '../src/audio/bench';
 import { echo, noise, roomSeconds, turn } from '../src/audio/space';
-import { spoken } from '../src/audio/ambience';
+import { Ambience, spoken } from '../src/audio/ambience';
 import { CREDITS } from '../src/audio/credits';
 import { steel, stabs, stone } from '../src/audio/kits';
 import { Jukebox } from '../src/audio/music';
@@ -189,6 +189,23 @@ describe('the raw material', () => {
   it('the silence an encoder leaves round a recording is not played', () => {
     const d = new Float32Array(48000).fill(0.2, 4800, 43200);
     expect(spoken({ duration: 1, sampleRate: 48000, length: 48000, getChannelData: () => d })).toEqual([0.1, 0.9]);
+  });
+
+  it('a recording goes on without a gap, and is heard again after the page has stood still, however long', () => {
+    // As a browser has it: what is asked for in the past begins now, and two curves of one value may not overlap.
+    let now = 0;
+    const param = () => { const curves: [number, number][] = []; return { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime() {}, setValueCurveAtTime(_: unknown, at: number, long: number) { const a = Math.max(at, now), b = a + long; for (const [c, d] of curves) if (a < d && c < b) throw new Error(`overlaps at ${a}`); curves.push([a, b]); } }; };
+    const node = () => ({ connect: <T>(to: T): T => to, disconnect() {}, gain: param() });
+    const passes: { begin: number; end: number; from: number; onended: (() => void) | null }[] = [];
+    const source = () => { const s = { ...node(), begin: 0, end: 0, from: 0, onended: null, stop() {}, start(at: number, from: number, long: number) { s.begin = Math.max(at, now); s.from = from; s.end = s.begin + long; passes.push(s); } }; return s; };
+    const ctx = { get currentTime() { return now; }, createGain: node, createBufferSource: source };
+    const long = 30, buffer = { duration: long, sampleRate: 100, length: long * 100, getChannelData: () => new Float32Array(long * 100).fill(0.2) };
+    new Ambience(ctx as never, node() as never, {} as never, 48000).record(buffer as never, 0.5);
+    /** The clock goes on to `t`, and only then does the page hear what has ended meanwhile. */
+    const goOn = (t: number): void => { now = t; for (const p of passes.filter((p) => p.onended && p.end <= t)) { const told = p.onended!; p.onended = null; told(); } };
+    const heard = (t: number) => passes.filter((p) => p.begin <= t && t < p.end), listen = (until: number, what: string) => { for (let t = now + 0.5; t < until; t += 0.25) { goOn(t); const on = heard(t); expect(on.length, `${what}: at ${t} s`).toBeGreaterThan(0); expect(on.length, `${what}: at ${t} s`).toBeLessThan(3); } };
+    listen(200, 'undisturbed');
+    for (const still of [3, 28, 30, 45, 57, 59, 61, 90, 301, 4000]) { goOn(now + still); listen(now + 100, `after ${still} s`); for (const p of passes) expect(p.from + p.end - p.begin).toBeLessThanOrEqual(long + 1e-6); }
   });
 });
 
