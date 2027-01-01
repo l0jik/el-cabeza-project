@@ -659,6 +659,9 @@ computer?"
   same steps run in Safari's engine on Linux (`node tests/mac.mjs webkit`,
   apt-get install webkit2gtk-driver), where everything passes and the worlds
   look as they do in Chromium.
+- It needs Safari 16.4 (March 2023), Chrome 111 or Firefox 121, or newer: the
+  3D library's static blocks, color-mix() and :has() (held against Mozilla's
+  browser-compat-data).
 - **GitHub's Macs are virtual, and in Safari no canvas works there**: painting
   a plain orange square and reading it back is refused (InvalidStateError),
   nothing of a canvas comes to the screen, and on macOS 26 no page at all, not
