@@ -616,3 +616,23 @@ Fusion had none of it.
   Watermark, whose camera is shown the painting alone.
 - src/worlds/monolith/land.test.ts: no rock on the plain is open to a side, on
   any size of board.
+
+**The same, twenty times as large.** The test let single dots along an edge
+pass. One row of them was the gold rim of Ciudad's street clock: built inside
+out, so that beside the dial one looked into the case, and one pixel wide from
+the player's seat. So every dot is now drawn again twenty times as large: an
+opening grows into a patch there, a rounding error stays a dot. All twenty
+worlds on both boards, and every piece in its 82 ways from sixteen sides:
+
+| World | What |
+|---|---|
+| Ciudad | the clock's rim; the crane's ties and the digger's arm open along the top; roof boxes of one height standing in each other |
+| Noir | corner stones, the cornice's last tooth and the shops' awnings open at the corner; the cornice's top in an inner corner; the water tanks' hoops and floors; the cars' noses, lamps and wheels. Each segment of a wheel was a parallelogram, so the white walls had teeth and the hubcaps weren't there at all |
+| Luna | the stripes round the houses had no edges; the end of a corridor at a garden's low deck, and its planters' ends |
+| The Den | the television's glass dipped behind the cabinet's front along its rim; the bowl of the coffee spoon |
+| Big Glutts | the plinth of an end display in one plane with the display's sides; price strips, hanging signs, cards and record sleeves were two sheets with nothing between, stacked games had no tops |
+| De Stijl | the coloured edges of the board reached 0.005 into the black slab, flush with its sides |
+
+The other fourteen had nothing even so. The flames in the Den show dots where
+they pass through the logs, and two bushes in Luna's garden where a tomato
+sits in one: no faults.

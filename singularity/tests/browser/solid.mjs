@@ -4,16 +4,20 @@
  * line in the air. And two surfaces in one place take turns at being seen, another at every pixel and with every step of the camera: Ciudad's windows at the corners.
  * So every scene is drawn with its insides too, and none may lie well in front of what the player sees there. And it is drawn with the depth of every pixel shaken by a few of its
  * smallest steps, and nothing may change. First on a normal board and a big one, from all round; then every piece alone, in every way it can stand, as if it stood far off, and once from below.
- * WORLDS=swiss,cromo for others than those built of many parts; QUALITY=low for what a slow device draws; SHOTS=dir keeps the pictures with what was found marked in them: red flickers, blue is open.
+ * What shows as no more than single dots is looked at again twenty times as large: where two edges meet a dot stays a dot, but the rim of Ciudad's street clock was inside out and one pixel wide.
+ * WORLDS=swiss,cromo for others than those where something was found; QUALITY=low for what a slow device draws; SHOTS=dir keeps the pictures with what was found marked in them: red flickers, blue is open.
  */
 /** What a desk draws on the normal board, and what a phone does on a big one; with as many odd pieces as find room there. */
 const BOARDS = [[10, 'high', { codo: 1, rayo: 1, arcoChico: 0, hombro: 0 }], [18, 'mid', { codo: 1, rayo: 1, arcoChico: 1, hombro: 1 }]];
 /** From the player's seat; then by how far to turn, how steep to look down, and how much of the distance to keep. In a room also from across it. */
 const VIEWS = [['seat'], ['low', 0.12, 1.25, 1.1], ['near', 0.3, 1.1, 0.45], ['close', 0.5, 0.95, 0.27], ['left', 1.57, 1.15, 0.6], ['behind', 3.14, 1.1, 0.45], ['above', 0.6, 0.35, 0.7], ['room', 0.3], ['the other way', 5]];
 
+/** As many pixels in patches, twenty times as large, as make a tenth of one in the picture itself. What is less comes from rounding. */
+const SEEN = 40;
+
 export default async ({ p, shot, S, wait, ok }) => {
   if (p.viewportSize().width > 1000) return;
-  const worlds = process.env.WORLDS?.split(',') ?? ['ciudad', 'noir', 'luna', 'lluvia', 'monolith', 'plano', 'den', 'tienda'], url = p.url();
+  const worlds = process.env.WORLDS?.split(',') ?? ['ciudad', 'noir', 'luna', 'lluvia', 'monolith', 'plano', 'den', 'tienda', 'destijl'], url = p.url();
   await p.addInitScript(() => {
     const P = WebGL2RenderingContext.prototype, source = P.shaderSource, enable = P.enable, twice = new WeakSet();
     let test = null, draw = 0, now = null, drawn = [];
@@ -89,21 +93,39 @@ ${key}
       }
       return { all, patch, of: [...of].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${c} of ${n}`).join(', ') };
     };
+    /** The dots of each thing where there are most of them, a few places at most, twenty times as large: how big a patch they grow into. `look` marks them as seen by a camera. */
+    const CLOSE = 12, LARGE = 240;
+    const grown = (camera, on, name, look, most) => {
+      const { renderer: r } = window.singularity.stage, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, things = new Map();
+      on.forEach((v, i) => { if (!v) return; const k = name(i * 4), cell = Math.floor((i % w) / CLOSE) + Math.floor(i / w / CLOSE) * w; if (!things.has(k)) things.set(k, new Map()); const m = things.get(k), e = m.get(cell) ?? [0, i]; e[0]++; m.set(cell, e); });
+      const at = [...things].flatMap(([k, m]) => [...m.values()].sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, i]) => [k, i])).slice(0, most), ratio = r.getPixelRatio(), out = { close: 0, closeOf: '' };
+      if (!at.length) return out;
+      const v = camera.view?.enabled ? camera.view : { fullWidth: w, fullHeight: h, offsetX: 0, offsetY: 0, width: w, height: h };
+      r.setPixelRatio(1); r.setSize(LARGE, LARGE, false);
+      for (const [k, i] of at) {
+        const c = camera.clone(), x = i % w, y = h - 1 - Math.floor(i / w);
+        c.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX + ((x + 0.5 - CLOSE / 2) * v.width) / w, v.offsetY + ((y + 0.5 - CLOSE / 2) * v.height) / h, (CLOSE * v.width) / w, (CLOSE * v.height) / h);
+        const { patch } = sum(look(c), LARGE, LARGE, () => '');
+        if (patch > out.close) { out.close = patch; out.closeOf = `${k} at ${x},${y}`; }
+      }
+      r.setSize(w, h, false); r.setPixelRatio(ratio);
+      return out;
+    };
+    /** Without flames, smoke and glows: they pass through things, and where they do is no surface. */
+    const firm = (scene, draw) => { const hid = []; scene.traverse((o) => { if (o.visible && o.material && [o.material].flat().every((m) => m.transparent && !m.depthWrite && !m.polygonOffset)) { hid.push(o); o.visible = false; } }); const out = draw(); hid.forEach((o) => { o.visible = true; }); return out; };
     window.solid = {
       take,
       flickers(scene, camera, shake, names = true) {
-        const a = take(scene, camera, {}), b = take(scene, camera, { shake }), on = new Uint8Array(a.length / 4); let some = false;
-        for (let i = 0; i < a.length; i += 4) if (differ(a, b, i)) { on[i / 4] = 1; some = true; }
-        const ids = some && names ? take(scene, camera, { names: true }) : null, list = drawn, { renderer: r } = window.singularity.stage, size = r.getContext();
-        return { on, ...sum(on, size.drawingBufferWidth, size.drawingBufferHeight, (i) => (ids ? called(list, ids, i) : '')) };
+        const look = (c) => { const a = take(scene, c, {}), b = take(scene, c, { shake }), on = new Uint8Array(a.length / 4); for (let i = 0; i < a.length; i += 4) if (differ(a, b, i)) on[i / 4] = 1; return on; };
+        const on = look(camera), ids = names && on.includes(1) ? take(scene, camera, { names: true }) : null, list = drawn, name = (i) => (ids ? called(list, ids, i) : ''), size = window.singularity.stage.renderer.getContext();
+        return { on, ...sum(on, size.drawingBufferWidth, size.drawingBufferHeight, name), ...firm(scene, () => grown(camera, on, name, look, names ? 16 : 2)) };
       },
       open(scene, camera, margin, names = true) {
         const own = camera.near; camera.near = 0.5; camera.updateProjectionMatrix();
         const out = bare(scene, () => {
-          const seen = take(scene, camera, { far: true }), all = take(scene, camera, { inside: true }), on = new Uint8Array(all.length / 4); let some = false;
-          for (let i = 0; i < all.length; i += 4) if (all[i + 2] === 0 && all[i + 3] === 255 && far(seen, i) - far(all, i) > margin) { on[i / 4] = 1; some = true; }
-          const ids = some && names ? take(scene, camera, { inside: true, names: true }) : null, list = drawn, size = window.singularity.stage.renderer.getContext();
-          return { on, ...sum(on, size.drawingBufferWidth, size.drawingBufferHeight, (i) => (ids ? called(list, ids, i) : '')) };
+          const look = (c) => { const seen = take(scene, c, { far: true }), all = take(scene, c, { inside: true }), on = new Uint8Array(all.length / 4); for (let i = 0; i < all.length; i += 4) if (all[i + 2] === 0 && all[i + 3] === 255 && far(seen, i) - far(all, i) > margin) on[i / 4] = 1; return on; };
+          const on = look(camera), ids = names && on.includes(1) ? take(scene, camera, { inside: true, names: true }) : null, list = drawn, name = (i) => (ids ? called(list, ids, i) : ''), size = window.singularity.stage.renderer.getContext();
+          return { on, ...sum(on, size.drawingBufferWidth, size.drawingBufferHeight, name), ...grown(camera, on, name, look, names ? 16 : 2) };
         });
         camera.near = own; camera.updateProjectionMatrix();
         return out;
@@ -137,14 +159,14 @@ ${key}
           stage.wake(0.3); await rest(350); stage.paused = true; await rest(80);
           const small = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(W, H, false);
           const found = { flickers: window.solid.flickers(scene, rig.camera, 4 / 2 ** 24), open: window.solid.open(scene, rig.camera, 0.12) };
-          for (const [k, f] of Object.entries(found)) if (!worst[k] || f.patch > worst[k].patch) worst[k] = { view, all: f.all, patch: f.patch, of: f.of };
+          for (const [k, f] of Object.entries(found)) { const e = (worst[k] ??= { patch: -1, close: -1 }); if (f.patch > e.patch) Object.assign(e, { view, all: f.all, patch: f.patch, of: f.of }); if (f.close > e.close) Object.assign(e, { close: f.close, closeOf: `${f.closeOf} from '${view}'` }); }
           if (keep) { const px = window.solid.take(scene, rig.camera, {}); for (let i = 0; i < px.length; i += 4) { const red = found.flickers.on[i / 4], blue = found.open.on[i / 4]; if (red || blue) px.set(red ? [255, 40, 40] : [60, 120, 255], i); px[i + 3] = 255; } let t = ''; for (let i = 0; i < px.length; i += 32768) t += String.fromCharCode(...px.subarray(i, i + 32768)); pics.push(btoa(t)); }
           r.setPixelRatio(small); r.setSize(innerWidth, innerHeight, false); stage.paused = false; stage.wake();
         }
         return { ...worst, pics };
       }, { views: VIEWS, W, H, keep: !!process.env.SHOTS });
-      const told = (f) => `${f.patch} pixels in patches of ${f.all} in all from '${f.view}': ${f.of}`;
-      ok(`${id}, ${size} x ${size}: no two surfaces in one place`, r.flickers.patch < 12, told(r.flickers)); ok(`${id}, ${size} x ${size}: nothing is open to a side`, r.open.patch < 12, told(r.open)); await keep(`${id}-${size}`, r.pics);
+      const told = (f) => `${f.patch} pixels in patches of ${f.all} in all from '${f.view}': ${f.of}; twenty times as large ${f.close}: ${f.closeOf}`, fine = (f) => f.patch < 12 && f.close <= SEEN;
+      ok(`${id}, ${size} x ${size}: no two surfaces in one place`, fine(r.flickers), told(r.flickers)); ok(`${id}, ${size} x ${size}: nothing is open to a side`, fine(r.open), told(r.open)); await keep(`${id}-${size}`, r.pics);
     }
     const r = await S(async ({ N }) => {
       const { ORIENTATIONS } = await import('/src/core/pieces.ts'), { CUBE } = await import('/src/scene/layout.ts'), { stage } = window.singularity, { renderer: r, scene, worldScene, rig } = stage;
@@ -167,12 +189,14 @@ ${key}
           camera.position.set(Math.sin(a) * Math.cos(up) * away, y + Math.sin(up) * away, Math.cos(a) * Math.cos(up) * away); camera.lookAt(0, y, 0); camera.updateMatrixWorld();
           // The steps of the depth grow with the square of the distance: here as from 40 away.
           const found = { flickers: window.solid.flickers(scene, camera, (4 / 2 ** 24) * (40 / away) ** 2, false), open: window.solid.open(scene, camera, 0.06, false) };
-          for (const [k, f] of Object.entries(found)) if (!worst[k] || f.patch > worst[k].patch) worst[k] = { all: f.all, patch: f.patch, of: `${owner} ${type} ${i}${up < 0 ? ' from below' : ''}` };
+          const which = `${owner} ${type} ${i}${up < 0 ? ' from below' : ''}`;
+          for (const [k, f] of Object.entries(found)) { const e = (worst[k] ??= { patch: -1, close: -1 }); if (f.patch > e.patch) Object.assign(e, { all: f.all, patch: f.patch, of: which }); if (f.close > e.close) Object.assign(e, { close: f.close, closeOf: `${which}${f.closeOf}` }); }
         }
         scene.remove(look.mesh); look.dispose();
       }
       return { n, ...worst };
     }, { N: 130 });
-    ok(`${id}: each piece in every way it can stand (${r.n}): no two surfaces in one place`, r.n > 70 && r.flickers.patch < 6, `${r.flickers.patch} of ${r.flickers.all} pixels of ${r.flickers.of}`); ok(`${id}: each piece in every way it can stand: nothing is open to a side`, r.open.patch < 6, `${r.open.patch} of ${r.open.all} pixels of ${r.open.of}`);
+    const told = (f) => `${f.patch} of ${f.all} pixels of ${f.of}; twenty times as large ${f.close} of ${f.closeOf}`, fine = (f) => f.patch < 6 && f.close <= SEEN;
+    ok(`${id}: each piece in every way it can stand (${r.n}): no two surfaces in one place`, r.n > 70 && fine(r.flickers), told(r.flickers)); ok(`${id}: each piece in every way it can stand: nothing is open to a side`, fine(r.open), told(r.open));
   }
 };

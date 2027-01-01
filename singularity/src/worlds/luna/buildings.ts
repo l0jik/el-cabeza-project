@@ -93,7 +93,8 @@ function skin(o: Outline, rings: readonly { y: number; inset: number; tilt: numb
       const p = o.points[j % m]!, q = o.normals[j % m]!, v = move[j % m]!, c = Math.cos(r.tilt), s = Math.sin(r.tilt);
       pos.push(p[0] - v[0] * r.inset, r.y, p[1] - v[1] * r.inset); nor.push(q[0] * c, s, q[1] * c);
       bays.push(...(bay?.(i, length[j]! / length[m]!) ?? [0, 0, 0, 0]));
-      if (i && j) { const a = (i - 1) * (m + 1) + j - 1, b = a + m + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
+      // Two rings in one place make a crease, and no wall.
+      if (i && j && (r.y !== rings[i - 1]!.y || r.inset !== rings[i - 1]!.inset)) { const a = (i - 1) * (m + 1) + j - 1, b = a + m + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
     }
   });
   if (fans) for (const [r, up] of [[{ y: 0, inset: 0 }, -1], [rings[rings.length - 1]!, 1]] as const) {
@@ -125,7 +126,8 @@ function body(out: Parts, side: Player, { o, y0, y, open, foot, levels }: Body):
   const rounded = Array.from({ length: open ? TOP.steps + 1 : 1 }, (_, k) => { const a = ((k / TOP.steps) * Math.PI) / 2; return { y: wall + up * Math.sin(a), inset: up ? TOP.inward * (1 - Math.cos(a)) : 0, tilt: a }; });
   // Closed underneath: a roll tips the foot up into view.
   out.add(skin(o, rounded, undefined, true), paint.wall, at);
-  const band = (y: number, h: number, color: number, proud = 0.008) => out.add(skin(o, [{ y, inset: -proud, tilt: 0 }, { y: y + h, inset: -proud, tilt: 0 }]), color, at);
+  // Proud of the wall, so with an edge above and below: along the wall one would look in behind it.
+  const band = (y: number, h: number, color: number, proud = 0.008) => out.add(skin(o, [[y, 0.004, -1], [y, -proud, -1], [y, -proud, 0], [y + h, -proud, 0], [y + h, -proud, 1], [y + h, 0.004, 1]].map(([y, inset, up]) => ({ y: y!, inset: inset!, tilt: (up! * Math.PI) / 2 }))), color, at);
   if (foot) band(0.05, 0.035, paint.accent);
   band(wall - 0.05, 0.03, paint.accent);
   if (levels) for (let l = 1; l < floors; l++) band(l * CUBE - 0.011, 0.022, paint.metal, 0.006);
@@ -232,13 +234,14 @@ function garden(side: Player): BufferGeometry {
   const floor = new Matrix4().makeTranslation(0, -DISC.height / 2, 0), r = DISC.radius;
   out.frame = floor;
   out.add(new CylinderGeometry(r, r * 1.03, BASE, 64), paint.wall, [0, BASE / 2, 0]);
-  out.add(new CylinderGeometry(r * 1.036, r * 1.036, 0.028, 64, 1, true), paint.accent, [0, BASE * 0.48, 0]);
+  out.add(new CylinderGeometry(r * 1.036, r * 1.036, 0.028, 64), paint.accent, [0, BASE * 0.48, 0]);
   out.add(new TorusGeometry(DOME, 0.02, 8, 64).rotateX(Math.PI / 2), paint.accent, [0, BASE, 0]);
   out.add(new CylinderGeometry(DOME - 0.004, DOME - 0.004, 0.006, 48), 0xcfc8b8, [0, BASE + 0.003, 0], undefined, undefined, g);
   const leaves = [0x3f8f34, 0x2f7a2c, 0x5fb23e, 0x86c955], door = side === 'light' ? Math.PI : 0, spot = (a: number, away: number): [number, number] => [Math.sin(a) * away, Math.cos(a) * away];
   for (const turn of [0.5, 1, 1.5]) {
     const from = door + turn * Math.PI - 0.62;
     out.add(new LatheGeometry([[0.3, 0], [0.3, 0.04], [0.2, 0.04], [0.2, 0]].map(([x, y]) => new Vector2(x, y)), 14, from, 1.24), 0xb9b3a6, [0, BASE, 0], undefined, undefined, g);
+    for (const a of [from, from + 1.24]) { const [x, z] = spot(a, 0.25); out.add(new BoxGeometry(0.1, 0.04, 0.004), 0xb9b3a6, [x, BASE + 0.02, z], [0, a - Math.PI / 2, 0], undefined, g); }
     out.add(new LatheGeometry([new Vector2(0.293, 0.042), new Vector2(0.207, 0.042)], 14, from + 0.02, 1.2), 0x46362a, [0, BASE, 0]);
     for (let i = 0; i < 6; i++) {
       const [x, z] = spot(from + ((i + 0.5) / 6) * 1.24, 0.25), kind = random();

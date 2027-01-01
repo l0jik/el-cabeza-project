@@ -117,6 +117,11 @@ export class Mason {
       const put = (di: number, dj: number) => { const p = point(i + di, j + dj); this.vertex(p, normal(i + di, j + dj), tint, p[0], p[1], kind, seed); };
       put(0, 0); put(1, 0); put(1, 1); put(0, 0); put(1, 1); put(0, 1);
     }
+    // Closed fore and aft.
+    for (const i of [0, ribs.length - 1]) for (let j = 0; j < seg; j++) {
+      const [x, , lo, hi] = ribs[i]!, way = i ? 1 : -1;
+      for (const p of [[x, (lo + hi) / 2, z] as V3, point(i, i ? j + 1 : j), point(i, i ? j : j + 1)]) this.vertex(p, [way, 0, 0], tint, p[0], p[1], kind, seed);
+    }
   }
 
   /** Hands over what was laid. The mason starts afresh. */

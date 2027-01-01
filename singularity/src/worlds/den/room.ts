@@ -212,7 +212,7 @@ function television(b: Builder, solid: Solid): void {
   add(soft(37.4, 1.2, 14, 0.35, 0, 4).translate(x, yF + 23, z - 0.3), WALNUT);
   add(flat(33, 3.8, '-z', x, yF + 5.4, front - 0.05, 4), { pic: PIC.cloth, tile: 5 });
   for (const [dy, w, h, dx] of [[2.1, 34, 0.5, 0], [-2.1, 34, 0.5, 0], [0, 0.5, 4.7, -16.75], [0, 0.5, 4.7, 16.75]] as const) add(box(w, h, 0.5, x + dx, yF + 5.4 + dy, front - 0.1), WALNUT);
-  // The tube: a dark bezel, a line of chrome, and bulging grey-green glass.
+  // The tube: a dark bezel, a line of chrome, and bulging grey-green glass, in front of the wood at its rim as well.
   const sx = x + 4.5, sy = yF + 15, ring = (w: number, h: number, r: number, hole: Shape | null) => {
     const s = new Shape();
     s.moveTo(-w / 2 + r, -h / 2).lineTo(w / 2 - r, -h / 2).quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r).lineTo(w / 2, h / 2 - r).quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2)
@@ -225,7 +225,7 @@ function television(b: Builder, solid: Solid): void {
   add(extrude(ring(18, 13.4, 2, ring(17.4, 12.8, 1.9, null)), 0.1, 0.08).translate(sx, sy, front - 0.85), CHROME);
   const glass = new PlaneGeometry(17.8, 13.2, 20, 16), p = glass.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setZ(i, 1.3 * (1 - (p.getX(i) / 8.9) ** 2) * (1 - (p.getY(i) / 6.6) ** 2));
-  add(smoothed(glass).rotateY(Math.PI).translate(sx, sy, front + 0.1), { color: 0x1c2420, gloss: 0.78 });
+  add(smoothed(glass).rotateY(Math.PI).translate(sx, sy, front - 0.05), { color: 0x1c2420, gloss: 0.78 });
   // Its gold panel: channels, power, the pilot lamp.
   const px = x - 11.75;
   add(flat(8, 14.4, '-z', px, sy, front - 0.1, 3), { pic: PIC.stereo, part: cut(862, 682, 162, 342), gloss: 0.5 });

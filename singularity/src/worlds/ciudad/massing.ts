@@ -24,6 +24,7 @@ import { bodyGeometry, release } from '../../scene/looks';
 import type { PieceLook } from '../../scene/world';
 
 export type Shape = Pick<Piece, 'w' | 'h' | 'z' | 'vox'>;
+type V2 = readonly [number, number];
 type V3 = readonly [number, number, number];
 
 /** An outside wall: a flat upright rectangle, as large as it can be. Seen from outside, `at` is its bottom left corner. */
@@ -188,6 +189,13 @@ export class Mason {
     if (sides.includes('Y')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color, [0, 0, w, d]);
     if (sides.includes('y')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color, [0, 0, w, d]);
   }
+  /** A bar that runs at a slant, closed all round: its four corners anticlockwise as seen from +z, and how deep it is. */
+  plank(corners: readonly [V2, V2, V2, V2], z0: number, z1: number, color: ColorRepresentation): void {
+    const at = (i: number, z: number): V3 => { const c = corners[i % 4]!; return [c[0], c[1], z]; };
+    this.quad(at(0, z1), at(1, z1), at(2, z1), at(3, z1), color);
+    this.quad(at(3, z0), at(2, z0), at(1, z0), at(0, z0), color);
+    for (let i = 0; i < 4; i++) this.quad(at(i, z0), at(i + 1, z0), at(i + 1, z1), at(i, z1), color);
+  }
   /** An upright round: a drum, a cone or a mast; `cap` closes the top. */
   drum(x: number, y: number, z: number, r0: number, r1: number, height: number, color: ColorRepresentation, sides = 16, cap: ColorRepresentation | null = color): void {
     const at = (i: number, r: number, h: number): V3 => { const a = (i / sides) * 2 * Math.PI; return [x + Math.sin(a) * r, y + h, z + Math.cos(a) * r]; };
@@ -204,12 +212,12 @@ export class Mason {
   panel(w: Wall, a0: number, b0: number, a1: number, b1: number, color: ColorRepresentation, out = 0): void {
     this.quad(this.on(w, a0, b0, out), this.on(w, a1, b0, out), this.on(w, a1, b1, out), this.on(w, a0, b1, out), color, [a0, b0, a1, b1]);
   }
-  /** A block standing out from a wall, from `out0` to `out1`: fins, slabs, rails, cornices. `free`: nothing is right behind it, so it has a back as well. */
-  bar(w: Wall, a0: number, b0: number, a1: number, b1: number, out0: number, out1: number, color: ColorRepresentation, free = false): void {
+  /** A block standing out from a wall, from `out0` to `out1`: fins, slabs, rails, cornices. `free`: nothing is right behind it, so it has a back as well. `ends`: which of its two it shows. */
+  bar(w: Wall, a0: number, b0: number, a1: number, b1: number, out0: number, out1: number, color: ColorRepresentation, free = false, ends: readonly [boolean, boolean] = [true, true]): void {
     const p = (a: number, b: number, o: number) => this.on(w, a, b, o);
     this.panel(w, a0, b0, a1, b1, color, out1);
-    this.quad(p(a0, b0, out0), p(a0, b0, out1), p(a0, b1, out1), p(a0, b1, out0), color);
-    this.quad(p(a1, b0, out1), p(a1, b0, out0), p(a1, b1, out0), p(a1, b1, out1), color);
+    if (ends[0]) this.quad(p(a0, b0, out0), p(a0, b0, out1), p(a0, b1, out1), p(a0, b1, out0), color);
+    if (ends[1]) this.quad(p(a1, b0, out1), p(a1, b0, out0), p(a1, b1, out0), p(a1, b1, out1), color);
     this.quad(p(a0, b1, out1), p(a1, b1, out1), p(a1, b1, out0), p(a0, b1, out0), color);
     this.quad(p(a0, b0, out0), p(a1, b0, out0), p(a1, b0, out1), p(a0, b0, out1), color);
     if (free) this.quad(p(a1, b0, out0), p(a0, b0, out0), p(a0, b1, out0), p(a1, b1, out0), color);
@@ -250,7 +258,8 @@ export class Mason {
       }
       // Panes that touch side by side share one opening.
       if (pl <= 0 && pr >= 1) this.reveal(w, 0, y0, w.width, y1, shift, back, reveal);
-      if (post) for (const a of [0, w.width - post]) this.bar(w, a, y0, a + post, y1, back, shift, o.wall);
+      // A post at the end of a wall shows no side there: it would lie in the next wall's plane, in that wall's bands of colour.
+      if (post) for (const k of [0, 1]) { const a = k ? w.width - post : 0; this.bar(w, a, y0, a + post, y1, back, shift, o.wall, false, [k === 1, k === 0]); }
       for (let b = 0; b < nx; b++) {
         const a0 = Math.max(left, (b + pl) * sx), a1 = Math.min(right, (b + pr) * sx);
         if (pl > 0 || pr < 1) this.reveal(w, a0, y0, a1, y1, shift, back, reveal);

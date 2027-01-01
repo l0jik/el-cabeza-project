@@ -84,7 +84,8 @@ function building(p: Piece, f: Family, id: number): BufferGeometry {
       b.bar(w, 0, w.height - 0.04, w.width, w.height, 0, 0.03, f.slab);
     }
   }
-  for (const u of m.unders) b.slab(u, 0, u.level ? f.slab : f.roof);
+  // The lowest a hair further down than the feet of the posts, which a roll shows from below.
+  for (const u of m.unders) b.slab(u, 0, u.level ? f.slab : f.roof, u.level ? 0 : -0.002);
   roofs(b, m, f, id, tower);
   return b.geometry();
 }
@@ -121,7 +122,8 @@ function lobby(b: Mason, w: Wall, f: Family, frame: ColorRepresentation): void {
 /** The roofs: a parapet, a machine room, ducts, now and then a garden or a mast. */
 function roofs(b: Mason, m: Massing, f: Family, id: number, tower: boolean): void {
   const random = seeded(id);
-  b.parapet(m, 0.034, 0.022, f.slab);
+  // Not as thick as a rib is wide: where two cubes touch along an edge, the one would stand in the other's plane.
+  b.parapet(m, 0.034, 0.025, f.slab);
   const largest = [...m.roofs].sort((a, c) => c.level - a.level || c.w * c.d - a.w * a.d)[0]!;
   for (const r of m.roofs) {
     b.slab(r, 0, f.roof);
@@ -177,6 +179,7 @@ function rotunda(f: Family, side: Player): BufferGeometry {
   }
   const top = y + 0.022 + high;
   b.drum(0, top, 0, r + 0.022, r + 0.022, 0.014, f.slab, 48);
+  for (let i = 0; i < 48; i++) { const e = (k: number, d: number): [number, number, number] => { const a = (k / 48) * 2 * Math.PI; return [Math.sin(a) * d, top, Math.cos(a) * d]; }; b.quad(e(i + 1, r - 0.02), e(i + 1, r + 0.022), e(i, r + 0.022), e(i, r - 0.02), f.slab); }
   b.drum(0, top + 0.014, 0, 0.262, 0.25, 0.018, f.slab, 40);
   for (let i = 0; i < 48; i++) { const a = (i / 48) * 2 * Math.PI; b.drum(Math.sin(a) * (r + 0.01), top + 0.014, Math.cos(a) * (r + 0.01), 0.0025, 0.0025, 0.028, f.steel, 4); }
   for (let i = 0; i < 48; i++) {

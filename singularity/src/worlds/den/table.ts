@@ -9,7 +9,7 @@ import type { Piece } from '../../core/types';
 import { seeded } from '../../scene/kit';
 import { CUBE, Q, SLAB, type Layout } from '../../scene/layout';
 import type { Tier } from '../../scene/world';
-import { put, soft, turned } from './build';
+import { put, soft, turned, twoSided } from './build';
 import { block, type Block } from './light';
 
 const TOP = -SLAB;
@@ -209,7 +209,7 @@ function coffee(p: Props, x: number, z: number, blobs: Blob[]): Vector3 {
   p.add(place(new ExtrudeGeometry(c, { depth: 0.14, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2, curveSegments: 16 }).translate(0.86, 1.1, -0.07).rotateY(-0.9), 0.12), clay);
   // The bowl of the spoon in the dish, its handle over the rim.
   const steel: Finish = { color: 0xe2ddd2, rough: 0.16, metal: 1 }, a = 0.9 + Math.PI + 0.35, lay = (g: BufferGeometry) => place(g.rotateZ(0.1).rotateY(-a + 0.62).translate(Math.cos(a) * 1.02, 0.3, Math.sin(a) * 1.02));
-  p.add(lay(new SphereGeometry(0.2, 18, 8, 0, 2 * Math.PI, Math.PI / 2, Math.PI / 2).scale(1.5, 0.4, 1)), steel); p.add(lay(soft(1.5, 0.035, 0.085, 0.016, 0, 0.3).translate(0.98, 0.02, 0)), steel);
+  p.add(lay(twoSided(new SphereGeometry(0.2, 18, 8, 0, 2 * Math.PI, Math.PI / 2, Math.PI / 2).scale(1.5, 0.4, 1))), steel); p.add(lay(soft(1.5, 0.035, 0.085, 0.016, 0, 0.3).translate(0.98, 0.02, 0)), steel);
   blobs.push({ x, z, w: 2.3, d: 2.3, ry: 0, k: 0.55, round: true });
   return new Vector3(x, TOP + 1.85, z);
 }

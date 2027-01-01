@@ -65,9 +65,9 @@ function car(kind: string, paint: number, roof: number, dark = false): BufferGeo
     if (c.rear) m.hull(backwards(c.rear), s * c.off, paint, M.metal, 0, 10);
     for (const x of c.axles) wheel(m, x, 0.37, s * (c.wide - 0.12), 0.37, s);
     const [lx, ly, lz] = c.lamp;
-    disc(m, lx + 0.05, ly, s * lz, 0.13, 1, chrome, M.metal);
+    disc(m, lx + 0.05, ly, s * lz, 0.13, 1, chrome, M.metal); disc(m, lx + 0.05, ly, s * lz, 0.13, -1, paint, M.metal);
     disc(m, lx + 0.06, ly, s * lz, 0.105, 1, dark ? 0.3 : 1.6, dark ? M.metal : M.glow);
-    disc(m, stern + 0.02, 0.68, s * (c.wide - 0.22), 0.07, -1, dark ? 0.1 : 1, dark ? M.metal : M.tail);
+    disc(m, stern + 0.02, 0.68, s * (c.wide - 0.22), 0.07, -1, dark ? 0.1 : 1, dark ? M.metal : M.tail); disc(m, stern + 0.02, 0.68, s * (c.wide - 0.22), 0.07, 1, paint, M.metal);
     if (c.chrome) m.bar([c.chrome[0], c.chrome[2], s * (c.off ? c.off + 0.2 : 0.925)], [c.chrome[1], c.chrome[2], s * (c.off ? c.off + 0.2 : 0.925)], 0.035, chrome, M.metal);
     if (c.taxi) for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) m.quad([s > 0 ? -1.5 + i * 0.16 : -1.34 + i * 0.16, 0.98 + j * 0.08, s * 0.9], [s * 0.16, 0, 0], [0, 0.08, 0], (i + j) % 2 ? 0.01 : 0.8);
   }
@@ -104,11 +104,13 @@ function wheel(m: Mason, x: number, y: number, z: number, r: number, side: numbe
   const n = 16, ring = (r0: number, r1: number, z0: number, z1: number, tint: number, kind: number) => {
     for (let i = 0; i < n; i++) {
       const p = (k: number, rr: number, zz: number): V3 => { const a = (k / n) * 2 * Math.PI; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + side * zz]; };
-      const o = p(i, r0, z0), a = p(i + 1, r0, z0), b = p(i, r1, z1), sub = (q: V3): V3 => [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
-      if (side > 0) m.quad(o, sub(b), sub(a), tint, kind); else m.quad(o, sub(a), sub(b), tint, kind);
+      // Wider outside than inside: a parallelogram would leave teeth, and of the hubcap nothing at all.
+      const o = p(i, r0, z0), a = p(i + 1, r0, z0), b = p(i, r1, z1), c = p(i + 1, r1, z1), slope = Math.hypot(r1 - r0, z1 - z0), face = (z0 - z1) / slope, t = ((i + 0.5) / n) * 2 * Math.PI, out: V3 = [Math.cos(t) * face, Math.sin(t) * face, (side * (r1 - r0)) / slope];
+      for (const q of side > 0 ? [o, b, c, o, c, a] : [o, c, b, o, a, c]) m.vertex(q, out, tint, 0, 0, kind, 0);
     }
   };
   ring(r, r, 0.12, -0.12, 0.012, M.plain);
+  ring(r, 0.001, -0.12, -0.12, 0.012, M.plain);
   ring(r * 0.84, r, 0.13, 0.12, 0.012, M.plain);
   ring(r * 0.5, r * 0.84, 0.13, 0.13, 0.75, M.plain);
   ring(0.001, r * 0.5, 0.17, 0.13, 0.6, M.metal);

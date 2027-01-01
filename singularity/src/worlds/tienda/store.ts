@@ -29,7 +29,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       for (let n = 0; n < many && a + w < wide / 2; n++, a += w + 0.25) {
         const mid = a + w / 2, back = -0.2 - 0.9 * r() - d / 2, px = x + mid * c + back * s, pz = z - mid * s + back * c, turn = yaw + (r() - 0.5) * 0.05;
         if (records) m.box(px, y, pz, w, h, d, { yaw: turn, front: cell(`sleeve-${pick(SLEEVES)}`), color: '#e4dac2', without, under });
-        else if (stacked) for (let k = 0, high = 2 + pick(Math.floor(room / 1.4) - 1); k < high; k++) m.box(px, y + k * 1.38, pz, w, 1.34, d, { yaw: turn + (r() - 0.5) * 0.04, front: cell(`${shelf}-${i}-end`), color: b.ground, without: k === high - 1 ? without : `${without}t`, shade: 1 - 0.03 * k });
+        else if (stacked) for (let k = 0, high = 2 + pick(Math.floor(room / 1.4) - 1); k < high; k++) m.box(px, y + k * 1.38, pz, w, 1.34, d, { yaw: turn + (r() - 0.5) * 0.04, front: cell(`${shelf}-${i}-end`), color: b.ground, without: full ? 'b+' : without, shade: 1 - 0.03 * k });
         else m.box(px, y, pz, w, h, d, { yaw: turn, front: cell(`${shelf}-${i}`), color: b.ground, without, under });
       }
       a += 0.35;
@@ -43,6 +43,8 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       const deep = i ? 8.4 : 9.4, px = x + (deep / 2 + 0.6) * s, pz = z + (deep / 2 + 0.6) * c;
       m.box(px, Y + y - 0.5, pz, wide, 0.5, deep, { yaw, color: ENAMEL, without: `fb${full ? '+' : ''}` });
       m.sheet(x + (deep + 0.8) * s, Y + y - 0.35, z + (deep + 0.8) * c, wide, 1.1, yaw, cell('tags'), 0.95);
+      // What the price strip stands off the shelf is closed: between two sections one would look in behind it.
+      m.box(x + (deep + 0.7) * s, Y + y - 0.9, z + (deep + 0.7) * c, wide, 1.1, 0.19, { yaw, color: ENAMEL, without: 'fb+' });
       stock(shelf, x + (deep + 0.3) * s, Y + y, z + (deep + 0.3) * c, wide - 0.8, i === 3 ? 6.6 : 7.4, yaw, full);
     });
   };
@@ -60,7 +62,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       for (let i = 0; i < n; i++) {
         const z = sz * (from + (i + 0.5) * RUN.section);
         for (const side of [1, -1]) bay(shelf, x, z, RUN.section - 0.7, (side * Math.PI) / 2, Math.hypot(x, z) < near);
-        for (let c = 0; c < 3; c++) if (r() < 0.4) m.box(x + (r() - 0.5) * 6, Y + RUN.height, z - 8 + c * 8, 6.4, 4 + 2 * r(), 6, { yaw: r() * 0.2, front: cell('kraft'), back: cell('kraft'), sides: cell('kraft'), color: OVERSTOCK });
+        for (let c = 0; c < 3; c++) if (r() < 0.4) m.box(x + (r() - 0.5) * 6, Y + RUN.height, z - 8 + c * 8, 6.4, 4 + 2 * r(), 6, { yaw: r() * 0.2, front: cell('kraft'), back: cell('kraft'), sides: cell('kraft'), color: OVERSTOCK, without: '+' });
       }
       // An end display faces the crossing.
       const end = sz * from, yaw = sz > 0 ? Math.PI : 0;
@@ -68,7 +70,8 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       m.sheet(x, Y + 17.6, end - sz * 0.6, RUN.depth - 0.4, 30, yaw, cell('peg'), 0.9, ENAMEL);
       if (first) {
         bay(shelf, x, end, RUN.depth - 1, yaw, Math.hypot(x, end) < near);
-        m.box(x, Y, end - sz * 5.2, RUN.depth, 2.1, 9.8, { color: KICK });
+        // A little narrower than the display's back, whose sides it would lie in the plane of.
+        m.box(x, Y, end - sz * 5.2, RUN.depth - 0.2, 2.1, 9.8, { color: KICK });
         stand(x, end - sz * 5, RUN.depth, 10, 0.5, 6, true);
       }
       from += long + 36; first = false;
@@ -82,7 +85,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
   /** A sign on two rods, printed on both sides. */
   function hang(x: number, y: number, z: number, w: number, h: number, turn: number, name: string): void {
     const c = cell(name), s = Math.sin(turn) * 0.12, k = Math.cos(turn) * 0.12;
-    m.sheet(x + s, y, z + k, w, h, turn, c); m.sheet(x - s, y, z - k, w, h, turn + Math.PI, c, 0.94);
+    m.sheet(x + s, y, z + k, w, h, turn, c); m.sheet(x - s, y, z - k, w, h, turn + Math.PI, c, 0.94); m.box(x, y - h / 2, z, w, h, 0.23, { yaw: turn, color: '#8e8674', without: 'fb+' });
     for (const e of [-0.4, 0.4]) m.box(x + Math.cos(turn) * w * e, y + h / 2, z - Math.sin(turn) * w * e, 0.25, CEIL - y - h / 2, 0.25, { color: '#8e8674', without: 't' });
   }
 
@@ -90,6 +93,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
   const card = (x: number, z: number, i: number, turn: number, base: number) => {
     m.box(x, base, z, 0.35, 9, 0.35, { color: '#8e8674' });
     for (const t of [0, Math.PI]) m.sheet(x + Math.sin(turn + t) * 0.25, base + 12, z + Math.cos(turn + t) * 0.25, 9.6, 7.2, turn + t, cell(`sale-${i}`), t ? 0.93 : 1);
+    m.box(x, base + 8.4, z, 9.6, 7.2, 0.49, { yaw: turn, color: '#8e8674', without: 'fb+' });
   };
   ([[0, -104], [118, 0], [-118, 0], [0, 118], [0, -196], [214, 0], [-214, 0], [0, -300]] as const).slice(0, runs > 4 ? 8 : 4).forEach(([x, z], n) => {
     m.box(x, Y, z, 13.4, 1.4, 13.4, { color: '#9e7f5a' });
@@ -127,7 +131,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
     const x = 52, z = 48;
     m.box(x, Y, z, 24, 6.4, 12, { color: '#7a5230' });
     for (const e of [-1, 1]) m.box(x, Y + 6.4, z + e * 5.8, 24, 1.8, 0.4, { color: '#5a3e2b' });
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 20; i++) m.sheet(x - 7.8 + row * 7.8, Y + 8.6 + 0.02 * i, z + 4.6 - i * 0.47, 6.2, 6.2, Math.PI + (r() - 0.5) * 0.03, cell(`sleeve-${pick(SLEEVES)}`), 0.9), m.sheet(x - 7.8 + row * 7.8, Y + 8.6 + 0.02 * i, z + 4.75 - i * 0.47, 6.2, 6.2, 0, cell(`sleeve-${pick(SLEEVES)}`), 0.95);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 20; i++) m.sheet(x - 7.8 + row * 7.8, Y + 8.6 + 0.02 * i, z + 4.6 - i * 0.47, 6.2, 6.2, Math.PI + (r() - 0.5) * 0.03, cell(`sleeve-${pick(SLEEVES)}`), 0.9), m.sheet(x - 7.8 + row * 7.8, Y + 8.6 + 0.02 * i, z + 4.75 - i * 0.47, 6.2, 6.2, 0, cell(`sleeve-${pick(SLEEVES)}`), 0.95), m.box(x - 7.8 + row * 7.8, Y + 5.5 + 0.02 * i, z + 4.675 - i * 0.47, 6.2, 6.2, 0.14, { color: '#d8cdb2', without: 'fb' });
     stand(x, z, 24, 12, 0.6, 7);
     card(x + 13.5, z - 3, 1, Math.PI + 0.7, Y);
   }
@@ -189,7 +193,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
     m.box(x, Y, 244, 9, 13, 44, { color: '#8a6a48' }); m.box(x, Y + 13, 244, 10, 0.7, 45, { color: '#3e3a36' }); m.box(x, Y + 13.7, 262, 7, 6, 6, { color: '#5d574c' });
     m.box(x - 6, Y, 224, 1, 48, 1, { color: '#b9b4a6' });
     for (const t of [0, Math.PI]) m.sheet(x - 6, Y + 50, 224 + (t ? -1.6 : 1.6), 6, 6, t, cell(`lane-${n + 1}`));
-    m.box(x - 6, Y + 47, 224, 6.4, 6.4, 3, { color: n === 2 ? '#efe6cc' : '#5d574c', without: 'fb' });
+    m.box(x - 6, Y + 47, 224, 6.4, 6.4, 3, { color: n === 2 ? '#efe6cc' : '#5d574c', without: '+' });
     stand(x, 244, 9, 44, 0.55, 7, true);
   }
   // A stripe of the house colours round the room, high on the wall.

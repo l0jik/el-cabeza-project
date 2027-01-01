@@ -111,7 +111,7 @@ export class Television {
         }`,
     }));
     this.#screen.rotation.y = Math.PI;
-    this.#screen.position.set(TV.x, TV.y, TV.z + 0.04);
+    this.#screen.position.set(TV.x, TV.y, TV.z - 0.11);
     this.#halo = glows([{ at: new Vector3(TV.x, TV.y, TV.z - 3), size: 44, color: 0x86aef0, level: 0.06 }, { at: new Vector3(TV.panel - 2.4, TV.y - 4.4, TV.z - 0.6), size: 1.6, color: 0xff3a1c, level: 1.4 }], mood);
     this.#screen.visible = this.#halo.visible = false;
     this.root.add(this.#screen, this.#halo);

@@ -2,9 +2,10 @@ name: New version
 
 # The game's new version (singularity/, docs/memory/new-version.md) after
 # every push that touches it: its types and unit tests, its browser tests in
-# eight parts, its Android app built from source, and that app and Chrome on
-# two Androids with a name typed over the on-screen keyboard. It puts nothing
-# anywhere: the website is the older game's (deploy-pages.yml).
+# nine parts, its Android app built from source, and that app and Chrome on
+# two Androids with a name typed over the on-screen keyboard; and the finished
+# game in Safari and in Chrome on two Macs. It puts nothing anywhere: the
+# website is the older game's (deploy-pages.yml).
 
 on:
   push:
@@ -74,7 +75,8 @@ jobs:
           - fits rounding
           - crush
           - solid:ciudad,noir,luna
-          - solid:lluvia,monolith,plano,den,tienda
+          - solid:lluvia,monolith,plano
+          - solid:den,tienda,destijl
     defaults:
       run:
         working-directory: singularity
@@ -102,6 +104,32 @@ jobs:
           npx vite --port 5199 --strictPort > vite.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 0.5; done
           node tests/browser/run.mjs ${{ matrix.part }}
+
+  # The finished game as somebody has it who was sent the link: opened, played
+  # and gone through world by world in a Mac's own browsers. Its pictures are
+  # in the log, in the lines that start with PIC.
+  mac:
+    needs: build
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26]
+        browser: [safari, chrome]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: singularity/dist-link
+      - if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - run: node tests/mac.mjs ${{ matrix.browser }}
+        working-directory: singularity
 
   app:
     needs: build

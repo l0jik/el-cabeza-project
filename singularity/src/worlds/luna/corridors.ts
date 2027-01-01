@@ -1,6 +1,6 @@
 /** Each side's corridors: ribbed inflatable tubes that go down as a building moves and rise again along their new way. */
 import {
-  BoxGeometry, CylinderGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3, type BufferGeometry, type MeshStandardMaterial,
+  BoxGeometry, CircleGeometry, CylinderGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3, type BufferGeometry, type MeshStandardMaterial,
 } from 'three';
 import type { Piece, Player, Ruleset } from '../../core/types';
 import { CUBE, DISC, Q, type Layout } from '../../scene/layout';
@@ -15,14 +15,15 @@ const GROUPS: readonly Group3[] = ['light', 'dark', 'cross'];
 /** One bulge of tube along +z, a rib at its pinch, the side's stripe along the top. */
 function bulge(side: Player): BufferGeometry {
   const p = PAINT[side], n = 5, profile = Array.from({ length: n + 1 }, (_, i) => new Vector2(R * (0.86 + 0.16 * Math.sin((i / n) * Math.PI) ** 0.6), (i / n - 0.5) * BULGE));
-  return new Parts()
+  // Closed at both ends: where it runs into the low deck of a garden, its end stands free.
+  return new Parts().add(new CircleGeometry(R * 0.86, 14), p.metal, [0, 0, BULGE / 2]).add(new CircleGeometry(R * 0.86, 14), p.metal, [0, 0, -BULGE / 2], [0, Math.PI, 0])
     .add(new LatheGeometry(profile, 14).rotateX(Math.PI / 2), side === 'light' ? 0xdfe2e6 : 0x3a404b)
     .add(new LatheGeometry([new Vector2(R * 0.86, -0.009), new Vector2(R * 0.98, -0.006), new Vector2(R * 0.98, 0.006), new Vector2(R * 0.86, 0.009)], 14).rotateX(Math.PI / 2), p.metal, [0, 0, BULGE / 2])
     .add(new BoxGeometry(0.026, 0.01, BULGE * 0.98), p.accent, [0, R * 0.99, 0]).done();
 }
 function drum(body: number, bands: readonly [number, number][]): BufferGeometry {
   const out = new Parts().add(new CylinderGeometry(DRUM, DRUM, TALL, 28, 1, true), body, [0, TALL / 2, 0]).add(new SphereGeometry(DRUM, 28, 6, 0, 2 * Math.PI, 0, Math.PI / 2), body, [0, TALL, 0], undefined, [1, 0.4, 1]);
-  for (const [y, color] of bands) out.add(new CylinderGeometry(DRUM + 0.006, DRUM + 0.006, 0.03, 28, 1, true), color, [0, TALL * y, 0]);
+  for (const [y, color] of bands) out.add(new CylinderGeometry(DRUM + 0.006, DRUM + 0.006, 0.03, 28), color, [0, TALL * y, 0]);
   return out.add(new SphereGeometry(0.024, 10, 6), 0xffc46a, [0, TALL + DRUM * 0.4 + 0.008, 0], undefined, undefined, 2.4).done();
 }
 const collar = (side: Player): BufferGeometry => new Parts().add(new CylinderGeometry(R * 1.3, R * 1.3, 0.055, 20).rotateX(Math.PI / 2), PAINT[side].accent).done();

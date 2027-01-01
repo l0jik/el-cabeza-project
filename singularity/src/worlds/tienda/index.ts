@@ -229,8 +229,7 @@ function tableProps(atlas: Atlas, l: Layout, w: number): BufferGeometry {
   for (const [side, z] of [[1, 0], [-1, 0]] as const) {
     const at = (a: number, b: number): [number, number, number] => [cx + side * (out * (1 - b)), y + up * b, z - side * a * tw];
     m.quad(at(-0.5, 0), at(0.5, 0), at(0.5, 1), at(-0.5, 1), 0xffffff, c);
-    const back = (a: number, b: number): [number, number, number] => { const v = at(a, b); return [v[0] - side * 0.02, v[1], v[2]]; };
-    m.quad(back(0.5, 0), back(-0.5, 0), back(-0.5, 1), back(0.5, 1), '#e8dfc8', undefined, [0.7, 0.7, 0.55, 0.55]);
+    m.quad(at(0.5, 0), at(-0.5, 0), at(-0.5, 1), at(0.5, 1), '#e8dfc8', undefined, [0.7, 0.7, 0.55, 0.55]);
   }
   const g = m.build();
   g.computeVertexNormals();

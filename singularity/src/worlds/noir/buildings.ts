@@ -38,6 +38,7 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
       const ends = [-1, 1].map((k) => (inner(k) ? CUBE / 2 + INSET : beside(k) ? CUBE / 2 : half)) as [number, number];
       const at: Face = (a, b, out) => [u[0] * a + n[0] * (half + out), b, u[2] * a + n[2] * (half + out)];
       wall(m, s, at, u, n, ends, y === 0, busy, random, [x * n[2] * n[2] + z * n[0] * n[0], y]);
+      if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * half, k * 2 - 1);
       for (const k of [0, 1]) if (!beside(k * 2 - 1) && !inner(k * 2 - 1)) quoins(m, s, at, u, n, (k * 2 - 1) * half, k * 2 - 1);
       if (!has(x, y + 1, z)) cornice(m, s, at, u, n, [-1, 1].map((k) => (inner(k) ? 0 : beside(k) ? 1 : 2)) as [number, number]);
       if (sign && !hung && n[0] === 1 && !beside(-1) && !inner(-1)) { hung = true; blade(m, at, u, n, 0.04 - half, Math.min(0.8 * tall, 1.05)); }
@@ -70,6 +71,7 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
     patch(-e0, e1, BAY * 0.86, BAY, s.trim * 0.8, M.plain);
     m.quad(at(-e0, BAY * 0.84, 0.03), along(e0 + e1), [-n[0] * 0.03, 0.028, -n[2] * 0.03], s.trim * 0.55, M.metal);
     m.quad(at(-e0, BAY * 0.79, 0.03), along(e0 + e1), up(BAY * 0.05), s.trim * 0.7, M.metal);
+    if (!m.plain) m.quad(at(-e0, BAY * 0.79, 0), along(e0 + e1), [n[0] * 0.03, 0, n[2] * 0.03], s.trim * 0.15);
     patch(-e0, -CUBE / 2 + 0.045, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     patch(CUBE / 2 - 0.045, e1, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     m.quad(at(-CUBE / 2 + 0.045, 0.022, -0.012), along(CUBE - 0.09), up(BAY * 0.86 - 0.022), 0.02, M.shop, [0, 0, 3.6, 1], seed + lit);
@@ -114,6 +116,13 @@ function ledge(m: Mason, at: Face, u: V3, n: V3, a: number, b: number, v: number
   m.quad(at(b, v, out), back, [0, h, 0], tint * 0.8);
 }
 
+/** What closes the awning over the shops where it ends at a corner. */
+function awningEnd(m: Mason, s: Stone, at: Face, n: V3, a: number, way: number): void {
+  const lo = BAY * 0.79, hi = BAY * 0.84, t = s.trim * 0.5, side: V3 = [n[2] * way, 0, -n[0] * way], [p, q, r] = [at(a, hi, 0), at(a, hi, 0.03), at(a, hi + 0.028, 0)];
+  m.quad(at(a, lo, way > 0 ? 0.03 : 0), [-n[0] * 0.03 * way, 0, -n[2] * 0.03 * way], [0, hi - lo, 0], t, M.metal);
+  for (const v of way > 0 ? [p, r, q] : [p, q, r]) m.vertex(v, side, t, 0, 0, M.metal, 0);
+}
+
 /** Long and short corner stones. */
 function quoins(m: Mason, s: Stone, at: Face, u: V3, n: V3, corner: number, way: number): void {
   const n6 = 9, h = CUBE / n6;
@@ -121,7 +130,12 @@ function quoins(m: Mason, s: Stone, at: Face, u: V3, n: V3, corner: number, way:
     const l = i % 2 ? 0.036 : 0.06, a = way > 0 ? corner - l : corner;
     m.quad(at(a, i * h + 0.004, 0.004), [u[0] * l, 0, u[2] * l], [0, h - 0.008, 0], s.trim * (s.kind === M.brick ? 0.95 : 1.05));
     const edge = way > 0 ? a : a + l;
-    if (!m.plain) m.quad(at(edge, i * h + 0.004, way > 0 ? 0 : 0.004), [n[0] * 0.004 * way, 0, n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.4);
+    if (m.plain) continue;
+    m.quad(at(edge, i * h + 0.004, way > 0 ? 0 : 0.004), [n[0] * 0.004 * way, 0, n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.4);
+    // And at the corner itself: from the next wall one looked in behind them.
+    m.quad(at(corner, i * h + 0.004, way > 0 ? 0.004 : 0), [-n[0] * 0.004 * way, 0, -n[2] * 0.004 * way], [0, h - 0.008, 0], s.trim * 0.7);
+    m.quad(at(a, (i + 1) * h - 0.004, 0.004), [u[0] * l, 0, u[2] * l], [-n[0] * 0.004, 0, -n[2] * 0.004], s.trim);
+    m.quad(at(a, i * h + 0.004, 0), [u[0] * l, 0, u[2] * l], [n[0] * 0.004, 0, n[2] * 0.004], s.trim * 0.3);
   }
 }
 
@@ -133,19 +147,27 @@ function cornice(m: Mason, s: Stone, at: Face, u: V3, n: V3, ends: [number, numb
     m.quad(at(a, v, o), along, [0, h, 0], tint);
     return { a, along };
   };
+  /** From end to end for whatever reaches from one depth to another: in an inner corner the one further in runs on the longest. */
+  const span = (o0: number, o1: number) => { const a = -Math.max(reach(0, o0), reach(0, o1)), b = Math.max(reach(1, o0), reach(1, o1)); return { a, along: [u[0] * (b - a), 0, u[2] * (b - a)] as V3 }; };
   run(CUBE - 0.064, 0.026, 0.008, s.trim * 0.75);
   for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.25) / 12) * CUBE - CUBE / 2;
-    m.quad(at(a, CUBE - 0.038, 0.02), [u[0] * 0.036, 0, u[2] * 0.036], [0, 0.02, 0], s.trim);
-    if (!m.plain) m.quad(at(a, CUBE - 0.038, 0.008), [u[0] * 0.036, 0, u[2] * 0.036], [n[0] * 0.012, 0, n[2] * 0.012], s.trim * 0.4);
+    // At a corner the last one ends with the frieze it stands on.
+    const at0 = ((i + 0.25) / 12) * CUBE - CUBE / 2, a = ends[0] === 2 ? Math.max(at0, -reach(0, 0.008)) : at0, b = ends[1] === 2 ? Math.min(at0 + 0.036, reach(1, 0.008)) : at0 + 0.036, w: V3 = [u[0] * (b - a), 0, u[2] * (b - a)];
+    m.quad(at(a, CUBE - 0.038, 0.02), w, [0, 0.02, 0], s.trim);
+    if (m.plain) continue;
+    m.quad(at(a, CUBE - 0.038, 0.008), w, [n[0] * 0.012, 0, n[2] * 0.012], s.trim * 0.4);
+    if (i === 0 && ends[0] === 2) m.quad(at(a, CUBE - 0.038, 0.008), [n[0] * 0.012, 0, n[2] * 0.012], [0, 0.02, 0], s.trim * 0.7);
+    if (i === 11 && ends[1] === 2) m.quad(at(b, CUBE - 0.038, 0.02), [-n[0] * 0.012, 0, -n[2] * 0.012], [0, 0.02, 0], s.trim * 0.7);
   }
   run(CUBE - 0.038, 0.02, 0.008, s.trim * 0.18);
-  const lip = run(CUBE - 0.018, 0.022, out, s.cornice);
-  m.quad(at(lip.a, CUBE - 0.018, 0.008), lip.along, [n[0] * (out - 0.008), 0, n[2] * (out - 0.008)], s.cornice * 0.35);
-  m.quad(at(lip.a, CUBE + 0.004, out), lip.along, [-n[0] * (out + 0.03), 0, -n[2] * (out + 0.03)], s.cornice);
+  run(CUBE - 0.018, 0.022, out, s.cornice);
+  const under = span(0.008, out), over = span(out, -0.03);
+  m.quad(at(under.a, CUBE - 0.018, 0.008), under.along, [n[0] * (out - 0.008), 0, n[2] * (out - 0.008)], s.cornice * 0.35);
+  m.quad(at(over.a, CUBE + 0.004, out), over.along, [-n[0] * (out + 0.03), 0, -n[2] * (out + 0.03)], s.cornice);
   // The parapet: outside, coping, and the inner face you see across the roof.
-  const thick = 0.022, back = run(CUBE, top - CUBE, 0, s.wall * 1.1 + s.trim * 0.15);
-  m.quad(at(back.a, top, 0), back.along, [-n[0] * thick, 0, -n[2] * thick], s.cornice);
+  const thick = 0.022, coping = span(0, -thick);
+  run(CUBE, top - CUBE, 0, s.wall * 1.1 + s.trim * 0.15);
+  m.quad(at(coping.a, top, 0), coping.along, [-n[0] * thick, 0, -n[2] * thick], s.cornice);
   const i0 = -reach(0, -thick), i1 = reach(1, -thick);
   m.quad(at(i1, CUBE - 0.012, -thick), [u[0] * (i0 - i1), 0, u[2] * (i0 - i1)], [0, top - CUBE + 0.012, 0], s.wall * 0.8 + s.roof * 0.4);
 }
@@ -179,10 +201,10 @@ export function waterTank(m: Mason, x: number, z: number, k: number, s: { iron: 
   for (const a of [-1, 1]) for (const b of [-1, 1]) m.bar([x + a * r * 0.78, 0, z + b * r * 0.78], [x + a * r * 0.66, leg, z + b * r * 0.66], 0.013 * k, s.iron);
   if (fine) for (const a of [-1, 1]) { m.bar([x + a * r * 0.75, 0.02 * k, z - r * 0.75], [x + a * r * 0.68, leg, z + r * 0.68], 0.006 * k, s.iron); m.bar([x - r * 0.75, 0.02 * k, z + a * r * 0.75], [x + r * 0.68, leg, z + a * r * 0.68], 0.006 * k, s.iron); }
   const n = fine ? 14 : 9;
-  m.turned(x, z, [[r * 1.02, leg], [r * 1.02, y]], n, s.iron);
+  m.turned(x, z, [[0, leg], [r * 1.02, leg], [r * 1.02, y], [r * 0.9, y]], n, s.iron);
   m.turned(x, z, [[r, y, 0.045], [r * 0.95, y + h, 0.09]], n, 0.06);
-  if (fine) for (const v of [0.18, 0.5, 0.8]) m.turned(x, z, [[r * 1.02, y + h * v], [r * 1.02, y + h * v + 0.007 * k]], 14, s.iron * 0.5);
-  m.turned(x, z, [[r * 1.12, y + h - 0.006 * k, 0.02], [r * 1.12, y + h, 0.16], [0, y + h + 0.095 * k, 0.24]], n, 0.16);
+  if (fine) for (const v of [0.18, 0.5, 0.8]) m.turned(x, z, [[r * 0.94, y + h * v], [r * 1.02, y + h * v], [r * 1.02, y + h * v + 0.007 * k], [r * 0.94, y + h * v + 0.007 * k]], 14, s.iron * 0.5);
+  m.turned(x, z, [[r * 0.9, y + h - 0.006 * k, 0.01], [r * 1.12, y + h - 0.006 * k, 0.02], [r * 1.12, y + h, 0.16], [0, y + h + 0.095 * k, 0.24]], n, 0.16);
 }
 
 /** Iron landings and switchback stairs down one wall that is clear from top to street. */
@@ -205,6 +227,7 @@ function escape(m: Mason, s: Stone, list: readonly [number, number, number][], h
     m.quad(at(-w, y, d), [u[0] * 2 * w, 0, u[2] * 2 * w], [-n[0] * d, 0, -n[2] * d], iron);
     m.quad(at(-w, y - 0.006, 0), [u[0] * 2 * w, 0, u[2] * 2 * w], [n[0] * d, 0, n[2] * d], iron);
     m.quad(at(-w, y - 0.006, d), [u[0] * 2 * w, 0, u[2] * 2 * w], [0, 0.008, 0], iron * 2);
+    if (!m.plain) { m.quad(at(-w, y - 0.006, 0), [n[0] * d, 0, n[2] * d], [0, 0.006, 0], iron * 2); m.quad(at(w, y - 0.006, d), [-n[0] * d, 0, -n[2] * d], [0, 0.006, 0], iron * 2); }
     m.bar(at(-w, y + 0.06, d), at(w, y + 0.06, d), t, iron * 2);
     if (!m.plain) for (let i = 0; i <= 6; i++) m.bar(at(-w + (i * w) / 3, y, d), at(-w + (i * w) / 3, y + 0.06, d), t * 0.7, iron * 2);
     for (const e of [-w, w]) m.bar(at(e, y + 0.06, 0), at(e, y + 0.06, d), t, iron * 2);
@@ -220,6 +243,7 @@ function blade(m: Mason, at: Face, u: V3, n: V3, x: number, h: number): void {
   m.quad(o(-t / 2, 0, 0), out, [0, h, 0], 1, M.neon, PRINT.hotel);
   m.quad(o(t / 2, 0, w), back, [0, h, 0], 1, M.neon, PRINT.hotel);
   m.quad(o(-t / 2, 0, w), wide, [0, h, 0], 1, M.metal);
+  m.quad(o(t / 2, 0, 0), [-wide[0], 0, -wide[2]], [0, h, 0], 0.02, M.metal);
   m.quad(o(-t / 2, h, w), wide, back, 0.06, M.metal);
   m.quad(o(-t / 2, 0, 0), wide, out, 0.01, M.metal);
 }

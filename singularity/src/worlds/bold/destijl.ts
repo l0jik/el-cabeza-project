@@ -64,7 +64,8 @@ export const destijl: World = {
       v(-W, -far, far); v(E, -far, far); h(N, -far, far); h(S, -far, far);
       v(-W - 6.4, -far, N, 0.13); h(N - 4.6, -far, -W, 0.13); v(E + 4.2, S, far, 0.13); h(S + 3.8, E, far, 0.13); v(E + 2.9, N, S, 0.13); h(-Z * 0.42, E, far, 0.13); v(-W - 3.1, N, far, 0.13); h(Z * 0.35, -far, -W, 0.13); v(X * 0.28, -far, N, 0.13); h(N - 3, -W, E, 0.13); h(S + 2.4, -far, -W, 0.13); h(S + 3.2, -W, E, 0.13); h(S + 6.4, -W, E, 0.13); v(-X * 0.5, S + 3.2, S + 6.4, 0.13); v(X * 0.1, S + 3.2, S + 6.4, 0.13);
       // The board: black slab, white fields, the goal rows a cool grey, and the two coloured edges.
-      list.push({ y: -SLAB / 2 - 0.03, w: 2 * X, h: SLAB - 0.03, d: 2 * Z, color: BLACK });
+      // The slab ends where the fields on it begin: along the board's sides they lie in one plane.
+      list.push({ y: -SLAB / 2 - 0.0325, w: 2 * X, h: SLAB - 0.035, d: 2 * Z, color: BLACK });
       const top = (x0: number, x1: number, z0: number, z1: number, color: string) => list.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: -0.025, w: x1 - x0, h: 0.05, d: z1 - z0, color });
       const cut = 0.05, inX = X - M, inZ = Z - M;
       // One field to a run of squares; where a square is missing the black beneath shows, a field like any other.

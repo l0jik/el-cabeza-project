@@ -201,10 +201,13 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     }
     const cx = x0 + w * range(random, 0.35, 0.65), cz = z0 + d * range(random, 0.35, 0.65), rw = Math.min(0.4, w * 0.2), rd = Math.min(0.32, d * 0.18), hh = range(random, 0.1, 0.17);
     walls.box(cx - rw, y, cz - rd, cx + rw, y + hh, cz + rd, color, 'xXYzZ');
-    const units = Math.min(7, 1 + Math.floor(w * d * 2.4));
+    const units = Math.min(7, 1 + Math.floor(w * d * 2.4)), there: (readonly [x: number, z: number, w: number, d: number])[] = [[cx, cz, rw, rd]];
     for (let i = 0; i < units; i++) {
-      const ux = x0 + 0.1 + random() * (w - 0.2), uz = z0 + 0.1 + random() * (d - 0.2), s = range(random, 0.03, 0.07);
-      walls.box(ux - s, y, uz - s * 0.7, ux + s, y + 0.045, uz + s * 0.7, random() < 0.5 ? '#d6d6d2' : '#9ea2a4', 'xXYzZ');
+      const ux = x0 + 0.1 + random() * (w - 0.2), uz = z0 + 0.1 + random() * (d - 0.2), s = range(random, 0.03, 0.07), paint = random() < 0.5 ? '#d6d6d2' : '#9ea2a4';
+      // They're all of one height: where two would overlap, their tops would be in one place.
+      if (there.some((o) => Math.abs(o[0] - ux) < o[2] + s + 0.01 && Math.abs(o[1] - uz) < o[3] + s * 0.7 + 0.01)) continue;
+      there.push([ux, uz, s, s * 0.7]);
+      walls.box(ux - s, y, uz - s * 0.7, ux + s, y + 0.045, uz + s * 0.7, paint, 'xXYzZ');
     }
     if (random() < 0.25) for (let i = 0; i < 4; i++) { const px = x0 + 0.1 + i * 0.1; if (px + 0.08 > x1) continue; const sun = [[px, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.05, z1 - 0.2], [px, y + 0.05, z1 - 0.2]] as const; walls.quad(...sun, '#1d2b3f'); walls.quad(sun[1], sun[0], sun[3], sun[2], '#8d9094'); }
   };

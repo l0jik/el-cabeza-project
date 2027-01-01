@@ -39,7 +39,7 @@ export class StreetClocks {
     const n = 36, T = 0.05, ring = (i: number, r: number, z: number): [number, number, number] => { const a = (i / n) * 2 * Math.PI; return [Math.sin(a) * r, y + HIGH + Math.cos(a) * r, z]; };
     for (let i = 0; i < n; i++) {
       b.quad(ring(i, R + 0.022, T), ring(i + 1, R + 0.022, T), ring(i + 1, R + 0.022, -T), ring(i, R + 0.022, -T), iron);
-      for (const s of [1, -1]) { const q = [ring(i, R - 0.004, s * T), ring(i + 1, R - 0.004, s * T), ring(i + 1, R + 0.022, s * T), ring(i, R + 0.022, s * T)] as const; if (s > 0) b.quad(q[3], q[2], q[1], q[0], '#b99a4e'); else b.quad(q[0], q[1], q[2], q[3], '#b99a4e'); }
+      for (const s of [1, -1]) { const q = [ring(i, R - 0.004, s * T), ring(i + 1, R - 0.004, s * T), ring(i + 1, R + 0.022, s * T), ring(i, R + 0.022, s * T)] as const; if (s > 0) b.quad(q[0], q[1], q[2], q[3], '#b99a4e'); else b.quad(q[3], q[2], q[1], q[0], '#b99a4e'); }
     }
     b.drum(0, y + HIGH + R + 0.018, 0, 0.02, 0.004, 0.06, '#b99a4e', 10);
     const post = b.geometry(), glass = new PlaneGeometry(2 * R, 2 * R);

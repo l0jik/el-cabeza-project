@@ -34,6 +34,7 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
   `WORLDS=<id> node tests/browser/run.mjs rounding` draws a world the way such a chip does.
 - **Nothing hollow.** A wall has its outside alone, so every side that can come into view must be there: the floor of a window's recess (one looks down on it), the back and
   the ends of a low wall on a roof, the back of a sign or a leaf, the underside of a piece (a roll tips it up). The owner saw Ciudad's low walls as a line in the air.
+  What stands off a wall, be it a hair (a stripe, a hoop, a corner stone, a price strip), has edges as well, or from the side one looks in behind it.
 - **Nothing in one place with another.** Two surfaces that face the same way lie at least 0.002 apart (more in a room: 0.02 on a table, 0.1 across a shop), or flicker, another
   way at every pixel. So nothing painted on ends in the wall's own plane, what is set back into a wall stops short of an outward corner by its own depth, and parts of a thing don't
   stand in each other. Nor is there a second, simpler version of something the player can come close to, unless the device is slow.
