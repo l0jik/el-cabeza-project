@@ -1,6 +1,6 @@
 # What was checked, and how
 
-Everything ran on Linux in headless Chromium with software drawing.
+Everything ran on Linux in headless Chromium with software drawing, but for the checks on GitHub's Androids and Macs.
 
 | Check | Command | Covers |
 |---|---|---|
@@ -8,6 +8,7 @@ Everything ran on Linux in headless Chromium with software drawing.
 | Types | `npm run typecheck` | |
 | Browser play | `npm run dev -- --port 5199`, then `node tests/browser/run.mjs [turns moves walks undo setout rough sheets help swipes alert opening ways back plain woods fits speaker clock light rounding solid keyboard crush]` | A real pointer, touch and keyboard. `WORLD=den`, `SIZE=desktop`, `phone`, `small`, `side` or `fold` (a folding phone lying open) |
 | Real Android | `node tests/android.mjs` on CI's emulators | The app starts; a name being typed above the on-screen keyboard, in Chrome in a tab and in full screen, and in the app |
+| A Mac | `node tests/mac.mjs safari`, `chrome` or `firefox` on CI's two Macs; `webkit` for Safari's engine on Linux, `here` for Chromium | The finished game as somebody has it who was sent the link: from its title to the board, a piece moved, the computer's answer, Ciudad's clock, all twenty worlds, and the same inside another site's page |
 | Memory | `node tests/browser/memory.mjs [world] [moves]` | Leaks over a long game |
 | Sound in the page | `node scripts/listen.mjs --page` | Levels and order of sounds, not whether they are pleasant |
 | Speed | `node scripts/bench.mjs` | See PERFORMANCE.md |
@@ -18,8 +19,9 @@ The tests against the old engine read it from the folder above this one.
 The browser play waits by the page's own time, not the wall's (`wait` in `run.mjs`: a frame counts for a tenth of a second at most), and draws the picture at a
 third of its size wherever no test reads it: a machine that takes a second to a picture would otherwise be asked before it had got round to anything.
 
-After every push that touches this folder, `.github/workflows/new-version.yml` runs the unit tests, the browser play in eight parts, builds the app from
-source, and does the Android check on two Androids.
+After every push that touches this folder, `.github/workflows/new-version.yml` runs the unit tests, the browser play in nine parts, builds the app from
+source, does the Android check on two Androids, and goes through the finished game in Safari, Chrome and Firefox on two Macs. A commit with `[mac look]` in its message has the
+Macs alone at work, and first shows what the browser there can paint and put on the screen at all.
 
 ## Seen working
 
@@ -35,7 +37,9 @@ source, and does the Android check on two Androids.
 
 ## Not checked
 
-- Any real phone, tablet or graphics card (Android 14 and 16 only as emulators, on CI); Safari and Firefox; screen readers.
+- Any real phone, tablet, Mac or graphics card: the Androids (14 and 16) and the Macs on CI are virtual. In Safari those can't paint on a canvas at all, whoever's it is (`tests/mac.mjs safari look` shows it with a plain
+  square), so how the boards look there was seen in Safari's engine on Linux.
+- iPhones and iPads; screen readers.
 - **Whether the sound is any good.** It has only been measured.
 - Large unusual armies against the computer player's old strength.
 

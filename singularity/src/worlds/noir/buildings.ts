@@ -42,7 +42,8 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
       wall(m, s, at, u, n, ends, y === 0, busy, random, [x * n[2] * n[2] + z * n[0] * n[0], y]);
       if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * AWNING, k * 2 - 1);
       for (const k of [0, 1]) if (!beside(k * 2 - 1) && !inner(k * 2 - 1)) quoins(m, s, at, u, n, (k * 2 - 1) * half, k * 2 - 1);
-      if (!has(x, y + 1, z)) cornice(m, s, at, u, n, [-1, 1].map((k) => (inner(k) ? 0 : beside(k) ? 1 : 2)) as [number, number]);
+      const taller = (k: number, out: number) => has(x + u[0] * k + n[0] * out, y + 1, z + u[2] * k + n[2] * out);
+      if (!has(x, y + 1, z)) cornice(m, s, at, u, n, [-1, 1].map((k) => (inner(k) ? (taller(k, 1) ? 3 : 0) : !beside(k) ? 2 : taller(k, 0) ? 3 : 1)) as [number, number]);
       if (sign && !hung && n[0] === 1 && !beside(-1) && !inner(-1)) { hung = true; blade(m, at, u, n, 0.04 - half, Math.min(0.8 * tall, 1.05)); }
     }
     /** How far a roof or an underside reaches on each side: to the walls, which stand back from the cubes' own; so beside a part that goes on up, or down, further than its cube. */
@@ -50,8 +51,13 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
     if (!has(x, y + 1, z)) { const [e, w, b, f] = reach(1).map((v) => Math.max(v, CUBE / 2)) as [number, number, number, number]; m.quad([-w, CUBE - 0.012, f], [w + e, 0, 0], [0, 0, -b - f], s.roof, M.roof, [x + 0.5 - w / CUBE, z + 0.5 - f / CUBE, x + 0.5 + e / CUBE, z + 0.5 + b / CUBE]); }
     if (!has(x, y - 1, z)) {
       // On the ground too: a roll tips it up into view.
-      const [e, w, b, f] = reach(-1);
-      m.quad([-w, 0, -b], [w + e, 0, 0], [0, 0, b + f], s.trim * 0.4);
+      const [e, w, b, f] = reach(-1), nook = (i: number, k: number) => (has(x + i, y, z) && has(x, y, z + k) && !has(x + i, y, z + k) ? INSET : 0);
+      const strip = (z0: number, z1: number, l = 0, r = 0) => m.quad([l - w, 0, z0], [w + e - l - r, 0, 0], [0, 0, z1 - z0], s.trim * 0.4);
+      // In an inner corner the walls on both sides stand back from it: there it's cut out.
+      const [bl, br, fl, fr] = [nook(-1, -1), nook(1, -1), nook(-1, 1), nook(1, 1)], [b0, f0] = [Math.max(bl!, br!), Math.max(fl!, fr!)];
+      if (b0) strip(-b, b0 - b, bl, br);
+      strip(b0 - b, f - f0);
+      if (f0) strip(f - f0, f, fl, fr);
       if (y) for (const k of [-0.25, 0, 0.25]) m.box(k * CUBE, -0.03, 0, 0.035, 0.03, CUBE - 0.06, s.trim * 0.5, M.plain, true);
     }
   }
@@ -108,11 +114,11 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
   }
   // A stone course over the shops, and one half way up.
   // A hair past the corner: it hangs a little below the cube, and its end would lie in the plane of a wall down there.
-  for (const f of street ? [1] : [0]) ledge(m, at, u, n, -e0 - 0.002, e1 + 0.002, f * BAY - 0.006, 0.018, 0.012, s.trim);
+  for (const f of street ? [1] : [0]) ledge(m, at, u, n, -e0 - 0.002, e1 + 0.002, f * BAY - 0.006, 0.018, 0.012, s.trim, f ? 0 : 0.006);
 }
 
-/** A stone standing out from the wall: front, top and underside. */
-function ledge(m: Mason, at: Face, u: V3, n: V3, a: number, b: number, v: number, h: number, out: number, tint: number): void {
+/** A stone standing out from the wall: front, top, underside and ends; and its back, as far as it `hangs` below the wall, which shows from below where a part stands out over nothing. */
+function ledge(m: Mason, at: Face, u: V3, n: V3, a: number, b: number, v: number, h: number, out: number, tint: number, hangs = 0): void {
   const along: V3 = [u[0] * (b - a), 0, u[2] * (b - a)], back: V3 = [-n[0] * out, 0, -n[2] * out], front: V3 = [n[0] * out, 0, n[2] * out];
   m.quad(at(a, v, out), along, [0, h, 0], tint);
   if (m.plain) return;
@@ -120,6 +126,7 @@ function ledge(m: Mason, at: Face, u: V3, n: V3, a: number, b: number, v: number
   m.quad(at(a, v, 0), along, front, tint * 0.3);
   m.quad(at(a, v, 0), front, [0, h, 0], tint * 0.8);
   m.quad(at(b, v, out), back, [0, h, 0], tint * 0.8);
+  if (hangs) m.quad(at(b, v, 0), [-along[0], 0, -along[2]], [0, hangs, 0], tint * 0.3);
 }
 
 /** What closes the awning over the shops where it ends at a corner. */
@@ -146,9 +153,9 @@ function quoins(m: Mason, s: Stone, at: Face, u: V3, n: V3, corner: number, way:
   }
 }
 
-/** Frieze, dentils and a projecting cornice, with the parapet behind it. Ends: 0 inner corner, 1 runs on, 2 outer corner. */
+/** Frieze, dentils and a projecting cornice, with the parapet behind it. Ends: 0 inner corner, 1 runs on, 2 outer corner, 3 stops at a part that goes on up, beside it or in front. */
 function cornice(m: Mason, s: Stone, at: Face, u: V3, n: V3, ends: [number, number]): void {
-  const out = 0.034, reach = (k: 0 | 1, o: number) => (ends[k] === 2 ? CUBE / 2 - INSET + o : ends[k] === 1 ? CUBE / 2 : CUBE / 2 + INSET - o);
+  const out = 0.034, reach = (k: 0 | 1, o: number) => (ends[k] === 2 ? CUBE / 2 - INSET + o : ends[k] === 1 ? CUBE / 2 : CUBE / 2 + INSET - (ends[k] ? 0 : o));
   const top = CUBE + 0.03, run = (v: number, h: number, o: number, tint: number) => {
     const a = -reach(0, o), b = reach(1, o), along: V3 = [u[0] * (b - a), 0, u[2] * (b - a)];
     m.quad(at(a, v, o), along, [0, h, 0], tint);
@@ -157,6 +164,7 @@ function cornice(m: Mason, s: Stone, at: Face, u: V3, n: V3, ends: [number, numb
   /** From end to end for whatever reaches from one depth to another: in an inner corner the one further in runs on the longest. */
   const span = (o0: number, o1: number) => { const a = -Math.max(reach(0, o0), reach(0, o1)), b = Math.max(reach(1, o0), reach(1, o1)); return { a, along: [u[0] * (b - a), 0, u[2] * (b - a)] as V3 }; };
   run(CUBE - 0.064, 0.026, 0.008, s.trim * 0.75);
+  if (!m.plain) { const low = span(0, 0.008); m.quad(at(low.a, CUBE - 0.064, 0), low.along, [n[0] * 0.008, 0, n[2] * 0.008], s.trim * 0.25); }
   for (let i = 0; i < 12; i++) {
     // At a corner the last one ends with the frieze it stands on.
     const at0 = ((i + 0.25) / 12) * CUBE - CUBE / 2, a = ends[0] === 2 ? Math.max(at0, -reach(0, 0.008)) : at0, b = ends[1] === 2 ? Math.min(at0 + 0.036, reach(1, 0.008)) : at0 + 0.036, w: V3 = [u[0] * (b - a), 0, u[2] * (b - a)];
@@ -171,8 +179,13 @@ function cornice(m: Mason, s: Stone, at: Face, u: V3, n: V3, ends: [number, numb
   const under = span(0.008, out), over = span(out, -0.03);
   m.quad(at(under.a, CUBE - 0.018, 0.008), under.along, [n[0] * (out - 0.008), 0, n[2] * (out - 0.008)], s.cornice * 0.35);
   m.quad(at(over.a, CUBE + 0.004, out), over.along, [-n[0] * (out + 0.03), 0, -n[2] * (out + 0.03)], s.cornice);
+  // Where the next part goes on up it ends in the open, in front of that one's wall or beside it: frieze, cornice and parapet.
+  const thick = 0.022;
+  if (!m.plain) for (const k of [0, 1] as const) if (ends[k] === 3) for (const [v, h, o0, o1] of [[CUBE - 0.064, 0.046, 0, 0.008], [CUBE - 0.018, 0.022, 0, out], [CUBE - 0.012, 0.042, -thick, 0]] as const) {
+    const way = k * 2 - 1, d = (o0 - o1) * way; m.quad(at(way * reach(k, 0), v, k ? o1 : o0), [n[0] * d, 0, n[2] * d], [0, h, 0], s.trim * 0.6);
+  }
   // The parapet: outside, coping, and the inner face you see across the roof.
-  const thick = 0.022, coping = span(0, -thick);
+  const coping = span(0, -thick);
   run(CUBE, top - CUBE, 0, s.wall * 1.1 + s.trim * 0.15);
   m.quad(at(coping.a, top, 0), coping.along, [-n[0] * thick, 0, -n[2] * thick], s.cornice);
   const i0 = -reach(0, -thick), i1 = reach(1, -thick);
@@ -191,10 +204,12 @@ function roofs(m: Mason, s: Stone, p: Piece, tops: readonly [number, number, num
       m.box(side * 0.2, 0.13, end * 0.16, 0.22, 0.012, 0.17, s.trim * 0.8, M.plain, true);
       m.quad([side * 0.2 - 0.03, 0, end * 0.16 + 0.076], [0.055, 0, 0], [0, 0.095, 0], 0.008);
     } else {
-      // A skylight with someone still at work under it.
-      m.box(side * 0.12, 0, end * 0.1, 0.24, 0.03, 0.17, s.trim * 0.5, M.metal);
-      m.quad([side * 0.12 - 0.105, 0.032, end * 0.1 + 0.07], [0.21, 0, 0], [0, 0.034, -0.07], 0.02, M.shop, [0, 0, 1.4, 1], random() + (r < 0.8 ? 1 : 0));
-      m.quad([side * 0.12 + 0.105, 0.032, end * 0.1 - 0.07], [-0.21, 0, 0], [0, 0.034, 0.07], 0.02, M.shop, [0, 0, 1.4, 1], random());
+      // A skylight with someone still at work under it, its gables of iron.
+      const x = side * 0.12, z = end * 0.1;
+      m.box(x, 0, z, 0.24, 0.03, 0.17, s.trim * 0.5, M.metal);
+      m.quad([x - 0.105, 0.03, z + 0.07], [0.21, 0, 0], [0, 0.036, -0.07], 0.02, M.shop, [0, 0, 1.4, 1], random() + (r < 0.8 ? 1 : 0));
+      m.quad([x + 0.105, 0.03, z - 0.07], [-0.21, 0, 0], [0, 0.036, 0.07], 0.02, M.shop, [0, 0, 1.4, 1], random());
+      for (const way of [-1, 1]) for (const [y, d] of [[0.03, 0.07], [0.03, -0.07], [0.066, 0]] as const) m.vertex([x + way * 0.105, y, z + d * way], [way, 0, 0], s.trim * 0.4, 0, 0, M.metal, 0);
     }
     const cx = -side * 0.27, cz = -end * 0.24;
     m.box(cx, 0, cz, 0.075, 0.1, 0.05, s.wall * 0.9, s.kind);

@@ -5,7 +5,7 @@ import { hash, seeded } from '../../scene/kit';
 import { CUBE, DISC } from '../../scene/layout';
 import { release, shared } from '../../scene/looks';
 import type { PieceLook } from '../../scene/world';
-import { Mason, builtLook, masonry, masses, type Flat, type Hour, type Massing, type Wall } from './massing';
+import { Mason, builtLook, masonry, masses, type Flat, type Hour, type Massing, type V3, type Wall } from './massing';
 
 interface Family { walls: string[]; glass: string[]; accents: string[]; slab: string; roof: string; plant: string; tower: string; frame: string; door: string; stone: string; steel: string }
 const FAMILY: Record<Player, Family> = {
@@ -188,16 +188,17 @@ function rotunda(f: Family, side: Player): BufferGeometry {
     b.quad(p(i, 0.025), p(i + 1, 0.025), p(i + 1, 0.031), p(i, 0.031), f.steel);
     b.quad(p(i + 1, 0.025), p(i, 0.025), p(i, 0.031), p(i + 1, 0.031), f.steel);
   }
-  // The dome's ribs and rings, and the light well inside it.
+  // The dome's ribs and rings, seen from inside too, through the glass; and the light well in it.
+  const rib = (...[p, q, s, t]: [V3, V3, V3, V3]): void => { b.quad(p, q, s, t, f.steel); b.quad(t, s, q, p, f.steel); };
   const R = 0.236, base = top - 0.006, on = (t: number, a: number, k = 1): [number, number, number] => [Math.sin(a) * Math.sin(t) * R * k, base + Math.cos(t) * R * 0.86 * k, Math.cos(a) * Math.sin(t) * R * k];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * 2 * Math.PI;
     for (let k = 0; k < 10; k++) {
       const t0 = 0.16 + (k / 10) * 1.4, t1 = 0.16 + ((k + 1) / 10) * 1.4, e0 = 0.0042 / (R * Math.sin(t0)), e1 = 0.0042 / (R * Math.sin(t1));
-      b.quad(on(t1, a - e1), on(t1, a + e1), on(t0, a + e0), on(t0, a - e0), f.steel);
+      rib(on(t1, a - e1), on(t1, a + e1), on(t0, a + e0), on(t0, a - e0));
     }
   }
-  for (const t of [1.24, 0.88, 0.52]) for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI, c = ((i + 1) / 40) * 2 * Math.PI; b.quad(on(t + 0.012, a), on(t + 0.012, c), on(t - 0.012, c), on(t - 0.012, a), f.steel); }
+  for (const t of [1.24, 0.88, 0.52]) for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI, c = ((i + 1) / 40) * 2 * Math.PI; rib(on(t + 0.012, a), on(t + 0.012, c), on(t - 0.012, c), on(t - 0.012, a)); }
   b.drum(0, base + R * 0.86 * Math.cos(0.16), 0, 0.04, 0.034, 0.012, f.steel, 16);
   b.glow = 0.8;
   b.drum(0, top + 0.032, 0, 0.03, 0.075, 0.15, '#f3e3c2', 20);

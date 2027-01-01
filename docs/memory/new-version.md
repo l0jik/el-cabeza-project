@@ -622,17 +622,55 @@ pass. One row of them was the gold rim of Ciudad's street clock: built inside
 out, so that beside the dial one looked into the case, and one pixel wide from
 the player's seat. So every dot is now drawn again twenty times as large: an
 opening grows into a patch there, a rounding error stays a dot. All twenty
-worlds on both boards, and every piece in its 82 ways from sixteen sides:
+worlds on both boards, every piece in its 82 ways from sixteen sides, and
+every triangle held against every other in its plane:
 
 | World | What |
 |---|---|
-| Ciudad | the clock's rim; the crane's ties and the digger's arm open along the top; roof boxes of one height standing in each other |
-| Noir | corner stones, the cornice's last tooth and the shops' awnings open at the corner; the cornice's top in an inner corner; the water tanks' hoops and floors; the cars' noses, lamps and wheels. Each segment of a wheel was a parallelogram, so the white walls had teeth and the hubcaps weren't there at all |
+| Ciudad | the clock's rim; the crane's ties and the digger's arm open along the top; roof boxes of one height standing in each other; posts with a side in the next wall's plane, over its bands of colour; ribs flush with the corner; of the Cabeza's glass dome, seen from as low as the camera goes, the far ribs |
+| Noir | corner stones, the cornice's last tooth and the shops' awnings open at the corner; the cornice and the low wall on it where they stop at a taller part; the stone band under a part that stands out over nothing; roofs and undersides that stopped at the cube and not at the wall where a part beside goes on up or down; the skylights had no gables; the water tanks' hoops and floors; the cars' noses, lamps and wheels. Each segment of a wheel was a parallelogram, so the white walls had teeth and the hubcaps weren't there at all |
 | Luna | the stripes round the houses had no edges; the end of a corridor at a garden's low deck, and its planters' ends |
-| The Den | the television's glass dipped behind the cabinet's front along its rim; the bowl of the coffee spoon |
+| Monolith | where the rocks' edges are sharpened, a point moved too far turned a face over the next one |
+| The Den | the television's glass dipped behind the cabinet's front along its rim; the bowl of the coffee spoon; the end of the step's wooden edge |
 | Big Glutts | the plinth of an end display in one plane with the display's sides; price strips, hanging signs, cards and record sleeves were two sheets with nothing between, stacked games had no tops |
 | De Stijl | the coloured edges of the board reached 0.005 into the black slab, flush with its sides |
 
-The other fourteen had nothing even so. The flames in the Den show dots where
+The other thirteen had nothing even so. The flames in the Den show dots where
 they pass through the logs, and two bushes in Luna's garden where a tomato
 sits in one: no faults.
+
+### A link for somebody else, and the game on a Mac (2027-01-01)
+
+User: "Do you have a live web link that you can give me that I can send to
+somebody? And if I send them that link, how can I know that they will have
+access to it? How can I know that they'll be able to click on it and then have
+it open correctly in a web browser on their Macintosh computer or Apple
+computer?"
+
+- **The link** is the play page's own. It's private until the user opens it up:
+  Share, at the top of the page, "Anyone with the link", "Copy link". Whoever
+  has it needs no account then. A private window shows what a stranger sees.
+  Once the page is public, each new version of it asks the user first.
+- Nobody had ever opened the new version in Safari. singularity/tests/mac.mjs
+  goes through the finished game now on GitHub's Macs (macOS 15 and 26) in
+  Safari, Chrome and Firefox, as somebody has it who was sent the link: title,
+  board, a move, the computer's answer, Ciudad's clock, all twenty worlds, and
+  the same inside another site's page, which is how claude.ai shows it. The
+  same steps run in Safari's engine on Linux (`node tests/mac.mjs webkit`,
+  apt-get install webkit2gtk-driver), where everything passes and the worlds
+  look as they do in Chromium.
+- **GitHub's Macs are virtual, and in Safari no canvas works there**: painting
+  a plain orange square and reading it back is refused (InvalidStateError),
+  nothing of a canvas comes to the screen, and on macOS 26 no page at all, not
+  even white words on green. WebGL draws, and can be read back. So the test
+  first looks at a page with nothing of the game in it, and takes the game's
+  pictures from its own canvas where the screen shows none (names ending in
+  -drawn). What's painted on a canvas first (streets, lettering, some squares)
+  is missing in those pictures; that's the Mac, not the game. In Chrome on the
+  same Macs all of it is there. GitHub's Intel Macs hang on a plain
+  page with one WebGL canvas, in Chrome too.
+- **Ciudad didn't open there**: it made a pattern of a small painted sheet, the
+  grit of its streets, and Safari gives an error where it can't copy a canvas.
+  Only where canvases don't work: on GitHub's Intel Mac Safari can paint (it's
+  WebGL that hangs there), and there the same call works. The grit is laid tile
+  by tile now all the same, which looks alike to the dot and can't fail so.

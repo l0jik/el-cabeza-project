@@ -1,6 +1,6 @@
 /**
- * The finished game as somebody has it who was sent the link, in the browsers of a Mac: Safari itself and Chrome, driven by their own drivers with a real pointer.
- *   npm run build:link && node tests/mac.mjs safari|chrome      (a Mac; Safari once needs: sudo safaridriver --enable)
+ * The finished game as somebody has it who was sent the link, in the browsers of a Mac: Safari itself, Chrome and Firefox, driven by their own drivers with a real pointer.
+ *   npm run build:link && node tests/mac.mjs safari|chrome|firefox   (a Mac; Safari once needs: sudo safaridriver --enable)
  *   xvfb-run -a -s '-screen 0 1400x1000x24' node tests/mac.mjs webkit   (Safari's engine on Linux: apt-get install webkit2gtk-driver xvfb)
  *   node tests/mac.mjs here                                     (the same steps in Playwright's Chromium, anywhere)
  *   ... look                                                    (behind any of them: first what the browser can paint and what it puts on the screen at all)
@@ -50,6 +50,7 @@ async function driven() {
   const at = 4455, [command, args, wanted] = {
     safari: ['safaridriver', ['-p', String(at)], { browserName: 'safari' }],
     chrome: [join(process.env.CHROMEWEBDRIVER ?? '', 'chromedriver'), [`--port=${at}`], { browserName: 'chrome', 'goog:chromeOptions': { args: ['--no-first-run', '--no-default-browser-check'] } }],
+    firefox: [join(process.env.GECKOWEBDRIVER ?? '', 'geckodriver'), ['--port', String(at)], { browserName: 'firefox' }],
     webkit: ['WebKitWebDriver', [`--port=${at}`], { 'webkitgtk:browserOptions': { binary: '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } }],
   }[which], driver = spawn(command, args, { stdio: 'inherit' });
   const say = async (method, path, body) => {
@@ -58,9 +59,13 @@ async function driven() {
     return value;
   };
   for (let i = 0; i < 40; i++) { try { await say('GET', '/status'); break; } catch { await pause(500); } }
-  const open = await say('POST', '/session', { capabilities: { alwaysMatch: wanted } }), on = `/session/${open.sessionId}`;
+  // A browser started for the first time on a slow Mac can take longer than its driver waits.
+  let open; for (let i = 0; !open; i++) { try { open = await say('POST', '/session', { capabilities: { alwaysMatch: wanted } }); } catch (e) { if (i > 2) throw e; console.log(`     asked again for the browser: ${e.message.slice(0, 160)}`); await pause(5000); } }
+  const on = `/session/${open.sessionId}`;
   await say('POST', `${on}/timeouts`, { script: 90_000, pageLoad: 120_000 });
-  await say('POST', `${on}/window/rect`, { x: 0, y: 0, width: 1280, height: 900 }).catch((e) => console.log(`     the window stays as it is: ${e.message}`));
+  // The window as large as the screen has room for: what lies past its edge can't be pressed.
+  const [left, top, wide, high] = await say('POST', `${on}/execute/sync`, { script: 'return [screen.availLeft || 0, screen.availTop || 0, screen.availWidth, screen.availHeight]', args: [] });
+  await say('POST', `${on}/window/rect`, { x: left, y: top, width: Math.min(1280, wide), height: Math.min(900, high) }).catch((e) => console.log(`     the window stays as it is: ${e.message}`));
   return {
     name: `${open.capabilities.browserName} ${open.capabilities.browserVersion} on ${open.capabilities.platformName}`,
     go: (url) => say('POST', `${on}/url`, { url }),

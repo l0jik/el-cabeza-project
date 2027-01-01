@@ -25,7 +25,7 @@ import type { PieceLook } from '../../scene/world';
 
 export type Shape = Pick<Piece, 'w' | 'h' | 'z' | 'vox'>;
 type V2 = readonly [number, number];
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 
 /** An outside wall: a flat upright rectangle, as large as it can be. Seen from outside, `at` is its bottom left corner. */
 export interface Wall {

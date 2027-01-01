@@ -103,7 +103,7 @@ export class District {
     // The grit is one small sheet of it, laid like tiles: grain by grain it took longer than all the rest.
     const grit = document.createElement('canvas'), n = (grit.width = grit.height = 256), speck = grit.getContext('2d')!;
     for (let i = 0; i < (n * n) / 60; i++) { speck.fillStyle = random() < 0.3 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.14)'; speck.fillRect(random() * n, random() * n, 1.5, 1.5); }
-    // (Laid by hand: as a pattern, Safari refused it on a Mac and Ciudad never opened.)
+    // (Laid by hand: made into a pattern, it kept Ciudad from opening in Safari on a Mac that couldn't copy a canvas.)
     for (let y = 0; y < H; y += n) for (let x = 0; x < W; x += n) g.drawImage(grit, x, y);
     // Worn wheel tracks and the odd patch.
     for (let i = 0; i < rows * cols * 0.5; i++) { g.fillStyle = `rgba(${random() < 0.5 ? '20,21,25' : '70,72,78'},.22)`; const r = Math.floor(random() * (rows + 1)), c = random() * cols; g.fillRect(X(c), Z(r) - 0.07 * k, 0.3 * k * (0.5 + random()), 0.06 * k); }
