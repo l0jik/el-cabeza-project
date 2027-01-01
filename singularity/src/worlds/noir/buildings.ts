@@ -14,6 +14,8 @@ const STONE: Record<Player, Stone> = {
 };
 
 const BAYS = 4, BAY = CUBE / BAYS, INSET = 0.014;
+/** Where a wall ends at a corner, and a hair before that the awning over its shops. */
+const HALF = CUBE / 2 - INSET, AWNING = HALF - 0.005;
 /** Outward, and along the wall as seen from the street. */
 const SIDES = [
   { n: [0, 0, 1], u: [1, 0, 0] }, { n: [1, 0, 0], u: [0, 0, -1] }, { n: [0, 0, -1], u: [-1, 0, 0] }, { n: [-1, 0, 0], u: [0, 0, 1] },
@@ -33,12 +35,12 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
     m.at = [(x + 0.5) * CUBE - X, y * CUBE - Y, (z + 0.5) * CUBE - Z];
     for (const { n, u } of SIDES) {
       if (has(x + n[0], y, z + n[2])) continue;
-      const half = CUBE / 2 - INSET, beside = (k: number) => has(x + u[0] * k, y, z + u[2] * k), inner = (k: number) => has(x + u[0] * k + n[0], y, z + u[2] * k + n[2]);
+      const half = HALF, beside = (k: number) => has(x + u[0] * k, y, z + u[2] * k), inner = (k: number) => has(x + u[0] * k + n[0], y, z + u[2] * k + n[2]);
       // Walls stop short at outer corners and run on where they meet another wall.
       const ends = [-1, 1].map((k) => (inner(k) ? CUBE / 2 + INSET : beside(k) ? CUBE / 2 : half)) as [number, number];
       const at: Face = (a, b, out) => [u[0] * a + n[0] * (half + out), b, u[2] * a + n[2] * (half + out)];
       wall(m, s, at, u, n, ends, y === 0, busy, random, [x * n[2] * n[2] + z * n[0] * n[0], y]);
-      if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * (half - 0.005), k * 2 - 1);
+      if (!plain && y === 0) for (const k of [0, 1]) if (ends[k] === half) awningEnd(m, s, at, n, (k * 2 - 1) * AWNING, k * 2 - 1);
       for (const k of [0, 1]) if (!beside(k * 2 - 1) && !inner(k * 2 - 1)) quoins(m, s, at, u, n, (k * 2 - 1) * half, k * 2 - 1);
       if (!has(x, y + 1, z)) cornice(m, s, at, u, n, [-1, 1].map((k) => (inner(k) ? 0 : beside(k) ? 1 : 2)) as [number, number]);
       if (sign && !hung && n[0] === 1 && !beside(-1) && !inner(-1)) { hung = true; blade(m, at, u, n, 0.04 - half, Math.min(0.8 * tall, 1.05)); }
@@ -71,9 +73,10 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
     const door = Math.floor(random() * 3) * BAY - CUBE / 2 + BAY, lit = random() < 0.62 ? 1 : 0, seed = random();
     patch(-e0, e1, 0, 0.022, s.trim * 0.35, M.plain);
     patch(-e0, e1, BAY * 0.86, BAY, s.trim * 0.8, M.plain);
-    m.quad(at(-e0, BAY * 0.84, 0.03), along(e0 + e1), [-n[0] * 0.03, 0.028, -n[2] * 0.03], s.trim * 0.55, M.metal);
-    m.quad(at(-e0, BAY * 0.79, 0.03), along(e0 + e1), up(BAY * 0.05), s.trim * 0.7, M.metal);
-    if (!m.plain) m.quad(at(-e0, BAY * 0.79, 0), along(e0 + e1), [n[0] * 0.03, 0, n[2] * 0.03], s.trim * 0.15);
+    const [a0, a1] = [e0, e1].map((e) => (e === HALF ? AWNING : e)) as [number, number], run = along(a0 + a1);
+    m.quad(at(-a0, BAY * 0.84, 0.03), run, [-n[0] * 0.03, 0.028, -n[2] * 0.03], s.trim * 0.55, M.metal);
+    m.quad(at(-a0, BAY * 0.79, 0.03), run, up(BAY * 0.05), s.trim * 0.7, M.metal);
+    if (!m.plain) m.quad(at(-a0, BAY * 0.79, 0), run, [n[0] * 0.03, 0, n[2] * 0.03], s.trim * 0.15);
     patch(-e0, -CUBE / 2 + 0.045, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     patch(CUBE / 2 - 0.045, e1, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     m.quad(at(-CUBE / 2 + 0.045, 0.022, -0.012), along(CUBE - 0.09), up(BAY * 0.86 - 0.022), 0.02, M.shop, [0, 0, 3.6, 1], seed + lit);
@@ -223,7 +226,7 @@ function escape(m: Mason, s: Stone, list: readonly [number, number, number][], h
   const spot = spots[Math.floor(random() * spots.length)];
   if (!spot) return;
   m.at = [(spot.x + 0.5) * CUBE - X, -Y, (spot.z + 0.5) * CUBE - Z];
-  const { n, u } = spot.side, half = CUBE / 2 - INSET, w = 0.2, d = 0.062, t = 0.006, iron = s.iron;
+  const { n, u } = spot.side, half = HALF, w = 0.2, d = 0.062, t = 0.006, iron = s.iron;
   const at: Face = (a, b, out) => [u[0] * a + n[0] * (half + out), b, u[2] * a + n[2] * (half + out)];
   const floors = levels * BAYS;
   for (let f = 1; f < floors; f++) {

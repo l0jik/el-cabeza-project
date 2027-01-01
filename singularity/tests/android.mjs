@@ -148,6 +148,8 @@ async function round(tag, open, full) {
   } finally { page?.close(); }
 }
 
+/** Android's own words on what it did with an app, or with the page in one. */
+const told = (who) => sh('logcat -d').split('\n').filter((l) => /lowmemorykiller|has died|am_kill|Killing \d+|Fatal signal|FATAL EXCEPTION|[Rr]ender(er)? process/.test(l) || (l.includes(who) && /Activity(Task)?Manager/.test(l))).slice(-16).join('\n    ');
 /** Chrome with the game in it. Now and then the phone doesn't open Chrome after the last one was closed, or closes it under the game: said, with Android's own words on it, and tried once more. */
 const inChrome = async (again = false) => {
   sh(`am force-stop ${CHROME}`); await poll(() => !sh(`pidof ${CHROME}`).trim(), 10000); await sleep(1000); sh('logcat -c');
@@ -157,21 +159,24 @@ const inChrome = async (again = false) => {
   try { page = await connect(9333); await setUp(page, `http://localhost:${PORT}/index.html${QUERY}`); return page; } catch (e) {
     if (again || (page && !page.gone())) throw e;
     const why = page ? 'it was gone before the game was there' : `no page of it, and it ${sh(`pidof ${CHROME}`).trim() ? 'runs' : "doesn't run"}; its start was answered: ${answer.replace(/\s*\n\s*/g, '; ')}`;
-    const told = sh('logcat -d').split('\n').filter((l) => /lowmemorykiller|has died|am_kill|Killing \d+|Fatal signal|FATAL EXCEPTION/.test(l) || (l.includes(CHROME) && /Activity(Task)?Manager/.test(l)));
-    console.log(`  (Chrome, once more: ${why})\n    ${told.slice(-16).join('\n    ')}`);
+    console.log(`  (Chrome, once more: ${why})\n    ${told(CHROME)}`);
     return inChrome(true);
   }
 };
-const inApp = async () => {
-  sh(`am force-stop ${APP}`); sh(`am start -W -n ${APP}/.Game`); await sleep(8000);
+/** The app. Now and then the phone takes the page from it while it starts: said, with Android's own words on it; the app has to be back at its first screen by itself then, and all goes on from there. */
+const inApp = async (again = false) => {
+  if (!again) { sh(`am force-stop ${APP}`); sh('logcat -c'); sh(`am start -W -n ${APP}/.Game`); await sleep(8000); }
   const socket = await poll(() => sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/)?.[0], 60000, 1000);
   if (!socket) throw new Error("the app's page can't be driven (a debug build?)");
   adb('forward', 'tcp:9334', `localabstract:${socket}`);
   const page = await connect(9334);
-  ok('the app starts at the first screen', !!(await poll(() => page.run(() => !!window.CabezaApp && !!document.querySelector('.before, .setup')), 120000, 1000)), await page.run(() => document.body.innerText.slice(0, 200)).catch(String));
-  await sleep(4000); picture('app-0-start');
-  await setUp(page, `https://game.invalid/index.html${QUERY}`);
-  return page;
+  ok(again ? '...and the app is back at the first screen by itself' : 'the app starts at the first screen', !!(await poll(() => page.run(() => !!window.CabezaApp && !!document.querySelector('.before, .setup')), 120000, 1000)), await page.run(() => document.body.innerText.slice(0, 200)).catch(String));
+  await sleep(4000); picture(again ? 'app-0-back' : 'app-0-start');
+  try { await setUp(page, `https://game.invalid/index.html${QUERY}`); return page; } catch (e) {
+    if (again || !page.gone()) throw e;
+    console.log(`  (the phone took the page from the app)\n    ${told(APP)}`);
+    return inApp(true);
+  }
 };
 
 /** Android's word that something of its own isn't answering lies over everything and takes the taps: whoever it is, but for the game and its browser, is closed. */
@@ -206,7 +211,7 @@ if (on('app') && HANDED) {
     sh(`pm uninstall ${APP}`);
   }
 }
-if (on('app')) { if (APK) console.log(' ', adb('install', '-r', APK).trim()); await round('app', inApp, false); }
+if (on('app')) { if (APK) console.log(' ', adb('install', '-r', APK).trim()); await round('app', () => inApp(), false); }
 server.close();
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
 process.exit(failed ? 1 : 0);
