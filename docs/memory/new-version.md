@@ -475,9 +475,139 @@ showed it, on a phone's chip nearly all.
   way at each pixel, and the same picture drawn with and without it; fewer
   than one pixel in ten thousand may change. Before: 1.6 % of Noir's picture
   from the player's seat and 4.3 % from low down, 1.3 and 2.8 % of Lluvia's.
-  All twenty worlds pass; those four run each time, WORLDS= for others.
+  All twenty worlds pass; those four run each time, WORLDS= for others. It
+  sees nothing of two surfaces in one place, which Ciudad had as well: that's
+  solid.mjs ("Hollow walls", below).
 - With the view gliding by fifths of a pixel, Noir on the open fold: 27,077
   of three million pixels went up and down again from one picture to the
   next, all in windows; now 206, spread over the whole city.
 - To see what else such a change does: the same moment drawn by both
   versions, clocks set and dice loaded. Only the windows differed.
+
+### The loudspeaker shows the records (2027-01-01)
+
+User: "when I click on the speaker icon in the parish board, so a single
+press mutes it, long press pulls up the volume slider, but I want the long
+press to also pull up the track selection as well. So in the parish boards,
+but then have that apply to any other board. I'm not sure what other ones it
+would apply to."
+
+Four boards have music of their own: The Den (a record and five tapes), Big
+Glutts (the store's six), Watermark (two songs) and Orinoco (one). On those
+the long press opens the volume with the records under it: back, pause,
+next, and the list, a tap on which puts one on; the panel stays for another.
+The rest of the boards have the volume alone, as before. Whatever world gets
+a `music` in its voice has this by itself.
+
+- src/ui/records.tsx is the one thing for both places, here and in Settings.
+  `brief`, here, leaves the one that's on to the list, and says by whom each
+  is. With one song there's its name, pause, and a way back to its start,
+  asked for in the older game ("Need a button to skip back to the beginning
+  of the track."); Settings has it now too.
+- Putting one on is heard: it undoes a mute, and a volume or a music fader
+  drawn down to nothing gets its usual level back.
+- The finger that opened the panel may go along and set the volume, as it
+  could, or down to a record and be lifted on it. Which of the two is settled
+  as it comes to the records, by whether it went further along or down; going
+  down leaves the volume as it was.
+- No longer than the screen: on a phone lying on its side the list scrolls,
+  and opens where the one that's on can be seen.
+- tests/browser/speaker.mjs finds the worlds with music by what they say of
+  themselves, on a desk, a phone upright and on its side, a small one and an
+  open fold, with a mouse and a finger.
+
+### Ciudad's clock, back at the top (2027-01-01)
+
+User: "In Ciudad, I need you to bring back the clock so I can change the time
+of day on the fly. If it's in the menu somewhere, I have no idea where it is.
+Point it out to me, but regardless, I want to have that little icon up in the
+top as well. Click on it one time, it'll expand it out like it was in the old
+one."
+
+It was, and is, in the menu: World, then the first row, "Time of day". The two
+street clocks beside the board set it too, an hour on for every tap. Neither
+says so by itself.
+
+- src/ui/clock.tsx: a small clock among the buttons at the top right, before
+  the loudspeaker, showing the hour the city has. One tap opens its dial, with
+  the five hours lying on it where they fall (morning, afternoon, golden hour,
+  overcast, night), each with its picture; a tap on one sets it and leaves the
+  dial open for another. The hands go round to it, forwards, as they do in the
+  street. Escape, a tap elsewhere and the loudspeaker's panel close it; the
+  arrow keys go round it.
+- It's there in any world whose choices have a time (`at`, minutes after
+  midnight, in `choices`; src/scene/world.ts). Today that's Ciudad alone. The
+  times are the older game's (ciudad/hours.ts CLOCK), and the street clocks
+  show the same.
+- Four buttons instead of three: the title at the left gives up that much
+  room, and on a phone as narrow as 360 they stand a little closer.
+- tests/browser/clock.mjs.
+
+### Hollow walls, and two surfaces in one place (2027-01-01)
+
+User, with recordings from the open fold: "Ciudad has More of the Z fighting
+issue in the Windows. I thought that they'd been taken care of on the other
+map. Noir." "It looks like it's happening at corners, mostly." And: "look at
+the tops of these buildings. Do you see that line that's going around them? I
+guess that's supposed to be like a small wall, but it's transparent except for
+the line that I guess goes around the top. There's a problem here. I need you
+to figure this out, fix it, and then double check to make absolutely sure that
+there's not any other world that has a similar issue."
+
+Another fault than Noir's the day before (above), though it looks the same:
+this time there were two surfaces in one place. The report then had said the
+other worlds didn't flicker; that test shook colours, not depth, and had a
+board of 12 x 13 only.
+
+- **Ciudad had a second, simpler way of building**, for boards of 15 squares
+  and more, where every house was thought to be far off: glass painted into
+  the wall's own plane, and every ledge, post and low wall with a front and a
+  top alone. Glass and corner posts then took turns at being seen, and of the
+  walls round the roofs there was nothing but the lit top. It's gone; the full
+  buildings cost 87,000 triangles instead of 49,000 for 26 pieces, in a scene
+  of 300,000. Noir had one too, with less harm; there it's for slow devices
+  only now.
+- **Corners**: glass and door openings are set back into the wall, and ran on
+  to the corner, where they came out in the neighbour's openings. They stop as
+  far from it as they are deep (ciudad/massing.ts `panes`, buildings.ts
+  `lobby`).
+- **Layers on the ground** (paths, lines, courts) lay 0.0008 apart. They're
+  0.002 and more now: across a big board the depth has no finer steps.
+- **Finer steps of depth**: what's nearer to the eye than half a unit was left
+  out, however far off one was. It grows with the distance now, up to two
+  (src/scene/rig.ts NEAR), which makes the steps up to four times finer. Never
+  in a room, nor while a world leads the camera, nor so that it could reach a
+  tall piece when one looks along the board from low down.
+
+Then every world from nine sides, the rooms from four more, on a board of 10 x
+10 and one of 18 x 18, and every piece in all 82 ways it can stand, from above
+and below. Found
+and mended:
+
+| World | What |
+|---|---|
+| Noir | window openings had no floor: from above one looked past the sill into the building; the newsstand's signs had no backs, and there was a slit under its dome; no undersides, which a roll shows (the Cabezas of Ciudad and Lluvia had none either) |
+| Lluvia | four of the eight screens at the crossing lay in the wall's own plane; boards overlapped in one plane; on two walls two towers were drawn to every plot, one in the other; signs had no sides |
+| Luna | odd shapes were boxes pushed through each other: walls in one place, windows cut in two. They're built storey by storey now, one wall all round (luna/buildings.ts `around`, `odd`) |
+| Monolith | a far rock on the 18 x 18 board was open to one side, and one on 21 x 21 |
+| The Den | from across the room the printed lid of the game box; a thread of carpet under the pit's wooden rim; leaves without an underside |
+| Big Glutts | the pegboards at the ends of the shelves; price strips |
+
+Futuris, Cromo, Orinoco, Watermark, Plano, Swiss Design, Corporate Swiss,
+Minimal Mono, New Typography, De Stijl, Brutalist, Neo-Brutalist and Ultimate
+Fusion had none of it.
+
+- tests/browser/solid.mjs looks for both from now on. For holes each scene is
+  drawn with its insides too, and the distance of everything as its colour:
+  none may lie well in front of what the player sees there. For the other the
+  depth of every pixel is shaken by four of its smallest steps, with dice
+  thrown from what the surface hands its pixels, so that two within one draw
+  are shaken apart too; the picture must stay the same. Single dots along an
+  edge are no fault; patches are. The normal board is drawn in full, the big
+  one as a phone draws it, and a room from across it too. On the version
+  before it fails in Ciudad, Noir, Luna, Lluvia, Monolith and the Den (Big
+  Glutts's pegboards were found by the same way of looking, in a picture twice
+  the size). It looks into the scene under a painting, for Orinoco and
+  Watermark, whose camera is shown the painting alone.
+- src/worlds/monolith/land.test.ts: no rock on the plain is open to a side, on
+  any size of board.

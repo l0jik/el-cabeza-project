@@ -14,6 +14,8 @@ import { buildTraffic } from './traffic';
 
 /** Height of the board over the street, and half the avenues' width, in classic units. */
 export const DROP = 15, HALF = 10.5;
+/** A sign's. */
+const THICK = 0.12;
 
 export interface Shared extends Record<string, IUniform> {
   time: IUniform<number>; dim: IUniform<number>; flash: IUniform<number>; slab: IUniform<Vector2>; scale: IUniform<number>; signs: IUniform<Texture | null>; pools: IUniform<Texture | null>;
@@ -192,14 +194,18 @@ export function buildCity(shared: Shared, tier: Tier): City {
       const near = Math.min(a, b) === HALF, first = a === HALF && b === HALF, off = Math.hypot(a, b);
       if (off > far) continue;
       const parts = near && !first ? 2 : 1;
+      const twins: { h: number; boxes: [number, number]; lights: [number, number] }[] = [];
       for (let i = 0; i < parts; i++) for (let j = 0; j < (first ? 1 : 2); j++) {
-        const w = first ? 11 : parts === 2 && a > HALF ? 5.2 : 10.6, d = first ? 11 : 5.2, x = a + (w === 5.2 ? 2.7 + i * 5.5 : 5.4), z = b + (d === 5.2 ? 2.7 + j * 5.5 : 5.5);
+        const from = [boxes.length, lights.length] as const, w = first ? 11 : parts === 2 && a > HALF ? 5.2 : 10.6, d = first ? 11 : 5.2, x = a + (w === 5.2 ? 2.7 + i * 5.5 : first ? 5.5 : 5.4), z = b + (d === 5.2 ? 2.7 + j * 5.5 : 5.5);
         const h = first ? rr(9, 13.5) : near ? rr(9, 24) + (random() < 0.25 ? 12 : 0) : rr(10, 30) + 26 * random() ** 3 + (random() < 0.08 ? 40 : 0);
-        const share = near ? rr(0.16, 0.3) : rr(0.07, 0.22), jx = near && a === HALF ? 0 : rr(-0.4, 0.4), jz = near && b === HALF ? 0 : rr(-0.4, 0.4);
+        const share = near ? rr(0.16, 0.3) : rr(0.07, 0.22), shift = near ? 0.12 : 0.4, jx = near && a === HALF ? 0 : rr(-shift, shift), jz = near && b === HALF ? 0 : rr(-shift, shift);
         tower(sx * (x + jx), sz * (z + jz), w, d, h, share);
         if (h > 16) { const k = rr(0.5, 0.8), more = h * rr(0.2, 0.5); tower(sx * (x + jx), sz * (z + jz), w * k, d * k, more, share, h); if (random() < 0.5) light(sx * (x + jx), h + more + 0.4, sz * (z + jz), 1.1, 0xff2a2a, 0.9, [0, 0, 0, random() + 0.01]); }
         else for (let n = 0; n < 4; n++) tower(sx * (x + rr(-0.35, 0.35) * w), sz * (z + rr(-0.35, 0.35) * d), rr(0.6, 1.8), rr(0.6, 1.8), rr(0.4, 1.5), 0, h, 0);
+        if (near && !first && a === HALF) twins[i * 2 + j] = { h, boxes: [from[0], boxes.length], lights: [from[1], lights.length] };
       }
+      // Along these walls two were drawn for every plot. Only the taller is built: two fronts in one plane would flicker.
+      if (twins.length) for (const t of [0, 1].map((j) => (twins[j]!.h < twins[j + 2]!.h ? twins[j]! : twins[j + 2]!)).sort((p, q) => q.boxes[0] - p.boxes[0])) { boxes.splice(t.boxes[0], t.boxes[1] - t.boxes[0]); lights.splice(t.lights[0], t.lights[1] - t.lights[0]); }
     }
   }
   // The great ziggurat at the end of the avenue, lit on every floor.
@@ -211,7 +217,7 @@ export function buildCity(shared: Shared, tier: Tier): City {
   cube.setAttribute('look', new InstancedBufferAttribute(look, 4));
   boxes.forEach((b, i) => look.set([b[5]!, b[6]!, 0, b[8]!], i * 4));
 
-  // Neon: blades that stand out from the avenues' walls and read from both ends, boards flat on them, and screens on the corners.
+  // Neon: blades that stand out from the avenues' walls and read from both ends, boards flat on them, and screens on the corners. Each is a box with its picture in front and behind, and its dark rim round the sides.
   const signs: { at: Vector3; turn: number; w: number; h: number; cell: [number, number, number, number, number]; level: number; screen: boolean }[] = [];
   const pools: [number, number, number, number, number][] = [];
   const hang = (at: [number, number, number], turn: number, w: number, h: number, cell: [number, number, number, number, number], level = 1.15, screen = false) => {
@@ -221,17 +227,20 @@ export function buildCity(shared: Shared, tier: Tier): City {
   const pick = <T>(list: readonly T[], i: number): T => list[i % list.length]!;
   let nTall = 0, nWide = 0, nAd = 0;
   for (const axis of [0, 1]) for (const end of [-1, 1]) for (const side of [-1, 1]) {
+    let row = 0;
     for (let s = HALF + 2; s < 74; s += rr(4, 7)) {
       const hero = random() < 0.24, w = hero ? rr(2.4, 3) : rr(1.35, 2), h = w * 4, y = Math.max(h / 2 + 1.6, rr(4, hero ? 13 : 11)), out = side * (HALF - w / 2 - 0.25), at = end * s;
       const cell = pick(TALL, nTall++ * 5 + 3);
-      for (const face of [0, 1]) hang(axis ? [at + (face ? 0.06 : -0.06), y, out] : [out, y, at + (face ? 0.06 : -0.06)], axis ? (face ? Math.PI / 2 : -Math.PI / 2) : face ? 0 : Math.PI, w, h, cell, hero ? 1.3 : 1.1);
+      hang(axis ? [at, y, out] : [out, y, at], axis ? Math.PI / 2 : 0, w, h, cell, hero ? 1.3 : 1.1);
+      pools.push(pools[pools.length - 1]!);
       if (random() < 0.55) {
-        const ww = rr(3.4, 5), to = side * (HALF - 0.08), a2 = end * (s + rr(1, 3));
+        // Neighbours may overlap, so every other one hangs a little further out.
+        const ww = rr(3.4, 5), to = side * (HALF - 0.08 - (++row % 2) * 0.14), a2 = end * (s + rr(1, 3));
         hang(axis ? [a2, rr(2, 7), to] : [to, rr(2, 7), a2], axis ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2), ww, ww / 4, pick(WIDE, nWide++ * 3 + 1), 1);
       }
     }
     // Screens on the corner buildings, turned to the crossing.
-    const flat = side * (HALF - 0.1), at = end * (HALF + 6.2);
+    const flat = side * (HALF - 0.36), at = end * (HALF + 6.2);
     hang(axis ? [at, 7, flat] : [flat, 7, at], axis ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2), 5.2, 10.4, pick(ADS, nAd++), 0.95, true);
   }
 
@@ -253,9 +262,10 @@ export function buildCity(shared: Shared, tier: Tier): City {
     }
   }, { anisotropy: 1 });
 
-  const plane = new PlaneGeometry(1, 1), cells = new Float32Array(signs.length * 4), looks = new Float32Array(signs.length * 4);
+  const panel = new BoxGeometry(1, 1, THICK), cells = new Float32Array(signs.length * 4), looks = new Float32Array(signs.length * 4);
   signs.forEach((s, i) => { cells.set([s.cell[0] / 2048, 1 - (s.cell[1] + s.cell[3]) / 1280, s.cell[2] / 2048, s.cell[3] / 1280], i * 4); looks.set([random(), +(random() < 0.09), s.level, +s.screen], i * 4); });
-  plane.setAttribute('cell', new InstancedBufferAttribute(cells, 4)).setAttribute('look', new InstancedBufferAttribute(looks, 4));
+  for (let i = 0; i < 16; i++) panel.attributes.uv!.setXY(i, 0.004, 0.5);
+  panel.setAttribute('cell', new InstancedBufferAttribute(cells, 4)).setAttribute('look', new InstancedBufferAttribute(looks, 4));
   const spot = new PlaneGeometry(2, 2);
   spot.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => l.tint.toArray())), 3)).setAttribute('move', new InstancedBufferAttribute(new Float32Array(lights.flatMap((l) => l.move)), 4));
 
@@ -268,7 +278,7 @@ export function buildCity(shared: Shared, tier: Tier): City {
       mats.push(material); root.add(o);
     };
     make(cube, towerMaterial(shared, mirror), boxes.length, mirror ? -8 : -10, (o, i) => { const [x, z, w, d, h, , , foot] = boxes[i]!; o.setMatrixAt(i, m4.makeScale(w!, h!, d!).setPosition(x!, foot! - DROP, z!)); });
-    make(plane, signMaterial(shared, mirror), signs.length, mirror ? -8 : -10, (o, i) => { const s = signs[i]!; o.setMatrixAt(i, m4.compose(s.at, turn.setFromEuler(e.set(0, s.turn, 0)), size.set(s.w, s.h, 1))); });
+    make(panel, signMaterial(shared, mirror), signs.length, mirror ? -8 : -10, (o, i) => { const s = signs[i]!; o.setMatrixAt(i, m4.compose(s.at, turn.setFromEuler(e.set(0, s.turn, 0)), size.set(s.w, s.h, 1))); });
     make(spot, lightMaterial(shared, mirror), lights.length, mirror ? -7 : -5, (o, i) => { const l = lights[i]!; o.setMatrixAt(i, m4.makeScale(l.r, l.r, l.r).setPosition(...l.at)); });
   }
   const both = tier === 'low' ? [false] : [false, true], glows = both.map((m) => lightMaterial(shared, m)), hulls = both.map((m) => hullMaterial(shared, m));

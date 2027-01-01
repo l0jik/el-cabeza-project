@@ -19,17 +19,17 @@ import { buildCity, trafficMaterial, type City, type Sight } from './city';
 import { crush } from './crush';
 import { StreetClocks } from './dial';
 import { District } from './district';
-import { Daylight, type HourId } from './hours';
+import { CLOCK, Daylight, type HourId } from './hours';
 import { clock } from './life';
 import { hour, masonry } from './massing';
 import { breathe, gently } from '../../scene/pace';
 import { plano } from './plano';
 import { voice } from './voice';
 
-const HOURS: { value: HourId; label: string }[] = [
+const HOURS = ([
   { value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'golden', label: 'Golden hour' },
   { value: 'overcast', label: 'Overcast' }, { value: 'night', label: '10 PM' },
-];
+] satisfies { value: HourId; label: string }[]).map((h) => ({ ...h, at: CLOCK[h.value], icon: h.value }));
 
 const ciudad: World = {
   id: 'ciudad', name: 'Ciudad',
@@ -83,8 +83,7 @@ const ciudad: World = {
     const focus = sight.focus.value, aside = { value: asideOf(day.sun.position) };
     return {
       root, pieces: 'upright',
-      // On a large board every building is far off.
-      piece: (p) => builder.look(p, layout.span > 15),
+      piece: (p) => builder.look(p),
       setBoard(l, rules) {
         const resized = l.rows !== layout.rows || l.cols !== layout.cols;
         layout = l;

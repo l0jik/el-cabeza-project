@@ -1,12 +1,11 @@
 /** Street clocks at two corners of the board, one for each side. Touching one moves the city on to its next hour. */
 import { Group, Mesh, PlaneGeometry, ShaderMaterial, Sphere, Vector3, type IUniform, type Material, type Ray } from 'three';
 import type { Layout } from '../../scene/layout';
-import type { HourId } from './hours';
+import { CLOCK, type HourId } from './hours';
 import { Mason } from './massing';
 
-const AT: Record<HourId, number> = { morning: 8, afternoon: 14.5, golden: 18.75, overcast: 23, night: 34 };
-/** Turns of the hour hand between one hour and the next, always forwards. */
-const TURNS = 24, HIGH = 1.02, R = 0.21, GROUND = -0.036;
+/** Hours on the dial: the hands go round to the next one, always forwards, and never more than once. */
+const TURNS = 12, HIGH = 1.02, R = 0.21, GROUND = -0.036;
 
 export class StreetClocks {
   readonly root = new Group();
@@ -60,7 +59,7 @@ export class StreetClocks {
 
   set(hour: HourId, once: boolean): void {
     const u = this.#face.uniforms['hour']!;
-    this.#to = AT[hour];
+    this.#to = (CLOCK[hour] / 60) % TURNS;
     while (this.#to < u.value - 0.01) this.#to += TURNS;
     if (once) u.value = this.#to;
   }

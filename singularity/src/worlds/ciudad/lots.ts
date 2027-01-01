@@ -3,11 +3,13 @@ import { Mason } from './massing';
 import { CLOTHES, SKIN, person, pick, range, tree } from './props';
 
 export type LotKind = 'park' | 'lawn' | 'plaza' | 'subway' | 'court' | 'site' | 'frame';
+/** Heights of what is laid flat on a square, one on the other: any closer, and from across a big board the two can't be told apart and flicker. */
+const ON = [0.004, 0.006, 0.008, 0.01] as const;
 const S = 0.4, GRASS = '#7f9a62', GRASS2 = '#8ba56d', PATH = '#d3c9b0', WATER = '#6f90a3';
 
 export function lot(kind: LotKind, random: () => number, steel = '#8e4a36'): Mason {
   const b = new Mason(Math.floor(random() * 900));
-  const flat = (x0: number, z0: number, x1: number, z1: number, c: string, y = 0.004) => b.box(x0, 0, z0, x1, y, z1, c, 'xXYzZ');
+  const flat = (x0: number, z0: number, x1: number, z1: number, c: string, y = ON[0]) => b.box(x0, 0, z0, x1, y, z1, c, 'xXYzZ');
   const disc = (x: number, z: number, r: number, y: number, c: string, n = 28) => b.drum(x, 0, z, r, r, y, c, n);
   const crowd = (n: number) => { for (let i = 0; i < n; i++) person(b, range(random, -0.34, 0.34), range(random, -0.34, 0.34), pick(SKIN, random), pick(CLOTHES, random), 0.004); };
   const strip = (x0: number, z0: number, x1: number, z1: number, w: number, c: string, y: number) => {
@@ -28,11 +30,11 @@ export function lot(kind: LotKind, random: () => number, steel = '#8e4a36'): Mas
 
   if (kind === 'park' || kind === 'lawn') {
     flat(-S, -S, S, S, GRASS);
-    for (let i = 0; i < 5; i += 2) b.box(-S + (i * 2 * S) / 5, 0.004, -S, -S + ((i + 1) * 2 * S) / 5, 0.0046, S, GRASS2, 'Y');
+    for (let i = 0; i < 5; i += 2) b.box(-S + (i * 2 * S) / 5, 0, -S, -S + ((i + 1) * 2 * S) / 5, ON[1], S, GRASS2, 'Y');
     if (kind === 'park') {
-      disc(-0.17, -0.15, 0.135, 0.0058, PATH); disc(-0.17, -0.15, 0.115, 0.007, WATER);
+      disc(-0.17, -0.15, 0.135, ON[2], PATH); disc(-0.17, -0.15, 0.115, ON[3], WATER);
       let last: [number, number] = [-S, 0.24];
-      for (let i = 1; i <= 10; i++) { const x = -S + (2 * S * i) / 10, z = 0.24 - 0.5 * (i / 10) ** 2.2; strip(last[0], last[1], x + 0.008, z, 0.05, PATH, 0.0056); last = [x, z]; }
+      for (let i = 1; i <= 10; i++) { const x = -S + (2 * S * i) / 10, z = 0.24 - 0.5 * (i / 10) ** 2.2; strip(last[0], last[1], x + 0.008, z, 0.05, PATH, ON[2]); last = [x, z]; }
       for (let i = 0, n = 0; n < 6 && i < 60; i++) {
         const x = range(random, -0.34, 0.34), z = range(random, -0.34, 0.34);
         if (Math.hypot(x + 0.17, z + 0.15) < 0.17 || Math.abs(z - (0.24 - 0.5 * ((x + S) / (2 * S)) ** 2.2)) < 0.05) continue;
@@ -40,20 +42,20 @@ export function lot(kind: LotKind, random: () => number, steel = '#8e4a36'): Mas
       }
       crowd(3);
     } else {
-      strip(-S, 0.12, S, 0.12, 0.05, PATH, 0.0056);
+      strip(-S, 0.12, S, 0.12, 0.05, PATH, ON[2]);
       for (let i = 0; i < 3; i++) tree(b, range(random, -0.33, 0.33), range(random, -0.33, 0), range(random, 1.3, 1.9), random);
       crowd(2);
     }
   } else if (kind === 'plaza') {
     flat(-S, -S, S, S, '#d5c9b2');
-    for (let i = 0; i < 5; i++) ring(0.375 - i * 0.042, 0.02, 0.0046, i % 2 ? '#bfb196' : '#e5dcc9');
-    disc(0, 0, 0.17, 0.016, '#b7a98d', 32); disc(0, 0, 0.148, 0.0175, WATER, 32); disc(0, 0, 0.05, 0.03, '#c6b99d', 16);
+    for (let i = 0; i < 5; i++) ring(0.375 - i * 0.042, 0.02, ON[1], i % 2 ? '#bfb196' : '#e5dcc9');
+    disc(0, 0, 0.17, 0.016, '#b7a98d', 32); disc(0, 0, 0.148, 0.0185, WATER, 32); disc(0, 0, 0.05, 0.03, '#c6b99d', 16);
     b.drum(0, 0.03, 0, 0.007, 0.002, 0.07, '#dcebf2', 6);
     for (const x of [-0.31, 0.31]) for (const z of [-0.31, 0.31]) { b.box(x - 0.036, 0.004, z - 0.036, x + 0.036, 0.026, z + 0.036, '#a2967f'); tree(b, x, z, 1.05, random, { y: 0.02 }); }
     crowd(4);
   } else if (kind === 'court') {
-    flat(-S, -S, S, S, '#56707f'); b.box(-0.35, 0.004, -0.28, 0.35, 0.0046, 0.28, '#b06f56', 'Y');
-    const y = 0.0054, w = 0.0085, c = '#efe9db';
+    flat(-S, -S, S, S, '#56707f'); b.box(-0.35, 0, -0.28, 0.35, ON[1], 0.28, '#b06f56', 'Y');
+    const y = ON[2], w = 0.0085, c = '#efe9db';
     for (const z of [-0.255, 0.255]) strip(-0.33, z, 0.33, z, w, c, y);
     for (const x of [-0.33, 0, 0.33]) strip(x, -0.255, x, 0.255, w, c, y);
     ring(0.07, w, y, c);
@@ -64,10 +66,10 @@ export function lot(kind: LotKind, random: () => number, steel = '#8e4a36'): Mas
     crowd(5);
   } else if (kind === 'subway') {
     flat(-S, -S, S, S, '#cfc8ba');
-    for (let i = 1; i < 6; i++) { const a = -S + (i * 2 * S) / 6; strip(a, -S, a, S, 0.004, '#aaa292', 0.0046); strip(-S, a, S, a, 0.004, '#aaa292', 0.0046); }
+    for (let i = 1; i < 6; i++) { const a = -S + (i * 2 * S) / 6; strip(a, -S, a, S, 0.004, '#aaa292', ON[1]); strip(-S, a, S, a, 0.004, '#aaa292', ON[1]); }
     for (const [x, z] of [[-0.16, -0.17], [0.16, 0.18]] as const) {
-      b.box(x - 0.13, 0.004, z - 0.065, x + 0.13, 0.0052, z + 0.065, '#1b1c20', 'Y');
-      for (let i = 0; i < 6; i++) b.box(x - 0.12 + i * 0.03, 0.0052, z - 0.06, x - 0.108 + i * 0.03, 0.006, z + 0.06, '#6b6c72', 'Y');
+      b.box(x - 0.13, 0, z - 0.065, x + 0.13, ON[2], z + 0.065, '#1b1c20', 'Y');
+      for (let i = 0; i < 6; i++) b.box(x - 0.12 + i * 0.03, 0, z - 0.06, x - 0.108 + i * 0.03, ON[3], z + 0.06, '#6b6c72', 'Y');
       for (const s of [-1, 1]) b.box(x - 0.13, 0.004, z + s * 0.065 - 0.003, x + 0.13, 0.03, z + s * 0.065 + 0.003, '#4a4e55');
       b.box(x - 0.14, 0.085, z - 0.08, x + 0.14, 0.092, z + 0.08, '#8fb0bf');
       for (const s of [-1, 1]) b.box(x - 0.125, 0, z + s * 0.066 - 0.003, x - 0.118, 0.085, z + s * 0.066 + 0.003, '#3a3e44');
@@ -79,7 +81,7 @@ export function lot(kind: LotKind, random: () => number, steel = '#8e4a36'): Mas
     flat(-S, -S, S, S, '#8e7a5e');
     fence('#c8a878', '#e8b81b');
     if (kind === 'site') {
-      b.box(-0.27, 0.004, -0.27, 0.12, 0.0052, 0.08, '#5a4632', 'Y'); b.box(-0.22, 0.0052, -0.22, 0.07, 0.0062, 0.03, '#40301f', 'Y');
+      b.box(-0.27, 0, -0.27, 0.12, ON[1], 0.08, '#5a4632', 'Y'); b.box(-0.22, 0, -0.22, 0.07, ON[2], 0.03, '#40301f', 'Y');
       for (let i = 0; i < 4; i++) b.drum(-0.17 + i * 0.065, 0.006, -0.1, 0.006, 0.006, 0.045, '#9a5a44', 5);
       // A digger, a site hut, a stack of slabs.
       b.box(0.17, 0.004, -0.2, 0.27, 0.024, -0.12, '#26272a'); b.box(0.18, 0.024, -0.195, 0.26, 0.066, -0.125, '#e8b81b');

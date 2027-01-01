@@ -38,6 +38,12 @@ export type Box = readonly [number, number, number, number, number, number];
 
 const FOV = 42;
 export const FLAT = 0.012;
+/**
+ * What is nearer to the eye than this is left out: the more, the farther off one is, for what is kept of the
+ * depth has then the finer steps, and surfaces close on each other don't flicker. Never so much that it could
+ * reach a piece four cubes high, or one on its way, when one looks along the board from low down.
+ */
+const NEAR = { least: 0.5, most: 2, per: 1 / 20, above: 4 };
 const TALLEST = 1.74;
 const KEYS = ['theta', 'phi', 'radius', 'x', 'y', 'z'] as const, SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const v = new Vector3(), ray = new Raycaster(), ndc = new Vector2();
@@ -108,6 +114,9 @@ export class Rig {
     camera.up.set(0, 1, 0);
     camera.lookAt(tx, p.y, tz);
     camera.updateMatrixWorld();
+    // In a room, and while a world leads the camera about, something may stand close by.
+    const near = this.roomView || this.away ? NEAR.least : clamp(Math.min(p.radius * NEAR.per, (camera.position.y - NEAR.above) * 0.8), NEAR.least, NEAR.most);
+    if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   }
 
   get gliding(): boolean { return this.#glide !== null; }

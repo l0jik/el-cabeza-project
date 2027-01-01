@@ -42,7 +42,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
     SHELVES.forEach((y, i) => {
       const deep = i ? 8.4 : 9.4, px = x + (deep / 2 + 0.6) * s, pz = z + (deep / 2 + 0.6) * c;
       m.box(px, Y + y - 0.5, pz, wide, 0.5, deep, { yaw, color: ENAMEL, without: `fb${full ? '+' : ''}` });
-      m.sheet(x + (deep + 0.62) * s, Y + y - 0.35, z + (deep + 0.62) * c, wide, 1.1, yaw, cell('tags'), 0.95);
+      m.sheet(x + (deep + 0.8) * s, Y + y - 0.35, z + (deep + 0.8) * c, wide, 1.1, yaw, cell('tags'), 0.95);
       stock(shelf, x + (deep + 0.3) * s, Y + y, z + (deep + 0.3) * c, wide - 0.8, i === 3 ? 6.6 : 7.4, yaw, full);
     });
   };
@@ -65,7 +65,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       // An end display faces the crossing.
       const end = sz * from, yaw = sz > 0 ? Math.PI : 0;
       m.box(x, Y, end, RUN.depth, RUN.height, 0.8, { color: ENAMEL });
-      m.sheet(x, Y + 17.6, end - sz * 0.45, RUN.depth - 0.4, 30, yaw, cell('peg'), 0.9, ENAMEL);
+      m.sheet(x, Y + 17.6, end - sz * 0.6, RUN.depth - 0.4, 30, yaw, cell('peg'), 0.9, ENAMEL);
       if (first) {
         bay(shelf, x, end, RUN.depth - 1, yaw, Math.hypot(x, end) < near);
         m.box(x, Y, end - sz * 5.2, RUN.depth, 2.1, 9.8, { color: KICK });

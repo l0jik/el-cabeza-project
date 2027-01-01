@@ -140,8 +140,8 @@ const noir: World = {
     return {
       root, pieces: 'upright', setBoard,
       piece(p): PieceLook {
-        // On a large board every building is far off, and as plain as its image in the street always is.
-        const mesh = new Group(), cabeza = p.type === 'cabeza', sign = signed(p), plain = layout.span > 15, geometry = cabeza ? stand(p.owner) : building(p, sign, plain);
+        // On a large board every building is far off, and where the device is slow as plain as its image in the street always is.
+        const mesh = new Group(), cabeza = p.type === 'cabeza', sign = signed(p), plain = ctx.tier === 'low' && layout.span > 15, geometry = cabeza ? stand(p.owner) : building(p, sign, plain);
         const body = new Mesh(geometry, wall), painted = cabeza || plain || !wallMirror ? geometry : building(p, sign, true);
         body.castShadow = body.receiveShadow = true;
         mesh.add(body);

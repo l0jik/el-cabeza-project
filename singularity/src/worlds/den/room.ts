@@ -8,7 +8,7 @@ import {
 } from 'three';
 import { seeded } from '../../scene/kit';
 import { block, CEIL, FLOOR, PIT, RX, RZ, SLAB_TOP, SWAGS, type Block } from './light';
-import { box, Builder, flat, PIC, put, smoothed, soft, tube, turned, type Surface } from './build';
+import { box, Builder, flat, PIC, put, smoothed, soft, tube, turned, twoSided, type Surface } from './build';
 
 const X = 0, Z = 2, yF = FLOOR, yC = CEIL;
 /** Part of a picture by its pixels in the 1024 original, y from the top. */
@@ -288,7 +288,7 @@ function leaf(length: number, width: number, droop: number): BufferGeometry {
     const y = p.getY(i), w = Math.sin(Math.PI * Math.min(1, y ** 0.75 * 0.985 + 0.015)) * width, x = p.getX(i) * w;
     p.setXYZ(i, x, y * length, -droop * length * y * y + Math.abs(x) * 0.25);
   }
-  return smoothed(g);
+  return twoSided(smoothed(g));
 }
 
 function west(b: Builder, solid: Solid): void {
@@ -370,11 +370,12 @@ const SEAT = 12, SEAT_TOP = PIT + 8, BACK = 10, DEEP = 4;
 /** The floor and the sunken seats round a table `table` wide. */
 export async function pit(material: ShaderMaterial, furniture: readonly Block[], table: number): Promise<Pit> {
   const b = new Builder(), ph = table / 2 + 22, shag: Surface = { pic: PIC.avocado, tile: 17, pile: 0.5, fine: true }, rust: Surface = { ...shag, pic: PIC.rust };
-  const xs = [-RX, -ph, ph, RX], zs = [-RZ, -ph, ph, RZ];
+  // The carpet ends under the wooden rim, and the panelling at the rim's underside: in the rim's own face either would show as a thread.
+  const under = ph + 1.3, xs = [-RX, -under, under, RX], zs = [-RZ, -under, under, RZ];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== 1 || j !== 1) b.add('floor', flat(xs[i + 1]! - xs[i]!, zs[j + 1]! - zs[j]!, '+y', (xs[i]! + xs[i + 1]!) / 2, yF, (zs[j]! + zs[j + 1]!) / 2, 4), shag);
   b.add('floor', flat(18, 5, '+y', 69, yF, RZ + 2.5), shag);
   b.add('floor', flat(ph * 2, ph * 2, '+y', 0, PIT, 0, 2.5), rust);
-  const my = (PIT + yF) / 2, deep = yF - PIT;
+  const deep = yF - 0.1 - PIT, my = PIT + deep / 2;
   b.add('floor', flat(ph * 2, deep, '-x', ph, my, 0, 3), PANEL);
   for (const [f, x, z] of [['+z', 0, -ph], ['-z', 0, ph], ['+x', -ph, 0]] as const) b.add('floor', flat(ph * 2, deep, f, x, my, z, 6), { ...PANEL, fine: false });
   for (const s of [-1, 1]) {

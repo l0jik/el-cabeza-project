@@ -13,6 +13,7 @@ import { app, sheet } from './app-context';
 import { COMMANDS, keyLabel } from './commands';
 import { Icon } from './icons';
 import { Button, Copy, Field, Question, Segmented, Sheet, Slider, Switch } from './kit';
+import { Records } from './records';
 import { boardSize, pieceName, resultLine, sideName, titleOf } from './words';
 import { LEVEL_TEXT } from './setup';
 
@@ -56,7 +57,7 @@ export function Worlds() {
   return (
     <Sheet title={t('World')} onClose={close} wide>
       {now && <p class="lead">{t(now.about)}</p>}
-      {opts.map((o) => <Field key={o.id} label={t(o.label)}><Segmented label={t(o.label)} value={o.value} options={o.choices.map((c) => ({ value: c.value, label: t(c.label) }))} onChange={(v) => { o.set(v); set({ worldOptions: { ...settings.value.worldOptions, [`${now!.id}.${o.id}`]: v } }); s.stage.shade(); s.stage.wake(1); again((n) => n + 1); }} /></Field>)}
+      {opts.map((o) => <Field key={o.id} label={t(o.label)}><Segmented label={t(o.label)} value={o.value} options={o.choices.map((c) => ({ value: c.value, label: t(c.label) }))} onChange={(v) => { s.setOfWorld(o, v); again((n) => n + 1); }} /></Field>)}
       {now?.wooden && <button type="button" class="link-row" data-row="woods" onClick={() => { sheet.value = 'woods'; }}><Icon name="wood" /><span class="row-text"><b>{t('Wood of the pieces')}</b><small>{sideName(now, 'light')} · {sideName(now, 'dark')}</small></span><Icon name="next" /></button>}
       {(Object.keys(SHELVES) as Shelf[]).map((shelf) => {
         const list = AVAILABLE.filter((w) => w.shelf === shelf);
@@ -72,20 +73,6 @@ export function Worlds() {
 }
 
 export const FADERS: readonly { id: keyof Levels; label: string }[] = [{ id: 'all', label: 'All sounds' }, { id: 'pieces', label: 'Pieces' }, { id: 'ambience', label: 'The place' }, { id: 'music', label: 'Music' }, { id: 'interface', label: 'Signals' }];
-
-/** What is on, in a world that has music. */
-function NowPlaying() {
-  const { music } = app().sound, now = music.now.value, track = now?.tracks[now.index];
-  if (!now || !track) return null;
-  return (
-    <div class="row now-playing"><span class="row-text"><b>{track.title}</b>{track.by && <small>{track.by}</small>}</span>
-      {now.tracks.length > 1 && <Button kind="bare" icon="back" label={t('The one before')} onClick={() => music.back()} />}
-      <Button kind="bare" icon={now.playing ? 'pause' : 'play'} label={now.playing ? t('Pause the music') : t('Play the music')} onClick={() => music.toggle()} />
-      {now.tracks.length > 1 && <Button kind="bare" icon="next" label={t('The next one')} onClick={() => music.next()} />}
-      {now.tracks.length > 1 && <div class="tracks">{now.tracks.map((x, i) => <button type="button" key={x.url} aria-pressed={i === now.index} onClick={() => music.choose(i)}><span>{x.title}</span>{x.on && <small>{t(x.on)}</small>}</button>)}</div>}
-    </div>
-  );
-}
 
 export function SettingsSheet() {
   const s = app(), v = settings.value, [note, setNote] = useState(''), [asked, setAsked] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
@@ -106,7 +93,7 @@ export function SettingsSheet() {
   };
   return (
     <Sheet title={t('Settings')} onClose={close}>
-      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={f.id === 'all' && hushed.value ? 0 : v.levels[f.id]} onChange={(n) => { if (f.id === 'all') hushed.value = false; set({ levels: { ...settings.value.levels, [f.id]: n } }); }} />)}<NowPlaying /></section>
+      <section><h3>{t('Sound')}</h3>{FADERS.map((f) => <Slider key={f.id} label={t(f.label)} value={f.id === 'all' && hushed.value ? 0 : v.levels[f.id]} onChange={(n) => { if (f.id === 'all') hushed.value = false; set({ levels: { ...settings.value.levels, [f.id]: n } }); }} />)}<Records /></section>
       <section><h3>{t('Help on the board')}</h3>
         <Field label={t('Places a piece can go')} text={t('Outlines show where the piece you chose can land, and curved arrows which way it can turn on the spot. All also lights every square it can reach, fainter with each step further away. You can tap any place it can reach this turn, even with Off, which draws nothing.')}><Segmented label={t('Places a piece can go')} value={v.marks} options={[{ value: 'all', label: t('All') }, { value: 'next', label: t('Next step') }, { value: 'none', label: t('Off') }]} onChange={(marks) => s.setMarks(marks)} /></Field>
         <Switch label={t('Check alert')} text={t('Warns you when your Cabeza could be crushed next turn, against the computer. Red arrows show how, and red crosses the squares that are no safer.')} on={v.checkAlert} onChange={(on) => s.setCheckAlert(on)} />

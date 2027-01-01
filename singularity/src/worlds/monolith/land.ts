@@ -102,7 +102,7 @@ const HORIZON = 'mesa mesa mesa mesa butte butte butte butte ridge ridge'.split(
 
 interface Job { shape: Shape; stone: Stone; seed: number; at: [number, number]; turn: number; lean: number; sink: number; cell: number; layer: number; strata: number; wear: number; freq: number; notch: number; tilt: number; joints: Joint[]; breaks: number }
 
-function plan(clear: number, moon: number, fine: number): Job[] {
+export function plan(clear: number, moon: number, fine: number): Job[] {
   const R = stream(20261110), placed: [number, number, number][] = [], jobs: Job[] = [];
   const place = (rho: number, a0: number, a1: number, lo: number, hi: number, edge: number): { x: number; z: number; a: number } | null => {
     const from = Math.max(clear + rho + 2, lo);
@@ -142,7 +142,7 @@ function plan(clear: number, moon: number, fine: number): Job[] {
 }
 const FAR_EDGE = 128;
 
-function build(j: Job, floor: readonly [number, number]): { position: Float32Array; color: Uint8Array; index: Uint32Array } {
+export function build(j: Job, floor: readonly [number, number]): { position: Float32Array; color: Uint8Array; index: Uint32Array } {
   const { shape, stone, seed, cell } = j, [W, H, D] = shape.size, R = stream(seed), cuts: [number, number, number, number][] = [];
   for (let c = 0; c < j.breaks; c++) {
     const a = R() * Math.PI * 2, up = R() * 1.1 - 0.15, l = Math.hypot(1, up), n = [Math.cos(a) / l, up / l, Math.sin(a) / l] as const;
@@ -150,7 +150,8 @@ function build(j: Job, floor: readonly [number, number]): { position: Float32Arr
     cuts.push([n[0], n[1], n[2], reach * (1 - 0.1 - R() * 0.16)]);
   }
   const f = weathered(shape.field, { seed, wear: j.wear, freq: j.freq, layer: j.layer, strata: j.strata, tilt: j.tilt, joints: j.joints, notch: j.notch, cuts, fresh: 0.4 });
-  const pad = cell * 1.6, { position, index } = mesh(f, [-W / 2 - pad, -1.6, -D / 2 - pad], [W / 2 + pad, H + pad, D / 2 + pad], cell);
+  // A wide one goes deeper, for the ground falls away under it.
+  const pad = cell * 1.6, { position, index } = mesh(f, [-W / 2 - pad, Math.max(W, D) > 30 ? -2.6 : -1.6, -D / 2 - pad], [W / 2 + pad, H + pad, D / 2 + pad], cell);
   if (cuts.length) sharpen(position, cuts, shape.field, cell, () => {});
   const nor = normals(position, index), color = new Uint8Array((position.length / 3) * 4), step = Math.max(cell * 2.5, 1.2);
   const c = Math.cos(j.turn), s = Math.sin(j.turn), cl = Math.cos(j.lean), sl = Math.sin(j.lean), base = groundAt(j.at[0], j.at[1], floor) - j.sink;

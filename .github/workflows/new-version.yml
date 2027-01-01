@@ -2,7 +2,7 @@ name: New version
 
 # The game's new version (singularity/, docs/memory/new-version.md) after
 # every push that touches it: its types and unit tests, its browser tests in
-# six parts, its Android app built from source, and that app and Chrome on
+# eight parts, its Android app built from source, and that app and Chrome on
 # two Androids with a name typed over the on-screen keyboard. It puts nothing
 # anywhere: the website is the older game's (deploy-pages.yml).
 
@@ -70,9 +70,11 @@ jobs:
           - turns moves walks undo setout light
           - rough sheets help alert speaker keyboard
           - opening ways swipes
-          - back plain woods
+          - back plain woods clock
           - fits rounding
           - crush
+          - solid:ciudad,noir,luna
+          - solid:lluvia,monolith,plano,den,tienda
     defaults:
       run:
         working-directory: singularity

@@ -20,8 +20,8 @@ export interface Jobs {
 
 /** Half extents of the camera's room, and the distance from the middle that all rock keeps. */
 export const roomOf = (rows: number, cols: number): number => Math.max(24, Math.max(rows, cols) * Q * 1.62);
-const clearOf = (s: Size): number => roomOf(s.rows, s.cols) * Math.SQRT2 + 3;
-const extent = (s: Size) => ({ hx: (s.cols * Q) / 2 + MARGIN, hz: (s.rows * Q) / 2 + MARGIN });
+export const clearOf = (s: Size): number => roomOf(s.rows, s.cols) * Math.SQRT2 + 3;
+export const extent = (s: Size) => ({ hx: (s.cols * Q) / 2 + MARGIN, hz: (s.rows * Q) / 2 + MARGIN });
 
 export const cast = (c: Pick<Cast, 'cells' | 'stone' | 'seed'>, fine: number): Surface =>
   cutStone({ cells: c.cells, disc: c.cells ? null : { r: DISC.radius, h: DISC.height }, cube: CUBE, stone: c.stone, seed: c.seed, fine: (c.cells ? 10 : 7.5) * fine });

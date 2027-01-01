@@ -38,23 +38,22 @@ export class Builder {
   /** Follows the hour. */
   dusk(night: number): void { for (const m of Object.values(this.#dome)) m.emissiveIntensity = 0.9 * night; }
 
-  look(p: Piece, plain: boolean): PieceLook {
+  look(p: Piece): PieceLook {
     const family = FAMILY[p.owner], id = hash(`${p.id}:${SEED}`), glow = { select: '#ffd010', halo: 0.075 };
     if (p.type === 'cabeza') {
       const g = shared('ciudad-dome', () => new SphereGeometry(0.232, 40, 14, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.86, 1)), dome = new Mesh(g, this.#dome[p.owner]);
       dome.position.y = -DISC.height / 2 + 0.158;
       return builtLook(p, rotunda(family, p.owner), this.material, { ...glow, extra: [dome], dispose: () => release(g) });
     }
-    return builtLook(p, building(p, family, id, plain), this.material, glow);
+    return builtLook(p, building(p, family, id), this.material, glow);
   }
 
   dispose(): void { this.material.dispose(); this.#dome.light.dispose(); this.#dome.dark.dispose(); }
 }
 
-function building(p: Piece, f: Family, id: number, plain: boolean): BufferGeometry {
+function building(p: Piece, f: Family, id: number): BufferGeometry {
   const m = masses(p), pick = <T>(list: readonly T[], shift: number): T => list[(id >>> shift) % list.length]!;
   const b = new Mason(id % 991), wall = pick(f.walls, 7), glass = pick(f.glass, 11), accent = pick(f.accents, 15), tower = p.type === 'block1x3' || p.type === 'block1x4', model = tower ? 'tower' : pick(MODELS, 3);
-  b.plain = plain;
   for (const w of m.walls) {
     const foot = w.grounded ? LOBBY : 0, up = { from: foot };
     if (w.grounded) lobby(b, w, f, model === 'grid' ? wall : f.slab);
@@ -75,7 +74,7 @@ function building(p: Piece, f: Family, id: number, plain: boolean): BufferGeomet
       b.panes(w, { bays: 4, floors: 4, pane: [0.05, 0.1, 0.95, 0.9], depth: 0.03, wall, glass, ...up });
       storeys(w, foot, (y) => {
         b.bar(w, 0, y - 0.012, w.width, y + 0.012, 0, 0.034, f.slab);
-        b.bar(w, 0.01, y + 0.012, w.width - 0.01, y + 0.062, 0.026, 0.031, accent);
+        b.bar(w, 0.01, y + 0.012, w.width - 0.01, y + 0.062, 0.026, 0.031, accent, true);
       });
     } else {
       // Storeys in unequal groups, a deep shadow line between one group and the next.
@@ -105,11 +104,16 @@ function ribs(b: Mason, w: Wall, bays: number, foot: number, wide: number, out: 
 function lobby(b: Mason, w: Wall, f: Family, frame: ColorRepresentation): void {
   const n = Math.max(1, Math.round(w.width / (CUBE / 3))), s = w.width / n, back = -0.045, top = LOBBY - 0.016;
   b.panel(w, 0, top, w.width, LOBBY, frame);
-  b.reveal(w, 0, 0, w.width, top, 0, back, frame);
-  for (let i = 0; i <= n; i++) { const a = Math.min(w.width - 0.03, Math.max(0, i * s - 0.015)); b.bar(w, a, 0, a + 0.03, top, back, 0, frame); }
+  // Its floor is a low step: level with the pavement it would be in one place with it.
+  const step = 0.006;
+  b.reveal(w, 0, step, w.width, top, 0, back, frame);
+  b.panel(w, 0, 0, w.width, step, frame);
+  // A post at an outward corner is as thick as the door is deep, or the neighbour's glass would show beside it.
+  const left = w.corners[0] ? -back : 0, right = w.width - (w.corners[1] ? -back : 0);
+  for (let i = 0; i <= n; i++) { const a = i === 0 ? 0 : Math.min(right, i * s - 0.015), e = i === n ? w.width : Math.max(left, i * s + 0.015); b.bar(w, i === n ? Math.min(a, w.width - 0.03) : a, 0, i === 0 ? Math.max(e, 0.03) : e, top, back, 0, frame); }
   b.glow = 0.45;
   b.glass = 0.4;
-  b.panel(w, 0, 0, w.width, top, f.door, back);
+  b.panel(w, left, 0, right, top, f.door, back);
   b.glass = 0;
   b.glow = 0;
 }
@@ -161,6 +165,8 @@ function unit(b: Mason, r: Flat, f: Family, random: () => number): void {
 function rotunda(f: Family, side: Player): BufferGeometry {
   const b = new Mason(side === 'dark' ? 41 : 29), y = -DISC.height / 2, n = 24, r = 0.375, high = 0.142;
   b.drum(0, y, 0, DISC.radius, DISC.radius, 0.012, f.plant, 48);
+  const foot = (i: number): [number, number, number] => { const a = (i / 48) * 2 * Math.PI; return [Math.sin(a) * DISC.radius, y, Math.cos(a) * DISC.radius]; };
+  for (let i = 0; i < 48; i += 2) b.quad([0, y, 0], foot(i + 2), foot(i + 1), foot(i), f.plant);
   b.drum(0, y + 0.012, 0, DISC.radius - 0.026, DISC.radius - 0.026, 0.01, f.slab, 48);
   // Each of the hall's bays is a flat wall of its own, two windows high.
   for (let i = 0; i < n; i++) {
@@ -190,7 +196,7 @@ function rotunda(f: Family, side: Player): BufferGeometry {
   for (const t of [1.24, 0.88, 0.52]) for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI, c = ((i + 1) / 40) * 2 * Math.PI; b.quad(on(t + 0.012, a), on(t + 0.012, c), on(t - 0.012, c), on(t - 0.012, a), f.steel); }
   b.drum(0, base + R * 0.86 * Math.cos(0.16), 0, 0.04, 0.034, 0.012, f.steel, 16);
   b.glow = 0.8;
-  b.drum(0, top + 0.032, 0, 0.03, 0.075, 0.15, '#f3e3c2', 20, null);
+  b.drum(0, top + 0.032, 0, 0.03, 0.075, 0.15, '#f3e3c2', 20);
   b.drum(0, top + 0.028, 0, 0.225, 0.225, 0.003, side === 'dark' ? '#9aa39f' : '#e6d9be', 32);
   b.glow = 0;
   return b.geometry();

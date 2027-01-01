@@ -2,8 +2,8 @@
 
 Every feature found in the old game, plus known problems and chances, one line each. Specs are in `spec/`; "07 s3" means section 3 of the file whose name starts with 07. IDs are permanent: add at the end of a group, never renumber. The Status column says how far each has come:
 
-- **tested** (257): an automated test, or somebody saw it work in the running page;
-- built (55): in the code, not watched working;
+- **tested** (261): an automated test, or somebody saw it work in the running page;
+- built (54): in the code, not watched working;
 - partial (29): some of it, the note says what is absent;
 - missing (7): not made. All are ideas the old game did not have either (Cat 8);
 - dropped (30): left out on purpose: the storyline, hidden or duplicate menus, online play (its relay was never deployed), and old machinery.
@@ -16,14 +16,14 @@ The owner's requested rule, the toggle for the Cabeza slipping diagonally betwee
 |---|---|---|
 | 1 | essential gameplay | 111 |
 | 2 | essential AI | 16 |
-| 3 | world / visual | 79 |
-| 4 | UI | 61 |
+| 3 | world / visual | 80 |
+| 4 | UI | 62 |
 | 5 | narrative, drop | 9 |
 | 6 | technical baggage, drop | 9 |
-| 7 | bug or performance problem | 53 |
+| 7 | bug or performance problem | 54 |
 | 8 | opportunity | 40 |
 
-378 rows: GAME 67, AI 21, CAM 38, UI 58, CUSTOM 39, WORLD 79, AUDIO 32, APP 44.
+381 rows: GAME 67, AI 21, CAM 38, UI 59, CUSTOM 39, WORLD 81, AUDIO 32, APP 44.
 
 How this was checked: the old source was searched for state, click and key handlers, gestures, theme hooks, storage keys, URL parameters and pages, and each was matched to a spec by reading. Nothing was run in a browser.
 
@@ -226,7 +226,7 @@ How this was checked: the old source was searched for state, click and key handl
 | UI-053a | Landing marks: an outline for each roll or step, and for a slide where the piece cannot roll; no dots or straight arrows; the whole place under the pointer or a resting finger; Next step (default), All (also lights every square within reach, each step further out fainter by the same factor) or Off, which draws nothing; an on/off switch in the menu | 4 | this edition | **tested**: Seen in five worlds; turning them off, tapping places with none drawn and the finger's preview in the browser test |
 | UI-052 | Colour-blind safe marks: shape as well as colour for crush and safe | 8 | 13 s6; 03 s5.3 | **tested**: Crosses for unsafe squares, seen; crush mark not judged |
 | UI-053 | This game: its world, board, opponent, pieces and every rule in force, first in the menu | 8 | new | **tested**: sheets test; pictures in Cromo |
-| UI-054 | Loudspeaker beside the menu, from the first lesson on: a tap silences, a long press opens the volume and the same finger can set it | 8 | new | **tested**: tests/browser/speaker.mjs, four sizes |
+| UI-054 | Loudspeaker beside the menu, from the first lesson on: a tap silences, a long press opens the volume and the same finger can set it; in a world with music its tracks as well, to choose, pause and skip | 8 | new; owner's request | **tested**: tests/browser/speaker.mjs, four sizes, and the den, Big Glutts, Orinoco and Watermark with a mouse and a finger |
 | UI-055 | Light on the squares and arrows in a colour of their own where the outlines' is too near the board's or the piece's (Den, De Stijl, Fusion, Ciudad, Monolith, Lluvia) | 8 | new | **tested**: Pictures of all six before and after |
 | UI-056 | Den, Lights low: the board floating over the table throws one whole shadow, not a loose stripe | 8 | new | **tested**: Pictures before and after, also with missing squares and singularities |
 | UI-057 | What is being typed (a name for a set of rules, a pasted log) stands clear of a phone's keyboard: its sheet slides up, and down again after | 4 | asked for by the owner; the old game's chassis/keyboard-room.js | **tested**: keyboard test, five ways a phone tells or does not tell of its keyboard; android.mjs on CI's emulators |
@@ -321,7 +321,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-039 | Luna: ground recomputed on the main thread after each move | 7 | 12 s3.3 | **tested**: Only the board strip is redone; mostly 4 to 8 ms, loaded machine |
 | WORLD-040 | Luna: props stand on big boards | 7 | 12 s3.8 | **tested**: Props clear of the board at 20x20, seen from above |
 | WORLD-041 | City: pieces are buildings in a living city | 3 | 13 s1.7; 13 s1.9 | **tested**: Played, day and night pictures |
-| WORLD-042 | City: five hours of the day on a clock you can set | 3 | 13 s1.4 | **tested**: Real clicks on the street clock moved golden to overcast to night to morning, and the choice is now written to the settings |
+| WORLD-042 | City: five hours of the day on a clock you can set: a small one among the buttons at the top, opened out by a tap, the street clocks, and the menu's World | 3 | 13 s1.4; owner's request | **tested**: tests/browser/clock.mjs on six screens; real clicks on the street clock moved golden to overcast to night to morning, and the choice is now written to the settings |
 | WORLD-043 | City: windows lit by a plan, going dark over a long night | 3 | 13 s1.7; 13 s1.5 | **tested**: Night pictures; darker after 40 simulated minutes |
 | WORLD-044 | City: lots, traffic and people on the board keep clear of pieces | 3 | 13 s1.6; 13 s1.9 | built: Lots seen clear of pieces; street closing not watched |
 | WORLD-045 | City: chosen hour forgotten on reload | 7 | 20 s6 | **tested**: Saved night in settings, reloaded, night came back |
@@ -360,6 +360,7 @@ How this was checked: the old source was searched for state, click and key handl
 | WORLD-078 | Cromo's light side is brushed aluminum, not mirror chrome | 3 | changed: the owner found chrome too shiny | **tested**: pictures from two sides, at high and low quality |
 | WORLD-079 | Futuris: under every missing square a beam of darkness, seen against a faint light behind the board; nothing under a singularity, which is only the sphere and the grid bent round it | 3 | asked for by the owner; 10 s3.2 (the old game had them under missing squares) | **tested**: light test, desktop and phone; pictures also from the side, in black and white, and with six of them |
 | WORLD-080 | Every world, and the plain game's table: a crushed Cabeza breaks in the world's own material, in its side's colour: splinters and a leaping fire, price tags, a building down and pigeons up, a drawing undone, front pages, broken neon, a breached garden, burning cracks, paint, poster arcs, flip discs, dots, upset type, a composition taken apart, concrete, stickers, a press, splinters with gold dust | 3 | asked for by the owner | **tested**: in every one, that it is seen, that nothing is compiled in play, that it is gone at once when taken back, and that it ends (crush test, desktop and phone); pictures from close up and from the player's seat, of both sides', under three blocks, at high and low quality |
+| WORLD-081 | Nothing hollow and nothing flickering: no wall without a side one can see, no two surfaces in one place, on a small board and a big one | 7 | owner's recordings of Ciudad | **tested**: tests/browser/solid.mjs, all twenty worlds from nine sides and every piece in every way it can stand |
 
 ## AUDIO: Sound
 
@@ -380,7 +381,7 @@ How this was checked: the old source was searched for state, click and key handl
 | AUDIO-013 | Futuris: glass landing, bell and collapse into the sphere | 3 | 10 s9.5; 10 s9.7 | partial: Landing there; turn, alert, refusal and ending are now current and static without notes; collapse and the way into the sphere absent |
 | AUDIO-014 | Futuris: crackle timers running at zero volume | 7 | 10 s9.3 | **tested**: Zero volume: context suspended, no sounds made (checked entering Noir) |
 | AUDIO-015 | Den: recorded fire, ticking clock, hourly melody | 3 | 11 s17.2; 11 s17.3 | built: Fire heard in page; clock 5 dB softer (measured), it and the melody only rendered in unit tests |
-| AUDIO-016 | Den: records and 8-tracks, choose, pause, next | 3 | 11 s10; 11 s17.4 | built: Choose, pause, next; list of tracks in Settings, seen, not heard |
+| AUDIO-016 | Den: records and 8-tracks, choose, pause, next | 3 | 11 s10; 11 s17.4 | built: Choose, pause, next; list of tracks in Settings and under the loudspeaker, seen, not heard |
 | AUDIO-017 | Store: ceiling-speaker muzak, far-off shoppers, register | 3 | 14 s6.4; 14 s6.5 | **tested**: Reel plays in page; till seen in spectrogram; footsteps and trolley built |
 | AUDIO-018 | Cromo: recorded damped steel | 3 | 12 s1.7 | **tested**: Recorded steel in page; cube landing under 0.3 s, no ringing |
 | AUDIO-019 | Lluvia: pad score, rain, far strings | 3 | 12 s2.7 | **tested**: Rain heard in page; pad and string rendered and measured |

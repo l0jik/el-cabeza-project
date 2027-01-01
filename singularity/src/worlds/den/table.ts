@@ -181,7 +181,7 @@ export class CoffeeTable {
 function paper(p: Props, x: number, edge: number, blobs: Blob[]): void {
   const w = 9.4, d = 4.7, h = 1.35, z = edge + 6.1, ry = Math.PI / 2 + 0.16;
   p.add(put(soft(w, h, d, 0.05), x, TOP + h / 2, z, ry), { color: 0x2f1c11, rough: 0.6 });
-  p.add(put(new PlaneGeometry(w - 0.06, d - 0.06).rotateX(-Math.PI / 2), x, TOP + h + 0.004, z, ry), { part: cut(0, 0, 1024, 512), rough: 0.36 });
+  p.add(put(new PlaneGeometry(w - 0.06, d - 0.06).rotateX(-Math.PI / 2), x, TOP + h + 0.02, z, ry), { part: cut(0, 0, 1024, 512), rough: 0.36 });
   p.add(put(soft(w + 0.03, 0.02, d + 0.03, 0.01), x, TOP + 0.42, z, ry), { color: 0x120a06, rough: 0.9 });
   blobs.push({ x, z, w, d, ry, k: 0.6 });
   const g = new PlaneGeometry(5.6, 4.15, 18, 1).rotateX(-Math.PI / 2), at = g.getAttribute('position');

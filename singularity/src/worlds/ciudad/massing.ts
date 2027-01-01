@@ -145,8 +145,6 @@ export class Mason {
   glass = 0;
   /** Lit from within at night, 0..1. */
   glow = 0;
-  /** Seen only from far off: openings are painted on, and what stands out from a wall has a face and a top. */
-  plain = false;
   constructor(public seed = 0) {}
 
   get triangles(): number { return this.#i / 3; }
@@ -206,19 +204,18 @@ export class Mason {
   panel(w: Wall, a0: number, b0: number, a1: number, b1: number, color: ColorRepresentation, out = 0): void {
     this.quad(this.on(w, a0, b0, out), this.on(w, a1, b0, out), this.on(w, a1, b1, out), this.on(w, a0, b1, out), color, [a0, b0, a1, b1]);
   }
-  /** A block standing out from a wall, from `out0` to `out1`: fins, slabs, rails, cornices. */
-  bar(w: Wall, a0: number, b0: number, a1: number, b1: number, out0: number, out1: number, color: ColorRepresentation): void {
+  /** A block standing out from a wall, from `out0` to `out1`: fins, slabs, rails, cornices. `free`: nothing is right behind it, so it has a back as well. */
+  bar(w: Wall, a0: number, b0: number, a1: number, b1: number, out0: number, out1: number, color: ColorRepresentation, free = false): void {
     const p = (a: number, b: number, o: number) => this.on(w, a, b, o);
     this.panel(w, a0, b0, a1, b1, color, out1);
-    if (this.plain) { this.quad(p(a0, b1, out1), p(a1, b1, out1), p(a1, b1, out0), p(a0, b1, out0), color); return; }
     this.quad(p(a0, b0, out0), p(a0, b0, out1), p(a0, b1, out1), p(a0, b1, out0), color);
     this.quad(p(a1, b0, out1), p(a1, b0, out0), p(a1, b1, out0), p(a1, b1, out1), color);
     this.quad(p(a0, b1, out1), p(a1, b1, out1), p(a1, b1, out0), p(a0, b1, out0), color);
     this.quad(p(a0, b0, out0), p(a1, b0, out0), p(a1, b0, out1), p(a0, b0, out1), color);
+    if (free) this.quad(p(a1, b0, out0), p(a0, b0, out0), p(a0, b1, out0), p(a1, b1, out0), color);
   }
   /** The four sides of an opening between two depths. */
   reveal(w: Wall, a0: number, b0: number, a1: number, b1: number, front: number, back: number, color: ColorRepresentation): void {
-    if (this.plain) return;
     const p = (a: number, b: number, o: number) => this.on(w, a, b, o);
     this.quad(p(a0, b0, front), p(a1, b0, front), p(a1, b0, back), p(a0, b0, back), color);
     this.quad(p(a0, b1, back), p(a1, b1, back), p(a1, b1, front), p(a0, b1, front), color);
@@ -235,25 +232,27 @@ export class Mason {
   }
   /** A wall of windows really set into it. Storeys and bays are numbered alike all round the building. */
   panes(w: Wall, o: Panes): void {
-    const unit = o.unit ?? CUBE, from = o.from ?? 0, to = o.to ?? w.height, cw = unit / o.bays, ch = unit / o.floors, shift = o.shift ?? 0, back = this.plain ? shift : shift - o.depth;
+    const unit = o.unit ?? CUBE, from = o.from ?? 0, to = o.to ?? w.height, cw = unit / o.bays, ch = unit / o.floors, shift = o.shift ?? 0, back = shift - o.depth;
     const nx = Math.max(1, Math.round(w.width / cw)), ny = Math.max(1, Math.round((to - from) / ch)), sx = w.width / nx, sy = (to - from) / ny;
     const [pl, pb, pr, pt] = o.pane, total = Math.max(nx, Math.round((w.across * CUBE) / cw)), across0 = Math.round((w.first * CUBE) / cw), floor0 = Math.round((w.level * CUBE + from) / ch);
-    const reveal = o.reveal ?? new Color(o.wall).multiplyScalar(0.62);
+    const reveal = o.reveal ?? new Color(o.wall).multiplyScalar(0.62), post = o.post ?? 0;
+    // At an outward corner nothing that is set back may reach into the neighbour's openings.
+    const left = Math.max(post, w.corners[0] ? o.depth : 0), right = w.width - Math.max(post, w.corners[1] ? o.depth : 0);
     // What shows through the hairline between two strips is wall, not sky.
-    this.panel(w, 0, from, w.width, to, o.wall, back - 0.002);
+    this.panel(w, left, from, right, to, o.wall, back - 0.002);
     for (let f = 0; f < ny; f++) {
       const y = from + f * sy, y0 = y + pb * sy, y1 = y + pt * sy;
       if (pb > 0) for (let b = 0; b < (o.band ? nx : 1); b++) this.panel(w, o.band ? b * sx : 0, y, o.band ? (b + 1) * sx : w.width, y0, o.band?.(across0 + b, floor0 + f) ?? o.wall, shift);
       if (pt < 1) this.panel(w, 0, y1, w.width, y + sy, o.wall, shift);
       for (let b = 0; b <= nx; b++) {
-        const a0 = b === 0 ? 0 : (b - 1 + pr) * sx, a1 = b === nx ? w.width : (b + pl) * sx;
+        const a0 = b === 0 ? 0 : Math.min((b - 1 + pr) * sx, post ? w.width : right), a1 = b === nx ? w.width : Math.max((b + pl) * sx, post ? 0 : left);
         if (a1 - a0 > 1e-4) this.panel(w, a0, y0, a1, y1, o.wall, shift);
       }
       // Panes that touch side by side share one opening.
       if (pl <= 0 && pr >= 1) this.reveal(w, 0, y0, w.width, y1, shift, back, reveal);
-      if (o.post) for (const a of [0, w.width - o.post]) this.bar(w, a, y0, a + o.post, y1, back, shift, o.wall);
+      if (post) for (const a of [0, w.width - post]) this.bar(w, a, y0, a + post, y1, back, shift, o.wall);
       for (let b = 0; b < nx; b++) {
-        const a0 = (b + pl) * sx, a1 = (b + pr) * sx;
+        const a0 = Math.max(left, (b + pl) * sx), a1 = Math.min(right, (b + pr) * sx);
         if (pl > 0 || pr < 1) this.reveal(w, a0, y0, a1, y1, shift, back, reveal);
         this.pane(w, a0, y0, a1, y1, o.tint?.(across0 + b, floor0 + f) ?? o.glass, back, across0 + b, floor0 + f, total);
       }
@@ -270,7 +269,7 @@ export class Mason {
     for (const w of m.walls) {
       if (!w.topped) continue;
       // At an inward corner the neighbour's parapet is met, not crossed.
-      this.bar(w, 0, w.height, w.width, w.height + high, -thick, 0, color);
+      this.bar(w, 0, w.height, w.width, w.height + high, -thick, 0, color, true);
     }
   }
 

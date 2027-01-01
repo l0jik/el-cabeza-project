@@ -335,4 +335,12 @@ describe('the record player', () => {
     box.toggle(); await wait(320); expect(heard()).toEqual([]); expect(box.now.value?.playing).toBe(false);
     box.alive(false, 0); box.toggle(); expect(heard()).toEqual(['one']);
   });
+
+  it('has a way back to the start where there is only one', async () => {
+    const { box, made, heard } = setUp();
+    box.attach(ctx, node() as AudioNode); box.set(music('one'));
+    for (const at of [90, 1]) { made[0]!.currentTime = at; box.back(); expect(made[0]!.currentTime).toBe(0); expect(heard()).toEqual(['one']); }
+    made[0]!.currentTime = 50; box.toggle(); await wait(320); expect(heard()).toEqual([]);
+    box.back(); expect(made[0]!.currentTime).toBe(0); expect(heard()).toEqual(['one']);
+  });
 });

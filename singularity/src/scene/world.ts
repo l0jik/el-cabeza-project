@@ -161,7 +161,8 @@ export interface WorldScene {
 export interface WorldOption {
   id: string;
   label: string;
-  choices: { value: string; label: string }[];
+  /** A time of day says when it is, in minutes after midnight, and has a picture: a world whose choices do gets a clock among the buttons at the top. */
+  choices: { value: string; label: string; at?: number; icon?: string }[];
   value: string;
   set(value: string): void;
 }

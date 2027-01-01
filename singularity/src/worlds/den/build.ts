@@ -152,3 +152,11 @@ const m4 = new Matrix4(), turn = new Matrix4();
 /** Turns about x, then y, then sets down. */
 export const put = (g: BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0): BufferGeometry =>
   g.applyMatrix4(m4.makeRotationY(ry).multiply(turn.makeRotationX(rx)).setPosition(x, y, z));
+
+/** A thin sheet with its other side: each is drawn from in front alone, and one may come round behind it. */
+export function twoSided(g: BufferGeometry): BufferGeometry {
+  const back = g.clone(), n = back.getAttribute('normal'), at = back.index!;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  for (let i = 0; i < at.count; i += 3) { const a = at.getX(i); at.setX(i, at.getX(i + 1)); at.setX(i + 1, a); }
+  return mergeGeometries([g, back])!;
+}

@@ -149,7 +149,7 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
   for (const [x0, z0, x1, z1] of [[-far, EZ, far, far], [-far, -far, far, -EZ], [-far, -EZ, -EX, EZ], [EX, -EZ, far, EZ]] as const) flat.quad([x0, GROUND, z1], [x1, GROUND, z1], [x1, GROUND, z0], [x0, GROUND, z0], '#383c44');
 
   const outside = (x: number, z: number) => Math.max(Math.abs(x) - EX, Math.abs(z) - EZ);
-  const mark = (x0: number, z0: number, x1: number, z1: number, color = '#cfc8b8') => flat.quad([x0, GROUND + 0.002, z1], [x1, GROUND + 0.002, z1], [x1, GROUND + 0.002, z0], [x0, GROUND + 0.002, z0], color);
+  const mark = (x0: number, z0: number, x1: number, z1: number, color = '#cfc8b8') => flat.quad([x0, GROUND + 0.004, z1], [x1, GROUND + 0.004, z1], [x1, GROUND + 0.004, z0], [x0, GROUND + 0.004, z0], color);
   const inBoard = (v: number, half: number) => Math.abs(v) < half + 0.3;
 
   // Centre lines, and zebras at the corners near enough to see.
@@ -188,10 +188,10 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     walls.win = [-1, 0, 0, 0];
   };
   const roof = (x0: number, z0: number, x1: number, z1: number, y: number, color: string, tint: string, fine: boolean) => {
-    if (!fine) { walls.box(x0, y, z0, x1, y + 0.03, z1, color, 'Y'); return; }
+    if (!fine) { walls.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color); return; }
     const t = 0.03, h = 0.05;
     for (const [a, b, c, d] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]] as const) walls.box(a, y, b, c, y + h, d, color);
-    walls.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], tint);
+    walls.quad([x0 + t, y, z1 - t], [x1 - t, y, z1 - t], [x1 - t, y, z0 + t], [x0 + t, y, z0 + t], tint);
     const w = x1 - x0, d = z1 - z0;
     if (w < 0.35 || d < 0.35) return;
     if (random() < 0.12) {
@@ -206,7 +206,7 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
       const ux = x0 + 0.1 + random() * (w - 0.2), uz = z0 + 0.1 + random() * (d - 0.2), s = range(random, 0.03, 0.07);
       walls.box(ux - s, y, uz - s * 0.7, ux + s, y + 0.045, uz + s * 0.7, random() < 0.5 ? '#d6d6d2' : '#9ea2a4', 'xXYzZ');
     }
-    if (random() < 0.25) for (let i = 0; i < 4; i++) { const px = x0 + 0.1 + i * 0.1; if (px + 0.08 < x1) walls.quad([px, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.05, z1 - 0.2], [px, y + 0.05, z1 - 0.2], '#1d2b3f'); }
+    if (random() < 0.25) for (let i = 0; i < 4; i++) { const px = x0 + 0.1 + i * 0.1; if (px + 0.08 > x1) continue; const sun = [[px, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.012, z1 - 0.1], [px + 0.075, y + 0.05, z1 - 0.2], [px, y + 0.05, z1 - 0.2]] as const; walls.quad(...sun, '#1d2b3f'); walls.quad(sun[1], sun[0], sun[3], sun[2], '#8d9094'); }
   };
   const ROOFS = ['#b9b6ae', '#a3a29d', '#c9c5ba', '#8f8f8d', '#b0a795'];
   const building = (x0: number, z0: number, x1: number, z1: number, out: number, near: boolean) => {
@@ -223,7 +223,7 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     } else if (w > 1.3 && d > 1.3 && form < 0.65) {
       // An L round a yard.
       const a = 0.62 + 0.1 * random(), low = Math.max(2, Math.round((h * 0.72) / STOREY)) * STOREY, wx = x0 + w * (1 - a), wz = z0 + d * a;
-      box(x0, z0, wx + 0.02, z1, WALK, low, s, color, seed, style.home); roof(x0, z0, wx + 0.02, z1, low, color, tint, fine);
+      box(x0, z0, wx, z1, WALK, low, s, color, seed, style.home); roof(x0, z0, wx, z1, low, color, tint, fine);
       box(wx, z0, x1, wz * 0.5 + z0 * 0.5, WALK, h, s, color, seed + 1, style.home); roof(wx, z0, x1, wz * 0.5 + z0 * 0.5, h, color, tint, fine);
       if (fine) for (let i = 0; i < 3; i++) trees.push([range(random, wx + 0.15, x1 - 0.1), range(random, (wz + z0) * 0.5 + 0.15, z1 - 0.1), 1.8]);
     } else { box(x0, z0, x1, z1, WALK, h, s, color, seed, style.home); roof(x0, z0, x1, z1, h, color, tint, fine); }
@@ -263,11 +263,11 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     };
     if (kind < 0.76 || out > 6) {
       top(a0, b0, a1, b1, '#839c64', y);
-      for (let i = 0; i < 12; i += 2) top(a0 + (w * i) / 12, b0, a0 + (w * (i + 1)) / 12, b1, '#8ca56c', y + 0.0008);
+      for (let i = 0; i < 12; i += 2) top(a0 + (w * i) / 12, b0, a0 + (w * (i + 1)) / 12, b1, '#8ca56c', y + 0.002);
       const cx = a0 + w * range(random, 0.36, 0.64), cz = b0 + d * range(random, 0.36, 0.64), pond = random() < 0.6, r = Math.min(w, d) * 0.17;
-      for (const [px, pz] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] as const) strip(px, pz, cx, cz, 0.075, P, y + 0.0016);
-      flat.drum(cx, y, cz, r + 0.09, r + 0.09, 0.0026, P, 22);
-      if (pond) { flat.drum(cx, y, cz, r, r, 0.004, '#64869a', 22); } else { flat.drum(cx, y, cz, r * 0.8, r * 0.8, 0.004, '#8ca56c', 24); flat.drum(cx, y, cz, r * 0.3, r * 0.26, 0.05, '#c9bfa8', 16); }
+      for (const [px, pz] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] as const) strip(px, pz, cx, cz, 0.075, P, y + 0.004);
+      flat.drum(cx, y, cz, r + 0.09, r + 0.09, 0.006, P, 22);
+      if (pond) { flat.drum(cx, y, cz, r, r, 0.0085, '#64869a', 22); } else { flat.drum(cx, y, cz, r * 0.8, r * 0.8, 0.0085, '#8ca56c', 24); flat.drum(cx, y, cz, r * 0.3, r * 0.26, 0.05, '#c9bfa8', 16); }
       const n = Math.round(w * d * (tier === 'low' ? 1.3 : 2.4));
       for (let i = 0; i < n; i++) {
         const tx = range(random, a0 + 0.08, a1 - 0.08), tz = range(random, b0 + 0.08, b1 - 0.08), u = (tx - cx) * (tz < cz ? -1 : 1), k = (tz - cz);
@@ -277,9 +277,9 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
       if (out < 5) for (let i = 0; i < 6; i++) { const a = random() * 6.28; person(flat, cx + Math.sin(a) * (r + 0.05), cz + Math.cos(a) * (r + 0.05), pick(SKIN, random), pick(CLOTHES, random), y + 0.002); }
     } else if (kind < 0.92) {
       top(a0, b0, a1, b1, '#cbbfa8', y);
-      for (let i = 1; i < 8; i++) { strip(a0 + (w * i) / 8, b0, a0 + (w * i) / 8, b1, 0.012, '#b3a78e', y + 0.0008); strip(a0, b0 + (d * i) / 8, a1, b0 + (d * i) / 8, 0.012, '#b3a78e', y + 0.0008); }
+      for (let i = 1; i < 8; i++) { strip(a0 + (w * i) / 8, b0, a0 + (w * i) / 8, b1, 0.012, '#b3a78e', y + 0.002); strip(a0, b0 + (d * i) / 8, a1, b0 + (d * i) / 8, 0.012, '#b3a78e', y + 0.002); }
       const cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
-      flat.drum(cx, y, cz, 0.42, 0.42, 0.02, '#b7a98d', 36); flat.drum(cx, y, cz, 0.38, 0.38, 0.0215, '#64869a', 36); flat.drum(cx, y, cz, 0.05, 0.03, 0.12, '#d9d2c2', 10);
+      flat.drum(cx, y, cz, 0.42, 0.42, 0.02, '#b7a98d', 36); flat.drum(cx, y, cz, 0.38, 0.38, 0.0235, '#64869a', 36); flat.drum(cx, y, cz, 0.05, 0.03, 0.12, '#d9d2c2', 10);
       for (let i = 0; i < 12; i++) { const px = i < 6 ? a0 + 0.18 : a1 - 0.18, pz = b0 + 0.2 + ((i % 6) * (d - 0.4)) / 5; flat.box(px - 0.05, y, pz - 0.05, px + 0.05, y + 0.03, pz + 0.05, '#a2967f'); trees.push([px, pz, 1.5]); }
       for (let i = 0; i < 16; i++) person(flat, range(random, a0 + 0.1, a1 - 0.1), range(random, b0 + 0.1, b1 - 0.1), pick(SKIN, random), pick(CLOTHES, random), y);
     } else {
@@ -291,7 +291,7 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
         if (r < aisles) { flat.box(a0 + 0.12, y, z - 0.02, a1 - 0.12, y + 0.012, z + 0.02, '#8ca56c', 'xXYzZ'); for (let i = 0; i < 4; i++) trees.push([a0 + w * (0.14 + 0.24 * i), z, 1.6]); }
       }
       for (const z of Array.from({ length: aisles }, (_, r) => b0 + 0.13 + ((d - 0.26) * r) / aisles).flatMap((v) => [v + (v > b0 + 0.14 ? 0.03 : -0.11), v + (d - 0.26) / aisles - (v + (d - 0.26) / aisles > b1 - 0.14 ? 0.11 : 0.25)])) for (let i = 0; i <= n; i++) {
-        top(a0 + (w * i) / n - 0.003, z, a0 + (w * i) / n + 0.003, z + 0.22, '#d8d3c6', y + 0.001);
+        top(a0 + (w * i) / n - 0.003, z, a0 + (w * i) / n + 0.003, z + 0.22, '#d8d3c6', y + 0.003);
         if (i < n && random() < 0.5) { const c = new Mason(); car(c); at.makeTranslation(a0 + (w * (i + 0.5)) / n, y, z + 0.11).multiply(turn.makeRotationY(random() < 0.5 ? Math.PI / 2 : -Math.PI / 2)); parked(c, pick(PAINTS, random)); }
       }
     }

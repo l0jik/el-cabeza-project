@@ -12,6 +12,7 @@ import { useFit, useFitAbove } from './fit';
 import { Icon } from './icons';
 import { Button, Card, Question } from './kit';
 import { lesson } from './lesson';
+import { Clock, hours } from './clock';
 import { Speaker } from './speaker';
 import { gameDifferences, guide, moveLine, pieceName, resultLine, sideName, whyNot } from './words';
 
@@ -21,7 +22,7 @@ const title = computed(() => { void app().pieces.value; const m = app().match; r
 export function Head() {
   const diff = title.value, world = app().world.value, name = diff.length ? 'Cabeza Nova' : 'El Cabeza', ref = useRef<HTMLSpanElement>(null);
   // Up to the buttons on the right, whose size does not depend on the text's.
-  useFit(ref, true, () => innerWidth - 194, [name, world]);
+  useFit(ref, true, () => innerWidth - 194 - (!hours() ? 0 : innerWidth > 420 ? 46 : 30), [name, world]);
   return (
     <button type="button" class="head quiet" onClick={() => { sheet.value = 'game'; }} aria-label={`${name}. ${t('This game')}`}>
       <span ref={ref} class="wordmark">{name}</span>
@@ -30,12 +31,12 @@ export function Head() {
   );
 }
 
-/** Top right: the sound, the view, and everything else. */
+/** Top right: the time of day where there is one, the sound, the view, and everything else. */
 export function Corner() {
   const s = app(), v = s.view.value, next = v === 'top' ? 'player' : 'top';
   return (
     <div class="corner-buttons quiet">
-      <Speaker />
+      <Clock /><Speaker />
       <Button kind="bare" icon={next === 'top' ? 'top' : 'player'} label={command(next).label()} shortcut={next === 'top' ? '2' : '1'} onClick={() => s.look(next)} />
       <Button kind="bare" icon="menu" label={t('Menu')} onClick={() => { sheet.value = 'menu'; }} />
     </div>

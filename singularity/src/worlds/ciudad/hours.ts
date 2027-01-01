@@ -7,6 +7,8 @@ import { castShadows, LEGACY, seeded } from '../../scene/kit';
 import type { Layout } from '../../scene/layout';
 
 export type HourId = 'morning' | 'afternoon' | 'golden' | 'overcast' | 'night';
+/** When each is, in minutes after midnight: for the clocks in the street and the one among the buttons. */
+export const CLOCK: Record<HourId, number> = { morning: 520, afternoon: 850, golden: 1145, overcast: 930, night: 1320 };
 
 interface Look {
   /** Zenith, two steps down, horizon; and where the two steps are (0 zenith .. 1 horizon). */

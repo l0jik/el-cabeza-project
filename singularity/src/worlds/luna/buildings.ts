@@ -5,7 +5,7 @@
  */
 import {
   BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector2, BoxGeometry,
+  MeshStandardMaterial, ShapeUtils, SphereGeometry, TorusGeometry, Vector2, BoxGeometry,
 } from 'three';
 import { parseVox } from '../../core/poses';
 import type { Piece, Player } from '../../core/types';
@@ -23,7 +23,12 @@ const SKINS = [0xe0b494, 0xb87c50, 0x5c3824], CORNER = { radius: 0.62, power: 4.
 
 // ------------------------------------------------------------------ bodies
 
-interface Outline { points: [number, number][]; normals: [number, number][] }
+interface Outline {
+  points: [number, number][]; normals: [number, number][];
+  /** Where a point goes for each step a ring is moved out, if not along its normal; the triangles that fill it, if it isn't round; and how far along it its inner corners are. */
+  moves?: [number, number][]; faces?: [number, number, number][]; inner?: number[];
+}
+type Cell = readonly [x: number, y: number];
 /** Straight sides, each corner a quarter of a superellipse. */
 function outline(hx: number, hz: number): Outline {
   const r = Math.min(hx, hz, CORNER.radius), n = CORNER.power, points: [number, number][] = [], normals: [number, number][] = [];
@@ -38,23 +43,67 @@ function outline(hx: number, hz: number): Outline {
   return { points, normals };
 }
 
+/**
+ * The way round cells that hang together, `m` within them: one wall for all, its outer corners
+ * as above and its inner ones sharp. It starts at an inner one, so that no window is bent in two.
+ */
+function around(cells: readonly Cell[], p: Piece, m: number): Outline {
+  const has = new Set(cells.map((c) => c.join())), xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) + 1 - x0, h = Math.max(...ys) + 1 - y0;
+  const plan = (x: number, y: number): [number, number] => [(x - p.w / 2) * CUBE, (y - p.h / 2) * CUBE];
+  if (cells.length === w * h) {
+    const o = outline((w * CUBE) / 2 - m, (h * CUBE) / 2 - m), [cx, cz] = plan(x0 + w / 2, y0 + h / 2);
+    return { ...o, points: o.points.map(([x, z]) => [x + cx, z + cz]) };
+  }
+  // The sides with nothing beyond, from corner to corner with the cells on the left.
+  const next = new Map<string, { to: Cell; n: Cell }>();
+  for (const [x, y] of cells) for (const [n, a, b] of [[[0, -1], [0, 0], [1, 0]], [[1, 0], [1, 0], [1, 1]], [[0, 1], [1, 1], [0, 1]], [[-1, 0], [0, 1], [0, 0]]] as const) {
+    if (!has.has([x + n[0], y + n[1]].join())) next.set([x + a[0], y + a[1]].join(), { to: [x + b[0], y + b[1]], n });
+  }
+  const corners: { at: Cell; n: Cell; then: Cell; inner: boolean }[] = [], [first] = next.keys();
+  for (let key = first!, side = next.get(key)!; corners.length < next.size;) {
+    const on = next.get(side.to.join())!, turn = side.n[0] * on.n[1] - side.n[1] * on.n[0];
+    if (turn) corners.push({ at: side.to, n: side.n, then: on.n, inner: turn < 0 });
+    key = side.to.join(); side = on;
+    if (key === first) break;
+  }
+  const start = corners.findIndex((c) => c.inner), r = CUBE / 2 - m, k = CORNER.power, points: [number, number][] = [], normals: [number, number][] = [], moves: [number, number][] = [], marks: number[] = [];
+  const put = (x: number, z: number, n: Cell, move: Cell) => { points.push([x, z]); normals.push([n[0], n[1]]); moves.push([move[0], move[1]]); };
+  for (let i = 0; i <= corners.length; i++) {
+    const { at, n, then, inner } = corners[(start + i) % corners.length]!, both: Cell = [n[0] + then[0], n[1] + then[1]], [gx, gz] = plan(...at), x = gx - both[0] * m, z = gz - both[1] * m;
+    if (inner) {
+      if (i) put(x, z, n, both);
+      marks.push(points.length);
+      if (i < corners.length) put(x, z, then, both);
+    } else for (let j = 0; j <= CORNER.steps; j++) {
+      const a = ((j / CORNER.steps) * Math.PI) / 2, c = Math.cos(a) ** (2 / k), s = Math.sin(a) ** (2 / k), u = c ** (k - 1), v = s ** (k - 1), l = Math.hypot(u, v), q: Cell = [(n[0] * u + then[0] * v) / l, (n[1] * u + then[1] * v) / l];
+      put(x + n[0] * r * (c - 1) + then[0] * r * (s - 1), z + n[1] * r * (c - 1) + then[1] * r * (s - 1), q, q);
+    }
+  }
+  const o: Outline = { points, normals, moves, faces: ShapeUtils.triangulateShape(points.map(([x, z]) => new Vector2(x, z)), []) as [number, number, number][] }, length = [0];
+  for (let i = 1; i <= points.length; i++) { const a = points[i - 1]!, b = points[i % points.length]!; length.push(length[i - 1]! + Math.hypot(a[0] - b[0], a[1] - b[1])); }
+  return { ...o, inner: marks.map((i) => length[i]! / length[points.length]!) };
+}
+
 /** Rings of the outline, joined; each is moved in by `inset` and tipped up by `tilt`. `fans` closes the last, and the foot at y = 0. */
 function skin(o: Outline, rings: readonly { y: number; inset: number; tilt: number }[], bay?: (ring: number, along: number) => readonly [number, number, number, number], fans = false): BufferGeometry {
-  const m = o.points.length, pos: number[] = [], nor: number[] = [], bays: number[] = [], index: number[] = [], length = [0];
+  const m = o.points.length, move = o.moves ?? o.normals, pos: number[] = [], nor: number[] = [], bays: number[] = [], index: number[] = [], length = [0];
   for (let j = 1; j <= m; j++) { const a = o.points[j - 1]!, b = o.points[j % m]!; length.push(length[j - 1]! + Math.hypot(a[0] - b[0], a[1] - b[1])); }
   rings.forEach((r, i) => {
     for (let j = 0; j <= m; j++) {
-      const p = o.points[j % m]!, q = o.normals[j % m]!, c = Math.cos(r.tilt), s = Math.sin(r.tilt);
-      pos.push(p[0] - q[0] * r.inset, r.y, p[1] - q[1] * r.inset); nor.push(q[0] * c, s, q[1] * c);
+      const p = o.points[j % m]!, q = o.normals[j % m]!, v = move[j % m]!, c = Math.cos(r.tilt), s = Math.sin(r.tilt);
+      pos.push(p[0] - v[0] * r.inset, r.y, p[1] - v[1] * r.inset); nor.push(q[0] * c, s, q[1] * c);
       bays.push(...(bay?.(i, length[j]! / length[m]!) ?? [0, 0, 0, 0]));
       if (i && j) { const a = (i - 1) * (m + 1) + j - 1, b = a + m + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
     }
   });
   if (fans) for (const [r, up] of [[{ y: 0, inset: 0 }, -1], [rings[rings.length - 1]!, 1]] as const) {
-    const at = pos.length / 3;
-    pos.push(0, r.y, 0); nor.push(0, up, 0); bays.push(0, 0, 0, 0);
-    for (let j = 0; j < m; j++) { const p = o.points[j]!, q = o.normals[j]!; pos.push(p[0] - q[0] * r.inset, r.y, p[1] - q[1] * r.inset); nor.push(0, up, 0); bays.push(0, 0, 0, 0); }
-    for (let j = 0; j < m; j++) { const a = at + 1 + j, b = at + 1 + ((j + 1) % m); if (up > 0) index.push(at, b, a); else index.push(at, a, b); }
+    const at = pos.length / 3, mid = [0, 1].map((a) => (Math.min(...o.points.map((p) => p[a]!)) + Math.max(...o.points.map((p) => p[a]!))) / 2);
+    pos.push(mid[0]!, r.y, mid[1]!); nor.push(0, up, 0); bays.push(0, 0, 0, 0);
+    for (let j = 0; j < m; j++) { const p = o.points[j]!, q = move[j]!; pos.push(p[0] - q[0] * r.inset, r.y, p[1] - q[1] * r.inset); nor.push(0, up, 0); bays.push(0, 0, 0, 0); }
+    if (o.faces) for (const [a, b, c] of o.faces) {
+      const [p, q, s] = [o.points[a]!, o.points[b]!, o.points[c]!], left = (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0]) > 0;
+      if (left === up < 0) index.push(at + 1 + a, at + 1 + b, at + 1 + c); else index.push(at + 1 + a, at + 1 + c, at + 1 + b);
+    } else for (let j = 0; j < m; j++) { const a = at + 1 + j, b = at + 1 + ((j + 1) % m); if (up > 0) index.push(at, b, a); else index.push(at, a, b); }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -65,51 +114,47 @@ function skin(o: Outline, rings: readonly { y: number; inset: number; tilt: numb
 }
 const perimeter = (o: Outline): number => o.points.reduce((s, p, i) => { const q = o.points[(i + 1) % o.points.length]!; return s + Math.hypot(p[0] - q[0], p[1] - q[1]); }, 0);
 
-interface Body { at: Vec; hx: number; hz: number; y: number; open: boolean; foot: boolean; levels?: boolean }
+interface Body { o: Outline; y0: number; y: number; open: boolean; foot: boolean; levels?: boolean }
 let bodies = 0;
-function body(out: Parts, side: Player, b: Body): void {
-  const paint = PAINT[side], o = outline(b.hx, b.hz), up = b.open ? TOP.up : 0, wall = b.y - up, floors = Math.max(1, Math.round(b.y / CUBE)), bays = Math.max(4, Math.round(perimeter(o) / BAY)), n = ++bodies % 64;
-  out.add(skin(o, [{ y: 0, inset: 0, tilt: 0 }, { y: wall, inset: 0, tilt: 0 }], (i, along) => [along * bays, i ? wall / (b.y / floors) : 0, bays, n]), paint.wall, b.at);
-  const rounded = Array.from({ length: b.open ? TOP.steps + 1 : 1 }, (_, k) => { const a = ((k / TOP.steps) * Math.PI) / 2; return { y: wall + up * Math.sin(a), inset: up ? TOP.inward * (1 - Math.cos(a)) : 0, tilt: a }; });
+function body(out: Parts, side: Player, { o, y0, y, open, foot, levels }: Body): void {
+  const paint = PAINT[side], at: Vec = [0, y0, 0], up = open ? TOP.up : 0, wall = y - up, floors = Math.max(1, Math.round(y / CUBE)), round = perimeter(o), n = ++bodies % 64;
+  // As many bays as fit; between two inner corners a whole number of them.
+  const marks = o.inner ?? [0, 1], spans = marks.slice(1).map((to, i) => Math.max(o.inner ? 2 : 4, Math.round(((to - marks[i]!) * round) / BAY))), bays = spans.reduce((a, b) => a + b, 0);
+  const along = (v: number) => { let i = 0, from = 0; while (i < spans.length - 1 && v > marks[i + 1]!) from += spans[i++]!; return from + ((v - marks[i]!) / (marks[i + 1]! - marks[i]!)) * spans[i]!; };
+  out.add(skin(o, [{ y: 0, inset: 0, tilt: 0 }, { y: wall, inset: 0, tilt: 0 }], (i, v) => [along(v), i ? wall / (y / floors) : 0, bays, n]), paint.wall, at);
+  const rounded = Array.from({ length: open ? TOP.steps + 1 : 1 }, (_, k) => { const a = ((k / TOP.steps) * Math.PI) / 2; return { y: wall + up * Math.sin(a), inset: up ? TOP.inward * (1 - Math.cos(a)) : 0, tilt: a }; });
   // Closed underneath: a roll tips the foot up into view.
-  out.add(skin(o, rounded, undefined, true), paint.wall, b.at);
-  const band = (y: number, h: number, color: number, proud = 0.008) => out.add(skin(o, [{ y, inset: -proud, tilt: 0 }, { y: y + h, inset: -proud, tilt: 0 }]), color, b.at);
-  if (b.foot) band(0.05, 0.035, paint.accent);
+  out.add(skin(o, rounded, undefined, true), paint.wall, at);
+  const band = (y: number, h: number, color: number, proud = 0.008) => out.add(skin(o, [{ y, inset: -proud, tilt: 0 }, { y: y + h, inset: -proud, tilt: 0 }]), color, at);
+  if (foot) band(0.05, 0.035, paint.accent);
   band(wall - 0.05, 0.03, paint.accent);
-  if (b.levels) for (let l = 1; l < floors; l++) band(l * CUBE - 0.011, 0.022, paint.metal, 0.006);
+  if (levels) for (let l = 1; l < floors; l++) band(l * CUBE - 0.011, 0.022, paint.metal, 0.006);
 }
 
-/** Odd shapes: columns of cubes that rise from the ground, rows laid side by side, and cubes on their own. */
+/** The cells in groups that touch side by side. */
+function groups(cells: readonly Cell[]): Cell[][] {
+  const left = new Map(cells.map((c) => [c.join(), c])), out: Cell[][] = [];
+  for (const c of cells) {
+    if (!left.delete(c.join())) continue;
+    const group = [c];
+    for (const [x, y] of group) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const k = [x + dx, y + dy].join(), d = left.get(k); if (d) { left.delete(k); group.push(d); } }
+    out.push(group);
+  }
+  return out;
+}
+
+/** Odd shapes, storey by storey: what hangs together is one house with one wall all round, and goes on up as long as the next is like it. No part stands in another, so no two walls are ever in one place. */
 function odd(out: Parts, side: Player, p: Piece): void {
-  const cubes = parseVox(p.vox!), has = new Set(cubes.map((c) => c.join())), at = (x: number, y: number, l: number, fx = 1, fy = 1): Vec => [(x + fx / 2 - p.w / 2) * CUBE, l * CUBE, (y + fy / 2 - p.h / 2) * CUBE];
-  const runs: { l: number; x: number; y: number; fx: number; fy: number }[] = [], used = new Set<string>();
-  for (let l = 0; l < p.z; l++) for (const [dx, dy] of [[1, 0], [0, 1]] as const) for (const [x, y, level] of cubes) {
-    if (level !== l || has.has([x - dx, y - dy, l].join())) continue;
-    let k = 1;
-    while (has.has([x + dx * k, y + dy * k, l].join())) k++;
-    if (k > 1) runs.push({ l, x, y, fx: dx ? k : 1, fy: dy ? k : 1 });
+  const cubes = parseVox(p.vox!), has = new Set(cubes.map((c) => c.join())), name = (cells: readonly Cell[]) => cells.map((c) => c.join()).sort().join(';'), houses: { cells: Cell[]; l: number; floors: number }[] = [];
+  for (let l = 0; l < p.z; l++) for (const cells of groups(cubes.filter((c) => c[2] === l).map(([x, y]): Cell => [x, y]))) {
+    const below = houses.find((h) => h.l + h.floors === l && name(h.cells) === name(cells));
+    if (below) below.floors++; else houses.push({ cells, l, floors: 1 });
   }
-  const inRow = (x: number, y: number, l: number) => runs.some((r) => r.l === l && x >= r.x && x < r.x + r.fx && y >= r.y && y < r.y + r.fy);
-  // Where two parts pass through each other the inner one is a hair slimmer, so their walls never fight.
-  const HAIR = 0.004;
-  for (const [x, y, level] of cubes) {
-    if (level || !has.has([x, y, 1].join())) continue;
-    let top = 1;
-    while (has.has([x, y, top + 1].join())) top++;
-    const under = inRow(x, y, top), last = under ? top - 1 : top;
-    let inner = under;
-    for (let l = 0; l <= last; l++) { inner ||= inRow(x, y, l); used.add([x, y, l].join()); }
-    const h = CUBE / 2 - 0.02 - (inner ? HAIR : 0);
-    body(out, side, { at: at(x, y, 0), hx: h, hz: h, y: (last + 1) * CUBE + (under ? 0.02 : 0), open: !under, foot: true });
+  for (const { cells, l, floors } of houses) {
+    body(out, side, { o: around(cells, p, 0.02), y0: l * CUBE, y: floors * CUBE, open: !cells.some(([x, y]) => has.has([x, y, l + floors].join())), foot: !l });
+    // Behind the joint with what it stands on, so that no light comes through.
+    if (l) for (const on of groups(cells.filter(([x, y]) => has.has([x, y, l - 1].join())))) out.add(skin(around(on, p, 0.03), [{ y: -0.03, inset: 0, tilt: 0 }, { y: 0.03, inset: 0, tilt: 0 }]), PAINT[side].wall, [0, l * CUBE, 0]);
   }
-  const laid = new Set<string>();
-  for (const r of runs) {
-    const cells = Array.from({ length: r.fx * r.fy }, (_, i) => [r.x + (r.fx > 1 ? i : 0), r.y + (r.fy > 1 ? i : 0), r.l]);
-    const m = 0.02 + (cells.some((c) => laid.has(c.join())) ? HAIR : 0);
-    for (const c of cells) { laid.add(c.join()); used.add(c.join()); }
-    body(out, side, { at: at(r.x, r.y, r.l, r.fx, r.fy), hx: (r.fx * CUBE) / 2 - m, hz: (r.fy * CUBE) / 2 - m, y: CUBE, open: !cells.some((c) => has.has([c[0], c[1], r.l + 1].join())), foot: !r.l });
-  }
-  for (const [x, y, l] of cubes) if (!used.has([x, y, l].join())) body(out, side, { at: at(x, y, l), hx: CUBE / 2 - 0.012, hz: CUBE / 2 - 0.012, y: CUBE, open: !has.has([x, y, l + 1].join()), foot: !l });
 }
 
 function building(p: Piece, side: Player): BufferGeometry {
@@ -117,7 +162,7 @@ function building(p: Piece, side: Player): BufferGeometry {
   bodies = 0;
   out.frame.makeTranslation(0, (-p.z * CUBE) / 2, 0);
   if (p.vox) odd(out, side, p);
-  else { const m = p.w * p.h * p.z === 1 ? 0.012 : 0.02; body(out, side, { at: [0, 0, 0], hx: (p.w * CUBE) / 2 - m, hz: (p.h * CUBE) / 2 - m, y: p.z * CUBE, open: true, foot: true, levels: p.z > 1 }); }
+  else { const m = p.w * p.h * p.z === 1 ? 0.012 : 0.02; body(out, side, { o: outline((p.w * CUBE) / 2 - m, (p.h * CUBE) / 2 - m), y0: 0, y: p.z * CUBE, open: true, foot: true, levels: p.z > 1 }); }
   return out.done();
 }
 

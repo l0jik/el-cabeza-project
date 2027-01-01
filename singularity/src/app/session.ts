@@ -28,7 +28,7 @@ import type { Box, Pose, View } from '../scene/rig';
 import type { Stage } from '../scene/stage';
 import { plain, set, settings, store } from './settings';
 import { oldLastGame } from './heirlooms';
-import type { RoomObject, World } from '../scene/world';
+import type { RoomObject, World, WorldOption } from '../scene/world';
 
 export type Phase = 'setup' | 'setout' | 'play' | 'over' | 'replay';
 export interface TurnInfo { player: Player; left: number; budget: number; steps: number; turn: number }
@@ -118,6 +118,13 @@ export class Session implements Hands {
   }
 
   // --------------------------------------------------------------- the world
+
+  /** A setting of this world alone, changed and kept. */
+  setOfWorld(o: WorldOption, value: string): void {
+    o.set(value);
+    set({ worldOptions: { ...settings.value.worldOptions, [`${this.world.value!.id}.${o.id}`]: value } });
+    this.stage.shade(); this.stage.wake(1);
+  }
 
   async enter(world: World): Promise<void> {
     const turn = ++this.#entering, rules = this.match.rules;

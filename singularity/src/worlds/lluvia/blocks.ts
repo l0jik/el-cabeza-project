@@ -55,7 +55,7 @@ function tubes(m: Mason, lines: Float32Array): void {
 /** The Cabeza: a low lens with a tube round its rim and another on its crown. */
 export function glassDisc(): BufferGeometry {
   const m = new Mason(), r = DISC.radius - 0.012, y = DISC.height / 2, n = 48;
-  m.turned(0, 0, [[r, -y], [r, y - 0.02]], n, 1, G.disc);
+  m.turned(0, 0, [[0, -y], [r, -y], [r, y - 0.02]], n, 1, G.disc);
   m.turned(0, 0, [[r, y - 0.02], [r * 0.62, y - 0.004], [0, y]], n, 1, G.disc);
   const ring = (at: number, h: number, t: number) => m.turned(0, 0, Array.from({ length: 9 }, (_, i): [number, number] => [at + Math.cos((i / 8) * 2 * Math.PI - Math.PI / 2) * t, h + Math.sin((i / 8) * 2 * Math.PI - Math.PI / 2) * t]), n, 1, G.tube);
   ring(r, y - 0.018, TUBE * 1.05);

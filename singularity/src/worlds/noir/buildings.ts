@@ -43,9 +43,11 @@ export function building(p: Piece, sign: boolean, plain = false): BufferGeometry
       if (sign && !hung && n[0] === 1 && !beside(-1) && !inner(-1)) { hung = true; blade(m, at, u, n, 0.04 - half, Math.min(0.8 * tall, 1.05)); }
     }
     if (!has(x, y + 1, z)) m.quad([-CUBE / 2, CUBE - 0.012, CUBE / 2], [CUBE, 0, 0], [0, 0, -CUBE], s.roof, M.roof, [x, z, x + 1, z + 1]);
-    if (y > 0 && !has(x, y - 1, z)) {
-      m.quad([-CUBE / 2 + INSET, 0, -CUBE / 2 + INSET], [CUBE - 2 * INSET, 0, 0], [0, 0, CUBE - 2 * INSET], s.trim * 0.4);
-      for (const k of [-0.25, 0, 0.25]) m.box(k * CUBE, -0.03, 0, 0.035, 0.03, CUBE - 0.06, s.trim * 0.5, M.plain, true);
+    if (!has(x, y - 1, z)) {
+      // On the ground too: a roll tips it up into view.
+      const [e, w, b, f] = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([i, k]) => CUBE / 2 - (has(x + i!, y, z + k!) ? 0 : INSET)) as [number, number, number, number];
+      m.quad([-w, 0, -b], [w + e, 0, 0], [0, 0, b + f], s.trim * 0.4);
+      if (y) for (const k of [-0.25, 0, 0.25]) m.box(k * CUBE, -0.03, 0, 0.035, 0.03, CUBE - 0.06, s.trim * 0.5, M.plain, true);
     }
   }
   roofs(m, s, p, list.filter(([x, y, z]) => !has(x, y + 1, z)), random, X, Y, Z);
@@ -71,6 +73,13 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
     patch(-e0, -CUBE / 2 + 0.045, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     patch(CUBE / 2 - 0.045, e1, 0.022, BAY * 0.86, s.trim * 0.6, M.plain);
     m.quad(at(-CUBE / 2 + 0.045, 0.022, -0.012), along(CUBE - 0.09), up(BAY * 0.86 - 0.022), 0.02, M.shop, [0, 0, 3.6, 1], seed + lit);
+    if (!m.plain) {
+      const a = -CUBE / 2 + 0.045, h = BAY * 0.86 - 0.022, back: V3 = [-n[0] * 0.012, 0, -n[2] * 0.012], out: V3 = [n[0] * 0.012, 0, n[2] * 0.012];
+      m.quad(at(a, 0.022, 0), along(-2 * a), back, s.trim * 0.35);
+      m.quad(at(a, BAY * 0.86, -0.012), along(-2 * a), out, s.trim * 0.15);
+      m.quad(at(a, 0.022, 0), back, up(h), s.trim * 0.3);
+      m.quad(at(-a, 0.022, -0.012), out, up(h), s.trim * 0.4);
+    }
     m.quad(at(door, 0.01, -0.008), along(0.075), up(BAY * 0.72), 0.006, M.plain);
   }
   for (let f = from; f < BAYS; f++) {
@@ -84,6 +93,7 @@ function wall(m: Mason, s: Stone, at: Face, u: V3, n: V3, [e0, e1]: [number, num
         m.quad(at(a, v0, 0), inward, up(h), s.wall * 0.45);
         m.quad(at(c, v0, -deep), [-inward[0], 0, -inward[2]], up(h), s.wall * 0.6);
         m.quad(at(a, v1, -deep), along(w), [-inward[0], 0, -inward[2]], s.wall * 0.2);
+        m.quad(at(a, v0, 0), along(w), inward, s.trim * 0.8);
       }
       ledge(m, at, u, n, a - 0.012, c + 0.012, v0 - 0.016, 0.016, 0.016, s.trim);
       ledge(m, at, u, n, a - 0.018, c + 0.018, v1, 0.024, 0.006, s.trim * 0.86);
@@ -218,7 +228,7 @@ function blade(m: Mason, at: Face, u: V3, n: V3, x: number, h: number): void {
 export function newsstand(owner: Player): BufferGeometry {
   const m = new Mason(), dark = owner === 'dark', body = dark ? 0.014 : 0.72, trim = dark ? 0.5 : 0.95, dome = dark ? 0.018 : 0.66, r = 0.262, y0 = -0.1033;
   m.at = [0, y0, 0];
-  m.turned(0, 0, [[0.433, 0], [0.433, 0.03], [0.424, 0.038], [0, 0.038]], 48, dark ? 0.32 : 0.8);
+  m.turned(0, 0, [[0, 0], [0.433, 0], [0.433, 0.03], [0.424, 0.038], [0, 0.038]], 48, dark ? 0.32 : 0.8);
   m.turned(0, 0, [[0.36, 0.038], [0.36, 0.05], [0, 0.05]], 40, dark ? 0.03 : 0.5);
   m.turned(0, 0, [[r + 0.012, 0.05], [r + 0.012, 0.085], [r, 0.09], [r, 0.1]], 36, body, M.metal);
   // Eight bays: racks of papers, and a lit counter front and back.
@@ -228,10 +238,11 @@ export function newsstand(owner: Player): BufferGeometry {
     m.quad(p, [q[0] - p[0], 0, q[2] - p[2]], [0, 0.15, 0], open ? 0.9 : 0.6, open ? M.glow : M.print, open ? [0, 0, 1, 1] : sheet);
     m.bar(p, [p[0], 0.25, p[2]], 0.014, trim, M.metal);
   }
-  m.turned(0, 0, [[r - 0.02, 0.246], [0.345, 0.236], [0.345, 0.246], [r + 0.02, 0.268]], 36, body * 1.2, M.metal);
+  m.turned(0, 0, [[r - 0.02, 0.246], [0.345, 0.236], [0.345, 0.246], [r + 0.02, 0.268], [r - 0.01, 0.272]], 36, body * 1.2, M.metal);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), w = 0.26, o = 0.288;
     m.quad([s * o - (c * w) / 2, 0.262, c * o + (s * w) / 2], [c * w, 0, -s * w], [0, 0.062, 0], 1, M.print, PRINT.news);
+    m.quad([s * o + (c * w) / 2, 0.262, c * o - (s * w) / 2], [-c * w, 0, s * w], [0, 0.062, 0], trim * 0.35, M.metal);
   }
   const rise = (k: number, d = 0): [number, number] => [(r + d) * Math.cos((k * Math.PI) / 2), 0.268 + 0.2 * Math.sin((k * Math.PI) / 2) + d * k];
   m.turned(0, 0, Array.from({ length: 9 }, (_, k) => rise(k / 8)), 36, dome, M.metal);

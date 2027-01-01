@@ -141,12 +141,15 @@ export function polytope(R: () => number, cx: number, cy: number, cz: number, r:
 const CORNER = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => [c & 1, (c >> 1) & 1, c >> 2] as const);
 const EDGE = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
 
-/** Surface nets: a point in each cell the surface passes through, joined into faces. */
+/** Surface nets: a point in each cell the surface passes through, joined into faces. What reaches over a side of the box, or its top, is cut off flat there, never left open; the underside may be. */
 export function mesh(f: Field, lo: V3, hi: V3, cell: number): { position: Float32Array; index: Uint32Array } {
   const n = [0, 1, 2].map((a) => Math.max(3, Math.ceil((hi[a]! - lo[a]!) / cell) + 1)), [nx, ny, nz] = n as [number, number, number];
   const [sx, sy, sz] = n.map((k, a) => (hi[a]! - lo[a]!) / (k - 1)) as [number, number, number], strideY = nx, strideZ = nx * ny;
   const field = new Float32Array(nx * ny * nz), point = new Int32Array(nx * ny * nz).fill(-1), pos: number[] = [], index: number[] = [];
-  for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) field[q++] = f(lo[0] + i * sx, lo[1] + j * sy, lo[2] + k * sz);
+  for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const d = f(lo[0] + i * sx, lo[1] + j * sy, lo[2] + k * sz);
+    field[q++] = d < 0 && (!i || !k || i === nx - 1 || k === nz - 1 || j === ny - 1) ? 1e-3 : d;
+  }
   const v = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const at = i + j * strideY + k * strideZ;
