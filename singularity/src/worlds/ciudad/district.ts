@@ -206,7 +206,8 @@ export class District {
   #place(): void {
     for (const l of this.#lots) {
       const [x, z] = this.#layout.centre(l.at), t = l.grown, up = Math.max(0.001, t * t * (3 - 2 * t));
-      this.#meshes.get(l.kind)!.setMatrixAt(l.slot, m4.makeRotationY((l.turn * Math.PI) / 2).setPosition(x, 0, z).multiply(k4.makeScale(1, up, 1)));
+      // (Never flatter than a tenth: what lies on the ground in layers would be in one place, and flicker as it rises.)
+      this.#meshes.get(l.kind)!.setMatrixAt(l.slot, m4.makeRotationY((l.turn * Math.PI) / 2).setPosition(x, 0, z).multiply(k4.makeScale(1, Math.max(0.1, up), 1)));
       const c = this.#cranes[l.crane];
       if (!c) continue;
       c.x = x + 0.2; c.z = z - 0.2;

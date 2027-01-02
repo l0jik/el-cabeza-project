@@ -311,7 +311,9 @@ console.log("on a phone: the rules tab clear of the bar");
   const up = await poll(async () => {
     const t = await ph.locator('[data-testid="corner-menu-tab"]').boundingBox().catch(() => null);
     return (await ph.locator('[data-testid="replay-bar"]').count()) === 0 && t && t.y < 80 ? t : null;
-  }, 15000);
+    // (Stop plays the turn to its end first, and at half speed in the City a
+    // machine without a graphics card takes its time over one: 20 s were seen.)
+  }, 60000);
   check("the replay over: the tab back at the top", !!up, JSON.stringify(up));
   const clockUp = await poll(async () => { const c = await clockAt(); return c && c.y < 56 ? c : null; }, 5000);
   check("...and the clock back up", !!clockUp, JSON.stringify(await clockAt()));

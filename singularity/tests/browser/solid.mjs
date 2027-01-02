@@ -18,7 +18,7 @@ const SEEN = 40;
 export default async ({ p, shot, S, wait, ok }) => {
   if (p.viewportSize().width > 1000) return;
   const worlds = process.env.WORLDS?.split(',') ?? ['ciudad', 'noir', 'luna', 'lluvia', 'monolith', 'plano', 'den', 'tienda', 'destijl'], url = p.url();
-  await p.addInitScript(() => {
+  await p.addInitScript((SEEN) => {
     const P = WebGL2RenderingContext.prototype, source = P.shaderSource, enable = P.enable, twice = new WeakSet();
     let test = null, draw = 0, now = null, drawn = [];
     P.shaderSource = function (shader, src) {
@@ -84,14 +84,14 @@ ${key}
     const called = (list, px, i) => { const [o, m] = list[px[i] + px[i + 1] * 200] ?? []; if (!o) return '?'; const path = []; for (let x = o; x && !x.isScene; x = x.parent) path.push(x.name || `${x.type}${x.parent ? x.parent.children.indexOf(x) : ''}`); return `${path.slice(0, 4).reverse().join('/')} ${m.type}`; };
     /** How many there are, how many of them in patches rather than dotted along an edge, and what most of them belong to. */
     const sum = (on, w, h, name) => {
-      let all = 0, patch = 0; const of = new Map();
+      let all = 0, patch = 0; const of = new Map(), heap = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         if (!on[x + y * w]) continue;
         all++; let near = 0, round = 0;
         for (let j = Math.max(0, y - 2); j <= Math.min(h - 1, y + 2); j++) for (let k = Math.max(0, x - 2); k <= Math.min(w - 1, x + 2); k++) if (on[k + j * w]) { round++; if (Math.abs(j - y) < 2 && Math.abs(k - x) < 2) near++; }
-        if (near > 4 || round > 7) { patch++; const n = name((x + y * w) * 4); of.set(n, (of.get(n) ?? 0) + 1); }
+        if (near > 4 || round > 7) { patch++; heap[x + y * w] = 1; const n = name((x + y * w) * 4); of.set(n, (of.get(n) ?? 0) + 1); }
       }
-      return { all, patch, of: [...of].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${c} of ${n}`).join(', ') };
+      return { all, patch, heap, of: [...of].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${c} of ${n}`).join(', ') };
     };
     /** The dots of each thing where there are most of them, a few places at most, twenty times as large: how big a patch they grow into. `look` marks them as seen by a camera. */
     const CLOSE = 12, LARGE = 240;
@@ -118,7 +118,11 @@ ${key}
       flickers(scene, camera, shake, names = true) {
         const look = (c) => { const a = take(scene, c, {}), b = take(scene, c, { shake }), on = new Uint8Array(a.length / 4); for (let i = 0; i < a.length; i += 4) if (differ(a, b, i)) on[i / 4] = 1; return on; };
         const on = look(camera), ids = names && on.includes(1) ? take(scene, camera, { names: true }) : null, list = drawn, name = (i) => (ids ? called(list, ids, i) : ''), size = window.singularity.stage.renderer.getContext();
-        return { on, ...sum(on, size.drawingBufferWidth, size.drawingBufferHeight, name), ...firm(scene, () => grown(camera, on, name, look, names ? 16 : 2)) };
+        const found = sum(on, size.drawingBufferWidth, size.drawingBufferHeight, name);
+        // What shows in patches has to show enlarged as well, flames and all. A renderer without a graphics chip sets the corners of things to a sixteenth of a pixel, and in a picture as small
+        // as this that can throw two surfaces together that are well apart: those of a sports ground in Ciudad, 17 pixels by 5, if it is dealt to a certain square far off. In no larger picture do they touch.
+        if (found.patch && grown(camera, found.heap, name, look, 6).close <= SEEN) found.patch = 0;
+        return { on, ...found, ...firm(scene, () => grown(camera, on, name, look, names ? 16 : 2)) };
       },
       open(scene, camera, margin, names = true) {
         const own = camera.near; camera.near = 0.5; camera.updateProjectionMatrix();
@@ -131,7 +135,7 @@ ${key}
         return out;
       },
     };
-  });
+  }, SEEN);
   const W = 390, H = 420;
   /** Draws what was found over the picture, for SHOTS. */
   const keep = (name, pics) => process.env.SHOTS && pics?.length && S(({ pics, W, H }) => {
