@@ -50,5 +50,11 @@ export default async (tools) => {
   await go('nova'); await p.waitForFunction(() => window.closing.till).catch(() => {}); await wait(300); { const c = await S(() => window.closing); ok('the close is heard to its end in the game', c.till - c.from > 6500, JSON.stringify(c)); } ok('and then over, and shut', await S(() => !window.was.heard.length && !window.was.open));
   let n = await now(); ok('Nova is ready to start', n.phase === 'setup' && (await title()) === 'Cabeza Nova' && n.holes === 4, JSON.stringify(n)); ok('with the pieces that came', mix.every((t) => n.kinds.includes(t)), `${mix} / ${n.kinds}`); await shot('nova-in');
   ok('on the bigger board', await S(() => { const r = window.singularity.session.rules.value; return r.rows === 14 && r.cols === 13 && r.laws.slide; }));
-  await up(); await go('nova', 'world'); ok('the worlds, over the game picked', await p.isVisible('.worlds') && await title() === 'Cabeza Nova'); ok('another time, others', (await now()).kinds !== n.kinds);
+  // One time in a thousand the dice deal the same pieces twice: then once more.
+  let others = n.kinds;
+  for (let k = 0; k < 3 && others === n.kinds; k++) {
+    await up(); const came = await S(() => window.opening.doors.mix.guests.map((q) => q.type)); await go('nova', 'world'); others = (await now()).kinds;
+    ok('the worlds, over the game picked', await p.isVisible('.worlds') && await title() === 'Cabeza Nova'); ok('with the pieces that came this time', came.every((t) => others.split(',').includes(t)), `${came} / ${others}`);
+  }
+  ok('another time, others', others !== n.kinds, others);
 };
