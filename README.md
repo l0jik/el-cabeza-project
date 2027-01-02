@@ -11,7 +11,8 @@ about the older one.
 
 Live: <https://l0jik.github.io/el-cabeza-project/new/> is the new version;
 <https://l0jik.github.io/el-cabeza-project/> has both, and says which is
-which. Of the older one each world is a page of its own
+which. <https://l0jik.github.io/el-cabeza-project/story/> is the link to send
+for the older one's story. Of the older one each world is a page of its own
 (`el-cabeza-nova.html?scene=revelation` and `?scene=glutts` jump to two of
 the story's scenes).
 

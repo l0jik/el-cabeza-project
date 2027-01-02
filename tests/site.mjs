@@ -5,23 +5,43 @@
    deploy-pages.yml runs it on the live address once the site is up; here any
    copy of it will do that is served under a path of its own. The new version
    is opened by its own address, as by somebody it was sent to, and played;
-   then once more without the network, out of what its first visit kept.
-   Waits up to five minutes for WANT, the new version's commit (new/version.txt):
-   GitHub's servers hand out the old site for a while after a deploy. */
-import { chromium } from "playwright";
+   then once more without the network, out of what its first visit kept. The
+   older one's story too by the address it's sent under, and gone into from
+   its title to the store and the first game there.
+   Waits up to five minutes for WANT, the new version's commit (new/version.txt),
+   and SITE, the one all else is of (version.txt): GitHub's servers hand out the
+   old site for a while after a deploy.
 
-const HOME = process.argv[2], WANT = process.env.WANT ?? "", pause = (ms) => new Promise((r) => setTimeout(r, ms));
+     node tests/site.mjs https://l0jik.github.io/el-cabeza-project/ safari|chrome|firefox
+
+   on a Mac: the story alone, the same way in, in that browser, driven by its own
+   driver with a real pointer (Safari once needs: sudo safaridriver --enable).
+   `xvfb-run -a node tests/site.mjs <address> webkit`: Safari's engine on Linux
+   (apt-get install webkit2gtk-driver xvfb). Pictures go to SHOTS=dir, on a Mac
+   else to the log, in lines that start with PIC. GitHub's Macs are virtual ones
+   and show no canvas in Safari: what the game draws is asked of its canvas. */
+import { execFileSync, spawn } from "child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+
+const [HOME, MAC = ""] = process.argv.slice(2), { WANT = "", SITE = "", SHOTS = "" } = process.env, pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (what, good, extra = "") => { if (!good) failed++; console.log(good ? "ok  " : "FAIL", what, good ? "" : extra); return good; };
 
-if (WANT) {
-  let is = "";
-  const text = (path) => fetch(HOME + path).then((r) => (r.ok ? r.text() : String(r.status))).catch(String);
-  for (let i = 0; i < 30; i++) { is = await text(`new/version.txt?${Date.now()}`); if (is.startsWith(WANT) && /href="new\/"/.test(await text("")) && /og:image/.test(await text("new/"))) break; await pause(10000); }
-  ok("the new version is the one that was to go up", is.startsWith(WANT), `${is.slice(0, 60)} instead of ${WANT}`);
+const text = (path) => fetch(HOME + path).then((r) => (r.ok ? r.text() : String(r.status))).catch(String);
+if (WANT || SITE) {
+  let is = "", all = "";
+  for (let i = 0; i < 30; i++) {
+    [is, all] = await Promise.all([text(`new/version.txt?${Date.now()}`), text(`version.txt?${Date.now()}`)]);
+    if (is.startsWith(WANT) && all.startsWith(SITE) && /href="new\/"/.test(await text("")) && /og:image/.test(await text("new/")) && /og:image/.test(await text("story/"))) break; await pause(10000);
+  }
+  if (WANT) ok("the new version is the one that was to go up", is.startsWith(WANT), `${is.slice(0, 60)} instead of ${WANT}`);
+  if (SITE) ok("and the older one is the newest there is", all.startsWith(SITE), `${all.slice(0, 60)} instead of ${SITE}`);
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+// ------------------------------------------------------------- as a visitor, on a phone
+const { chromium } = MAC ? {} : await import("playwright"), browser = await chromium?.launch({ executablePath: process.env.CHROMIUM || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 /** A page that keeps what goes wrong in it. */
 const open = async (context, url) => { const p = await context.newPage(), wrong = []; p.on("pageerror", (e) => wrong.push(String(e))); p.on("response", (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) wrong.push(`${r.status()} ${r.url()}`); }); await p.goto(url); return { p, wrong }; };
 /** A phone. Its pictures are drawn at a third of their size: a machine without a graphics chip takes seconds for one. */
@@ -59,7 +79,79 @@ const older = async () => {
   const { p, wrong } = await open(await phone(), `${HOME}el-cabeza-parrish.html?look=orinoco`); await p.waitForSelector("canvas", { timeout: 60000 }); await pause(4000);
   ok("an older page says that it's the older version", /Cabeza.* · older version$/.test(await p.title()), await p.title()); ok("nothing went wrong on it", !wrong.length, wrong.join(" | ")); await p.context().close();
 };
-await Promise.all([["the first page", first], ["the new version", newest], ["an older page", older]].map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
-await browser.close();
+/** The story's parts on the page: its title's first choice, the lid of the game's box in the store, the wooden piece there that opens the menu, the menu's largest button, and the card of the first game's lessons. */
+const BEGIN = ".ec-splash-primary", LID = '[data-testid="tienda-open-box"]', PIECE = 'canvas[data-testid="dock-piece-canvas"]', DEMO = '[data-testid="menu-fan-primary"]', LESSON = '[data-testid="tour-card"]';
+/** The older version with the story, by the address it's sent under. (A page that is driven shows its title only if it's asked to.) */
+const story = async () => {
+  const sent = await text("story/"), of = (n, page = sent) => new RegExp(`property="og:${n}" content="([^"]*)"`).exec(page)?.[1] ?? "", r = await fetch(`${HOME}home/${of("image").split("/").pop()}`);
+  ok("a link to the story shows a name and a picture", /Nova.*story/.test(of("title")) && of("url").endsWith("/story/") && r.ok && /^image\/jpeg/.test(r.headers.get("content-type")) && of("image", await text("el-cabeza-nova.html")) === of("image"), `${r.status} ${of("title")} ${of("url")}`);
+  const { p, wrong } = await open(await phone(), `${HOME}story/?title=auto`); await p.waitForSelector(".ec-splash.menu-on", { timeout: 90000 });
+  ok("and opens the older version's title", p.url() === `${HOME}el-cabeza-nova.html` && / · older version$/.test(await p.title()), `${p.url()} ${await p.title()}`);
+  await p.locator(BEGIN).tap(); await p.locator(LID).tap({ timeout: 120000 }); await pause(3000);
+  for (let i = 0; i < 5 && !(await p.locator(DEMO).isVisible()); i++) { await p.locator(PIECE).tap({ timeout: 60000 }); await p.locator(DEMO).waitFor({ timeout: 8000 }).catch(() => {}); }
+  await p.locator(DEMO).tap(); ok("the story goes from there to the store and into its first game", await p.locator(LESSON).waitFor({ timeout: 60000 }).then(() => true, () => false));
+  ok("nothing went wrong in the story", !wrong.length, wrong.join(" | ")); await p.context().close();
+};
+
+// ------------------------------------------------------------- the story in the browsers of a Mac
+/** The browser's own driver, spoken to as the standard has it: go to a page, run something in it, click, take a picture. */
+const driven = async () => {
+  const at = 4455, [command, args, wanted] = {
+    safari: ["safaridriver", ["-p", String(at)], { browserName: "safari" }],
+    chrome: [join(process.env.CHROMEWEBDRIVER ?? "", "chromedriver"), [`--port=${at}`], { browserName: "chrome", "goog:chromeOptions": { args: ["--no-first-run", "--no-default-browser-check"] } }],
+    firefox: [join(process.env.GECKOWEBDRIVER ?? "", "geckodriver"), ["--port", String(at)], { browserName: "firefox" }],
+    webkit: ["WebKitWebDriver", [`--port=${at}`], { "webkitgtk:browserOptions": { binary: "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser", args: ["--automation"] } }],
+  }[MAC], driver = spawn(command, args, { stdio: "inherit" });
+  const say = async (method, path, body) => {
+    const r = await fetch(`http://localhost:${at}${path}`, { method, headers: { "content-type": "application/json" }, ...(method === "POST" && { body: JSON.stringify(body ?? {}) }) }), { value } = await r.json();
+    if (value?.error) throw new Error(`${value.error}: ${value.message}`.slice(0, 600)); return value;
+  };
+  for (let i = 0; i < 40; i++) { try { await say("GET", "/status"); break; } catch { await pause(500); } }
+  // (A browser started for the first time on a slow Mac can take longer than its driver waits.)
+  let open; for (let i = 0; !open; i++) { try { open = await say("POST", "/session", { capabilities: { alwaysMatch: wanted } }); } catch (e) { if (i > 2) throw e; console.log(`     asked again for the browser: ${e.message.slice(0, 160)}`); await pause(5000); } }
+  const on = `/session/${open.sessionId}`, { browserName, browserVersion, platformName } = open.capabilities; await say("POST", `${on}/timeouts`, { script: 90000, pageLoad: 120000 });
+  return {
+    name: `${browserName} ${browserVersion} on ${platformName}`, go: (url) => say("POST", `${on}/url`, { url }), end: async () => { await say("DELETE", on).catch(() => {}); driver.kill(); },
+    size: (width, height) => say("POST", `${on}/window/rect`, { x: 0, y: 0, width, height }).catch((e) => console.log(`     the window stays as it is: ${e.message}`)),
+    run: async (f, ...a) => { const r = await say("POST", `${on}/execute/async`, { script: `const done = arguments[arguments.length - 1]; Promise.resolve((${f})(...[].slice.call(arguments, 0, -1))).then((v) => done({ v: v === undefined ? null : v }), (e) => done({ e: String(e && (e.stack || e)) }));`, args: a }); if (r.e) throw new Error(r.e); return r.v; },
+    click: (x, y) => say("POST", `${on}/actions`, { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", duration: 80, origin: "viewport", x: Math.round(x), y: Math.round(y) }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 60 }, { type: "pointerUp", button: 0 }] }] }),
+    picture: async () => Buffer.from(await say("GET", `${on}/screenshot`), "base64"),
+  };
+};
+const inABrowser = async () => {
+  const b = await driven(), { run } = b; console.log(`== ${b.name}`);
+  /** Until the page says so, or for `s` seconds. */
+  const until = async (f, s, ...a) => { const end = Date.now() + s * 1000; for (;;) { const v = await run(f, ...a); if (v || Date.now() > end) return v; await pause(250); } };
+  /** Its middle, once it is there, has come to rest and nothing covers it. */
+  const press = async (what, s = 60) => {
+    const find = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); if (!r?.width) return null; const x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); return top && (e.contains(top) || top.contains(e)) ? [x, y] : null; }, end = Date.now() + s * 1000; let was = null, at = null;
+    while (Date.now() < end) { at = await run(find, what); if (at && was && Math.hypot(at[0] - was[0], at[1] - was[1]) < 0.5) return b.click(...at); was = at; await pause(200); } throw new Error(`nothing to press: ${what}`);
+  };
+  const keep = async (name) => {
+    const shot = await b.picture(); if (SHOTS) return writeFileSync(join(SHOTS, `story-${MAC}-${name}.png`), shot); if (process.platform !== "darwin") return;
+    const dir = mkdtempSync(join(tmpdir(), "mac-")), [from, to] = ["a.png", "a.jpg"].map((f) => join(dir, f)); writeFileSync(from, shot); execFileSync("sips", ["-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "55", from, "--out", to], { stdio: "ignore" });
+    const all = readFileSync(to).toString("base64"), n = Math.ceil(all.length / 20000); for (let i = 0; i < n; i++) console.log(`PIC ${name} ${i + 1}/${n} ${all.slice(i * 20000, (i + 1) * 20000)}`);
+  };
+  /** How many colours the game's own picture has: looked at in the same breath as it's drawn, for a browser throws it away after. */
+  const colours = () => run(() => new Promise((yes) => {
+    const from = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = document.createElement("canvas"), x = small.getContext("2d", { willReadFrequently: true }); let n = 0, most = 0; small.width = 96; small.height = 60;
+    const look = () => { x.drawImage(from, 0, 0, 96, 60); const px = x.getImageData(0, 0, 96, 60).data, seen = new Set(); for (let i = 0; i < px.length; i += 4) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4)); most = Math.max(most, seen.size); if (++n > 60) yes(most); else requestAnimationFrame(look); }; requestAnimationFrame(look);
+  }));
+  try {
+    await b.size(1280, 900); await b.go(`${HOME}story/?title=auto`);
+    ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
+    await run(() => { window.wrong = []; addEventListener("error", (e) => wrong.push(String(e.message || e.target?.src || e.target?.href)), true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
+    ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
+    console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
+    await press(BEGIN); ok("Begin leads to the store", await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 180, LID)); await pause(1500); await keep("box");
+    await press(LID); await pause(4000); await keep("store"); { const n = await colours(); ok("the store is drawn", n > 60, `${n} colours`); console.log(`     in ${n} colours`); }
+    for (let i = 0; i < 5; i++) { await press(PIECE); if (await until((q) => !!document.querySelector(q)?.getBoundingClientRect().width, 8, DEMO)) break; }
+    await press(DEMO); ok("and its first game begins", await until((q) => !!document.querySelector(q), 90, LESSON)); await pause(3000); await keep("game");
+    const wrong = await run(() => window.wrong); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | "));
+  } catch (e) { await keep("fail").catch(() => {}); throw e; } finally { await b.end(); }
+};
+
+await Promise.all((MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older], ["the story", story]]).map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
+await browser?.close();
 console.log(failed ? `${failed} failed` : "All passed");
 process.exit(failed ? 1 : 0);

@@ -743,6 +743,19 @@ link that I can give the newest version to another individual."
   name that app has on a phone (Cabeza Singularity, El Cabeza). Every older page
   says "older version" in its title. The older addresses are as they were. The
   fifty drafts of a front page (front/) still wait for the user's pick.
+- **The older version with the story has such a link too**:
+  https://l0jik.github.io/el-cabeza-project/story/ (user, the same day: "give me
+  the same kind of easily shareable live link for the old version has the
+  story. Newest version of that."). It leads on to el-cabeza-nova.html, which is
+  the newest the older game has, built with every push to it; a chat shows "El
+  Cabeza Nova, with the story" and the title's own picture (home/story.jpg, a
+  frame of its film; tools/site.mjs puts it into both pages, since the address
+  a visitor ends up with, and may send on, is the page's own). Anybody new to it
+  gets the title, "Begin" and the store; who has been there goes on where they
+  were. version.txt says which commit the older game on the site is of.
+  tests/site.mjs goes that way on the live site, from the title to the store and
+  into the first game; and with `[mac look]` in a push's message so do Safari,
+  Chrome and Firefox on a Mac of GitHub's (deploy-pages.yml, job `mac`).
 - It's the other build, `npm run build`: names with their content in them, type
   and icons in files, and the service worker (public/sw.js), so it also opens
   without a network once it has been visited. The play page and the app have

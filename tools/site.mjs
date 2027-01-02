@@ -13,9 +13,10 @@
      pictures and type (home/). An app that isn't there isn't offered.
    - Each page of the older game says so in its title, whatever the game
      itself writes there later: in a tab, a bookmark, a link's preview.
-   - The new version's own page gets what a link's preview shows, for it is
-     the one that's sent to people; and, as every page here, a word to the
-     search engines to leave it out.
+   - What a link's preview shows: in the new version's own page, for it is the
+     one that's sent to people; and in the older one's with the story, which
+     has a short address for that too, story/ (user: "give me the same kind of
+     easily shareable live link for the old version has the story").
    - The older game as an app from its web page (its manifest) keeps to the
      older game's pages: it would open links to the new version as well. */
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "fs";
@@ -39,17 +40,21 @@ const pages = readdirSync(DIR).filter((f) => /^el-cabeza-.*\.html$/.test(f));
 for (const f of pages) writeFileSync(at(f), put(readFileSync(at(f), "utf8"), "</title>", `${OLDER}</title>${MARK}`));
 writeFileSync(at("el-cabeza-nova.webmanifest"), put(readFileSync(at("el-cabeza-nova.webmanifest"), "utf8"), '"scope": "./"', '"scope": "./el-cabeza-"'));
 
-const ABOUT = "A strategy game of rolling blocks, in your browser: for two players, or against the computer, in twenty worlds.";
-writeFileSync(at("new/index.html"), put(readFileSync(at("new/index.html"), "utf8"), "<title>El Cabeza</title>", `<title>El Cabeza</title>
-    <meta name="robots" content="noindex, nofollow" />
+/** What a chat shows of a link: a name, a line, a picture. */
+const shown = (name, about, address, picture) => `
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="El Cabeza" />
-    <meta property="og:description" content="${ABOUT}" />
-    <meta property="og:url" content="${LIVE}new/" />
-    <meta property="og:image" content="${LIVE}home/card.jpg" />
+    <meta property="og:title" content="${name}" />
+    <meta property="og:description" content="${about}" />
+    <meta property="og:url" content="${LIVE}${address}" />
+    <meta property="og:image" content="${LIVE}home/${picture}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />`));
+    <meta name="twitter:card" content="summary_large_image" />`;
+writeFileSync(at("new/index.html"), put(readFileSync(at("new/index.html"), "utf8"), "<title>El Cabeza</title>", `<title>El Cabeza</title>
+    <meta name="robots" content="noindex, nofollow" />${shown("El Cabeza", "A strategy game of rolling blocks, in your browser: for two players, or against the computer, in twenty worlds.", "new/", "card.jpg")}`));
+// (The address the story is sent under, and the page it leads to, from which somebody may send it on.)
+const STORY = shown("El Cabeza Nova, with the story", "The older version of the game. Its story begins in 1975, at everyone’s favorite department store.", "story/", "story.jpg");
+for (const f of ["story/index.html", "el-cabeza-nova.html"]) writeFileSync(at(f), put(readFileSync(at(f), "utf8"), "</title>", `</title>${STORY}`));
 
 const gone = [...first.matchAll(/(?:href|src)="([^"#:]+)"/g)].map((m) => m[1].split("?")[0]).filter((f) => !existsSync(at(f.endsWith("/") ? `${f}index.html` : f)));
 if (gone.length) stop(`the first page leads to what isn't there: ${gone.join(", ")}`);

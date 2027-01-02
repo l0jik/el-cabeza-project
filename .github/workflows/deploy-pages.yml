@@ -5,7 +5,8 @@ name: Deploy to GitHub Pages
 # too, And make it clear which one is which."). GitHub takes a site whole
 # each time, so both are put together here (tools/site.mjs). A push to the
 # older game starts this; so does new-version.yml, once all the checks of a
-# push to the new version are green.
+# push to the new version are green. With [mac look] in the message of a push,
+# the link to the older game's story is gone through on a Mac as well.
 
 on:
   push:
@@ -376,7 +377,8 @@ jobs:
         with:
           name: new-version
           path: dist/new
-      - run: node tools/site.mjs dist && du -sh dist dist/new
+      # (version.txt: the commit all of it but new/ is of, for the look at the live site.)
+      - run: git rev-parse HEAD > dist/version.txt && node tools/site.mjs dist && du -sh dist dist/new
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -412,4 +414,27 @@ jobs:
       - run: npm ci && npx playwright install --with-deps chromium
       - env:
           WANT: ${{ needs.new-version.outputs.sha }}
+          SITE: ${{ github.sha }}
         run: node tests/site.mjs https://l0jik.github.io/el-cabeza-project/
+
+  # The story's link (story/), as somebody with a Mac opens it who was sent it:
+  # from its title to the store and into the first game. When a push asks for it.
+  mac:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && contains(github.event.head_commit.message, '[mac look]') }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [safari, chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - env:
+          SITE: ${{ github.sha }}
+        run: node tests/site.mjs https://l0jik.github.io/el-cabeza-project/ ${{ matrix.browser }}
