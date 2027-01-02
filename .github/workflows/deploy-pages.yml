@@ -420,9 +420,11 @@ jobs:
   # The story's link (story/), as somebody with a Mac opens it who was sent it:
   # from its title to the store and into the first game, and the commercial
   # late in the story, in one browser after the other. When a push asks for it.
-  # It reports: GitHub hasn't always a Mac to spare (the job is given up after a
-  # quarter of an hour then, unbegun), so it's asked for on both kinds, and
-  # neither makes the run fail. Its log says how it went.
+  # It reports, and its log says how it went: nothing waits for it, and what
+  # fails in it doesn't make the run fail. But GitHub hasn't always a Mac to
+  # spare; the job is given up after a quarter of an hour then, unbegun, and that
+  # does colour the run red, with the site up and in order. So it's asked for on
+  # both kinds.
   mac:
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.result == 'success' && contains(github.event.head_commit.message, '[mac look]') }}

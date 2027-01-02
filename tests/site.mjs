@@ -223,9 +223,11 @@ const inABrowser = async () => {
   };
   try {
     await b.size(1280, 900);
-    const lacks = await able(); await b.go(`${HOME}story/?title=auto`); await run(lend, lacks);
+    const lacks = await able(); await b.go(`${HOME}story/?title=auto`);
     ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
     // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
+    // (Only now: Safari's driver says a page is there while it's still the short address, which leads on to this one.)
+    await run(lend, lacks);
     await run(() => { window.wrong = []; window.lost = []; const { error } = console; console.error = (...a) => { wrong.push(`said: ${a.map(String).join(" ").slice(0, 300)}`); error(...a); }; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
@@ -247,7 +249,10 @@ const inABrowser = async () => {
   } catch (e) { await keep("fail").catch(() => {}); await stands(); throw e; } finally { await b.end(); }
 };
 
-await Promise.all((LOOK ? [["a look", look]] : MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older], ["the story", story]]).map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
+const go = ([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)));
+await Promise.all((LOOK ? [["a look", look]] : MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older]]).map(go));
+// (By itself: with four pages at once, drawn without a graphics chip, one waited past its minute for a button to hold still.)
+if (!MAC) await go(["the story", story]);
 await browser?.close();
 console.log(failed ? `${failed} failed` : LOOK ? "Looked at" : "All passed");
 process.exit(failed ? 1 : 0);

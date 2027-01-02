@@ -759,7 +759,8 @@ link that I can give the newest version to another individual."
   tests/site.mjs goes that way on the live site, from the title to the store and
   into the first game; and with `[mac look]` in a push's message so do Safari,
   Chrome and Firefox on a Mac of GitHub's (deploy-pages.yml, job `mac`; its log
-  tells, for it never fails the run), with the commercial late in the story as
+  tells, for what fails in it doesn't fail the run; only a Mac that was never
+  found colours it red), with the commercial late in the story as
   well. It first asks on the site's first page what the machine can do at all,
   and the story is then given what it lacks. If a page doesn't come up there:
   `[mac look] [safari diary]`, or `node tests/site.mjs <address> safari look`,
