@@ -55,6 +55,10 @@ writeFileSync(at("new/index.html"), put(readFileSync(at("new/index.html"), "utf8
 // (The address the story is sent under, and the page it leads to, from which somebody may send it on.)
 const STORY = shown("El Cabeza Nova, with the story", "The older version of the game. Its story begins in 1975, at everyone’s favorite department store.", "story/", "story.jpg");
 for (const f of ["story/index.html", "el-cabeza-nova.html"]) writeFileSync(at(f), put(readFileSync(at(f), "utf8"), "</title>", `</title>${STORY}`));
+// Firefox draws no shape of a page inside one of its filters, and the way through the television has three such (apps/unifiedTransition.jsx, feImage): left empty they push the whole picture aside, with black at
+// two edges. Black ones leave it in its place, as it is in every other browser. (Here and not in the game: the older app, which is never Firefox, would be built anew for it and tell every phone of an update.)
+const BLACK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACwAAAAAAQABAAACAkQBADs=";
+writeFileSync(at("el-cabeza-nova.html"), put(readFileSync(at("el-cabeza-nova.html"), "utf8"), "</title>", `</title><script>addEventListener("error",({target:t})=>{if(t.localName==="feImage"&&/^#/.test(t.getAttribute("href")))t.setAttribute("href","${BLACK}")},true)</script>`));
 
 const gone = [...first.matchAll(/(?:href|src)="([^"#:]+)"/g)].map((m) => m[1].split("?")[0]).filter((f) => !existsSync(at(f.endsWith("/") ? `${f}index.html` : f)));
 if (gone.length) stop(`the first page leads to what isn't there: ${gone.join(", ")}`);

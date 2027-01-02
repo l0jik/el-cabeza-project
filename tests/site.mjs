@@ -140,14 +140,15 @@ const inABrowser = async () => {
   try {
     await b.size(1280, 900); await b.go(`${HOME}story/?title=auto`);
     ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
-    await run(() => { window.wrong = []; addEventListener("error", (e) => wrong.push(String(e.message || e.target?.src || e.target?.href)), true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
+    // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
+    await run(() => { window.wrong = []; window.lost = []; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
     await press(BEGIN); ok("Begin leads to the store", await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 180, LID)); await pause(1500); await keep("box");
     await press(LID); await pause(4000); await keep("store"); { const n = await colours(); ok("the store is drawn", n > 60, `${n} colours`); console.log(`     in ${n} colours`); }
     for (let i = 0; i < 5; i++) { await press(PIECE); if (await until((q) => !!document.querySelector(q)?.getBoundingClientRect().width, 8, DEMO)) break; }
     await press(DEMO); ok("and its first game begins", await until((q) => !!document.querySelector(q), 90, LESSON)); await pause(3000); await keep("game");
-    const wrong = await run(() => window.wrong); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | "));
+    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | "));
   } catch (e) { await keep("fail").catch(() => {}); throw e; } finally { await b.end(); }
 };
 

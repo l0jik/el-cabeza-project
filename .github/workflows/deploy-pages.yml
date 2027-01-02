@@ -418,23 +418,27 @@ jobs:
         run: node tests/site.mjs https://l0jik.github.io/el-cabeza-project/
 
   # The story's link (story/), as somebody with a Mac opens it who was sent it:
-  # from its title to the store and into the first game. When a push asks for it.
+  # from its title to the store and into the first game, in one browser after
+  # the other (GitHub's Macs are few: one of them for all three is found
+  # sooner). When a push asks for it.
   mac:
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.result == 'success' && contains(github.event.head_commit.message, '[mac look]') }}
     runs-on: macos-15
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [safari, chrome, firefox]
+    timeout-minutes: 30
+    env:
+      SITE: ${{ github.sha }}
+      LINK: https://l0jik.github.io/el-cabeza-project/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: matrix.browser == 'safari'
-        run: sudo safaridriver --enable
-      - env:
-          SITE: ${{ github.sha }}
-        run: node tests/site.mjs https://l0jik.github.io/el-cabeza-project/ ${{ matrix.browser }}
+      - name: Safari
+        run: sudo safaridriver --enable && node tests/site.mjs $LINK safari
+      - name: Chrome
+        if: ${{ !cancelled() }}
+        run: node tests/site.mjs $LINK chrome
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node tests/site.mjs $LINK firefox
