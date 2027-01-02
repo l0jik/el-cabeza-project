@@ -105,8 +105,8 @@ async function clear(page, when, spare) {
   return true;
 }
 
-async function round(tag, open, full) {
-  console.log(tag);
+async function round(tag, open, full, again = false) {
+  console.log(again ? `${tag}, once more` : tag);
   let page = null;
   try {
     page = await open(); unblock();
@@ -131,8 +131,11 @@ async function round(tag, open, full) {
       await clear(page, 'typed in', spare);
       picture(`${tag}-3-typed`);
       sh('input keyevent 4');
+      const away = !!(await poll(async () => !keyboard() && (tag === 'app' || !(await state(page)).by), 15000, 500));
+      // A phone out of breath (its screen a page behind) now and then hands Back to Chrome and not to its keyboard, and Chrome goes back to the page before the game. Said, and gone through once more.
+      if (tag !== 'app' && !again && !(await page.run(() => !!window.singularity))) { console.log(`  (Android gave Back to Chrome and not to its keyboard: it's at ${await page.run(() => location.href)} now)`); picture(`${tag}-left`); page.close(); return await round(tag, open, full, true); }
       // In the app nobody tells the page that the keyboard is gone: the sheet waits where it is until the name is kept or left.
-      ok(tag === 'app' ? 'put away with Back' : 'put away with Back: the sheet down again', !!(await poll(async () => !keyboard() && (tag === 'app' || !(await state(page)).by), 15000, 500)), JSON.stringify(await state(page)));
+      ok(tag === 'app' ? 'put away with Back' : 'put away with Back: the sheet down again', away, JSON.stringify(await state(page)));
       const f = await page.middle(NAME);
       if (ok('...and the name still there', !!f)) { await page.tap(f.x, f.y); await clear(page, 'tapped again', spare); }
       const k = await page.middle(KEEP); if (k) await page.tap(k.x, k.y);
