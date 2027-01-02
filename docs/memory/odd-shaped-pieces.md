@@ -107,8 +107,12 @@ could ever be in the way. The rule now, confirmed with the user:
 - LINES ARE NEVER PUSHED: any piece in a pushed piece's path (even one
   that's itself in the mover's way) blocks the shove. Every square passed
   over must be on the board and not a Missing Square.
-- Only a Turrito or a Cabeza can be pushed into a Black Hole; it comes
-  out one square past the paired hole.
+- Any piece standing on one square can be pushed into a Black Hole,
+  whatever its height, as it can go in by itself; it comes out one square
+  past the paired hole. (Since 2027-01-02, both games; until then only a
+  Turrito or a Cabeza. User, of the why-not note that said so: "This is
+  wrong. Any piece, regardless of height, that maintains 1-square footprint
+  vertically can be pushed into a singularity.")
 - A roll onto a lone enemy Cabeza stays a crush, not a shove.
 - Being pushed onto the far row never wins.
 - Cost unchanged (user's choice): `SHOVE_COST = 1` extra (`moveCost`),
@@ -183,9 +187,10 @@ could ever be in the way. The rule now, confirmed with the user:
   just clear of the landing and of those pushed ahead: a slide one
   square, a roll no further than its reach (the landing's depth). With
   Only opponents every piece of the line must be the other side's. The
-  board's edge, a Missing Square, or a hole reached by anything but a
-  Turrito or Cabeza stops the whole move; a Turrito or Cabeza drops
-  through and comes out past the paired hole, pushing nothing there. A
+  board's edge, a Missing Square, or a hole reached by anything that
+  stands on more than one square stops the whole move; what stands on one,
+  however tall, drops through (since 2027-01-02; before, only a Turrito or
+  a Cabeza) and comes out past the paired hole, pushing nothing there. A
   final check: every end clear of the landing, of everything not pushed
   and of each other, and nothing not pushed passed over (rolls).
   Selection `shove: { onRolls, own, chain }` (`chain` false in a save

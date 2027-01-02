@@ -92,7 +92,7 @@ function reasonWords(reason, { mover, sideName, past }) {
       const blocker = r.blocker ? who(r.blocker) : "";
       const body = r.behind === "edge" ? t("It's at the edge of the board, with nowhere to go.")
         : r.behind === "missing" ? t("The square behind it is missing.")
-          : r.behind === "hole" ? t("Only a Turrito or a Cabeza can be pushed into a singularity.")
+          : r.behind === "hole" ? t("Only a piece standing on a single square can be pushed into a singularity.")
             : r.behind === "holeExit" ? t("Its way out of the singularity is blocked.")
               : r.behind === "piece" && !r.line ? cap(t("{who} is behind it, and lines of pieces aren't pushed in this game.", { who: blocker }))
                 : r.behind === "piece" ? cap(t("{who} is in its way.", { who: blocker }))

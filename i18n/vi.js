@@ -2452,7 +2452,7 @@ export default {
   "Pieces are only pushed straight along a row or a column.": "Quân chỉ bị đẩy thẳng theo hàng hoặc cột.",
   "It's at the edge of the board, with nowhere to go.": "Nó ở mép bàn cờ, không còn chỗ để đi.",
   "The square behind it is missing.": "Ô phía sau nó là ô khuyết.",
-  "Only a Turrito or a Cabeza can be pushed into a singularity.": "Chỉ Turrito hoặc Cabeza mới có thể bị đẩy vào điểm kỳ dị.",
+  "Only a piece standing on a single square can be pushed into a singularity.": "Chỉ quân đứng trên đúng một ô mới có thể bị đẩy vào điểm kỳ dị.",
   "Its way out of the singularity is blocked.": "Lối ra khỏi điểm kỳ dị của nó bị chặn.",
   "{who} is behind it, and lines of pieces aren't pushed in this game.": "{who} ở phía sau nó, và trong ván này không đẩy cả hàng quân.",
   "{who} is in its way.": "{who} chắn đường nó.",

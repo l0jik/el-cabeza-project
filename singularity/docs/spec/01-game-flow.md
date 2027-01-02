@@ -315,7 +315,7 @@ Check order for a slide: edge -> missing square -> hole -> diagonal push -> own 
 | noCrushBySlide | A slide can't crush | `To crush {who}, roll a cube down onto it.` |
 | diagonalPush | No pushing on a diagonal | `Pieces are only pushed straight along a row or a column.` |
 | closedCorner | Closed corner | `{who} touch at their corners, and in this game a Cabeza can't step between them.` / single piece: `{who} closes the corner, and in this game a Cabeza can't step through it.` |
-| noRoom | Can't push {x} | `It's at the edge of the board, with nowhere to go.` / `The square behind it is missing.` / `Only a Turrito or a Cabeza can be pushed into a singularity.` / `Its way out of the singularity is blocked.` / `{who} is behind it, and lines of pieces aren't pushed in this game.` / `{who} is in its way.` / `It has no room to get out of the way.` |
+| noRoom | Can't push {x} | `It's at the edge of the board, with nowhere to go.` / `The square behind it is missing.` / `Only a piece standing on a single square can be pushed into a singularity.` / `Its way out of the singularity is blocked.` / `{who} is behind it, and lines of pieces aren't pushed in this game.` / `{who} is in its way.` / `It has no room to get out of the way.` |
 | edge | The edge of the board | `Your {piece} can't roll|slide off the board.` (+ `Only a part held up in the air may go past the edge.`) |
 | missing | No square there | `That square is missing from this board.` |
 | holeTooBig | Too big for the singularity | `Only a piece standing on a single square can drop into a singularity.` |

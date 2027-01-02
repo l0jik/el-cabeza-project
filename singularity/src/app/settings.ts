@@ -40,7 +40,6 @@ export interface Settings {
   motion: 'auto' | 'reduced' | 'full';
   quality: 'auto' | 'low' | 'mid' | 'high';
   invertTilt: boolean;
-  stats: boolean;
 }
 
 const KEY = 'singularity:settings';
@@ -52,7 +51,7 @@ const defaults = (): Settings => ({
   language: (typeof navigator !== 'undefined' ? navigator.languages ?? [] : []).map((n) => languages.find((l) => n.toLowerCase().split('-')[0] === l)).find(Boolean) ?? 'en',
   computer: 'dark', level: 'medium', first: 'light', options: CLASSIC_OPTIONS, presets: [], recent: [], lastSetOut: null,
   pieceGuide: true, whyNot: true, marks: 'next', checkAlert: true, holdLearned: false, endAsked: false, taught: false,
-  levels: DEFAULT_LEVELS, motion: 'auto', quality: 'auto', invertTilt: false, stats: false,
+  levels: DEFAULT_LEVELS, motion: 'auto', quality: 'auto', invertTilt: false,
 });
 
 export const store = {
@@ -66,7 +65,7 @@ export function readSettings(text: string | null): Settings {
   try { raw = JSON.parse(text ?? '{}') ?? {}; } catch { /* start again */ }
   const one = <T,>(v: unknown, of: readonly T[], or: T): T => (of.includes(v as T) ? (v as T) : or);
   const out = { ...base };
-  for (const k of ['pieceGuide', 'whyNot', 'checkAlert', 'holdLearned', 'endAsked', 'taught', 'invertTilt', 'stats'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k]!;
+  for (const k of ['pieceGuide', 'whyNot', 'checkAlert', 'holdLearned', 'endAsked', 'taught', 'invertTilt'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k]!;
   if (typeof raw.world === 'string') out.world = raw.world;
   if (raw.worldOptions && typeof raw.worldOptions === 'object') out.worldOptions = Object.fromEntries(Object.entries(raw.worldOptions).filter(([, v]) => typeof v === 'string'));
   if (raw.woods && typeof raw.woods === 'object') { const dark = woodById(raw.woods.dark)?.id ?? null, light = woodById(raw.woods.light)?.id ?? null; out.woods = { dark, light: light === dark ? null : light }; }
@@ -94,7 +93,7 @@ export const hushed = signal(false);
 export const plain = signal(false);
 /** What the plain game goes by, whatever the player's own settings are. They are kept, and hold again afterwards. */
 const PLAIN: Partial<Settings> = {
-  computer: 'dark', first: 'light', options: CLASSIC_OPTIONS, marks: 'none', pieceGuide: false, whyNot: false, checkAlert: false, endAsked: true, stats: false,
+  computer: 'dark', first: 'light', options: CLASSIC_OPTIONS, marks: 'none', pieceGuide: false, whyNot: false, checkAlert: false, endAsked: true,
 };
 const own = signal<Settings>(readSettings(store.get(KEY) ?? oldSettings(store.get))), inForce = computed<Settings>(() => (plain.value ? { ...own.value, ...PLAIN } : own.value));
 /** Read, it is what holds now; written, it is the player's own. */

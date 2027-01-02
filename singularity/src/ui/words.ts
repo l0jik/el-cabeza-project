@@ -93,7 +93,7 @@ export function whyNot(reason: Reason, piece: Piece, w: World | null, crush = fa
     case 'noRoom': return say(t("Can't push {pushed}", { pushed: names(reason.pushed) }),
       reason.behind === 'edge' ? t("It's at the edge of the board, with nowhere to go.")
         : reason.behind === 'missing' ? t('The square behind it is missing.')
-          : reason.behind === 'hole' ? t('Only a Turrito or a Cabeza can be pushed into a singularity.')
+          : reason.behind === 'hole' ? t('Only a piece standing on a single square can be pushed into a singularity.')
             : reason.behind === 'holeExit' ? t('Its way out of the singularity is blocked.')
               : reason.behind === 'piece' && reason.blocker ? up(t("{who} is behind it, and lines of pieces aren't pushed in this game.", { who: who(reason.blocker) })) : t('It has no room to get out of the way.'));
     case 'edge': return say(t('The edge of the board'), [reason.kind === 'slide' ? t("Your {piece} can't slide off the board.", { piece: me }) : reason.kind === 'step' ? t("Your {piece} can't step off the board.", { piece: me }) : t("Your {piece} can't roll off the board.", { piece: me }), reason.hangs ? t('Only a part held up in the air may go past the edge.') : ''].filter(Boolean).join(' '));

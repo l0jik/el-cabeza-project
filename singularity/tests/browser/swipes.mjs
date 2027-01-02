@@ -44,6 +44,8 @@ export default async ({ p, shot, S, wait, ok }) => {
     const fw = free.right - free.left, fh = free.bottom - free.top;
     return { ...e, w, h, free, inside: e.left >= free.left && e.right <= free.right && e.top >= free.top && e.bottom <= free.bottom, share: Math.max((e.right - e.left) / fw, (e.bottom - e.top) / fh), wide: (e.right - e.left) / w, high: (e.bottom - e.top) / h, view: s.view.value, radius: rig.goal.radius };
   });
+  /** As far from the top of what one sees as from its foot, and from its left as from its right. */
+  const even = (what, e) => ok(`${what}: in the middle`, Math.abs(e.top - (e.h - e.bottom)) < 2 && Math.abs(e.left - (e.w - e.right)) < 2, say(e));
   const say = (e) => `${Math.round(e.left)}..${Math.round(e.right)} x ${Math.round(e.top)}..${Math.round(e.bottom)} in ${JSON.stringify(e.free)} of ${e.w}x${e.h}, ${e.view}`;
   /** All of it in sight, and as large as it can be: it reaches to two opposite sides, but for a rim. */
   const full = (what, e, view, least = 0.94) => { ok(`${what}: nothing is lost`, e.inside, say(e)); ok(`${what}: it fills the screen`, e.share > least && e.view === view, `${e.share.toFixed(3)} ${say(e)}`); };
@@ -81,8 +83,9 @@ export default async ({ p, shot, S, wait, ok }) => {
   await S(() => { const s = window.singularity.session; s.select(null); s.danger.value = { threats: [{ attacker: s.match.pieces.find((q) => q.owner === 'dark' && q.type === 'turrito').id }], escapes: {}, lines: [] }; s.quieted.value = true; }); await wait(400);
   const badge = await S(() => document.querySelector('.recall').getBoundingClientRect().top); ok('the badge is below it', badge >= before.bottom, `${badge} ${before.bottom}`); await S(() => { const s = window.singularity.session; s.danger.value = null; s.quieted.value = false; }); await wait(200); await settle();
   // What the device keeps for itself, a camera's cut-out say, is kept clear even with the controls away.
-  const cdp = await p.context().newCDPSession(p), cut = (top, bottom) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top, bottom, bottomMax: bottom } });
-  await cut(48, 20); await wait(200); await four(); await swipe(true); const kept = await see(); ok("a camera's cut-out is kept clear", await hidden() && kept.top >= 48 && kept.bottom <= 863 && kept.high > 0.88, say(kept)); await four(); await cut(0, 0); await wait(200);
+  const cdp = await p.context().newCDPSession(p), cut = (top, bottom, left = 0, right = 0) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top, bottom, bottomMax: bottom, left, leftMax: left, right, rightMax: right } });
+  await cut(48, 20); await wait(200); await four(); await swipe(true); const kept = await see(); ok("a camera's cut-out is kept clear", await hidden() && kept.top >= 48 && kept.bottom <= 863 && kept.high > 0.87, say(kept)); even('with a cut-out, from above', kept);
+  await swipe(false); even("with a cut-out, from the player's side", await see()); await four(); await cut(0, 0); await wait(200);
   // Setting out by hand: the pieces that wait beside the board are in sight as well, all of them.
   const beside = await S(async () => {
     const { session: s, settings, stage } = window.singularity; s.newGame(); s.playNova({ ...settings.value.options, cols: 8, rows: 10, opening: 'byHand' }); s.begin(); await new Promise((r) => setTimeout(r, 500));
@@ -114,5 +117,25 @@ export default async ({ p, shot, S, wait, ok }) => {
   const own = await see(); ok('a pinch comes closer', own.radius < calm.radius * 0.8 && own.view === null, `${own.radius}`);
   await act('light-flaco', { row: 9, col: 6, w: 1, z: 2 }); await four(); ok('and stays, whatever moves or goes', (await see()).radius === own.radius && await hidden()); await four();
   await swipe(true); full('until two fingers ask for the board again', await see(), 'top');
-  await p.setViewportSize(first);
+
+  // The plain game has nothing but a small mark in a corner. The board used to be in the middle of what was left under it, and under the camera: on an open fold 60 points too low, and 35 too far to one side with the camera there.
+  await p.setViewportSize({ width: 852, height: 883 }); await p.goto(p.url().replace(/&world=\w+/, '')); await p.click('.begin'); await p.waitForSelector('.opening.ready'); await p.click('[data-way=classic]'); await wait(500); await p.click('[data-way=play]'); await p.waitForSelector('.opening', { state: 'detached', timeout: 40000 }); await wait(400);
+  /** How many points of the mark have the board or a piece under them. (From the player's side the board is narrow at the top: what counts is its outline, not the box around it.) */
+  const marked = () => S(() => {
+    const { session: s, stage: { layout, rig } } = window.singularity, X = layout.slabX / 2, Z = layout.slabZ / 2, r = document.querySelector('.way .mark i').getBoundingClientRect(), points = [];
+    for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) points.push({ x: r.left + (r.width * a) / 6, y: r.top + (r.height * b) / 6 });
+    const shapes = [[-X, -0.375, -Z, X, 0, Z], ...s.pieces.value.map((q) => layout.box(q))].map((b) => Array.from({ length: 8 }, (_, c) => rig.toScreen(b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2])));
+    // A point is outside if, for two of the corners, the line through them has it on one side and every corner on the other.
+    const outside = (q, at) => at.some((a) => at.some((b) => { const side = (o) => (b.x - a.x) * (o.y - a.y) - (b.y - a.y) * (o.x - a.x); return side(q) > 0 && at.every((o) => side(o) <= 1e-6); }));
+    return { points: points.length, sees: shapes.some((at) => !outside({ x: innerWidth / 2, y: innerHeight / 2 }, at)), under: points.filter((q) => shapes.some((at) => !outside(q, at))).length, at: [Math.round(r.left), Math.round(r.bottom)] };
+  });
+  for (const [name, width, height, strips] of [['an open fold with a camera', 852, 883, [70, 0]], ['an open fold', 852, 883, [0, 0]], ['the same turned round', 883, 852, [0, 0]], ['and its camera at the side', 883, 852, [0, 0, 70, 0]], ['a phone with a camera', 390, 844, [48, 0]], ['a phone on its side', 740, 360, [0, 0]], ['a phone on its other side, with a camera', 740, 360, [0, 0, 0, 48]]]) {
+    const [top, , left = 0, right = 0] = strips, side = Math.max(left, right);
+    await p.setViewportSize({ width, height }); await cut(...strips); await wait(250);
+    for (const down of [true, false]) {
+      await swipe(down); const e = await see(), m = await marked(), what = `the plain game on ${name}, two fingers ${down ? 'down' : 'up'}`; even(what, e);
+      ok(`${what}: nothing is lost, nor under the mark`, e.inside && e.top >= top && e.left >= left && e.right <= width - right && m.sees && m.under === 0, `${say(e)} ${JSON.stringify(m)}`); ok(`${what}: and it is large`, e.view === (down ? 'top' : 'player') && (e.wide > 0.96 * (1 - 2 * side / width) || e.high > 0.82), say(e)); if (width === 852 && top) await shot(down ? 'plain-down' : 'plain-up');
+    }
+  }
+  await cut(0, 0); await p.setViewportSize(first);
 };

@@ -204,7 +204,7 @@ export class Table {
     const pushed = step.pushes.flatMap((p) => {
       const actor = this.#actors.get(p.id), old = step.before.find((q) => q.id === p.id);
       if (!actor || !old) return [];
-      const to = p.through ? { ...old, row: old.row + Math.sign(way.row), col: old.col + Math.sign(way.col) } : { ...old, row: p.row, col: p.col };
+      const to = p.through ? this.#swallowing(old, way) : { ...old, row: p.row, col: p.col };
       return [{ actor, a: new Vector3(...layout.rest(old)), b: new Vector3(...layout.rest(to)) }];
     });
     const lay = (o: Object3D) => { o.position.copy(pos); if (world.heightAt) o.position.y += world.heightAt(pos.x, pos.z); };
@@ -226,6 +226,13 @@ export class Table {
         this.stale = true;
       },
     };
+  }
+
+  /** The black hole a pushed piece drops into: the first on its way. What rolls may push it there from further off than the next square. */
+  #swallowing(from: Piece, way: { row: number; col: number }): Piece {
+    const { rows, cols, blackHoles } = this.#rules, down = Math.sign(way.row), across = Math.sign(way.col);
+    for (let k = 1; k < Math.max(rows, cols); k++) if (blackHoles.some((h) => h.row === from.row + down * k && h.col === from.col + across * k)) return { ...from, row: from.row + down * k, col: from.col + across * k };
+    return { ...from, row: from.row + down, col: from.col + across };
   }
 
   /** Plays one step on the board. Resolves when the piece has come to rest. */

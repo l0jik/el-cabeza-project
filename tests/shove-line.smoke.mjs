@@ -77,7 +77,7 @@ for (const withHoles of [false, true]) {
         for (let i = 0; i < after.length; i++) for (let j = i + 1; j < after.length; j++) if (piecesClash(after[i], after[j])) fail("two pieces in one place", { key, a: after[i].id, b: after[j].id, mover, shoves: m.shoves, pieces });
         if (m.shoves.reduce((t, q) => t + cubeCount(of(q)), 0) >= cubeCount(mover)) fail("as many cubes pushed as the mover has", { key, mover, shoves: m.shoves });
         if (!own && m.shoves.some((q) => of(q).owner === mover.owner)) fail("one of your own pushed, set to only opponents", { key, mover, shoves: m.shoves });
-        if (m.shoves.some((q) => q.teleports && !["turrito", "cabeza"].includes(of(q).type))) fail("a big piece through a singularity", { key, shoves: m.shoves });
+        if (m.shoves.some((q) => q.teleports && (of(q).w !== 1 || of(q).h !== 1))) fail("a piece on more than one square through a singularity", { key, shoves: m.shoves });
         through += m.shoves.some((q) => q.teleports) ? 1 : 0;
         const d = DIRS[key.replace(/^slide-/, "")];
         if (d) for (const q of m.shoves) {

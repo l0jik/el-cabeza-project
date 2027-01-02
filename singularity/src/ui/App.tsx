@@ -47,12 +47,12 @@ const kept = (): number[] => getComputedStyle(document.documentElement).getPrope
 function useInsets(ref: { current: HTMLElement | null }): void {
   useLayoutEffect(() => {
     const el = ref.current!, seen = new Set<Element>(), s = app(), { rig } = s.stage;
-    let last: { w: number; h: number; phase: string; i: Insets } | null = null;
+    let last: { w: number; h: number; phase: string; i: Required<Insets> } | null = null;
     /** True once the picture has another part of the screen to itself. `now` is for a view asked for: it goes by the bars as they are. */
     const measure = (now = false): boolean => {
       const w = innerWidth, h = innerHeight, phase = s.phase.peek(), { rows, cols } = s.rules.peek(), hand = rig.handheld;
       // Controls out of sight take no room.
-      const bare = s.controlsHidden.peek(), i = { top: hand || bare || plain.peek() ? 0 : Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0 };
+      const bare = s.controlsHidden.peek(), i = { top: hand || bare || plain.peek() ? 0 : Math.min(64, h * 0.1), right: 0, bottom: 0, left: 0, up: 0, over: 0 };
       for (const p of el.querySelectorAll<HTMLElement>('[data-panel]')) {
         const r = resting(p);
         // A sheet arrives with a slide; measure where it will rest.
@@ -60,19 +60,26 @@ function useInsets(ref: { current: HTMLElement | null }): void {
         if (r.width < w * 0.8 && (r.height > h * 0.6 || (h < 480 && r.width < w * 0.6))) { if (r.left + r.right < w) i.left = Math.max(i.left, r.right); else i.right = Math.max(i.right, w - r.left); } else i.bottom = Math.max(i.bottom, h - r.top);
       }
       i.bottom = Math.min(i.bottom, h * 0.68);
+      rig.spot = null;
       if (hand) {
-        const [top = 0, right = 0, bottom = 0, left = 0] = kept(), square = h > 0.8 * w && h < 1.25 * w;
-        // The board goes right up to the title and the buttons, but not under them. The plain game's one mark is only in its way on a screen as square as itself.
-        if (!bare) for (const p of el.querySelectorAll<HTMLElement>(`.head, .corner-buttons, .lesson${square ? ', .way .mark' : ''}`)) {
+        const [top = 0, right = 0, bottom = 0, left = 0] = kept();
+        // The board goes right up to the title and the buttons, but not under them.
+        if (!bare) for (const p of el.querySelectorAll<HTMLElement>('.head, .corner-buttons, .lesson')) {
           const r = resting(p);
           if (r.left + r.width > i.left && r.left < w - i.right) i.top = Math.max(i.top, Math.min(top + h * 0.3, r.top + r.height));
         }
-        i.top = Math.max(i.top, top); i.right = Math.max(i.right, right); i.bottom = Math.max(i.bottom, bottom); i.left = Math.max(i.left, left);
+        // Nor into the strips the device keeps for itself, a camera's say; but those are nothing to the eye, and the middle is that of what one sees. (The rim that is left free anyway is 4 at the least.)
+        const bars = { ...i };
+        i.top = Math.max(i.top, top && top - 4); i.right = Math.max(i.right, right && right - 4); i.bottom = Math.max(i.bottom, bottom && bottom - 4); i.left = Math.max(i.left, left && left - 4);
+        if (phase !== 'setup') { i.up = (i.top - bars.top - (i.bottom - bars.bottom)) / 2; i.over = (i.left - bars.left - (i.right - bars.right)) / 2; }
+        // The plain game's one mark is a small thing in a corner: the board keeps clear of it, and has the rest.
+        const mark = el.querySelector('.way .mark i')?.getBoundingClientRect();
+        if (mark) rig.spot = { left: mark.left - 8, right: w, top: 0, bottom: mark.bottom + 8 };
       }
       // On a phone held upright the board leaves what height there is to the words above it, and sits by the thumb.
       if (w <= 640 && !plain.peek() && !bare && phase === 'play') i.top = Math.max(i.top, Math.min(hand ? 200 : 150, h - i.bottom - w * 1.06 * (hand ? Math.max(1, rows / cols) : 1)));
-      if (last && last.w === w && last.h === h && last.i.left === i.left && last.i.right === i.right) {
-        const moved = Math.max(Math.abs(last.i.top - i.top), Math.abs(last.i.bottom - i.bottom));
+      if (last && last.w === w && last.h === h && last.i.left === i.left && last.i.right === i.right && last.i.over === i.over) {
+        const moved = Math.max(Math.abs(last.i.top - i.top), Math.abs(last.i.bottom - i.bottom), Math.abs(last.i.up - i.up));
         // The turn's panel is a line taller or shorter from step to step. The picture must not zoom with every one of them, only make room for one that would lie on the board.
         if (moved < 0.5 || (!now && phase === 'play' && last.phase === phase && moved <= STEADY && !(hand && rig.framed && !rig.touched && rig.covered(i)))) { last.phase = phase; return false; }
       }
@@ -113,7 +120,7 @@ export function App() {
         {phase === 'replay' && <ReplayBar />}
       </div>
       <Notes /><HoldRing />
-      {(settings.value.stats || fps.value) && <Stats />}
+      {fps.value && <Stats />}
       {open === 'menu' && <Menu />}{open === 'game' && <ThisGame />}{open === 'custom' && <Custom />}{open === 'worlds' && <Worlds />}{open === 'woods' && <WoodsSheet />}{open === 'settings' && <SettingsSheet />}
       {open === 'moves' && <Moves />}{open === 'watch' && <Watch />}{open === 'rules' && <Rules />}{open === 'end' && <EndGame />}{open === 'spare' && <Spare />}
       <Failure />

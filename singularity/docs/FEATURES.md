@@ -60,7 +60,7 @@ How this was checked: the old source was searched for state, click and key handl
 | GAME-027 | Singularity squares: a one-square piece goes in one and out beside the other; ends the turn | 1 | 07 s5 | **tested**: Unit tests; browser moves test |
 | GAME-028 | Two sets of singularities; the player picks which exit | 1 | 07 s5; 05 s2.4 | **tested**: Rules unit tests; picking an exit not tried by hand |
 | GAME-029 | Exit from any other singularity (option) | 1 | 07 s5 | **tested**: Rules unit tests |
-| GAME-030 | Turritos and Cabezas can be pushed into a singularity | 1 | 07 s4 | **tested**: Rules unit tests |
+| GAME-030 | Any piece standing on one square, however tall, can be pushed into a singularity | 1 | 07 s4 | **tested**: Rules unit tests, and every move of random games against the original engine, which has the same rule |
 | GAME-031 | One or two Cabezas a side; losing one of two isn't the end | 1 | 07 s6 | **tested**: Match unit tests |
 | GAME-032 | Every game waits for Begin; side and first mover chosen in setup | 1 | 01 s2.1; 01 s2.2 | **tested**: Browser tests start from setup every time |
 | GAME-033 | Turn stays open while the piece (or another, with split) can still move, then passes by itself | 1 | 01 s3.6; 07 s6 | **tested**: Match unit tests |
@@ -136,7 +136,7 @@ How this was checked: the old source was searched for state, click and key handl
 | CAM-005 | Wheel and trackpad zoom, pan and turn | 1 | 02 s3.8 | **tested**: Wheel zoom tested; trackpad pan and turn not |
 | CAM-006 | Wheel zoom anchored at the cursor | 8 | 02 s3.8 | **tested**: The board point under the cursor stayed put to 0.001 units through a wheel zoom |
 | CAM-007 | Twist to turn the board; inertia | 8 | 02 s3.7; 02 s3.6 | **tested**: Twist turns the board, now also in help.mjs. A false twist on quick pulls was fixed. Inertia is only the damping tail |
-| CAM-008 | Two-finger flick up or down: Player or Top view; two-finger double tap (or double right-click): full screen | 4 | 02 s3.9; 02 s3.8 | **tested**: Flick up and down change the view and fill the screen with the board (swipes test, six screens), two-finger double tap and double right-click ask for full screen (counted with a stand-in). Double right-click … |
+| CAM-008 | Two-finger flick up or down: Player or Top view; two-finger double tap (or double right-click): full screen | 4 | 02 s3.9; 02 s3.8 | **tested**: Flick up and down change the view and fill the screen with the board (swipes test, six screens), in the middle of what one sees, a camera's strip at the top or the side counted in (the plain game on seven screens), two-finger double tap and double right-click ask for full screen (counted with a stand-in). Double right-click … |
 | CAM-009 | Player view, Top view, Room view | 1 | 02 s4.1 | **tested**: Player and Top tested; Room view not |
 | CAM-010 | Views fitted to the free part of the screen, clear of bars | 1 | 02 s4.2 | **tested**: On a phone, an open fold or a tablet the board fills it, no piece lost, and the whole screen with the controls away (unit: eleven screens, six boards; swipes test); on a desk it keeps some air |
 | CAM-011 | Every game opens in Top view, facing the first mover | 1 | 02 s4.3; 01 s2.2 | **tested**: New games open from above; seen |

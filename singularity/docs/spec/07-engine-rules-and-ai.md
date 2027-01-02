@@ -37,7 +37,7 @@ Legal when the landing: is on the board; stands on no missing square; touches no
 - Settings: also on rolls, or slides only; opponents only, or anyone; pieces behind block, or the whole line moves (`shoveChain`, everything pushed counts toward the mass).
 - Distance: a slide pushes one square. A roll pushes each piece just clear of the landing (at most the landing's depth along the move). With a line, nearest first, each clear of what was pushed ahead of it.
 - Every square a pushed piece crosses must be on the board, not missing, not occupied by an unpushed piece. If any pushed piece can't go, the whole move is refused.
-- A pushed Turrito or Cabeza may drop into a hole and comes out of its partner; any other piece touching a hole stops the push. The mover can't push and drop in at once.
+- A pushed piece that stands on one square, however tall, drops into a hole and comes out of its partner (the owner's correction of 2027-01-02, in both games; it was a Turrito or a Cabeza alone); any other piece touching a hole stops the push. The mover can't push and drop in at once.
 - Being pushed onto the goal row does not win.
 
 ## 5. Singularities (holes)

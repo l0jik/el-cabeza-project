@@ -193,7 +193,7 @@ Who: "your {piece}" / "the {side} {piece}". Lists use the language's own conjunc
 | noCrushBySlide | A slide can't crush | To crush {who}, roll a cube down onto it. |
 | diagonalPush | No pushing on a diagonal | Pieces are only pushed straight along a row or a column. |
 | closedCorner | Closed corner | "{a and b} touch at their corners, and in this game a Cabeza can't step between them." / one piece on both sides: "{who} closes the corner, and in this game a Cabeza can't step through it." |
-| noRoom | Can't push {pushed} | edge: "It's at the edge of the board, with nowhere to go." missing: "The square behind it is missing." hole: "Only a Turrito or a Cabeza can be pushed into a singularity." holeExit: "Its way out of the singularity is blocked." piece: "{who} is behind it, and lines of pieces aren't pushed in this game." / "{who} is in its way." else "It has no room to get out of the way." |
+| noRoom | Can't push {pushed} | edge: "It's at the edge of the board, with nowhere to go." missing: "The square behind it is missing." hole: "Only a piece standing on a single square can be pushed into a singularity." holeExit: "Its way out of the singularity is blocked." piece: "{who} is behind it, and lines of pieces aren't pushed in this game." / "{who} is in its way." else "It has no room to get out of the way." |
 | edge | The edge of the board | Your {piece} can't roll/slide off the board. (+ with stop past edge: "Only a part held up in the air may go past the edge.") |
 | missing | No square there | That square is missing from this board. |
 | holeTooBig | Too big for the singularity | Only a piece standing on a single square can drop into a singularity. |

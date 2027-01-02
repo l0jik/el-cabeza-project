@@ -424,6 +424,7 @@ whole width.
   not searched for: on each axis the outermost corner on either side says
   how near the camera may come. (A search by steps, the first try, didn't
   settle at flat slants with one tower on the board; tests/framing.test.ts.)
+  Which middle that is: the next section.
 - **keepInSight**: after each step, if something would be out of sight or
   under a bar the view steps back (a tower of four in a corner costs 6 %),
   and comes in again when that's worth more than 6 %. Moves otherwise leave
@@ -734,6 +735,67 @@ link that I can give the newest version to another individual."
   its links, the new version from its first screen to a game in two ways and
   once more without a network, an older page's title. Its words are in the
   job `look`.
+
+### The board in the middle of what one sees (2027-01-02)
+
+User, with a recording from the app on the open fold, the plain game on its
+black table: "2 finger up / down swipes aren't properly centering the
+re-zoomed in board correctly, vertically."
+
+The board was in the middle of what was left under the camera's strip (70 of
+its 883 points) and under the plain game's small mark (48 more), which took a
+bar's whole width. To the eye neither is a bar, for the table goes on behind
+both: with 130 points over the board and 11 under it, it lay 59 too low, and
+75 from the player's side. Now 74 and 74, and 188 and 188. The same sideways
+(not the user's words, found on the way): with the fold turned round and the
+camera at its side the board lay 35 too far over, 97 and 27. Now 74 and 74.
+
+- **Insets.up, Insets.over** (src/scene/rig.ts): how much higher, and how
+  much further left, than in the middle of the free part the picture is to
+  be. useInsets (src/ui/App.tsx) reckons them from the strips alone: the
+  middle is that of what one sees, less the game's own bars. Nothing may
+  lie in a strip all the same.
+- **Rig.spot**: the mark in the corner with 8 points round it. Nothing may
+  lie under it, in outline, not by the box around it: from the player's side
+  the board is narrow up there. The view steps back until it's clear (at
+  most to twice as far).
+- **GIVE** (1.12): for the middle's sake the board may be that much further
+  off, no more; where that isn't enough it's as near the middle as it can be.
+  From above on the fold the plain game's board is as large as it was (735
+  points for 745). In the other worlds with the controls away it's 8 %
+  smaller than it was, where the phone keeps a strip for the camera.
+- While the pieces are being set out the picture stays in the middle of the
+  free part: the sheet below is a bar like any other.
+- tests/framing.test.ts (strips at the top, the foot and the sides, the
+  limit, the mark), tests/browser/swipes.mjs (real strokes in the plain game
+  on seven screens: as much over the board as under it, as much to its left
+  as to its right, nothing under the mark by its outline, and large).
+
+### Settings: no frame rate (2027-01-02)
+
+User: "Get rid of the frame rate counter in settings". The switch is gone, and
+what older settings or saves say of it is passed over. `?fps` in the address
+still shows the figures, for work on the game (FEATURES.md APP-029).
+
+### Pushed into a singularity, whatever its height (2027-01-02)
+
+User, of the note that said "Only a Turrito or a Cabeza can be pushed into a
+singularity.": "This is wrong. Any piece, regardless of height, that maintains
+1-square footprint vertically can be pushed into a singularity."
+
+So what may go in by itself may be pushed in: what stands on one square. In
+both games: engine/rules.js and src/core/position.ts have to agree move for
+move (tests/rules.test.ts, tests/whynot.test.ts), and the computer knows it
+from there. The note says now: "Only a piece standing on a single square can
+be pushed into a singularity." No older game or link changes: a move is kept
+by its piece and its direction, and all that was allowed still is.
+docs/memory/odd-shaped-pieces.md has the rule.
+
+Seen on the way, in the new version: what was pushed by a roll into a hole two
+squares off sank on the square before it, under the roller. It goes down in
+the hole itself now (src/scene/table.ts #swallowing; tests/browser/moves.mjs
+follows a Flaco and a tower of four, pushed by a slide and by a roll, and
+taken back).
 
 ### The rain after a long standstill (2027-01-01)
 

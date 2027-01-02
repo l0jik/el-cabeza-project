@@ -5,7 +5,7 @@
  */
 import { CARDINALS, DCOL, DROW, SLIDE, isPivot, isSlide, plainKey } from '../core/directions';
 import { HOLE, MISSING, OFF, colOf, offset, rowOf } from '../core/grid';
-import { CABEZA, OPA, PIECE_TYPES, TURRITO } from '../core/pieces';
+import { CABEZA, OPA, PIECE_TYPES } from '../core/pieces';
 import { POSES } from '../core/poses';
 import { DARK, type Position } from '../core/position';
 import type { PieceType, Player, Square } from '../core/types';
@@ -279,8 +279,8 @@ function groundAhead(pos: Position, q: Body, at: Body, dir: number, noRoom: NoRo
     return noRoom([q], 'edge', flagged(pos, hangs ? grounded(at) : boxed(at), OFF));
   }
   if (ground === 'missing') return noRoom([q], 'missing', flagged(pos, grounded(at), MISSING));
-  // Only a Turrito or a Cabeza can be pushed down a hole.
-  if (ground === 'holeTooBig' || (pos.type[q.slot] !== TURRITO && pos.type[q.slot] !== CABEZA)) return noRoom([q], 'hole', holes());
+  // What stands on one square can be pushed down a hole, however tall it is.
+  if (ground === 'holeTooBig') return noRoom([q], 'hole', holes());
   const out = leaving(pos, at, dir);
   return pos.terrain[out.cell] ? noRoom([q], 'holeExit', holes()) : out;
 }

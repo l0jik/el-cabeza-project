@@ -31,7 +31,14 @@ export const DEFAULT_LIMITS: CameraLimits = {
 };
 
 export interface Pose { theta: number; phi: number; radius: number; x: number; y: number; z: number }
-export interface Insets { top: number; right: number; bottom: number; left: number }
+/**
+ * What is taken of the screen along each edge. `up` and `over`: how much higher, and how much further left, than in the middle of the rest the picture
+ * is to be. The strip a device keeps for its camera is part of what one sees, and nothing may lie there: the middle is then the middle of the whole, not
+ * of what the strip leaves.
+ */
+export interface Insets { top: number; right: number; bottom: number; left: number; up?: number; over?: number }
+/** Something small that lies over the picture: from where to where across, and from where to where down. */
+export interface Spot { left: number; right: number; top: number; bottom: number }
 export type View = 'player' | 'top' | 'room';
 /** Something on the board: its left, foot and back, then its right, top and front, in the scene. */
 export type Box = readonly [number, number, number, number, number, number];
@@ -45,7 +52,9 @@ export const FLAT = 0.012;
  */
 const NEAR = { least: 0.5, most: 2, per: 1 / 20, above: 4 };
 const TALLEST = 1.74;
-const KEYS = ['theta', 'phi', 'radius', 'x', 'y', 'z'] as const, SIDES = ['top', 'right', 'bottom', 'left'] as const;
+const KEYS = ['theta', 'phi', 'radius', 'x', 'y', 'z'] as const, SIDES = ['top', 'right', 'bottom', 'left', 'up', 'over'] as const;
+/** To be in the middle a picture may be this much further off than it need be. */
+const GIVE = 1.12;
 const v = new Vector3(), ray = new Raycaster(), ndc = new Vector2();
 
 export class Rig {
@@ -67,6 +76,8 @@ export class Rig {
   handheld = false;
   /** What stands on the board just now. None of it may be lost where a view fills the screen. */
   standing: () => readonly Box[] = () => [];
+  /** The plain game's mark in the corner. Nothing may lie under it either. */
+  spot: Spot | null = null;
   /** The camera is, or is on its way, where a view put it: nobody has led it elsewhere since. */
   framed = false;
   /** The view has stepped back for something that would have been out of sight. */
@@ -99,12 +110,12 @@ export class Rig {
   get upright(): boolean { return this.tall || (this.handheld && this.#size.h > 0.8 * this.#size.w); }
   get playerPitch(): number { return this.upright ? this.limits.tallPitch : this.limits.pitch; }
 
-  /** The picture is centred in the part of the screen no bar covers, at an unchanged scale. */
+  /** The picture is centred in the part of the screen no bar covers, at an unchanged scale; or, for the eye's sake, a little off it. */
   #project(camera: PerspectiveCamera, i: Insets): void {
     const { w, h } = this.#size, free = Math.max(80, h - i.top - i.bottom);
     camera.aspect = w / h;
     camera.fov = (Math.atan((Math.tan((FOV * Math.PI) / 360) * h) / free) * 360) / Math.PI;
-    camera.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h);
+    camera.setViewOffset(w, h, (i.right - i.left) / 2 + (i.over ?? 0), (i.bottom - i.top) / 2 + (i.up ?? 0), w, h);
   }
 
   #place(camera: PerspectiveCamera, p: Pose): void {
@@ -127,8 +138,8 @@ export class Rig {
     const { goal, pose } = this, before = { ...pose }, room = this.#drawn;
     let slides = false;
     for (const k of SIDES) {
-      const d = this.#insets[k] - room[k];
-      if (d) { room[k] = Math.abs(d) < 0.25 ? this.#insets[k] : room[k] + d * damp(dt, 9); slides = true; }
+      const to = this.#insets[k] ?? 0, is = room[k] ?? 0, d = to - is;
+      if (d) { room[k] = Math.abs(d) < 0.25 ? to : is + d * damp(dt, 9); slides = true; }
     }
     if (slides) this.#project(this.camera, room);
     if (this.#glide && KEYS.some((k) => Math.abs(goal[k] - this.#glide!.to[k]) > 1e-6)) this.#glide = null;
@@ -270,26 +281,41 @@ export class Rig {
   /** The board, and all that stands on it. */
   #everything(): Box[] { const X = this.#layout.slabX / 2, Z = this.#layout.slabZ / 2; return [[-X, -SLAB, -Z, X, 0, Z], ...this.standing()]; }
 
-  /** Where all of it lies on the screen from there, in CSS pixels from the left and the top; null if some of it is behind the camera. */
-  #extent(pose: Pose): Insets | null {
+  /** The eight corners of each thing on the screen from there, in CSS pixels; null if some of it is behind the camera. */
+  #seen(pose: Pose): { x: number; y: number }[][] | null {
     this.#place(this.#scratch, pose);
-    const { w, h } = this.#size, e = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
-    for (const b of this.#everything()) for (let c = 0; c < 8; c++) {
-      v.set(b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]).applyMatrix4(this.#scratch.matrixWorldInverse);
-      if (v.z > -0.5) return null;
-      v.applyMatrix4(this.#scratch.projectionMatrix);
-      const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
-      e.left = Math.min(e.left, x); e.right = Math.max(e.right, x); e.top = Math.min(e.top, y); e.bottom = Math.max(e.bottom, y);
+    const { w, h } = this.#size, out: { x: number; y: number }[][] = [];
+    for (const b of this.#everything()) {
+      const at: { x: number; y: number }[] = [];
+      for (let c = 0; c < 8; c++) {
+        v.set(b[c & 1 ? 3 : 0], b[c & 2 ? 4 : 1], b[c & 4 ? 5 : 2]).applyMatrix4(this.#scratch.matrixWorldInverse);
+        if (v.z > -0.5) return null;
+        v.applyMatrix4(this.#scratch.projectionMatrix);
+        at.push({ x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h });
+      }
+      out.push(at);
     }
-    return e;
+    return out;
+  }
+
+  /** Does any of it lie under the mark, seen from there? */
+  #marked(pose: Pose): boolean {
+    const s = this.spot, all = s && this.#seen(pose);
+    if (!s || !all) return false;
+    const mark = [s.left, s.right].flatMap((x) => [s.top, s.bottom].map((y) => ({ x, y })));
+    return all.some((at) => {
+      // Two such shapes are apart if some line has one on either side of it, and then one along an edge has.
+      const apart = (nx: number, ny: number): boolean => { const of = (l: typeof at) => l.map((q) => q.x * nx + q.y * ny), a = of(at), m = of(mark); return Math.max(...a) <= Math.min(...m) || Math.max(...m) <= Math.min(...a); };
+      return !apart(1, 0) && !apart(0, 1) && !at.some((q, n) => at.some((o, k) => k > n && Math.hypot(o.x - q.x, o.y - q.y) > 0.01 && apart(o.y - q.y, q.x - o.x)));
+    });
   }
 
   /** Half the width of the picture, for each unit of the distance. */
   spread(i: Insets = this.#insets): number { return (Math.tan((FOV * Math.PI) / 360) * this.#size.w) / Math.max(80, this.#size.h - i.top - i.bottom); }
 
-  /** From this side, at this slant: as near as one can be with all of it in the free part of the screen, in its middle, a hair from its edges. */
+  /** From this side, at this slant: as near as one can be with all of it in the free part of the screen, a hair from its edges, and in the middle. */
   fill(theta: number, phi: number, i: Insets = this.#insets): Pose {
-    const { w, h } = this.#size, fw = Math.max(80, w - i.left - i.right), fh = Math.max(80, h - i.top - i.bottom), rim = Math.max(4, 0.01 * Math.min(fw, fh));
+    const { w, h } = this.#size, fw = Math.max(80, w - i.left - i.right), fh = Math.max(80, h - i.top - i.bottom), rim = Math.max(4, 0.01 * Math.min(fw, fh)), { up: higher = 0, over = 0 } = i;
     const px = fh / 2 / Math.tan((FOV * Math.PI) / 360), s = Math.sin(theta), c = Math.cos(theta), sp = Math.sin(phi), cp = Math.cos(phi);
     // Every corner of it as the camera has things: how far across, how far up, how far towards it.
     const corners = this.#everything().flatMap((b) => Array.from({ length: 8 }, (_, n) => {
@@ -297,24 +323,29 @@ export class Rig {
       return [x * c - z * s, y * sp - out * cp, y * cp + out * sp] as const;
     }));
     const most = (f: (p: readonly [number, number, number]) => number) => corners.reduce((n, p) => Math.max(n, f(p)), -Infinity);
-    // The picture is `wide` for each unit of the distance. So the corner furthest out on either side says how near the camera may come; the axis that keeps it further off decides.
-    const axis = (k: 0 | 1, wide: number) => { const a = most((p) => wide * p[2] + p[k]), b = most((p) => wide * p[2] - p[k]); return { k, wide, a, b, far: (a + b) / (2 * wide) }; };
-    const across = axis(0, (fw / 2 - rim) / px), up = axis(1, (fh / 2 - rim) / px), far = Math.max(across.far, up.far);
-    // On the other axis there is room to spare: as much on one side as on the other.
-    const middle = ({ k, wide, a, b }: typeof up): number => {
-      let lo = a - wide * far, hi = wide * far - b;
-      for (let n = 0; n < 26; n++) { const at = (lo + hi) / 2, seen = (p: readonly [number, number, number]) => (p[k] - at) / (far - p[2]); if (most(seen) > most((p) => -seen(p))) lo = at; else hi = at; }
-      return (lo + hi) / 2;
-    };
+    // The picture reaches so far to either side of the middle, for each unit of the distance. So the corner furthest out on either side says how near the camera may come.
+    const axis = (k: 0 | 1, on: number, back: number) => { const a = most((p) => on * p[2] + p[k]), b = most((p) => back * p[2] - p[k]); return { k, on, back, a, b, far: (a + b) / (on + back) }; };
+    const across = axis(0, (fw / 2 - rim + over) / px, (fw / 2 - rim - over) / px), up = axis(1, (fh / 2 - rim - higher) / px, (fh / 2 - rim + higher) / px);
+    /** From so far: how much further it reaches to one side than to the other, with the middle of the picture there; and between where that may be. */
+    const lean = (k: 0 | 1, far: number, at: number) => { const seen = (p: readonly [number, number, number]) => (p[k] - at) / (far - p[2]); return most(seen) - most((p) => -seen(p)); };
+    const room = ({ on, back, a, b }: typeof up, far: number) => [a - on * far, back * far - b] as const;
+    // As much on one side as on the other, where there is room to spare for it.
+    const middle = (x: typeof up, far: number): number => { let [lo, hi] = room(x, far); for (let n = 0; n < 26; n++) { const at = (lo + hi) / 2; if (lean(x.k, far, at) > 0) lo = at; else hi = at; } return (lo + hi) / 2; };
     // The aim is where the middle of the picture meets the board's plane.
-    const high = middle(up);
-    return { theta, phi, radius: far + high * Math.tan(phi), x: middle(across), y: 0, z: -high / cp };
+    const from = (far: number): Pose => { const high = middle(up, far); return { theta, phi, radius: far + high * Math.tan(phi), x: middle(across, far), y: 0, z: -high / cp }; };
+    /** The nearest it can be and be right, if that is no more than so many times as far. */
+    const nearest = (far: number, most: number, right: (far: number) => boolean): number => { if (right(far)) return far; let lo = far, hi = far * most; for (let n = 0; n < 22; n++) { const at = (lo + hi) / 2; if (right(at)) hi = at; else lo = at; } return hi; };
+    let far = Math.max(across.far, up.far);
+    const off = [...(higher ? [up] : []), ...(over ? [across] : [])];
+    if (off.length) far = nearest(far, GIVE, (d) => off.every((x) => { const [lo, hi] = room(x, d); return lean(x.k, d, lo) >= 0 && lean(x.k, d, hi) <= 0; }));
+    if (this.spot && i === this.#insets) far = nearest(far, 2, (d) => !this.#marked(from(d)));
+    return from(far);
   }
 
   /** Would bars of this size lie on any of it, or the screen end before it does, once the camera is where it is going? */
   covered(i: Insets = this.#insets): boolean {
-    const e = this.#extent(this.goal), { w, h } = this.#size;
-    return !e || e.left < i.left - 1 || e.right > w - i.right + 1 || e.top < i.top - 1 || e.bottom > h - i.bottom + 1;
+    const all = this.#seen(this.goal)?.flat(), { w, h } = this.#size;
+    return !all || all.some((q) => q.x < i.left - 1 || q.x > w - i.right + 1 || q.y < i.top - 1 || q.y > h - i.bottom + 1) || this.#marked(this.goal);
   }
 
   /** In a view that fills the screen: fits it again when something would be out of sight, and once more when that has gone. True if it did. */

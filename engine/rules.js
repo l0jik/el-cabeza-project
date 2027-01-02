@@ -436,10 +436,13 @@ export function pickMissingSquarePairs(pieces, rows, cols, count, avoid = [], ex
    roll pushes each piece just clear of where the roller lands
    (`clearOfLanding` true): a piece right against a rolling Opa goes two
    squares, one in the far half of its landing goes one.
-   Only a Turrito or a Cabeza can be pushed into a Black Hole: it drops in
-   and comes out one square past the paired hole, the same exit a wormhole
-   move uses (with two sets, the hole's own partner: the pusher doesn't
-   choose). Anything else reaching a hole is blocked.
+   Into a Black Hole goes what may go in by itself: any piece standing on
+   one square, whatever its height (user, 2027-01-02: "Any piece,
+   regardless of height, that maintains 1-square footprint vertically can
+   be pushed into a singularity."; until then only a Turrito or a Cabeza).
+   It drops in and comes out one square past the paired hole, the same exit
+   a wormhole move uses (with two sets, the hole's own partner: the pusher
+   doesn't choose). Anything wider reaching a hole is blocked.
    Returns [{ id, row, col, teleports }], one per pushed piece, or null.
    Being pushed onto the far row never wins: only a Cabeza's own move
    does. */
@@ -463,7 +466,6 @@ function tryShove(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
       const bh = blackHoleVerdict(pos);
       if (bh.blocked) return null;
       if (bh.teleportTo) {
-        if (q.type !== "turrito" && q.type !== "cabeza") return null;
         const eject = { ...q, row: bh.teleportTo.row - dr, col: bh.teleportTo.col - dc };
         if (!inBounds(eject) || overlapsMissingSquare(eject) || blackHoleAt(eject.row, eject.col)) return null;
         end = { pos: eject, teleports: true };
@@ -493,9 +495,9 @@ function tryShove(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
    it went. Everything pushed, all together, must still have fewer cubes
    than the mover, and set to only opponents every piece of the line must
    be the other side's. A pushed piece may not pass over one it doesn't
-   push. The board's edge, a Missing Square, and a hole only a Turrito or
-   a Cabeza can drop into stop the whole move, as they stop a single
-   shove; one that drops in comes out past the paired hole and pushes
+   push. The board's edge, a Missing Square, and a hole under a piece
+   that stands on more than one square stop the whole move, as they stop a
+   single shove; one that drops in comes out past the paired hole and pushes
    nothing there (anything where it comes out blocks the move). */
 function shoveLine(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
   const reach = clearOfLanding ? (dc ? landing.w : landing.h) : 1;
@@ -528,7 +530,6 @@ function shoveLine(pieces, mover, landing, hits, [dr, dc], clearOfLanding) {
         const bh = blackHoleVerdict(pos);
         if (bh.blocked) return null;
         if (bh.teleportTo) {
-          if (q.type !== "turrito" && q.type !== "cabeza") return null;
           const eject = { ...q, row: bh.teleportTo.row - dr, col: bh.teleportTo.col - dc };
           if (!inBounds(eject) || overlapsMissingSquare(eject) || blackHoleAt(eject.row, eject.col)) return null;
           end = { pos: eject, teleports: true };

@@ -8,7 +8,7 @@
  */
 import { CARDINALS, DCOL, DROW, EXIT, PIVOT_CW, PIVOT_HALF, SLIDE } from './directions';
 import { GRID, HOLE, MISSING, OFF, cellAt, colOf, offset, rowOf } from './grid';
-import { ARCO_ALTO, ARCO_CHICO, CABEZA, OPA, PIECE_TYPES, TURRITO, typeCode } from './pieces';
+import { ARCO_ALTO, ARCO_CHICO, CABEZA, OPA, PIECE_TYPES, typeCode } from './pieces';
 import { POSES, poseId } from './poses';
 import type { Piece, Ruleset } from './types';
 import { piecesPerTurn, turnBudget } from './types';
@@ -429,7 +429,7 @@ export class Position {
       this.lift(j);
       for (let k = 1; k <= reach && end < 0; k++) {
         const to = from + STEP[dir]! * k, ground = this.#ground(qp, to);
-        if (ground === HOLE) { end = this.#pushedThrough(j, to, dir); through = true; break; }
+        if (ground === HOLE) { end = this.#pushedThrough(to, dir); through = true; break; }
         if (ground || !this.#free(qp, to)) break;
         if (!roll || !this.#clash(qp, to, pose, cell)) end = to;
       }
@@ -465,7 +465,7 @@ export class Position {
         let end = -1, through = false;
         for (let k = 1; k <= reach && end < 0; k++) {
           const to = from + step * k, ground = this.#ground(qp, to);
-          if (ground === HOLE) { end = this.#pushedThrough(j, to, dir); through = true; break; }
+          if (ground === HOLE) { end = this.#pushedThrough(to, dir); through = true; break; }
           if (ground) break;
           if (!touches(qp, to)) end = to;
           else paths.push([qp, to]);
@@ -484,9 +484,8 @@ export class Position {
     return this.#settled(i, pose, cell, first) ? this.sTop - first : fail();
   }
 
-  /** Only a Turrito or a Cabeza can be pushed down a hole; it comes out past the hole's partner. */
-  #pushedThrough(j: number, hole: number, dir: number): number {
-    if (this.type[j] !== TURRITO && this.type[j] !== CABEZA) return -1;
+  /** What stands on one square can be pushed down a hole, however tall it is, and comes out past the hole's partner. (#ground calls it a hole for no other.) */
+  #pushedThrough(hole: number, dir: number): number {
     const out = this.#exits.get(hole)![0]! - STEP[dir]!;
     return this.terrain[out] ? -1 : out;
   }

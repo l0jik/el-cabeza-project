@@ -45,6 +45,59 @@ describe('a view on a screen in the hand', () => {
     }
   });
 
+  // A strip at the top that the device keeps for its camera: nothing may lie there, but the eye counts it in.
+  for (const [name, w, h, strip, low] of [['an open fold', 852, 883, 66, 0], ['a fold the other way round', 883, 852, 66, 0], ['a phone', 390, 844, 44, 0], ['one with a bar for the thumb', 390, 844, 55, 30], ['an open fold after a game', 852, 883, 66, 270]] as const) it(`is in the middle of what one sees on ${name}, camera and all`, () => {
+    for (const [rows, cols] of [[13, 12], [10, 10], [8, 14], [14, 8]] as const) {
+      // After a game the card at the foot is a bar like any other: the middle is that of what it leaves.
+      const card = low > 100, i: Insets = { top: strip, right: 0, bottom: low, left: 0, up: card ? strip / 2 : (strip - low) / 2 }, foot = card ? h - low : h;
+      const { rig, at, seen } = start(w, h, i, rows, cols), last = rows - 1, plain = start(w, h, { ...i, up: 0 }, rows, cols);
+      for (const army of [[], [at(0, 0, 2, 2, 2), at(last - 1, cols - 2, 2, 2, 2)], [at(4, 4, 1, 1, 3), at(6, 2, 2, 1, 1)]]) for (const side of ['light', 'dark'] as const) for (const view of ['top', 'player'] as const) {
+        rig.standing = plain.rig.standing = () => army; rig.show(view, side, 'cut'); plain.rig.show(view, side, 'cut');
+        const e = seen(), large = plain.seen(), what = `${rows}x${cols} ${view} ${side}: ${JSON.stringify(e)}`;
+        // Over a card there is not enough to give for the whole way: a hair is left.
+        expect(Math.abs(e.top - (foot - e.bottom)), what).toBeLessThan(card ? 10 : 1); expect(Math.abs(e.left - (w - e.right)), what).toBeLessThan(2);
+        expect(e.top, what).toBeGreaterThan(strip); expect(e.bottom, what).toBeLessThan(h - low);
+        // It costs something only where the picture would reach from strip to edge, and then little.
+        expect((e.bottom - e.top) / (large.bottom - large.top), what).toBeGreaterThan(0.87);
+        if (large.bottom - large.top < foot - 2 * strip - 20) expect(rig.goal.radius, what).toBeCloseTo(plain.rig.goal.radius, 2);
+      }
+    }
+  });
+
+  for (const [name, w, h, left, right, panel] of [['a fold the other way round', 883, 852, 66, 0, 0], ['a phone on its side', 740, 360, 0, 44, 0], ['one with the turn beside the board', 740, 360, 44, 0, 224]] as const) it(`is in the middle from left to right as well on ${name}, its camera at the side`, () => {
+    for (const [rows, cols] of [[13, 12], [10, 10], [8, 14], [14, 8]] as const) {
+      const i: Insets = { top: 0, right: right + panel, bottom: 0, left, over: (left - right) / 2 }, { rig, at, seen } = start(w, h, i, rows, cols), plain = start(w, h, { ...i, over: 0 }, rows, cols), edge = w - panel;
+      for (const army of [[], [at(0, 0, 2, 2, 2), at(rows - 2, cols - 2, 2, 2, 2)], [at(4, 0, 1, 1, 4)]]) for (const side of ['light', 'dark'] as const) for (const view of ['top', 'player'] as const) {
+        rig.standing = plain.rig.standing = () => army; rig.show(view, side, 'cut'); plain.rig.show(view, side, 'cut');
+        const e = seen(), large = plain.seen(), what = `${rows}x${cols} ${view} ${side}: ${JSON.stringify(e)}`;
+        expect(Math.abs(e.left - (edge - e.right)), what).toBeLessThan(1); expect(Math.abs(e.top - (h - e.bottom)), what).toBeLessThan(2);
+        expect(e.left, what).toBeGreaterThan(left); expect(e.right, what).toBeLessThan(w - i.right); expect((e.right - e.left) / (large.right - large.left), what).toBeGreaterThan(0.87);
+      }
+    }
+  });
+
+  it('gives up no more than a tenth or so for the middle', () => {
+    const { rig, seen } = start(740, 360, { top: 90, right: 0, bottom: 0, left: 0, up: 45 }), { rig: plain } = start(740, 360, { top: 90, right: 0, bottom: 0, left: 0 });
+    rig.show('top', 'light', 'cut'); plain.show('top', 'light', 'cut');
+    expect(rig.goal.radius / plain.goal.radius).toBeGreaterThan(1.1); expect(rig.goal.radius / plain.goal.radius).toBeLessThan(1.14);
+    const e = seen(); expect(e.top).toBeGreaterThan(90); expect(360 - e.bottom).toBeGreaterThan(20); expect(e.top).toBeGreaterThan(360 - e.bottom);
+  });
+
+  it('keeps clear of a small mark in a corner, and has the rest of the screen', () => {
+    const spot = { left: 804, right: 852, top: 0, bottom: 48 };
+    const { rig, at, seen } = start(852, 883, NONE, 10, 10), { rig: free } = start(852, 883, NONE, 10, 10);
+    rig.spot = spot; rig.show('top', 'light', 'cut'); free.show('top', 'light', 'cut');
+    const e = seen(); expect(e.right <= spot.left || e.top >= spot.bottom).toBe(true); expect(rig.covered()).toBe(false);
+    expect(Math.abs(e.top - (883 - e.bottom))).toBeLessThan(1); expect(Math.abs(e.left - (852 - e.right))).toBeLessThan(1);
+    // No nearer than it must be: a hair nearer, and it would be under it. Not a tenth smaller than without.
+    rig.goal.radius *= 0.99; expect(rig.covered()).toBe(true); expect((e.right - e.left) / 852).toBeGreaterThan(0.9);
+    // From the player's side it is nowhere near, nor on a phone.
+    rig.show('player', 'light', 'cut'); free.show('player', 'light', 'cut'); expect(rig.goal.radius).toBeCloseTo(free.goal.radius, 6);
+    const phone = start(390, 844, NONE, 10, 10); phone.rig.spot = { left: 342, right: 390, top: 0, bottom: 48 }; phone.rig.show('top', 'light', 'cut'); const p = phone.seen(); expect(p.right - p.left).toBeGreaterThan(380);
+    // What stands up in that corner leans out towards it.
+    rig.standing = () => [at(0, 9, 1, 1, 4)]; rig.show('top', 'light', 'cut'); expect(rig.covered()).toBe(false);
+  });
+
   it('looks at an open fold as at a phone, and at a tablet as at a desk', () => {
     const { rig } = start(852, 883, PLAY);
     rig.limits = { ...DEFAULT_LIMITS, pitch: 1.35, tallPitch: 1 };

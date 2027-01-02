@@ -269,7 +269,6 @@ function roomTrouble(pos, q, [dr, dc]) {
   const holeCells = () => groundCellsOf(pos).filter(onHole);
   if (bh.blocked) return { behind: "hole", cells: holeCells() };
   if (bh.teleportTo) {
-    if (q.type !== "turrito" && q.type !== "cabeza") return { behind: "hole", cells: holeCells() };
     const eject = ejectOf(pos, q, [dr, dc]);
     if (!inBounds(eject) || overlapsMissingSquare(eject) || blackHoleAt(eject.row, eject.col)) return { behind: "holeExit", cells: holeCells() };
     return false;

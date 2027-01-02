@@ -105,7 +105,6 @@ export function SettingsSheet() {
         <Field label={t('Animations')} text={t('Full plays everything. Reduced keeps the pieces rolling and stills the rest: rain, traffic, sweeping cameras. The scenery follows when the next world opens.')}><Segmented label={t('Animations')} value={v.motion} options={[{ value: 'full', label: t('Full') }, { value: 'reduced', label: t('Reduced') }, { value: 'auto', label: t('Same as my device') }]} onChange={(motion) => set({ motion })} /></Field>
         <Field label={t('Detail')} text={t('How rich the picture is. Lower runs smoother on a slower device. A change shows when the next world opens.')}><Segmented label={t('Detail')} value={v.quality} options={[{ value: 'auto', label: t('Automatic') }, { value: 'low', label: t('Low') }, { value: 'mid', label: t('Medium') }, { value: 'high', label: t('Full') }]} onChange={(quality) => set({ quality })} /></Field>
         <Switch label={t('Reverse tilt')} text={t('Dragging down tips the board the other way.')} on={v.invertTilt} onChange={(invertTilt) => set({ invertTilt })} />
-        <Switch label={t('Show frame rate')} on={v.stats} onChange={(stats) => set({ stats })} />
       </section>
       <section><h3>{t('Save and carry')}</h3><p class="note">{t('Your settings, presets and unfinished game in one file, to keep or to open on another device.')}</p>
         <div class="actions"><Button icon="save" onClick={save}>{t('Download a save')}</Button><Button icon="load" onClick={() => file.current!.click()}>{t('Load a save…')}</Button></div>

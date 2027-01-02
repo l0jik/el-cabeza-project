@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { E, N, S, SE, W } from '../src/core/directions';
+import { E, N, S, SE, SLIDE, W } from '../src/core/directions';
 import type { Laws, Piece, PieceType, Player, Ruleset, Square } from '../src/core/types';
 import { CLASSIC_RULES, goalRow, makeLaws, opponentOf, piecesPerTurn } from '../src/core/types';
 import type { Habits, Played } from '../src/game/match';
@@ -99,6 +99,17 @@ describe('a turn', () => {
     expect(m.budget).toBe(2);
     m.undoTurn('dark');
     expect([m.budget, m.left, m.player]).toEqual([1, 1, 'dark']);
+  });
+
+  it('pushes into a black hole whatever stands on one square, however tall, and nothing wider', () => {
+    // A slide pushes one square. A roll lands two squares on, and pushes what stands in its farther half one square past it.
+    for (const [key, at, hole, far] of [[SLIDE + E, 4, 5, 4], [E, 5, 6, 3]] as const) {
+      const rules = board({ blackHoleSquares: true, slide: true, shoving: true, shoveOnRolls: true, threeActions: true }, { blackHoles: [{ row: 4, col: hole }, { row: 5, col: far }] });
+      const push = (type: PieceType, w: number, h: number, z: number) => start(rules, [DARK, LIGHT, piece('o', 'opa', 'dark', 3, 2, 2, 2, 2), piece('p', type, 'light', 4, at, w, h, z)]).moves('o').find((m) => m.key === key)?.pushes ?? null;
+      const through = [{ id: 'p', row: 5, col: far - 1, through: true }];
+      for (const [type, z] of [['turrito', 1], ['flaco', 2], ['block1x3', 3], ['block1x4', 4]] as const) expect(push(type, 1, 1, z), `${type}, ${z} high`).toEqual(through);
+      for (const [type, h] of [['flaco', 2], ['block1x3', 3], ['block1x4', 4]] as const) expect(push(type, 1, h, 1), `${type} lying across`).toBeNull();
+    }
   });
 
   it('is over once a piece has gone through a black hole, whatever is left of it', () => {

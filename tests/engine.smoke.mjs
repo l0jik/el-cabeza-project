@@ -442,12 +442,16 @@ setActiveLaws({ splitMovement: false, threeActions: false });
   m = legalMovesFor([chato, P("cf", "cabeza", 4, 4, 1, 1, 1)], chato, 3)["slide-E"];
   shoveCheck("a Cabeza can be shoved", moved(m, "cf"));
 
-  // Black Holes: a Turrito drops through; a Flaco is blocked.
+  // Black Holes: what stands on one square drops through, however tall; what lies over two is blocked.
   setActiveLaws({ ...LAWS_OFF, slide: true, threeActions: true, shoving: true, blackHoleSquares: true });
   setBlackHoles([{ row: 4, col: 5 }, { row: 7, col: 7 }]);
   m = legalMovesFor([chato, turrito], chato, 3)["slide-E"];
   shoveCheck("a shoved Turrito drops into a Black Hole and comes out past the pair", moved(m, "tu") && moved(m, "tu").teleports && moved(m, "tu").row === 7 && moved(m, "tu").col === 6, JSON.stringify(m));
-  shoveCheck("a Flaco can't be shoved into a Black Hole", !legalMovesFor([chato, P("fs", "flaco", 4, 4, 1, 1, 2, "light")], chato, 3)["slide-E"]);
+  for (const [name, type, z] of [["Flaco", "flaco", 2], ["1×3 Block", "block1x3", 3]]) {
+    m = legalMovesFor([chato, P("fs", type, 4, 4, 1, 1, z, "light")], chato, 3)["slide-E"];
+    shoveCheck(`so does a standing ${name}`, moved(m, "fs") && moved(m, "fs").teleports && moved(m, "fs").row === 7 && moved(m, "fs").col === 6, JSON.stringify(m));
+  }
+  shoveCheck("a Flaco lying down can't be shoved into a Black Hole", !legalMovesFor([chato, P("fs", "flaco", 4, 4, 1, 2, 1, "light")], chato, 3)["slide-E"]);
   setBlackHoles([]);
 
   // Rolls: pushed just past where the roller lands.
@@ -550,7 +554,9 @@ setActiveLaws({ splitMovement: false, threeActions: false });
   setBlackHoles([{ row: 4, col: 6 }, { row: 7, col: 7 }]);
   m = legalMovesFor([chato, turrito, T("t2", 4, 5)], chato, 3)["slide-E"];
   shoveCheck("a Turrito at the end of the line drops through a hole", m && moved(m, "tu").col === 5 && moved(m, "t2").teleports && moved(m, "t2").row === 7 && moved(m, "t2").col === 6, JSON.stringify(m));
-  shoveCheck("...a Flaco there blocks the line", !legalMovesFor([chato, turrito, P("fh", "flaco", 4, 5, 1, 1, 2, "light")], chato, 3)["slide-E"]);
+  m = legalMovesFor([chato, turrito, P("fh", "flaco", 4, 5, 1, 1, 2, "light")], chato, 3)["slide-E"];
+  shoveCheck("...so does a standing Flaco", m && moved(m, "tu").col === 5 && moved(m, "fh").teleports && moved(m, "fh").row === 7 && moved(m, "fh").col === 6, JSON.stringify(m));
+  shoveCheck("...one lying across it blocks the line", !legalMovesFor([chato, turrito, P("fh", "flaco", 4, 5, 1, 2, 1, "light")], chato, 3)["slide-E"]);
   setBlackHoles([]);
   setActiveLaws({ blackHoleSquares: false, shoveChain: false });
   shoveCheck("off again: a piece behind blocks, as ever", !legalMovesFor([chato, turrito, T("t2", 4, 5)], chato, 3)["slide-E"]);

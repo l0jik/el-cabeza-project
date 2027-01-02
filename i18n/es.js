@@ -2438,7 +2438,7 @@ export default {
   "Pieces are only pushed straight along a row or a column.": "Las piezas solo se empujan en línea recta, por una fila o una columna.",
   "It's at the edge of the board, with nowhere to go.": "Está en el borde del tablero, sin adónde ir.",
   "The square behind it is missing.": "Detrás hay una casilla faltante.",
-  "Only a Turrito or a Cabeza can be pushed into a singularity.": "Solo un Turrito o una Cabeza pueden ser empujados dentro de una singularidad.",
+  "Only a piece standing on a single square can be pushed into a singularity.": "Solo una pieza parada sobre una sola casilla puede ser empujada dentro de una singularidad.",
   "Its way out of the singularity is blocked.": "Su salida de la singularidad está bloqueada.",
   "{who} is behind it, and lines of pieces aren't pushed in this game.": "{who} está detrás, y en esta partida no se empujan filas de piezas.",
   "{who} is in its way.": "{who} le bloquea el paso.",
