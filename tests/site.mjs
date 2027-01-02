@@ -189,10 +189,13 @@ const inABrowser = async () => {
     const dir = mkdtempSync(join(tmpdir(), "mac-")), [from, to] = ["a.png", "a.jpg"].map((f) => join(dir, f)); writeFileSync(from, shot); execFileSync("sips", ["-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "55", from, "--out", to], { stdio: "ignore" });
     const all = readFileSync(to).toString("base64"), n = Math.ceil(all.length / 20000); for (let i = 0; i < n; i++) console.log(`PIC ${name} ${i + 1}/${n} ${all.slice(i * 20000, (i + 1) * 20000)}`);
   };
-  /** How many colours the game's own picture has: looked at in the same breath as it's drawn, for a browser throws it away after. */
+  /** How many colours the game's own picture has, in forty lines across it: read in the same breath as it's drawn, for a browser throws it away after. (Not by way of a painted canvas: on GitHub's Macs that keeps Safari waiting.) */
   const colours = () => run(() => new Promise((yes) => {
-    const from = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = document.createElement("canvas"), x = small.getContext("2d", { willReadFrequently: true }); let n = 0, most = 0; small.width = 96; small.height = 60;
-    const look = () => { x.drawImage(from, 0, 0, 96, 60); const px = x.getImageData(0, 0, 96, 60).data, seen = new Set(); for (let i = 0; i < px.length; i += 4) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4)); most = Math.max(most, seen.size); if (++n > 60) yes(most); else requestAnimationFrame(look); }; requestAnimationFrame(look);
+    const from = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0], g = from.getContext("webgl2") ?? from.getContext("webgl"), w = g.drawingBufferWidth, h = g.drawingBufferHeight, px = new Uint8Array(w * 4); let n = 0, most = 0;
+    const look = () => {
+      if (!g.getParameter(g.FRAMEBUFFER_BINDING)) { const seen = new Set(); for (let y = 0; y < 40; y++) { g.readPixels(0, Math.floor(((y + 0.5) * h) / 40), w, 1, g.RGBA, g.UNSIGNED_BYTE, px); for (let i = 0; i < px.length; i += 36) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4)); } most = Math.max(most, seen.size); }
+      if (++n > 40 || most > 90) yes(most); else requestAnimationFrame(look);
+    }; requestAnimationFrame(look);
   }));
   /** What the page is at, for when it doesn't go on. */
   const stands = () => run(() => JSON.stringify({ wrong: window.wrong, full: !!(document.fullscreenElement ?? document.webkitFullscreenElement), seen: document.visibilityState, title: !!document.querySelector(".ec-splash"), canvases: document.querySelectorAll("canvas").length, text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200) })).then((t) => console.log(`     as it stands: ${t}`), (e) => console.log(`     no word of it: ${e}`));
@@ -225,9 +228,9 @@ const inABrowser = async () => {
     await b.size(1280, 900);
     const lacks = await able(); await b.go(`${HOME}story/?title=auto`);
     ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
-    // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
     // (Only now: Safari's driver says a page is there while it's still the short address, which leads on to this one.)
     await run(lend, lacks);
+    // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
     await run(() => { window.wrong = []; window.lost = []; const { error } = console; console.error = (...a) => { wrong.push(`said: ${a.map(String).join(" ").slice(0, 300)}`); error(...a); }; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
