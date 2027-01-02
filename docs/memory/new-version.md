@@ -711,8 +711,11 @@ computer?"
   3D library's static blocks, color-mix() and :has() (held against Mozilla's
   browser-compat-data).
 - **GitHub's Macs are virtual, and in Safari no canvas works there**: painting
-  a plain orange square and reading it back is refused (InvalidStateError),
-  nothing of a canvas comes to the screen, and on macOS 26 no page at all, not
+  a plain orange square and reading it back is refused (InvalidStateError; only
+  a canvas kept in memory, `willReadFrequently`, can be painted), toDataURL()
+  keeps Safari waiting for 15 seconds, after which every WebGL picture of the
+  page is lost (found with the older game, which photographs its pieces that
+  way), nothing of a canvas comes to the screen, and on macOS 26 no page at all, not
   even white words on green. WebGL draws, and can be read back. So the test
   first looks at a page with nothing of the game in it, and takes the game's
   pictures from its own canvas where the screen shows none (names ending in
@@ -756,7 +759,11 @@ link that I can give the newest version to another individual."
   tests/site.mjs goes that way on the live site, from the title to the store and
   into the first game; and with `[mac look]` in a push's message so do Safari,
   Chrome and Firefox on a Mac of GitHub's (deploy-pages.yml, job `mac`; its log
-  tells, for it never fails the run).
+  tells, for it never fails the run), with the commercial late in the story as
+  well. It first asks on the site's first page what the machine can do at all,
+  and the story is then given what it lacks. If a page doesn't come up there:
+  `[mac look] [safari diary]`, or `node tests/site.mjs <address> safari look`,
+  a diary of its WebGL pictures, and which call keeps it waiting.
 - **The older game in other browsers than Chrome's kin** (tools/site.mjs,
   `elsewhere`: a few lines put into the website's copies of its pages, not into
   the game, whose app would be built anew for them and tell every phone of an

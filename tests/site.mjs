@@ -122,14 +122,16 @@ const driven = async () => {
 };
 /**
  * For when a page doesn't come up in one of them (`... safari look`): each page opened through a relay on the Mac that puts a diary into it before all else: which 3-D pictures it asks for, when one is lost or given up, which
- * call keeps it waiting, and what goes wrong. `how`: with less asked for ({"less":{"stencil":false}}), or its canvases helped ({"canvas":"blank"} or "memory").
+ * call keeps it waiting, and what goes wrong. `how`: with less asked for ({"less":{"stencil":false}}), its canvases helped ({"canvas":"blank"} or "memory"), none of them read back as a data address ({"unread":true}), or no
+ * picture given up ({"keep":true}). (2027-01-02: it was toDataURL, and the Mac being a virtual one.)
  */
 const look = async () => {
   const b = await driven(), at = 8127, { run } = b; console.log(`== ${b.name}, looked at`);
-  const diary = ({ less = {}, canvas = "as it is", keep = false }) => {
+  const diary = ({ less = {}, canvas = "as it is", keep = false, unread = false }) => {
     const t0 = performance.now(), notes = (window.notes = []), note = (x) => notes.push(`${((performance.now() - t0) / 1000).toFixed(2)} ${x}`), { getContext } = HTMLCanvasElement.prototype, of = new Map(); let n = 0, blank = 0;
     // A canvas that can't be painted: kept in memory, or what it refuses left blank.
     if (canvas === "blank") { const { prototype: C } = CanvasRenderingContext2D; for (const [name, or] of [["drawImage", () => {}], ["putImageData", () => {}], ["createPattern", () => null], ["getImageData", (x, y, w, h) => new ImageData(Math.max(1, Math.abs(w)), Math.max(1, Math.abs(h)))]]) { const f = C[name]; C[name] = function (...a) { try { return f.apply(this, a); } catch { blank++; return or(...a); } }; } setTimeout(() => note(`${blank} refusals of a canvas left blank`), 14000); }
+    if (unread) HTMLCanvasElement.prototype.toDataURL = () => "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
     const timed = (who, name, f) => function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t; if (d > 700) note(`${who} ${name} took ${(d / 1000).toFixed(1)} s, with ${a.map((v) => (v?.width ? `${v.constructor.name} ${v.width} x ${v.height}` : typeof v === "object" ? v?.constructor.name : v)).join(" ").slice(0, 80)}`); } };
     for (const [who, { prototype: C }] of [["painting:", CanvasRenderingContext2D], ["canvas:", HTMLCanvasElement]]) for (const name of Object.getOwnPropertyNames(C)) if (name !== "getContext" && name !== "constructor" && typeof Object.getOwnPropertyDescriptor(C, name).value === "function") C[name] = timed(who, name, C[name]);
     HTMLCanvasElement.prototype.getContext = function (kind, how) {
@@ -164,7 +166,7 @@ const look = async () => {
       const g = w.picture(), t = performance.now(); let wrong = ""; try { (0, eval)(`(${window.part})`)(g, w); } catch (e) { wrong = ` (${e.name})`; } const second = w.picture(), ok = !!second?.getShaderPrecisionFormat(35633, 36338), d = (performance.now() - t) / 1000; await new Promise((r) => setTimeout(r, 400)); return `${d.toFixed(1)} s, the second picture ${ok ? "there" : "LOST"}, the first ${g.isContextLost() ? "lost" : "there"}${wrong}; ${window.notes.filter((x) => / took /.test(x)).join("; ")}`;
     }); console.log(`   after ${what}: ${told}`);
   } catch (e) { console.log(`   after ${what}: ${String(e).slice(0, 200)}`); }
-  const pages = process.env.PAGES?.split(" ") ?? ["el-cabeza-nova.html", 'el-cabeza-nova.html?how={"keep":true}', 'el-cabeza-nova.html?how={"canvas":"memory","keep":true}', "el-cabeza-luna.html", "el-cabeza-cromo.html"];
+  const pages = process.env.PAGES?.split(" ") ?? ["el-cabeza-nova.html", 'el-cabeza-nova.html?how={"unread":true}', "el-cabeza-luna.html", "new/?world=tienda"];
   for (const page of pages) try {
     await b.size(1280, 900); await b.go(`http://127.0.0.1:${at}${site.pathname}${page.replace(/=(\{.*\})/, (_, j) => `=${encodeURIComponent(j)}`)}`);
     if (/title=auto/.test(page)) { for (let i = 0; i < 80 && !(await run(() => !!document.querySelector(".ec-splash.menu-on"))); i++) await pause(250); await pause(1500); const [x, y] = await run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, BEGIN); await b.click(x, y); await pause(10000); }
@@ -195,7 +197,8 @@ const inABrowser = async () => {
   /** What the page is at, for when it doesn't go on. */
   const stands = () => run(() => JSON.stringify({ wrong: window.wrong, full: !!(document.fullscreenElement ?? document.webkitFullscreenElement), seen: document.visibilityState, title: !!document.querySelector(".ec-splash"), canvases: document.querySelectorAll("canvas").length, text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200) })).then((t) => console.log(`     as it stands: ${t}`), (e) => console.log(`     no word of it: ${e}`));
   /**
-   * What this browser can do on this machine at all, asked of the site's first page, where nothing of the game is: GitHub's Macs are virtual ones, and Safari can't do everything there that it can on a real one.
+   * What this browser can do on this machine at all, asked of the site's first page, where nothing of the game is: GitHub's Macs are virtual ones, and Safari can't do everything there that it can on a real one
+   * (it can neither paint a canvas nor read one back; found with `look`, below).
    * Returns what the story has to do without; `lend` then sees to it before "Begin".
    */
   const able = async () => {
@@ -214,6 +217,8 @@ const inABrowser = async () => {
   const lend = (lacks) => {
     const { getContext } = HTMLCanvasElement.prototype, less = { ...(lacks.includes("stencil") && { stencil: false }), ...(lacks.includes("smoothing") && { antialias: false }) };
     HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "2d" ? (lacks.includes("canvas") ? { ...how, willReadFrequently: true } : how) : { ...how, ...less }); };
+    // (Nor can it read one back there: asked for as a data address, a canvas keeps it waiting for 15 seconds, and then all the page's 3-D pictures are lost. So they come out blank.)
+    if (lacks.includes("canvas")) { HTMLCanvasElement.prototype.toDataURL = () => "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="; HTMLCanvasElement.prototype.toBlob = (yes) => setTimeout(() => yes(new Blob([], { type: "image/png" }))); }
     if (lacks.includes("giving up")) for (const { prototype: of } of [WebGLRenderingContext, WebGL2RenderingContext]) { const { getExtension } = of; of.getExtension = function (name) { return name === "WEBGL_lose_context" ? null : getExtension.call(this, name); }; }
   };
   try {
