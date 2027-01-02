@@ -755,13 +755,27 @@ link that I can give the newest version to another individual."
   were. version.txt says which commit the older game on the site is of.
   tests/site.mjs goes that way on the live site, from the title to the store and
   into the first game; and with `[mac look]` in a push's message so do Safari,
-  Chrome and Firefox on a Mac of GitHub's (deploy-pages.yml, job `mac`).
-  Firefox needed one thing: it draws no shape of a page inside a filter, as the
-  way through the television asks (apps/unifiedTransition.jsx, three feImage),
-  and pushed the picture 95 points aside there, with black at two edges. The
-  website's page gives it black pictures instead, and it stays in place as in
-  Chrome and Safari (where those three do nothing one can see). That's in
-  tools/site.mjs and not in the game, whose app would be built anew for it.
+  Chrome and Firefox on a Mac of GitHub's (deploy-pages.yml, job `mac`; its log
+  tells, for it never fails the run).
+- **The older game in other browsers than Chrome's kin** (tools/site.mjs,
+  `elsewhere`: a few lines put into the website's copies of its pages, not into
+  the game, whose app would be built anew for them and tell every phone of an
+  update). *Firefox* draws no shape of a page inside a filter, as the way
+  through the television asks (apps/unifiedTransition.jsx, three feImage), and
+  pushed the picture 95 points aside there, with black at two edges; it gets
+  black pictures instead, and the picture stays in place as in Chrome and Safari
+  (where those three do nothing one can see). *Safari* lets a sound begin only
+  within some five seconds of a tap, each sound anew, and a request for full
+  screen uses the tap up. So "Begin" was silent there, and each new place of the
+  story till the next tap; and the commercial, whose film keeps to its sound,
+  could stand still. Now every tap first wakes what was asked for in vain and
+  one spare AudioContext, put to sleep again and handed out as the next one: once
+  woken in a tap it may be woken at any time. Music in an <audio> element still
+  waits for the next tap. Found in Safari's engine on Linux
+  (WebKitWebDriver), which has one fault of its own: getOutputTimestamp() is
+  ahead by the sound's own running time, so the commercial stands still there.
+  A real Firefox for such tests: Ubuntu 20.04's archive has 136 as a .deb
+  (firefox, firefox-geckodriver; unpacked, not installed).
 - It's the other build, `npm run build`: names with their content in them, type
   and icons in files, and the service worker (public/sw.js), so it also opens
   without a network once it has been visited. The play page and the app have

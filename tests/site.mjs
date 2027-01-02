@@ -87,7 +87,7 @@ const story = async () => {
   ok("a link to the story shows a name and a picture", /Nova.*story/.test(of("title")) && of("url").endsWith("/story/") && r.ok && /^image\/jpeg/.test(r.headers.get("content-type")) && of("image", await text("el-cabeza-nova.html")) === of("image"), `${r.status} ${of("title")} ${of("url")}`);
   const { p, wrong } = await open(await phone(), `${HOME}story/?title=auto`); await p.waitForSelector(".ec-splash.menu-on", { timeout: 90000 });
   ok("and opens the older version's title", p.url() === `${HOME}el-cabeza-nova.html` && / · older version$/.test(await p.title()), `${p.url()} ${await p.title()}`);
-  await p.locator(BEGIN).tap(); await p.locator(LID).tap({ timeout: 120000 }); await pause(3000);
+  await p.locator(BEGIN).tap(); ok("Begin is heard", await p.waitForFunction(() => window.ecTitle.sounds.some((s) => s.state === "running"), null, { timeout: 15000 }).then(() => true, () => false)); await p.locator(LID).tap({ timeout: 120000 }); await pause(3000);
   for (let i = 0; i < 5 && !(await p.locator(DEMO).isVisible()); i++) { await p.locator(PIECE).tap({ timeout: 60000 }); await p.locator(DEMO).waitFor({ timeout: 8000 }).catch(() => {}); }
   await p.locator(DEMO).tap(); ok("the story goes from there to the store and into its first game", await p.locator(LESSON).waitFor({ timeout: 60000 }).then(() => true, () => false));
   ok("nothing went wrong in the story", !wrong.length, wrong.join(" | ")); await p.context().close();
@@ -144,11 +144,18 @@ const inABrowser = async () => {
     await run(() => { window.wrong = []; window.lost = []; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
-    await press(BEGIN); ok("Begin leads to the store", await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 180, LID)); await pause(1500); await keep("box");
+    await press(BEGIN); ok("Begin is heard", await until(() => window.ecTitle.sounds.some((s) => s.state === "running"), 10), await run(() => JSON.stringify(window.ecTitle.sounds)));
+    ok("and leads to the store", await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 180, LID)); await pause(1500); await keep("box");
     await press(LID); await pause(4000); await keep("store"); { const n = await colours(); ok("the store is drawn", n > 60, `${n} colours`); console.log(`     in ${n} colours`); }
     for (let i = 0; i < 5; i++) { await press(PIECE); if (await until((q) => !!document.querySelector(q)?.getBoundingClientRect().width, 8, DEMO)) break; }
     await press(DEMO); ok("and its first game begins", await until((q) => !!document.querySelector(q), 90, LESSON)); await pause(3000); await keep("game");
-    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | "));
+    // The commercial on the television, late in the story: its film keeps to its sound, so a silent one stands still. (Not in Safari's engine on Linux, whose sound tells the time wrongly.)
+    const film = async () => {
+      await b.go(`${HOME}el-cabeza-nova.html?scene=commercial`); await until(() => /tap to begin/i.test(document.body.innerText), 60); await pause(1000); await b.click(...(await run(() => [innerWidth / 2, innerHeight / 2])));
+      const at = () => [...document.querySelectorAll("video")].find((v) => /den-spot/.test(v.currentSrc))?.currentTime ?? -1, is = await until(`() => { const t = (${at})(); return t > 2 && t; }`, 60);
+      ok("the commercial's film runs", is > 2, `at ${await run(at)} s`); await keep("film");
+    };
+    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | ")); if (MAC !== "webkit") await film();
   } catch (e) { await keep("fail").catch(() => {}); throw e; } finally { await b.end(); }
 };
 
