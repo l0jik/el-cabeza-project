@@ -84,8 +84,11 @@ function building(p: Piece, f: Family, id: number): BufferGeometry {
       b.bar(w, 0, w.height - 0.04, w.width, w.height, 0, 0.03, f.slab);
     }
   }
-  // The lowest a hair further down than the feet of the posts, which a roll shows from below.
-  for (const u of m.unders) b.slab(u, 0, u.level ? f.slab : f.roof, u.level ? 0 : -0.002);
+  // The lowest a hair further down than the feet of the posts, which a roll shows from below; and a rim as high as that hair, or one looked in over it.
+  for (const u of m.unders) {
+    b.slab(u, 0, u.level ? f.slab : f.roof, u.level ? 0 : -0.002);
+    if (!u.level) b.box(u.x, u.y - 0.002, u.z, u.x + u.w, u.y, u.z + u.d, f.roof, 'xXzZ');
+  }
   roofs(b, m, f, id, tower);
   return b.geometry();
 }

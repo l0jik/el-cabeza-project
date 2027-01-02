@@ -627,17 +627,21 @@ every triangle held against every other in its plane:
 
 | World | What |
 |---|---|
-| Ciudad | the clock's rim; the crane's ties and the digger's arm open along the top; roof boxes of one height standing in each other; posts with a side in the next wall's plane, over its bands of colour; ribs flush with the corner; of the Cabeza's glass dome, seen from as low as the camera goes, the far ribs |
+| Ciudad | the clock's rim; the crane's ties and the digger's arm open along the top; roof boxes of one height standing in each other; posts with a side in the next wall's plane, over its bands of colour; ribs flush with the corner; the rim of the plate under a part that stands out; of the Cabeza's glass dome, seen from as low as the camera goes, the far ribs |
 | Noir | corner stones, the cornice's last tooth and the shops' awnings open at the corner; the cornice and the low wall on it where they stop at a taller part; the stone band under a part that stands out over nothing; roofs and undersides that stopped at the cube and not at the wall where a part beside goes on up or down; the skylights had no gables; the water tanks' hoops and floors; the cars' noses, lamps and wheels. Each segment of a wheel was a parallelogram, so the white walls had teeth and the hubcaps weren't there at all |
 | Lluvia | in the nook of an odd shape the neon tubes stood 0.004 off the glass: every tube was pulled towards the piece's middle, which there is out of the corner and not into the block. They're pulled to where the cubes are now (lluvia/blocks.ts `tubes`; blocks.test.ts looks into every nook of every shape) |
 | Luna | the stripes round the houses had no edges; the end of a corridor at a garden's low deck, and its planters' ends |
 | Monolith | where the rocks' edges are sharpened, a point moved too far turned a face over the next one |
-| The Den | the television's glass dipped behind the cabinet's front along its rim; the bowl of the coffee spoon; the end of the step's wooden edge |
-| Big Glutts | the plinth of an end display in one plane with the display's sides; price strips, hanging signs, cards and record sleeves were two sheets with nothing between, stacked games had no tops |
+| The Den | the television's glass dipped behind the cabinet's front along its rim; the bowl of the coffee spoon; the end of the step's wooden edge; the bookcases, the door's casing and the frames of the pictures, the loudspeakers and the television, where two boards of one width lay in one plane at every joint; over the books a slit to the wall, and along it a dotted line, the feet of the next row in the sheet |
+| Big Glutts | the plinth of an end display in one plane with the display's sides; price strips, hanging signs, cards and record sleeves were two sheets with nothing between, stacked games had no tops; the posts and end panels of the far shelves, level with the wall's top |
 | De Stijl | the coloured edges of the board reached 0.005 into the black slab, flush with its sides |
 
 The other twelve had nothing even so. Each run of the test deals other odd
-shapes in other turns: it was one of GitHub's runs that met Lluvia's tubes.
+shapes in other turns, and throws other dice: it was one of GitHub's runs that
+met Lluvia's tubes, and another that met the Den's bookcase, which every fifth
+look found. Holding the triangles against each other had missed the bookcase
+because it reached only 60 units from the board's middle, and the Den's walls
+stand at 88 and 100; all twenty worlds were gone through again with the walls.
 The flames in the Den show dots where they pass through the logs, and two
 bushes in Luna's garden where a tomato sits in one: no faults.
 

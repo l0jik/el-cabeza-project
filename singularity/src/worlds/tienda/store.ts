@@ -58,7 +58,8 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       stand(x, mid, RUN.depth, long, 0.62, 9, true);
       m.box(x, Y, mid, RUN.depth - 0.6, 2.1, long, { color: KICK, without: 'tb' });
       m.box(x, Y + 2.1, mid, 1.1, RUN.height - 2.1, long, { color: ENAMEL, without: 'fb', shade: 0.86 });
-      for (let i = 0; i <= n; i++) m.box(x, Y, sz * (from + i * RUN.section), 1.5, RUN.height, 0.6, { color: STEEL });
+      // The posts end a hair below the wall's top and the end panel a hair above it: in one plane they'd flicker there.
+      for (let i = 0; i <= n; i++) m.box(x, Y, sz * (from + i * RUN.section), 1.5, RUN.height - 0.08, 0.6, { color: STEEL });
       for (let i = 0; i < n; i++) {
         const z = sz * (from + (i + 0.5) * RUN.section);
         for (const side of [1, -1]) bay(shelf, x, z, RUN.section - 0.7, (side * Math.PI) / 2, Math.hypot(x, z) < near);
@@ -66,7 +67,7 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
       }
       // An end display faces the crossing.
       const end = sz * from, yaw = sz > 0 ? Math.PI : 0;
-      m.box(x, Y, end, RUN.depth, RUN.height, 0.8, { color: ENAMEL });
+      m.box(x, Y, end, RUN.depth, RUN.height + 0.08, 0.8, { color: ENAMEL });
       m.sheet(x, Y + 17.6, end - sz * 0.6, RUN.depth - 0.4, 30, yaw, cell('peg'), 0.9, ENAMEL);
       if (first) {
         bay(shelf, x, end, RUN.depth - 1, yaw, Math.hypot(x, end) < near);

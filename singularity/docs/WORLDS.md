@@ -37,8 +37,10 @@ plus the subsets the package bundles; name the family in `skin`. Never fetch any
   What stands off a wall, be it a hair (a stripe, a hoop, a corner stone, a price strip), has edges as well, or from the side one looks in behind it.
 - **Nothing in one place with another.** Two surfaces that face the same way lie at least 0.002 apart (more in a room: 0.02 on a table, 0.1 across a shop), or flicker, another
   way at every pixel. So nothing painted on ends in the wall's own plane, what is set back into a wall stops short of an outward corner by its own depth, and parts of a thing don't
-  stand in each other. Nor is there a second, simpler version of something the player can come close to, unless the device is slow.
+  stand in each other. Where two boards meet (a shelf and its upright, the corner of a frame), one ends at the other's side, or is a hair narrower. Nor is there a second,
+  simpler version of something the player can come close to, unless the device is slow.
   `WORLDS=<id> SHOTS=<dir> node tests/browser/run.mjs solid` finds both, and marks them in the pictures.
+- A part of a sheet of pictures is cut out a few dots inside its edge, or the one next to it shows along the edge as a line of dots (the Den's books).
 - Three draws whatever isn't `transparent` before everything that is, and only then goes by `renderOrder`. A mesh that lays down depth for see-through pieces
   must therefore be `transparent` itself, or the board's own lights are missing behind every piece. Glass shows only what was drawn before it: Futuris draws its
   pieces one by one, the farthest first (`futuris/layers.ts`); the owner missed the grid and the pieces behind at once.

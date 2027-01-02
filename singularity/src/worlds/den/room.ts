@@ -97,7 +97,7 @@ function north(b: Builder, solid: Solid): void {
   solid(52, 2.6, 4.6, 0, yF + 21.3, -RZ + 7.3);
   const shelf = yF + 22.7, pot = (x: number, y: number, z: number, h: number, r: number, s: Surface) => add(turned([[0, 0], [r * 0.6, 0], [r, h * 0.3], [r * 0.95, h * 0.5], [r * 0.38, h * 0.82], [r * 0.5, h], [r * 0.36, h], [0, h * 0.8]], 20).translate(x, y, z), s);
   pot(-20, shelf, -RZ + 7.2, 6, 1.7, GOLD); pot(-15.8, shelf, -RZ + 7.4, 3.6, 1.6, RUST); pot(19, shelf, -RZ + 7.2, 7.5, 1.4, GREEN);
-  for (const [x, h] of [[13, 4.4], [14.6, 3.2]] as const) { add(tube(0.42, 0.46, h, x, shelf + h / 2, -RZ + 7.4, 12), { color: 0xf0e2c4, gloss: 0.2 }); add(tube(0.9, 0.9, 0.3, x, shelf + 0.15, -RZ + 7.4, 16), BRASS); }
+  for (const [x, h] of [[13, 4.4], [14.9, 3.2]] as const) { add(tube(0.42, 0.46, h, x, shelf + h / 2, -RZ + 7.4, 12), { color: 0xf0e2c4, gloss: 0.2 }); add(tube(0.9, 0.9, 0.3, x, shelf + 0.15, -RZ + 7.4, 16), BRASS); }
   // The sunburst clock: two lengths of brass ray round a small face.
   for (let i = 0; i < 24; i++) {
     const long = i % 2 === 0, r = long ? 10.6 : 8, a = (i / 24) * 2 * Math.PI;
@@ -114,12 +114,15 @@ function north(b: Builder, solid: Solid): void {
       add(box(8.3, 11, 0.4, cx + dx, yF + 7.2, -RZ + 8.1, 3), upright({ ...WALNUT, tile: 11 }));
       add(new SphereGeometry(0.34, 10, 8).translate(cx + dx + (dx % 8.8 > 0 ? -1 : 1) * 3.2, yF + 8, -RZ + 8.6), BRASS);
     }
-    for (const y of [14.4, 24, 34, 43]) { add(box(w, 0.8, 7, cx, yF + y, z, 4), WALNUT); solid(w, 0.8, 7, cx, yF + y, z); }
-    for (const x of [s * 22.4, s * 57.6]) { add(box(0.8, 29, 7, x, yF + 28.5, z, 4), upright(WALNUT)); solid(0.8, 29, 7, x, yF + 28.5, z); }
-    [14.8, 24.4].forEach((y, i) => {
+    // Three shelves between the uprights, and a board over them: as wide as the case they lay in one plane with them at every joint.
+    for (const y of [14.4, 24, 34, 43]) { const wide = y === 43 ? w : w - 1.6; add(box(wide, 0.8, 7, cx, yF + y, z, 4), WALNUT); solid(wide, 0.8, 7, cx, yF + y, z); }
+    for (const x of [s * 22.4, s * 57.6]) { add(box(0.8, 28.6, 7, x, yF + 28.3, z, 4), upright(WALNUT)); solid(0.8, 28.6, 7, x, yF + 28.3, z); }
+    [[14.8, 8.9], [24.4, 9.3]].forEach(([y, up], i) => {
       const row = i * 2 + (s > 0 ? 1 : 0), books = flat(w - 5, 8.6, '+z', cx + (i ? s : -s) * 1.6, yF + y + 4.3, -RZ + 5.4, 3);
-      add(books, { pic: PIC.books, part: cut(0, row * 256, 1024, 256), gloss: 0.15 });
-      add(box(w - 5, 8, 4.6, cx + (i ? s : -s) * 1.6, yF + y + 4, -RZ + 3), { color: 0x1c120b });
+      // Cut a little below its top, or the feet of the row above it in the sheet are a dotted line under the shelf.
+      add(books, { pic: PIC.books, part: cut(0, row * 256 + 4, 1024, 252), gloss: 0.15 });
+      // The dark behind them goes on into the shelf above, or the wall shows through a slit between the two.
+      add(box(w - 5, up, 4.6, cx + (i ? s : -s) * 1.6, yF + y + up / 2, -RZ + 3), { color: 0x1c120b });
     });
     pot(cx - s * 9, yF + 34.4, z, 6.6, 2.4, s < 0 ? RUST : GOLD); pot(cx + s * 2, yF + 34.4, z, 4.2, 2, GREEN);
     for (let i = 0; i < 5; i++) add(box(4.6 - i * 0.2, 0.8, 3.4, cx + s * 10, yF + 34.8 + i * 0.82, z, 9), { color: [0x7a2e1e, 0xc99a3b, 0x3e5a3a, 0xe2d6ba, 0x2e3e5a][i]!, gloss: 0.15 });
@@ -165,7 +168,7 @@ function east(b: Builder): void {
 function south(b: Builder, solid: Solid): void {
   const add = (g: BufferGeometry, s: Surface) => b.add('wallS', g, s);
   // The doorway: casing, reveal, a door standing open, and a papered hall with its own light.
-  for (const [x, f] of [[60, '+x'], [78, '-x']] as const) { add(flat(5, 41, f, x, yF + 20.5, RZ + 2.5, 4), WALNUT); add(box(1.6, 42.4, 0.8, x + (x < 69 ? -0.8 : 0.8), yF + 21.2, RZ - 0.4, 6), upright(WALNUT)); }
+  for (const [x, f] of [[60, '+x'], [78, '-x']] as const) { add(flat(5, 41, f, x, yF + 20.5, RZ + 2.5, 4), WALNUT); add(box(1.6, 41, 0.8, x + (x < 69 ? -0.8 : 0.8), yF + 20.5, RZ - 0.4, 6), upright(WALNUT)); }
   add(flat(18, 5, '-y', 69, yF + 41, RZ + 2.5, 4), WALNUT); add(box(21.2, 1.6, 0.8, 69, yF + 41.8, RZ - 0.4, 6), WALNUT);
   const paper: Surface = { pic: PIC.rings, tile: 14, fine: true }, h = yC - yF, my = (yF + yC) / 2;
   add(flat(60, h, '-z', 70, my, RZ + 34), paper); add(flat(29, h, '+x', 40, my, RZ + 19.5), paper); add(flat(29, h, '-x', RX, my, RZ + 19.5), paper);
@@ -184,7 +187,9 @@ function south(b: Builder, solid: Solid): void {
 function picture(b: Builder, group: 'wallS' | 'wallW', w: number, h: number, at: number, y: number, pic: number, rail: number): void {
   const s = group === 'wallS', hang = (g: BufferGeometry, out: number) => (s ? g.rotateY(Math.PI).translate(at, y, RZ - out) : g.rotateY(Math.PI / 2).translate(-RX + out, y, at));
   const frame: Surface = s ? { color: 0xc08a34, gloss: 0.72 } : { ...WALNUT, color: 0x8a6c54 };
-  for (const [fw, fh, x, dy] of [[w, rail * 1.5, 0, (h - rail * 1.5) / 2], [w, rail * 1.5, 0, (rail * 1.5 - h) / 2], [rail * 1.5, h, (w - rail * 1.5) / 2, 0], [rail * 1.5, h, (rail * 1.5 - w) / 2, 0]] as const) b.add(group, hang(soft(fw, fh, 1.6, 0.5, 0, 5).translate(x, dy, 0), 0.8), frame);
+  // The uprights a hair inside the crossbars and behind them, or at the corners both lie in one plane.
+  const hair = 0.03, side = (w - rail * 1.5) / 2 - hair;
+  for (const [fw, fh, x, dy, out] of [[w, rail * 1.5, 0, (h - rail * 1.5) / 2, 0.8], [w, rail * 1.5, 0, (rail * 1.5 - h) / 2, 0.8], [rail * 1.5, h - 2 * hair, side, 0, 0.8 - hair], [rail * 1.5, h - 2 * hair, -side, 0, 0.8 - hair]] as const) b.add(group, hang(soft(fw, fh, 1.6, 0.5, 0, 5).translate(x, dy, 0), out), frame);
   b.add(group, hang(new PlaneGeometry(w - rail * 2.6, h - rail * 2.6, 10, 8), 0.9), { pic, gloss: 0.12, fine: true });
 }
 
@@ -211,7 +216,7 @@ function television(b: Builder, solid: Solid): void {
   add(box(36, 20, 13, x, yF + 12.5, z, 4), WALNUT);
   add(soft(37.4, 1.2, 14, 0.35, 0, 4).translate(x, yF + 23, z - 0.3), WALNUT);
   add(flat(33, 3.8, '-z', x, yF + 5.4, front - 0.05, 4), { pic: PIC.cloth, tile: 5 });
-  for (const [dy, w, h, dx] of [[2.1, 34, 0.5, 0], [-2.1, 34, 0.5, 0], [0, 0.5, 4.7, -16.75], [0, 0.5, 4.7, 16.75]] as const) add(box(w, h, 0.5, x + dx, yF + 5.4 + dy, front - 0.1), WALNUT);
+  for (const [dy, w, h, dx] of [[2.1, 34, 0.5, 0], [-2.1, 34, 0.5, 0], [0, 0.5, 3.7, -16.75], [0, 0.5, 3.7, 16.75]] as const) add(box(w, h, 0.5, x + dx, yF + 5.4 + dy, front - 0.1), WALNUT);
   // The tube: a dark bezel, a line of chrome, and bulging grey-green glass, in front of the wood at its rim as well.
   const sx = x + 4.5, sy = yF + 15, ring = (w: number, h: number, r: number, hole: Shape | null) => {
     const s = new Shape();
@@ -265,7 +270,7 @@ function hifi(b: Builder, solid: Solid): void {
     solid(8, 16, 7.5, sx, yF + 9, z + 0.5);
     add(box(7, 1, 6.5, sx, yF + 0.5, z + 0.5), DARK); add(box(8, 16, 7.5, sx, yF + 9, z + 0.5, 4), upright(WALNUT));
     add(flat(6.6, 14.4, '-z', sx, yF + 9, z - 3.3, 3), { pic: PIC.cloth, tile: 5 });
-    for (const [dx, dy, w, h] of [[0, 7.45, 8, 0.8], [0, -7.45, 8, 0.8], [-3.65, 0, 0.8, 15.6], [3.65, 0, 0.8, 15.6]] as const) add(box(w, h, 0.5, sx + dx, yF + 9 + dy, z - 3.4), WALNUT);
+    for (const [dx, dy, w, h] of [[0, 7.45, 8.04, 0.8], [0, -7.45, 8.04, 0.8], [-3.62, 0, 0.8, 14.1], [3.62, 0, 0.8, 14.1]] as const) add(box(w, h, 0.5, sx + dx, yF + 9 + dy, z - 3.4), WALNUT);
   }
   const vase = [[0, 0], [1.3, 0], [1.5, 0.3], [2.1, 1.3], [2.4, 2.5], [2.3, 3.6], [1.9, 4.7], [1.25, 5.6], [0.72, 6.4], [0.6, 7.1], [0.66, 7.8], [0.9, 8.1], [0.5, 7.8]] as const;
   add(turned(vase.slice(0, 5), 28).translate(-10.4, yF + 17, z + 0.9), { color: 0xcdb48a, gloss: 0.35 }); add(turned(vase.slice(4), 28).translate(-10.4, yF + 17, z + 0.9), { color: 0x4a2412, gloss: 0.8 });
