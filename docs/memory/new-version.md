@@ -652,6 +652,34 @@ stand at 88 and 100; all twenty worlds were gone through again with the walls.
 The flames in the Den show dots where they pass through the logs, and two
 bushes in Luna's garden where a tomato sits in one: no faults.
 
+**And without a picture (2027-01-02).** GitHub's run failed twice on a sports
+ground in Ciudad: 21 flickering dots in the small picture, none when enlarged.
+No fault of the city's: a renderer without a graphics chip sets corners to a
+sixteenth of a dot (SUBPIXEL_BITS 4; a phone's chip 8), and for something 17
+dots by 5, far off, that threw two surfaces together that are well apart. It
+took a court dealt to one certain square, and daylight (Ciudad goes by the
+clock), so the runs at night had been green. Now what flickers in patches has
+to flicker enlarged as well.
+
+But the same rounding can hide a real one: a sheet put exactly in the paving's
+plane came out steadily apart from it, and was not found. So there's
+tests/browser/planes.mjs, which looks at no picture: every triangle of a world
+held against the others of its plane; where two overlap, face the same way,
+look different and can be seen from somewhere (rays; the back of a wall means
+inside), it fails. Seconds for a world, in all twenty after every push, and it
+proves itself each time on two sheets put in one plane. In the city as it was
+before its windows were mended it finds 19 kinds of overlap on the normal board
+and 41 on the big one, the corners of the windows above all.
+
+What it found today: in Ciudad an air-conditioning box on a low roof now and
+then just in the next tower's wall (another at every size of board), and the
+crane of a building site with its foot in the digger; in Noir a water tank
+half in the house on its roof; in Big Glutts the joints of somebody's shopping
+cart. All mended; the cities are otherwise dealt as before. And from a wrong
+first guess: a lot in Ciudad that rises from the ground after a piece has left
+it was stretched from nothing, so that its layers lay in one place for a tenth
+of a second. It begins at a tenth of its height now.
+
 ### A link for somebody else, and the game on a Mac (2027-01-01)
 
 User: "Do you have a live web link that you can give me that I can send to

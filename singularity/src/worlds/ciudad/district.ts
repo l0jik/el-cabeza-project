@@ -142,8 +142,8 @@ export class District {
     this.#lots = []; this.#cranes = [];
     const free: Square[] = [];
     for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) if (!taken.has(row * 32 + col) && !off.some((s) => same(s, { row, col }))) free.push({ row, col });
-    // The cranes and the steel frame go where they are least in the way.
-    const add = (kind: LotKind, at: Square, crane = -1) => this.#lots.push({ kind, at, slot: 0, turn: Math.floor(random() * 4), crane, grown: 1, slow: crane >= 0 || kind === 'frame' });
+    // The cranes and the steel frame go where they are least in the way. (A site with a crane is turned so that its digger isn't where the crane has its foot.)
+    const add = (kind: LotKind, at: Square, crane = -1) => this.#lots.push({ kind, at, slot: 0, turn: crane < 0 ? Math.floor(random() * 4) : 1 + Math.floor(random() * 3), crane, grown: 1, slow: crane >= 0 || kind === 'frame' });
     for (const [i, high] of [5, 3.9].entries()) {
       const at = this.#farthest(free, taken);
       if (!at) break;

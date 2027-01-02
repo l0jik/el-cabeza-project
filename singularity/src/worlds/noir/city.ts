@@ -39,9 +39,14 @@ export function buildCity(layout: Layout, shared: Shared, mats: CityMaterials, t
       y += n * FLOOR; left -= n;
       if (i < steps - 1) { w = Math.max(0.75, w - rr(0.25, 0.6)); d = Math.max(0.75, d - rr(0.25, 0.6)); }
     }
-    if (w > 0.7 && d > 0.7) box(x + rr(-0.2, 0.2) * w, y, z + rr(-0.2, 0.2) * d, rr(0.25, 0.45), rr(0.14, 0.3), rr(0.25, 0.5), 4, tone, 0);
+    const house = w > 0.7 && d > 0.7 ? [x + rr(-0.2, 0.2) * w, z + rr(-0.2, 0.2) * d, rr(0.25, 0.45), rr(0.14, 0.3), rr(0.25, 0.5)] as const : null;
+    if (house) box(house[0], y, house[1], house[2], house[3], house[4], 4, tone, 0);
     if (floors > 26) { box(x, y, z, w * 0.4, 0.7, d * 0.4, 2, tone, lit); box(x, y, z, 0.05, rr(1.6, 2.6), 0.05, 4, 0.3, 0); }
-    else if (random() < 0.55) tanks.push([x + rr(-0.28, 0.28) * w, y, z + rr(-0.28, 0.28) * d, rr(1.9, 2.6)]);
+    else if (random() < 0.55) {
+      // No water tank where the house on the roof is: it would stand in its walls.
+      const tx = x + rr(-0.28, 0.28) * w, tz = z + rr(-0.28, 0.28) * d, k = rr(1.9, 2.6), clear = 0.13 * k + 0.01;
+      if (!house || Math.abs(tx - house[0]) > house[2] / 2 + clear || Math.abs(tz - house[1]) > house[4] / 2 + clear) tanks.push([tx, y, tz, k]);
+    }
   };
 
   for (const [x0, x1] of runs(hx, far)) for (const [z0, z1] of runs(hz, far)) {

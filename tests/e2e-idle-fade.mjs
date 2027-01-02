@@ -46,6 +46,10 @@ const look = (page) => page.evaluate((ids) => {
   return { idle: document.documentElement.classList.contains("ec-idle"), off: document.documentElement.classList.contains("ec-ui-off"), op };
 }, UI);
 const allUp = (s) => Object.values(s.op).every((v) => v.o > 0.1) && UI.every((id) => s.op[id]);
+// (What's there once it's so, or after some seconds more: a machine that
+// draws a frame or two a second takes its time over a fade, and was met half
+// way through one; CI 53274507173.)
+const once = async (see, good, ms = 8000) => { const end = Date.now() + ms; let s = await see(); while (!good(s) && Date.now() < end) { await new Promise((r) => setTimeout(r, 150)); s = await see(); } return s; };
 const allDown = (s) => Object.values(s.op).every((v) => v.o < 0.02 && v.pe === "none") && UI.every((id) => s.op[id]);
 const brief = (s) => JSON.stringify({ idle: s.idle, off: s.off, op: Object.fromEntries(Object.entries(s.op).map(([k, v]) => [k, +v.o.toFixed(2)])) });
 const pollFor = async (page, fn, ms = 6000) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) return null; await page.waitForTimeout(150); } };
@@ -93,7 +97,7 @@ for (const world of [
   s = await look(page);
   check("still for 3 s: still up", !s.idle && allUp(s), brief(s));
   await page.waitForTimeout(1600 + 500);
-  s = await look(page);
+  s = await once(() => look(page), (s) => s.idle && allDown(s));
   check(`still for 4.6 s: faded, and let through (${brief(s)})`, s.idle && allDown(s));
   // Back at a touch on the board, or the mouse moving over it.
   if (world.touch) await page.touchscreen.tap(board.x, board.y + 40); else await page.mouse.move(board.x + 30, board.y + 20);
@@ -189,7 +193,7 @@ for (const world of [
     check(`four fingers again: back (${brief(s)})`, !s.off && !s.idle && allUp(s));
     check("...the piece under them not chosen this time either", (await chosen()) === 0 && (await placed()) === at0);
     await page.waitForTimeout(4600);
-    s = await look(page);
+    s = await once(() => look(page), (s) => s.idle && allDown(s));
     check(`still for 4.6 s: faded, as before (${brief(s)})`, !s.off && s.idle && allDown(s));
     await page.touchscreen.tap(world.view.width / 2, world.view.height * 0.14);
     await page.waitForTimeout(1000);
@@ -277,7 +281,7 @@ console.log("[lab, touch: the bar of directions]");
   b = await bar();
   check(`four fingers again: back (${JSON.stringify(b)})`, b && !b.off && up(b));
   await page.waitForTimeout(4600);
-  b = await bar();
+  b = await once(bar, (b) => b && b.idle && away(b));
   check(`still for 4.6 s: faded (${JSON.stringify(b)})`, b && b.idle && away(b));
   await page.touchscreen.tap(view.width / 2, view.height * 0.9);
   await page.waitForTimeout(900);

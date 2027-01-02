@@ -187,7 +187,8 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     }
     walls.win = [-1, 0, 0, 0];
   };
-  const roof = (x0: number, z0: number, x1: number, z1: number, y: number, color: string, tint: string, fine: boolean) => {
+  /** `on`: where a tower stands on it. */
+  const roof = (x0: number, z0: number, x1: number, z1: number, y: number, color: string, tint: string, fine: boolean, on?: readonly [x0: number, z0: number, x1: number, z1: number]) => {
     if (!fine) { walls.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color); return; }
     const t = 0.03, h = 0.05;
     for (const [a, b, c, d] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]] as const) walls.box(a, y, b, c, y + h, d, color);
@@ -206,6 +207,8 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
       const ux = x0 + 0.1 + random() * (w - 0.2), uz = z0 + 0.1 + random() * (d - 0.2), s = range(random, 0.03, 0.07), paint = random() < 0.5 ? '#d6d6d2' : '#9ea2a4';
       // They're all of one height: where two would overlap, their tops would be in one place.
       if (there.some((o) => Math.abs(o[0] - ux) < o[2] + s + 0.01 && Math.abs(o[1] - uz) < o[3] + s * 0.7 + 0.01)) continue;
+      // Nor with a side in the tower's wall.
+      if (on && ux + s > on[0] - 0.01 && ux - s < on[2] + 0.01 && uz + s * 0.7 > on[1] - 0.01 && uz - s * 0.7 < on[3] + 0.01) continue;
       there.push([ux, uz, s, s * 0.7]);
       walls.box(ux - s, y, uz - s * 0.7, ux + s, y + 0.045, uz + s * 0.7, paint, 'xXYzZ');
     }
@@ -221,7 +224,7 @@ export function* buildCity(layout: Layout, tier: Tier, hour: Hour, sight: Sight,
     const fine = out < (tier === 'high' ? 12 : 9), w = x1 - x0, d = z1 - z0, form = random();
     if (h > 1.5 && w > 0.9 && d > 0.9 && form < 0.4) {
       const low = Math.max(2, Math.round((h * 0.3) / STOREY)) * STOREY, i = Math.min(w, d) * 0.14;
-      box(x0, z0, x1, z1, WALK, low, s, color, seed, style.home); roof(x0, z0, x1, z1, low, color, tint, fine);
+      box(x0, z0, x1, z1, WALK, low, s, color, seed, style.home); roof(x0, z0, x1, z1, low, color, tint, fine, [x0 + i, z0 + i, x1 - i, z1 - i]);
       box(x0 + i, z0 + i, x1 - i, z1 - i, low, h, s, color, seed, style.home); roof(x0 + i, z0 + i, x1 - i, z1 - i, h, color, tint, fine);
     } else if (w > 1.3 && d > 1.3 && form < 0.65) {
       // An L round a yard.

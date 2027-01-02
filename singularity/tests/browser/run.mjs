@@ -1,6 +1,6 @@
 /**
  * Plays the running game with a real pointer and keyboard, at desktop and phone size.
- *   NO_HMR=1 npx vite --port 5199 &   node tests/browser/run.mjs [turns|moves|walks|undo|setout|rough|sheets|help|swipes|alert|opening|ways|back|plain|woods|fits|speaker|clock|light|rounding|solid|keyboard|crush ...]
+ *   NO_HMR=1 npx vite --port 5199 &   node tests/browser/run.mjs [turns|moves|walks|undo|setout|rough|sheets|help|swipes|alert|opening|ways|back|plain|woods|fits|speaker|clock|light|rounding|solid|planes|keyboard|crush ...]
  * WORLD=den picks a world, SIZE=phone one size (small and side are a small phone, and one on its side, fold a folding one lying open), SHOTS=dir keeps pictures. Exits 1 if anything fails.
  */
 import { execSync } from 'node:child_process';
@@ -21,7 +21,7 @@ const said = () => {
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 /** `solid:den,noir` is that test in those worlds alone. */
-const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'walks', 'undo', 'setout', 'rough', 'sheets', 'help', 'swipes', 'alert', 'opening', 'ways', 'back', 'plain', 'woods', 'fits', 'speaker', 'clock', 'light', 'rounding', 'solid', 'keyboard', 'crush'];
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ['turns', 'moves', 'walks', 'undo', 'setout', 'rough', 'sheets', 'help', 'swipes', 'alert', 'opening', 'ways', 'back', 'plain', 'woods', 'fits', 'speaker', 'clock', 'light', 'rounding', 'solid', 'planes', 'keyboard', 'crush'];
 const SIZES = { desktop: { viewport: { width: 1280, height: 800 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, small: { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, side: { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }, fold: { viewport: { width: 852, height: 883 }, hasTouch: true, isMobile: true } };
 /** The tests that read the picture itself. */
 const LOOKS = ['light'];

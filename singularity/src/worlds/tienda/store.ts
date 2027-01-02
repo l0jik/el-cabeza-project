@@ -143,8 +143,9 @@ export function buildStore(atlas: Atlas, runs: number, near: number): Store {
     for (let i = 0; i <= 12; i++) { const a = -8.4 + i * 1.4; for (const e of [-5.1, 5.1]) rod(a, 9, e, 0.12, 8, 0.12); rod(a, 9, 0, 0.12, 0.12, 10.2); }
     for (let i = 0; i <= 7; i++) for (const e of [-8.4, 8.4]) rod(e, 9, -5.1 + i * 1.457, 0.12, e < 0 ? 8 : 6.6, 0.12);
     for (const y of [9, 11.6, 14.3, 17]) { for (const e of [-5.1, 5.1]) rod(0, y, e, 16.8, y > 16 ? 0.35 : 0.14, 0.16); for (const e of [-8.4, 8.4]) rod(e, y, 0, 0.16, y > 16 ? 0.35 : 0.14, 10.2); }
-    for (const e of [-4.4, 4.4]) { rod(-0.6, 2.4, e, 16, 0.4, 0.4); rod(-7.6, 2.4, e, 0.4, 7, 0.4); rod(5.4, 2.4, e, 0.4, 7, 0.4); for (const a of [-7.6, 7]) rod(a, 0, e, 1.9, 1.9, 0.6, '#2a2724'); }
-    rod(-7.6, 2.4, 0, 0.4, 0.4, 8.8); rod(7, 2.4, 0, 0.4, 0.4, 8.8); rod(-9.6, 17.4, 0, 0.8, 0.8, 10.6, '#a3372c');
+    // What stands on the long rods and runs across them is a hair thinner: as thick, its sides would lie in theirs and flicker.
+    for (const e of [-4.4, 4.4]) { rod(-0.6, 2.4, e, 16, 0.4, 0.4); rod(-7.6, 2.45, e, 0.4, 6.95, 0.36); rod(5.4, 2.45, e, 0.4, 6.95, 0.36); for (const a of [-7.6, 7]) rod(a, 0, e, 1.9, 1.9, 0.6, '#2a2724'); }
+    rod(-7.6, 2.42, 0, 0.36, 0.36, 8.8); rod(7, 2.42, 0, 0.36, 0.36, 8.8); rod(-9.6, 17.4, 0, 0.8, 0.8, 10.6, '#a3372c');
     rod(-2, 9.2, 1, 7, 5, 5, '#d3a13b');
     stand(cx, cz, 13, 13, 0.38, 6);
   }

@@ -705,13 +705,15 @@ if (on("readout")) {
     // Not the scroll itself that's slow: under a second at an eighth the speed.)
     let seen = false;
     for (let turn = 0; turn < 4 && !seen; turn++) {
-      const list = await page.evaluate(() => { const r = document.querySelector(".lab-rules-list").getBoundingClientRect(); return [r.left + r.width / 2, Math.min(innerHeight - 40, r.top + 30)]; });
+      // (Not there for a moment while the read-out's drawn anew: CI 53274507173.)
+      const list = await poll(() => page.evaluate(() => { const r = document.querySelector(".lab-rules-list")?.getBoundingClientRect(); return r ? [r.left + r.width / 2, Math.min(innerHeight - 40, r.top + 30)] : null; }), 8000);
+      if (!list) continue;
       await page.mouse.move(list[0], list[1], { steps: 2 });
       await page.mouse.wheel(0, 3000);
       seen = !!(await poll(() => page.evaluate(() => {
         const hud = document.querySelector('[data-testid="lab-hud"]');
-        const hr = hud.getBoundingClientRect(), lr = hud.querySelector(".lab-log li:last-child").getBoundingClientRect();
-        return lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
+        const hr = hud?.getBoundingClientRect(), lr = hud?.querySelector(".lab-log li:last-child")?.getBoundingClientRect();
+        return !!hr && !!lr && lr.bottom <= hr.bottom + 1 && lr.top >= hr.top - 1 && hr.bottom <= innerHeight;
       }), 4000));
     }
     if (!seen) unreached.push(id);

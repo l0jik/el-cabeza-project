@@ -2,7 +2,7 @@ name: New version
 
 # The game's new version (singularity/, docs/memory/new-version.md) after
 # every push that touches it: its types and unit tests, its browser tests in
-# nine parts, its Android app built from source, and that app and Chrome on
+# ten parts, its Android app built from source, and that app and Chrome on
 # two Androids with a name typed over the on-screen keyboard; and the finished
 # game in Safari, Chrome and Firefox on two Macs. When all of it is green, it
 # has the website take this version (deploy-pages.yml).
@@ -81,6 +81,7 @@ jobs:
           - solid:ciudad,noir,luna
           - solid:lluvia,monolith,plano
           - solid:den,tienda,destijl
+          - planes
     defaults:
       run:
         working-directory: singularity
