@@ -137,17 +137,32 @@ const inABrowser = async () => {
     const from = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0], small = document.createElement("canvas"), x = small.getContext("2d", { willReadFrequently: true }); let n = 0, most = 0; small.width = 96; small.height = 60;
     const look = () => { x.drawImage(from, 0, 0, 96, 60); const px = x.getImageData(0, 0, 96, 60).data, seen = new Set(); for (let i = 0; i < px.length; i += 4) seen.add(((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4)); most = Math.max(most, seen.size); if (++n > 60) yes(most); else requestAnimationFrame(look); }; requestAnimationFrame(look);
   }));
+  /** What the page is at, for when it doesn't go on. */
+  const stands = () => run(() => JSON.stringify({ wrong: window.wrong, full: !!(document.fullscreenElement ?? document.webkitFullscreenElement), seen: document.visibilityState, title: !!document.querySelector(".ec-splash"), canvases: document.querySelectorAll("canvas").length, text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200) })).then((t) => console.log(`     as it stands: ${t}`), (e) => console.log(`     no word of it: ${e}`));
   try {
-    await b.size(1280, 900); await b.go(`${HOME}story/?title=auto`);
+    await b.size(1280, 900);
+    // Does a page live in full screen here, one with nothing of the game in it: does it draw, and do its clocks tick? "Begin" asks for it. (On GitHub's virtual Macs Safari's may not: then the story is kept in its window.)
+    await b.go(HOME); await run(() => { const e = document.createElement("button"); e.id = "full"; e.style.cssText = "position:fixed;inset:0;z-index:99"; e.onclick = () => { document.documentElement.requestFullscreen?.(); window.beats = [0, 0]; const f = () => { beats[0]++; requestAnimationFrame(f); }; requestAnimationFrame(f); setInterval(() => beats[1]++, 100); }; document.body.append(e); });
+    await press("#full"); await pause(6000); const [frames, ticks, full, seen] = await run(() => [...window.beats, !!document.fullscreenElement, document.visibilityState]), lives = frames > 20 && ticks > 30;
+    console.log(`     a plain page in full screen (${full ? "it is" : "it isn't"}), six seconds: ${frames} frames, ${ticks} ticks of 60, ${seen}${lives ? "" : ": not alive, so the story stays in its window"}`); await keep("full");
+    await b.go(`${HOME}story/?title=auto`); if (!lives) await run(() => { Element.prototype.requestFullscreen = undefined; Element.prototype.webkitRequestFullscreen = undefined; });
     ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
     // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
-    await run(() => { window.wrong = []; window.lost = []; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
+    await run(() => { window.wrong = []; window.lost = []; const { error } = console; console.error = (...a) => { wrong.push(`said: ${a.map(String).join(" ").slice(0, 300)}`); error(...a); }; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
+    // GitHub's Macs are virtual ones, and Safari can't paint there on a canvas that the graphics chip would draw. In memory it can: so each is asked for that way, as if the page were to read it back often.
+    const paints = await run(() => {
+      const can = (how) => { try { const x = document.createElement("canvas").getContext("2d", how); x.fillStyle = "#f80"; x.fillRect(0, 0, 9, 9); const y = document.createElement("canvas").getContext("2d", how); y.drawImage(x.canvas, 0, 0); return y.getImageData(4, 4, 1, 1).data[0] === 255; } catch { return false; } }, plain = can(), kept = can({ willReadFrequently: true }), { getContext } = HTMLCanvasElement.prototype;
+      if (!plain && kept) HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "2d" ? { ...how, willReadFrequently: true } : how); }; return [plain, kept];
+    }); if (!paints[0]) console.log(`     no painting on a canvas here; in memory: ${paints[1] ? "yes, and so it is for all that follows" : "no"}`);
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
     await press(BEGIN); ok("Begin is heard", await until(() => window.ecTitle.sounds.some((s) => s.state === "running"), 10), await run(() => JSON.stringify(window.ecTitle.sounds)));
-    ok("and leads to the store", await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 180, LID)); await pause(1500); await keep("box");
+    { const there = await until((lid) => !document.querySelector(".ec-splash") && !!document.querySelector(lid), 120, LID); ok("and leads to the store", there); if (!there) await stands(); } await pause(1500); await keep("box");
     await press(LID); await pause(4000); await keep("store"); { const n = await colours(); ok("the store is drawn", n > 60, `${n} colours`); console.log(`     in ${n} colours`); }
     for (let i = 0; i < 5; i++) { await press(PIECE); if (await until((q) => !!document.querySelector(q)?.getBoundingClientRect().width, 8, DEMO)) break; }
+    // (What the commercial, later on, keeps its film to. Safari's engine on Linux tells it wrongly: the film stands still there.)
+    const clock = await run(async () => { const c = new AudioContext(); c.resume(); await new Promise((r) => setTimeout(r, 1500)); const { contextTime, performanceTime } = c.getOutputTimestamp(), by = [c.currentTime - contextTime, (performance.now() - performanceTime) / 1000]; c.close(); return [c.currentTime, ...by].map((x) => x.toFixed(2)); });
+    if (MAC !== "webkit") ok("its sound tells the time", clock[0] > 0.5 && Math.abs(clock[1]) < 0.5 && Math.abs(clock[2]) < 0.5, `${clock}`); console.log(`     the sound ${clock[0]} s on; what is heard is ${clock[1]} s behind, and told ${clock[2]} s ago`);
     await press(DEMO); ok("and its first game begins", await until((q) => !!document.querySelector(q), 90, LESSON)); await pause(3000); await keep("game");
     // The commercial on the television, late in the story: its film keeps to its sound, so a silent one stands still. (Not in Safari's engine on Linux, whose sound tells the time wrongly.)
     const film = async () => {
@@ -155,8 +170,8 @@ const inABrowser = async () => {
       const at = () => [...document.querySelectorAll("video")].find((v) => /den-spot/.test(v.currentSrc))?.currentTime ?? -1, is = await until(`() => { const t = (${at})(); return t > 2 && t; }`, 60);
       ok("the commercial's film runs", is > 2, `at ${await run(at)} s`); await keep("film");
     };
-    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | ")); if (MAC !== "webkit") await film();
-  } catch (e) { await keep("fail").catch(() => {}); throw e; } finally { await b.end(); }
+    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | ")); if (MAC !== "webkit" && paints[0]) await film();
+  } catch (e) { await keep("fail").catch(() => {}); await stands(); throw e; } finally { await b.end(); }
 };
 
 await Promise.all((MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older], ["the story", story]]).map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
