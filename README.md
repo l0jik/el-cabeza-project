@@ -5,8 +5,14 @@ the browser in several worlds (themes): Standard (a 1975 den), Futuris,
 Cromo, Lluvia, Tienda (a 1970s department store), the Theme Lab, and
 **Nova**, which strings the den, the store and Futuris together into a story.
 
-Live: <https://l0jik.github.io/el-cabeza-project/> (one page per world;
-`el-cabeza-nova.html?scene=revelation` and `?scene=glutts` jump to two of
+**There are two versions in this repository.** The new one, built again from
+nothing, is in [`singularity/`](singularity/README.md); what follows here is
+about the older one.
+
+Live: <https://l0jik.github.io/el-cabeza-project/new/> is the new version;
+<https://l0jik.github.io/el-cabeza-project/> has both, and says which is
+which. Of the older one each world is a page of its own
+(`el-cabeza-nova.html?scene=revelation` and `?scene=glutts` jump to two of
 the story's scenes).
 
 ## Layout
@@ -20,6 +26,7 @@ the story's scenes).
 | `assets/` | Recordings, photographs and textures, with sources in `*/src/`. |
 | `tools/` | The scripts that make the processed assets from their sources. |
 | `tests/` | Node smoke tests (`*.smoke.mjs`) and Playwright end-to-end tests (`e2e-*.mjs`). |
+| `site/` | The website's first page, with both versions (`tools/site.mjs` puts the site together). |
 | `build/` | `build.js`: the pages bundled (esbuild) into `dist/`, each page's script beside it and the code they share in shared chunks. `npm run size` (`-- --android`): what an app of the game would weigh. |
 
 ## Commands
@@ -32,8 +39,9 @@ npm run test:e2e       # build, then every browser test (tests/run-e2e.mjs; long
 node tests/run-e2e.mjs e2e-story e2e-den   # just some of them
 ```
 
-Pushing to `main` or the working branch deploys `dist/` to GitHub Pages
-(`.github/workflows/deploy-pages.yml`), after the engine tests pass.
+Pushing to `main` or the working branch deploys the older version's `dist/`
+to GitHub Pages (`.github/workflows/deploy-pages.yml`), after the engine
+tests pass, and with it the new version as it last passed all of its checks.
 
 ## Docs
 

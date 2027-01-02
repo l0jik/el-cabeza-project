@@ -18,6 +18,11 @@ on:
     paths-ignore:
       - "singularity/**"
       - ".github/workflows/new-version.yml"
+      # (Nor in these: the website's first page, and how the site is put together and looked at.)
+      - "site/**"
+      - "tools/site.mjs"
+      - "tests/site.mjs"
+      - ".github/workflows/deploy-pages.yml"
       - "docs/**"
       - "*.md"
   workflow_dispatch:

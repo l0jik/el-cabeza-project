@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060505">
+<title>El Cabeza</title>
+<meta name="description" content="El Cabeza, a strategy game of rolling blocks: the new version, and the older one.">
+<link rel="icon" href="new/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="new/icon-180.png">
+<style>
+@font-face { font-family: Cinzel; font-weight: 600; font-display: swap; src: url(home/cinzel-600.woff2) format("woff2"); }
+@font-face { font-family: Jost; font-weight: 400; font-display: swap; src: url(home/jost-400.woff2) format("woff2"); }
+@font-face { font-family: Jost; font-weight: 600; font-display: swap; src: url(home/jost-600.woff2) format("woff2"); }
+/* The new version in the black and gold it opens with, the older one in the brown of its first room. */
+:root { --ground: #060505; --paper: #f6dba0; --soft: #f0d59c; --line: #d9b06a; --on: #1c1309; --room: #2a1810; --cream: #f0dcc0; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--soft); font: 400 18px/1.5 Jost, "Century Gothic", system-ui, sans-serif; }
+.page { max-width: 1160px; margin: 0 auto; padding-block: clamp(22px, 5vh, 56px) 48px; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+h1, h2 { margin: 0; font-family: Cinzel, Georgia, serif; font-weight: 600; line-height: 1.1; color: var(--paper); text-wrap: balance; }
+h1 { font-size: clamp(32px, 8.6vw, 54px); letter-spacing: .055em; text-transform: uppercase; }
+header p { margin: 8px 0 0; text-wrap: pretty; }
+main { display: grid; gap: 24px; margin-top: clamp(20px, 4vh, 36px); }
+section { overflow: hidden; border-radius: 3px; }
+section > div { padding: 20px 22px 24px; }
+section p { margin: 10px 0 0; max-width: 52ch; }
+img { display: block; width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+small { display: block; font-size: 16px; opacity: .85; }
+.new { border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); background: #0f0c09; }
+.new h2 { font-size: clamp(28px, 6vw, 40px); }
+.play { display: inline-block; margin-top: 18px; padding: 13px 26px 14px; border-radius: 3px; background: var(--paper); color: var(--on); font-size: 21px; font-weight: 600; text-decoration: none; }
+.play:hover { background: #ffecc2; }
+.app { margin-top: 18px; }
+.older { background: var(--room); color: var(--cream); }
+.older h2 { font-size: 26px; color: var(--cream); }
+.older ul { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 10px 0 0; padding: 0; list-style: none; }
+.older li a { display: inline-flex; align-items: center; min-height: 42px; }
+@media (min-width: 800px) { main { grid-template-columns: 1.7fr 1fr; align-items: start; } section > div { padding: 24px 28px 28px; } .older > div { padding: 20px 22px 24px; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>El Cabeza</h1>
+  <p>There are two versions of the game here. The new one is the one to play.</p>
+</header>
+<main>
+  <section class="new" aria-labelledby="new">
+    <img src="home/new.webp" width="1440" height="900" alt="The new version in four of its worlds: a wooden board in a den, a city, neon blocks in the rain, glass blocks on a grid of light">
+    <div>
+      <h2 id="new">New version</h2>
+      <p>Built new from the ground up: one game with twenty worlds, for two players or against the computer.</p>
+      <a class="play" href="new/">Play the new version</a>
+      <p class="app" data-app="new/cabeza-singularity.apk"><a href="new/cabeza-singularity.apk">Android app of the new version</a> <small>On the phone it’s called Cabeza Singularity.</small></p>
+    </div>
+  </section>
+  <section class="older" aria-labelledby="older">
+    <img src="home/older.webp" width="960" height="600" alt="The older version: its wooden board on a tiled table">
+    <div>
+      <h2 id="older">Older version</h2>
+      <p>The game as it was before. Each world has a page of its own.</p>
+      <ul>
+        <li><a href="el-cabeza-standard.html">Standard</a></li>
+        <li><a href="el-cabeza-futuris.html">Futuris</a></li>
+        <li><a href="el-cabeza-cromo.html">Cromo</a></li>
+        <li><a href="el-cabeza-luna.html">Luna</a></li>
+        <li><a href="el-cabeza-ciudad.html">Ciudad</a></li>
+        <li><a href="el-cabeza-lluvia.html">Lluvia</a></li>
+        <li><a href="el-cabeza-nova.html">Nova, with the story</a></li>
+        <li><a href="el-cabeza-tienda.html">Tienda</a></li>
+        <li><a href="el-cabeza-parrish.html?look=orinoco">Parrish (Orinoco)</a></li>
+        <li><a href="el-cabeza-parrish.html?look=watermark">Parrish (Watermark)</a></li>
+        <li><a href="el-cabeza-lab.html">Theme Lab</a></li>
+      </ul>
+      <p class="app" data-app="el-cabeza.apk"><a href="el-cabeza.apk">Android app of the older version</a> <small>On the phone it’s called El Cabeza.</small></p>
+    </div>
+  </section>
+</main>
+</div>
+</body>
+</html>

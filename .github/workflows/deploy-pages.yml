@@ -1,11 +1,19 @@
 name: Deploy to GitHub Pages
 
+# The website: the older game's pages, and in new/ the new version's
+# (singularity/; user, 2027-01-02: "Yes, put the new version on the website
+# too, And make it clear which one is which."). GitHub takes a site whole
+# each time, so both are put together here (tools/site.mjs). A push to the
+# older game starts this; so does new-version.yml, once all the checks of a
+# push to the new version are green.
+
 on:
   push:
     branches:
       - main
       - claude/artifact-code-update-u6amyw
-    # (Nothing of the older game's in these: the new version has its own, new-version.yml.)
+    # (Nothing of the older game's in these. What the new version's own
+    # workflow, new-version.yml, has found good it sends here itself.)
     paths-ignore:
       - "singularity/**"
       - ".github/workflows/new-version.yml"
@@ -21,9 +29,14 @@ on:
         description: "tests/android-keyboard.mjs: its parts to run (chrome-tab, chrome-full, app), each as many times as it's named; none: all, once"
         type: string
         default: ""
+      new_version:
+        description: "The commit of the new version to put on the site; none: the last one whose checks were all green"
+        type: string
+        default: ""
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -34,6 +47,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.app.outputs.app }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,50 +60,79 @@ jobs:
       # too long for every push: npm run test:e2e.)
       - run: npm run test:engine
       - run: npm run build
-      - name: Add landing page
+      # (The first page is made last of all: tools/site.mjs.)
+      - run: printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+      # The older app is built again only when the older game has changed
+      # since: its number goes up with every build, and every phone that has
+      # the app is told of an update then (apps/title-screen.js). Else the one
+      # on the site stays on it, as it is.
+      - name: Has the older game changed since its app was built?
+        id: app
         run: |
-          cat > dist/index.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width,initial-scale=1">
-            <meta name="robots" content="noindex, nofollow">
-            <title>El Cabeza</title>
-            <style>
-              body { font-family: system-ui, sans-serif; background: #111; color: #eee; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; gap: 1.5rem; }
-              a { color: #7cf; font-size: 1.4rem; text-decoration: none; padding: 0.75rem 1.5rem; border: 1px solid #7cf; border-radius: 8px; }
-              a:hover { background: #7cf; color: #111; }
-            </style>
-          </head>
-          <body>
-            <h1>El Cabeza</h1>
-            <a href="el-cabeza-standard.html">Standard</a>
-            <a href="el-cabeza-futuris.html">Futuris</a>
-            <a href="el-cabeza-cromo.html">Cromo</a>
-            <a href="el-cabeza-luna.html">Luna</a>
-            <a href="el-cabeza-ciudad.html">Ciudad</a>
-            <a href="el-cabeza-lluvia.html">Lluvia</a>
-            <a href="el-cabeza-nova.html">Nova</a>
-            <a href="el-cabeza-tienda.html">Tienda</a>
-            <a href="el-cabeza-parrish.html?look=orinoco">Parrish (Orinoco)</a>
-            <a href="el-cabeza-parrish.html?look=watermark">Parrish (Watermark)</a>
-            <a href="el-cabeza-lab.html">Theme Lab</a>
-            <a href="el-cabeza.apk">Android app</a>
-          </body>
-          </html>
-          EOF
-      - name: Add robots.txt
-        run: |
-          cat > dist/robots.txt <<'EOF'
-          User-agent: *
-          Disallow: /
-          EOF
+          LIVE=https://l0jik.github.io/el-cabeza-project
+          same() {
+            curl -fsSL "$LIVE/el-cabeza-app.json" -o el-cabeza-app.json || { echo "no app on the site"; return 1; }
+            cat el-cabeza-app.json
+            WAS=$(jq -r .commit el-cabeza-app.json)
+            git fetch -q --unshallow --filter=blob:none origin "$GITHUB_SHA" || return 1
+            git cat-file -e "$WAS^{commit}" || { echo "$WAS isn't in this branch's history"; return 1; }
+            git diff --no-renames --name-only "$WAS" HEAD -- . ':!singularity' ':!docs' ':!research' ':!tests' ':!front' ':!server' ':!site' ':!tools/site.mjs' ':!.github' ':!*.md' > changed.txt || return 1
+            if [ -s changed.txt ]; then echo "changed since:"; head -20 changed.txt; return 1; fi
+            curl -fsSL "$LIVE/el-cabeza.apk" -o el-cabeza.apk || return 1
+            [ "$(stat -c %s el-cabeza.apk)" = "$(jq -r .size el-cabeza-app.json)" ]
+          }
+          if [ "${{ inputs.check_only }}" != true ] && same; then echo "app=same" >> "$GITHUB_OUTPUT"; echo "nothing changed: the app stays"; else echo "app=new" >> "$GITHUB_OUTPUT"; echo "the app is built"; fi
+      - if: steps.app.outputs.app == 'same'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            el-cabeza.apk
+            el-cabeza-app.json
+          retention-days: 1
       # (The site, for the Android app's build and for Pages.)
       - uses: actions/upload-artifact@v4
         with:
           name: site
           path: dist
+          retention-days: 1
+
+  # The new version as a website of its own, its Android app beside it. Only
+  # what has passed all of its checks: the commit new-version.yml sends, or
+  # the last one it was all green on.
+  new-version:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.which.outputs.sha }}
+    steps:
+      - name: Which one
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.new_version }}
+        run: |
+          GREEN="repos/$GITHUB_REPOSITORY/actions/workflows/new-version.yml/runs?status=success&per_page=1"
+          SHA=$ASKED
+          [ -n "$SHA" ] || SHA=$(gh api "$GREEN&branch=$GITHUB_REF_NAME" --jq '.workflow_runs[0].head_sha // empty')
+          [ -n "$SHA" ] || SHA=$(gh api "$GREEN" --jq '.workflow_runs[0].head_sha // empty')
+          [ -n "$SHA" ] || { echo "no green run of the new version's found"; exit 1; }
+          echo "the new version of $SHA"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.which.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: singularity
+      - run: |
+          cp singularity/download/cabeza-singularity.apk singularity/dist/
+          git rev-parse HEAD > singularity/dist/version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: new-version
+          path: singularity/dist
           retention-days: 1
 
   # The game as an Android app (user: "create the app version to have on
@@ -99,6 +143,7 @@ jobs:
   # each new APK installs over the last.
   android:
     needs: build
+    if: needs.build.outputs.app != 'same'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -307,12 +352,16 @@ jobs:
           path: android-keyboard
           retention-days: 7
 
-  # The site and, if it was built, the app beside it.
+  # The site put together: the older game's pages, its app if there is one,
+  # the new version in new/, and the first page that says which is which.
   pages:
-    needs: [build, android]
-    if: ${{ always() && needs.build.result == 'success' && !inputs.check_only }}
+    needs: [build, new-version, android]
+    # (Said out loud here and in what follows: an app that stays as it is, a
+    # job skipped, would have every job after it skipped as well.)
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.new-version.result == 'success' && !inputs.check_only }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: site
@@ -322,13 +371,18 @@ jobs:
         with:
           name: apk
           path: dist
-      - run: ls -l dist/el-cabeza.apk || echo "(no app this time)"
+      - uses: actions/download-artifact@v4
+        with:
+          name: new-version
+          path: dist/new
+      - run: node tools/site.mjs dist && du -sh dist dist/new
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: pages
+    if: ${{ !cancelled() && needs.pages.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -336,3 +390,25 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # The live site opened as a visitor does, both games (tests/site.mjs).
+  look:
+    needs: [new-version, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # (As in new-version.yml: an apt server of Microsoft's that answers 403 stops the install.)
+      - name: Only Ubuntu's archive in apt
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -qF packages.microsoft.com "$f" && ! grep -qiE 'ubuntu\.com|mirror\+file' "$f"; then sudo rm -f "$f"; echo "apt: left out $f"; fi
+          done
+      - run: npm ci && npx playwright install --with-deps chromium
+      - env:
+          WANT: ${{ needs.new-version.outputs.sha }}
+        run: node tests/site.mjs https://l0jik.github.io/el-cabeza-project/

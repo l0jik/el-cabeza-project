@@ -6,9 +6,9 @@ story. Its own documents are the place to look: singularity/README.md, and
 in singularity/docs/ ASSESSMENT.md (what was decided and why), FEATURES.md
 (every feature of the old game and how far it's come: 377 rows), WORLDS.md
 (how to write a world), TESTING.md, PERFORMANCE.md, AI.md and spec/ (how
-the old game behaves). The old game, in the folders above it, is what the
-website shows; nothing in either depends on the other but the tests that
-compare the two.
+the old game behaves). The old game is in the folders above it; nothing in
+either depends on the other but the tests that compare the two. The website
+has both ("The website", below).
 
 ### Where it came from, and that it's here now (2026-12-31)
 
@@ -653,7 +653,9 @@ access to it? How can I know that they'll be able to click on it and then have
 it open correctly in a web browser on their Macintosh computer or Apple
 computer?"
 
-- **The link** is the play page's own. It's private until the user opens it up:
+- **The link to send is the website's**, since the day after: "The website",
+  below. What follows about sharing is the play page's.
+- The play page has a link of its own. It's private until the user opens it up:
   Share, at the top of the page, "Anyone with the link", "Copy link". Whoever
   has it needs no account then. A private window shows what a stranger sees.
   Once the page is public, each new version of it asks the user first.
@@ -683,6 +685,49 @@ computer?"
   Only where canvases don't work: on GitHub's Intel Mac Safari can paint (it's
   WebGL that hangs there), and there the same call works. The grit is laid tile
   by tile now all the same, which looks alike to the dot and can't fail so.
+
+### The website (2027-01-02)
+
+Asked whether the new version should also go on the game's public website, next
+to the older one: "Yes, put the new version on the website too, And make it
+clear which one is which." And while it was being done: "I just want a single
+link that I can give the newest version to another individual."
+
+- **That link: https://l0jik.github.io/el-cabeza-project/new/** It opens the new
+  version straight away, always the newest whose checks were all green; no
+  account, nothing to share or to switch on. Sent in a chat it shows the name
+  and a picture of four worlds (home/card.jpg).
+- https://l0jik.github.io/el-cabeza-project/ is the site's first page (site/):
+  the new version large, in its black and gold, the older one beside it in the
+  brown of its den, with its list of pages; each with its Android app and the
+  name that app has on a phone (Cabeza Singularity, El Cabeza). Every older page
+  says "older version" in its title. The older addresses are as they were. The
+  fifty drafts of a front page (front/) still wait for the user's pick.
+- It's the other build, `npm run build`: names with their content in them, type
+  and icons in files, and the service worker (public/sw.js), so it also opens
+  without a network once it has been visited. The play page and the app have
+  `npm run build:link`.
+- **How it gets there**: .github/workflows/deploy-pages.yml puts both games
+  together (tools/site.mjs), since GitHub takes a site whole. It builds the new
+  version from the last commit that new-version.yml was all green on. That
+  workflow starts it itself when it is, as its last job; so a push to
+  singularity/ is on the website some 25 minutes later, and one that fails
+  never is. A push to the older game starts it as before.
+- The older app isn't built again when nothing of the older game changed since
+  (the commit in el-cabeza-app.json): its number would go up, and every phone
+  that has it would be told of an update.
+- The two share one address, and nothing else: saved things are under
+  `el-cabeza:` and `singularity:`, the service worker keeps to new/, and the
+  older game as an app from its web page (its manifest's scope, narrowed on the
+  site) no longer opens links to the new one.
+- Nothing on the site is for search engines (noindex), the new version
+  included: the public launch still waits for Cabeza Nova's settled rules
+  (PROJECT_MEMORY.md, Open reminders).
+- This session can't reach l0jik.github.io. tests/site.mjs opens the live site on
+  GitHub's machine after each deploy, as a visitor would: the first page and all
+  its links, the new version from its first screen to a game in two ways and
+  once more without a network, an older page's title. Its words are in the
+  job `look`.
 
 ### The rain after a long standstill (2027-01-01)
 

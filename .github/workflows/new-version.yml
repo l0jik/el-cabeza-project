@@ -4,8 +4,8 @@ name: New version
 # every push that touches it: its types and unit tests, its browser tests in
 # nine parts, its Android app built from source, and that app and Chrome on
 # two Androids with a name typed over the on-screen keyboard; and the finished
-# game in Safari, Chrome and Firefox on two Macs. It puts nothing anywhere: the
-# website is the older game's (deploy-pages.yml).
+# game in Safari, Chrome and Firefox on two Macs. When all of it is green, it
+# has the website take this version (deploy-pages.yml).
 # A commit with [mac look] in its message only has the Macs look at the game
 # (tests/mac.mjs, `look`), for when something is wrong there alone.
 
@@ -231,3 +231,15 @@ jobs:
           name: phone-${{ matrix.api }}
           path: android
           retention-days: 7
+
+  # All green: on to the website with it, which has both games
+  # (deploy-pages.yml puts them together and looks at the live site).
+  website:
+    needs: [build, unit, browser, mac, app, phone]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/dispatches" -f "ref=$GITHUB_REF_NAME" -f "inputs[new_version]=$GITHUB_SHA"
