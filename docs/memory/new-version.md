@@ -763,8 +763,8 @@ link that I can give the newest version to another individual."
   found colours it red), with the commercial late in the story as
   well. It first asks on the site's first page what the machine can do at all,
   and the story is then given what it lacks. On 2027-01-02 all of it passed on
-  macOS 26, in Safari 27.2, Chrome 159 and Firefox 162, from the link to the
-  first game. Of the commercial in Safari only its clock is known: the sound
+  macOS 15 and 26, in Safari 27.2, Chrome 159 and Firefox 162, from the link to
+  the first game. Of the commercial in Safari only its clock is known: the sound
   tells the time rightly there, and the film keeps to it. If a page doesn't come
   up there: `[mac look] [safari diary]`, or `node tests/site.mjs <address>
   safari look`, a diary of its WebGL pictures, and which call keeps it waiting.
