@@ -61,7 +61,8 @@ jobs:
       - run: npm run test:engine
       - run: npm run build
       # (The first page is made last of all: tools/site.mjs.)
-      - run: printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+      - run: |
+          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
       # The older app is built again only when the older game has changed
       # since: its number goes up with every build, and every phone that has
       # the app is told of an update then (apps/title-screen.js). Else the one
