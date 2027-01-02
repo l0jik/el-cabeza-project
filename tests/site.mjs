@@ -139,21 +139,34 @@ const inABrowser = async () => {
   }));
   /** What the page is at, for when it doesn't go on. */
   const stands = () => run(() => JSON.stringify({ wrong: window.wrong, full: !!(document.fullscreenElement ?? document.webkitFullscreenElement), seen: document.visibilityState, title: !!document.querySelector(".ec-splash"), canvases: document.querySelectorAll("canvas").length, text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200) })).then((t) => console.log(`     as it stands: ${t}`), (e) => console.log(`     no word of it: ${e}`));
+  /**
+   * What this browser can do on this machine at all, asked of the site's first page, where nothing of the game is: GitHub's Macs are virtual ones, and Safari can't do everything there that it can on a real one.
+   * Returns what the story has to do without; `lend` then sees to it before "Begin".
+   */
+  const able = async () => {
+    await b.go(HOME); const told = await run(async () => {
+      const later = (ms) => new Promise((r) => setTimeout(r, ms)), lacks = [], said = [], can = (how) => { try { const x = document.createElement("canvas").getContext("2d", how); x.fillStyle = "#f80"; x.fillRect(0, 0, 9, 9); const y = document.createElement("canvas").getContext("2d", how); y.drawImage(x.canvas, 0, 0); return y.getImageData(4, 4, 1, 1).data[0] === 255; } catch { return false; } };
+      const plain = can(), kept = can({ willReadFrequently: true }); said.push(`a canvas can be painted: ${plain ? "yes" : kept ? "only in memory" : "no"}`); if (!plain) lacks.push("canvas");
+      // 3-D pictures as the older game's library asks for them, and with less. (One that's lost at once makes the library throw, and the page goes white.) And after one has been given up, as the game does with a trial one.
+      const ask = { alpha: true, depth: true, stencil: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }, good = {};
+      const lives = (g) => !!g?.getShaderPrecisionFormat(35633, 36338), give = async (what, less = {}, kind = "webgl2") => { const g = document.createElement("canvas").getContext(kind, { ...ask, ...less }), at = lives(g); await later(250); good[what] = at && lives(g); said.push(`${what}: ${!g ? "none" : good[what] ? "there" : at ? "lost after a moment" : "lost at once"}`); return g; };
+      await give("3-D as asked"); await give("without a stencil", { stencil: false }); await give("without smoothing", { antialias: false }); await give("without either", { stencil: false, antialias: false }); await give("webgl 1", {}, "webgl");
+      (await give("one to give up", { stencil: false, antialias: false }))?.getExtension("WEBGL_lose_context")?.loseContext(); await give("right after that", { stencil: false, antialias: false }); await later(1000); await give("a second later", { stencil: false, antialias: false });
+      if (!good["3-D as asked"]) { if (good["without a stencil"]) lacks.push("stencil"); else if (good["without smoothing"]) lacks.push("smoothing"); else if (good["without either"]) lacks.push("stencil", "smoothing"); } if (good["one to give up"] && !good["right after that"]) lacks.push("giving up");
+      return { said, lacks };
+    }); console.log(`     on this machine: ${told.said.join("; ")}${told.lacks.length ? `. So the story does without: ${told.lacks.join(", ")}` : ""}`); return told.lacks;
+  };
+  const lend = (lacks) => {
+    const { getContext } = HTMLCanvasElement.prototype, less = { ...(lacks.includes("stencil") && { stencil: false }), ...(lacks.includes("smoothing") && { antialias: false }) };
+    HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "2d" ? (lacks.includes("canvas") ? { ...how, willReadFrequently: true } : how) : { ...how, ...less }); };
+    if (lacks.includes("giving up")) for (const { prototype: of } of [WebGLRenderingContext, WebGL2RenderingContext]) { const { getExtension } = of; of.getExtension = function (name) { return name === "WEBGL_lose_context" ? null : getExtension.call(this, name); }; }
+  };
   try {
     await b.size(1280, 900);
-    // Does a page live in full screen here, one with nothing of the game in it: does it draw, and do its clocks tick? "Begin" asks for it. (On GitHub's virtual Macs Safari's may not: then the story is kept in its window.)
-    await b.go(HOME); await run(() => { const e = document.createElement("button"); e.id = "full"; e.style.cssText = "position:fixed;inset:0;z-index:99"; e.onclick = () => { document.documentElement.requestFullscreen?.(); window.beats = [0, 0]; const f = () => { beats[0]++; requestAnimationFrame(f); }; requestAnimationFrame(f); setInterval(() => beats[1]++, 100); }; document.body.append(e); });
-    await press("#full"); await pause(6000); const [frames, ticks, full, seen] = await run(() => [...window.beats, !!document.fullscreenElement, document.visibilityState]), lives = frames > 20 && ticks > 30;
-    console.log(`     a plain page in full screen (${full ? "it is" : "it isn't"}), six seconds: ${frames} frames, ${ticks} ticks of 60, ${seen}${lives ? "" : ": not alive, so the story stays in its window"}`); await keep("full");
-    await b.go(`${HOME}story/?title=auto`); if (!lives) await run(() => { Element.prototype.requestFullscreen = undefined; Element.prototype.webkitRequestFullscreen = undefined; });
+    const lacks = await able(); await b.go(`${HOME}story/?title=auto`); await run(lend, lacks);
     ok("the story's link opens the older version", await until(() => location.pathname.endsWith("/el-cabeza-nova.html") && / · older version$/.test(document.title), 60), await run(() => `${location.href} ${document.title}`));
     // (A picture in a filter that doesn't come is wrong only if none is put in its place: tools/site.mjs, for Firefox.)
     await run(() => { window.wrong = []; window.lost = []; const { error } = console; console.error = (...a) => { wrong.push(`said: ${a.map(String).join(" ").slice(0, 300)}`); error(...a); }; addEventListener("error", ({ message, target: t }) => { if (t?.localName === "feImage") lost.push(t); else wrong.push(String(message || t?.src || t?.href || t?.localName)); }, true); addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason))); });
-    // GitHub's Macs are virtual ones, and Safari can't paint there on a canvas that the graphics chip would draw. In memory it can: so each is asked for that way, as if the page were to read it back often.
-    const paints = await run(() => {
-      const can = (how) => { try { const x = document.createElement("canvas").getContext("2d", how); x.fillStyle = "#f80"; x.fillRect(0, 0, 9, 9); const y = document.createElement("canvas").getContext("2d", how); y.drawImage(x.canvas, 0, 0); return y.getImageData(4, 4, 1, 1).data[0] === 255; } catch { return false; } }, plain = can(), kept = can({ willReadFrequently: true }), { getContext } = HTMLCanvasElement.prototype;
-      if (!plain && kept) HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "2d" ? { ...how, willReadFrequently: true } : how); }; return [plain, kept];
-    }); if (!paints[0]) console.log(`     no painting on a canvas here; in memory: ${paints[1] ? "yes, and so it is for all that follows" : "no"}`);
     ok("its title comes up", await until(() => !!document.querySelector(".ec-splash.menu-on"), 90)); await pause(1500); await keep("title");
     console.log(`     its film: ${await run(() => { const v = document.querySelector(".ec-splash-video"); return `${v.currentSrc.split("/").pop()}, ${v.videoWidth} x ${v.videoHeight}, ${v.currentTime.toFixed(1)} s in`; })}`);
     await press(BEGIN); ok("Begin is heard", await until(() => window.ecTitle.sounds.some((s) => s.state === "running"), 10), await run(() => JSON.stringify(window.ecTitle.sounds)));
@@ -170,7 +183,7 @@ const inABrowser = async () => {
       const at = () => [...document.querySelectorAll("video")].find((v) => /den-spot/.test(v.currentSrc))?.currentTime ?? -1, is = await until(`() => { const t = (${at})(); return t > 2 && t; }`, 60);
       ok("the commercial's film runs", is > 2, `at ${await run(at)} s`); await keep("film");
     };
-    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | ")); if (MAC !== "webkit" && paints[0]) await film();
+    const wrong = await run(() => [...window.wrong, ...lost.map((t) => t.getAttribute("href")).filter((h) => /^#/.test(h)).map((h) => `no ${h} in its filter`)]); ok("nothing went wrong on the way", !wrong.length, wrong.join(" | ")); if (MAC !== "webkit" && !lacks.length) await film();
   } catch (e) { await keep("fail").catch(() => {}); await stands(); throw e; } finally { await b.end(); }
 };
 
