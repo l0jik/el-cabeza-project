@@ -19,13 +19,15 @@
    `xvfb-run -a node tests/site.mjs <address> webkit`: Safari's engine on Linux
    (apt-get install webkit2gtk-driver xvfb). Pictures go to SHOTS=dir, on a Mac
    else to the log, in lines that start with PIC. GitHub's Macs are virtual ones
-   and show no canvas in Safari: what the game draws is asked of its canvas. */
+   and show no canvas in Safari: what the game draws is asked of its canvas.
+   `... safari look`: no test, a diary of what each page does there. */
 import { execFileSync, spawn } from "child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { createServer } from "http";
 import { tmpdir } from "os";
 import { join } from "path";
 
-const [HOME, MAC = ""] = process.argv.slice(2), { WANT = "", SITE = "", SHOTS = "" } = process.env, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const [HOME, MAC = "", LOOK = ""] = process.argv.slice(2), { WANT = "", SITE = "", SHOTS = "" } = process.env, pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (what, good, extra = "") => { if (!good) failed++; console.log(good ? "ok  " : "FAIL", what, good ? "" : extra); return good; };
 
@@ -118,6 +120,39 @@ const driven = async () => {
     picture: async () => Buffer.from(await say("GET", `${on}/screenshot`), "base64"),
   };
 };
+/**
+ * For when a page doesn't come up in one of them (`... safari look`): each page opened through a relay on the Mac that puts a diary into it before all else: which 3-D pictures it asks for, how large they get, when one is lost
+ * or given up, and what goes wrong. With less asked for in some (`less`), to see what it hangs on.
+ */
+const look = async () => {
+  const b = await driven(), at = 8127, { run } = b; console.log(`== ${b.name}, looked at`);
+  const diary = (less) => {
+    const t0 = performance.now(), notes = (window.notes = []), note = (x) => notes.push(`${((performance.now() - t0) / 1000).toFixed(2)} ${x}`), { getContext } = HTMLCanvasElement.prototype, of = new Map(); let n = 0;
+    HTMLCanvasElement.prototype.getContext = function (kind, how) {
+      if (!/webgl/.test(kind)) return getContext.call(this, kind, kind === "2d" ? { ...how, willReadFrequently: true } : how); if (of.has(this)) return getContext.call(this, kind, how);
+      const g = getContext.call(this, kind, { ...how, ...less }), id = ++n; if (!g) { note(`#${id} ${kind} refused`); return g; } of.set(this, id); note(`#${id} ${kind} ${g.isContextLost() ? "LOST" : "there"}, ${Object.entries({ ...how, ...less }).filter(([, v]) => v === true || typeof v === "string").map(([k, v]) => (v === true ? k : v)).join(" ")}`);
+      this.addEventListener("webglcontextlost", () => note(`#${id} lost at ${this.width} x ${this.height}`)); const { getExtension, viewport } = g; let wide = 0;
+      g.getExtension = (name) => { const e = getExtension.call(g, name); if (name === "WEBGL_lose_context" && e) return { loseContext: () => { note(`#${id} given up`); e.loseContext(); }, restoreContext: () => e.restoreContext() }; return e; };
+      g.viewport = (x, y, w, h) => { if (w * h > wide) { wide = w * h; note(`#${id} draws ${w} x ${h}`); } return viewport.call(g, x, y, w, h); }; return g;
+    };
+    addEventListener("error", (e) => note(`WRONG ${e.message || e.target?.src || e.target?.localName}`), true); addEventListener("fullscreenchange", () => note(document.fullscreenElement ? "full screen" : "out of full screen")); addEventListener("visibilitychange", () => note(document.visibilityState)); setInterval(() => window.beat = performance.now(), 200);
+  };
+  const site = new URL(HOME); createServer(async (q, a) => {
+    const u = new URL(q.url, site.origin), less = u.searchParams.get("less"); u.searchParams.delete("less");
+    try {
+      const r = await fetch(u, { headers: q.headers.range ? { range: q.headers.range } : {} }), body = Buffer.from(await r.arrayBuffer()), type = r.headers.get("content-type") ?? "", head = { "content-type": type, "accept-ranges": "bytes" }; if (r.headers.get("content-range")) head["content-range"] = r.headers.get("content-range");
+      const out = /html/.test(type) ? Buffer.from(body.toString().replace(/<head>/, () => `<head><script>(${diary})(${less ?? "{}"})</script>`)) : body; a.writeHead(r.status, { ...head, "content-length": out.length }); a.end(out);
+    } catch (e) { a.writeHead(502); a.end(String(e)); }
+  }).listen(at);
+  const pages = process.env.PAGES?.split(" ") ?? ["el-cabeza-nova.html?title=auto", "el-cabeza-nova.html", "el-cabeza-tienda.html", "el-cabeza-standard.html", 'el-cabeza-nova.html?less={"stencil":false}', 'el-cabeza-nova.html?less={"antialias":false}', 'el-cabeza-nova.html?less={"stencil":false,"antialias":false}', "new/?world=tienda"];
+  for (const page of pages) try {
+    await b.size(1280, 900); await b.go(`http://127.0.0.1:${at}${site.pathname}${page.replace(/=(\{.*\})/, (_, j) => `=${encodeURIComponent(j)}`)}`);
+    if (/title=auto/.test(page)) { for (let i = 0; i < 80 && !(await run(() => !!document.querySelector(".ec-splash.menu-on"))); i++) await pause(250); await pause(1500); const [x, y] = await run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, BEGIN); await b.click(x, y); await pause(10000); }
+    await pause(16000); const [notes, text, canvases] = await run(() => [window.notes, document.body.innerText.replace(/\s+/g, " ").slice(0, 90), [...document.querySelectorAll("canvas")].map((c) => `${c.width} x ${c.height}`).join(", ")]);
+    console.log(`-- ${page}\n     ${notes.slice(0, 40).join("\n     ")}\n     in the end: canvases ${canvases || "none"}; "${text}"`);
+  } catch (e) { console.log(`-- ${page}: ${String(e).slice(0, 300)}`); }
+  await b.end();
+};
 const inABrowser = async () => {
   const b = await driven(), { run } = b; console.log(`== ${b.name}`);
   /** Until the page says so, or for `s` seconds. */
@@ -187,7 +222,7 @@ const inABrowser = async () => {
   } catch (e) { await keep("fail").catch(() => {}); await stands(); throw e; } finally { await b.end(); }
 };
 
-await Promise.all((MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older], ["the story", story]]).map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
+await Promise.all((LOOK ? [["a look", look]] : MAC ? [["the story", inABrowser]] : [["the first page", first], ["the new version", newest], ["an older page", older], ["the story", story]]).map(([what, part]) => part().catch((e) => ok(`${what}, to its end`, false, String(e).slice(0, 500)))));
 await browser?.close();
-console.log(failed ? `${failed} failed` : "All passed");
+console.log(failed ? `${failed} failed` : LOOK ? "Looked at" : "All passed");
 process.exit(failed ? 1 : 0);

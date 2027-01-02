@@ -442,10 +442,10 @@ jobs:
         with:
           node-version: 22
       - name: Safari
-        run: sudo safaridriver --enable && node tests/site.mjs $LINK safari
+        run: sudo safaridriver --enable && node tests/site.mjs $LINK safari ${{ contains(github.event.head_commit.message, '[safari diary]') && 'look' || '' }}
       - name: Chrome
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[safari diary]') }}
         run: node tests/site.mjs $LINK chrome
       - name: Firefox
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[safari diary]') }}
         run: node tests/site.mjs $LINK firefox
