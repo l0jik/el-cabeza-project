@@ -40,8 +40,14 @@ the game (user, 2026-12-31: "why are you showing me all the links like
 before? I thought that in the other chat you were giving me the APK to
 either play it live or to download the APK, and now we're getting all the
 links again like the old way"):
-`**Play:** [El Cabeza](https://claude.ai/artifact/UEZ5VCpsXj8T3gifq9VKgf) ·
+`**Play:** [El Cabeza](https://l0jik.github.io/el-cabeza-project/new/) ·
 **App:** [download version N](https://github.com/l0jik/el-cabeza-project/raw/claude/artifact-code-update-u6amyw/singularity/download/cabeza-singularity.apk)`
+Until 2027-01-02 the first was the play page on claude.ai
+(https://claude.ai/artifact/UEZ5VCpsXj8T3gifq9VKgf), which only the user can
+open; then they asked for "a single link that I can give the newest version to
+another individual", and a private one beside it would be the wrong one to
+send. That page stays, and is kept up to date: what the user saved there
+(settings, rules, a game going on) is on that page alone.
 
 ### Working on it
 

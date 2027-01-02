@@ -34,8 +34,8 @@ user plays now is the new version, built again from nothing in
 everything else here and what the rest of these notes are about. The
 website has both since 2027-01-02, the new one at /new/. When the user says
 "the game", check which. Every
-reply to them ends with two links, the play page and the app's download,
-not the older game's pages (new-version.md).
+reply to them ends with two links, the new one on the website and its app's
+download, not the older game's pages (new-version.md).
 
 **Neon is Futuris** (since 2026-10-16; user: "Change all "neon" references
 to "futuris"", after trying "void" and "O"). The world, its page, files,
