@@ -1,3 +1,5 @@
+import { doors } from './opening.mjs';
+
 /**
  * No two surfaces in one place, reckoned from the corners of all there is, not from a picture (solid.mjs looks at pictures).
  * Two surfaces in one plane take turns at being seen, and the turns change with every step of the camera: that is the flicker in a city's windows. A renderer without a graphics chip,
@@ -74,17 +76,21 @@ const reckon = () => {
     // What meets the back of a wall is inside of something. And from below the board nobody looks.
     const walls = of.map((t, i) => [things[t].m, i]).filter(([m]) => m.depthWrite || !m.transparent).map(([m, i]) => [i, m.side === 2 ? 0 : m.side === 1 ? -1 : 1]);
     const ways = Array.from({ length: WAYS }, (_, k) => { const y = 1 - (2 * k + 1) / WAYS, a = k * 2.399963, r = Math.sqrt(1 - y * y); return [r * Math.cos(a), y, r * Math.sin(a)]; });
-    const free = ([x, y, z], [dx, dy, dz]) => {
+    /** What a way from there meets first: how far off, and whether that's its back. Once it's closer than `enough`, no more is asked. */
+    const meets = ([x, y, z], [dx, dy, dz], list, enough) => {
       let far = Infinity, back = false;
-      for (const [i, side] of walls) {
+      for (const [i, side] of list) {
         const q = i * 9, ax = at[q + 3] - at[q], ay = at[q + 4] - at[q + 1], az = at[q + 5] - at[q + 2], bx = at[q + 6] - at[q], by = at[q + 7] - at[q + 1], bz = at[q + 8] - at[q + 2], px = dy * bz - dz * by, py = dz * bx - dx * bz, pz = dx * by - dy * bx, D = ax * px + ay * py + az * pz; if (Math.abs(D) < 1e-12) continue;
         const tx = x - at[q], ty = y - at[q + 1], tz = z - at[q + 2], u = (tx * px + ty * py + tz * pz) / D; if (u < 0 || u > 1) continue; const qx = ty * az - tz * ay, qy = tz * ax - tx * az, qz = tx * ay - ty * ax, v = (dx * qx + dy * qy + dz * qz) / D, t = (bx * qx + by * qy + bz * qz) / D; if (v < 0 || u + v > 1 || t < 1e-5 || t > far) continue;
-        if (t < AWAY) return false; far = t; back = (dx * plane[i * 4] + dy * plane[i * 4 + 1] + dz * plane[i * 4 + 2]) * side > 0;
+        far = t; back = (dx * plane[i * 4] + dy * plane[i * 4 + 1] + dz * plane[i * 4 + 2]) * side > 0; if (far < enough) break;
       }
-      return !back;
+      return { far, back };
     };
-    // (More than one or two: a single one may slip through the seam between two triangles.)
-    const seen = ({ where, n }) => { let k = 0; return ways.some((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 0.12 && (below || d[1] > 0.03) && free(where.map((x, h) => x + n[h] * 4e-4), d) && ++k > 3); };
+    // (More than one or two ways: a single one may slip through the seam between two triangles. Most end close by, so what is near is asked first.)
+    const seen = ({ where, n }) => {
+      const from = where.map((x, h) => x + n[h] * 4e-4), near = walls.filter(([i]) => [0, 1, 2].every((h) => { const a = at[i * 9 + h], b = at[i * 9 + 3 + h], c = at[i * 9 + 6 + h]; return Math.min(a, b, c) < from[h] + AWAY && Math.max(a, b, c) > from[h] - AWAY; })); let k = 0;
+      return ways.some((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 0.12 && (below || d[1] > 0.03) && meets(from, d, near, AWAY).far >= AWAY && !meets(from, d, walls, 0).back && ++k > 3);
+    };
     const name = ({ o, m }) => { const path = []; for (let x = o; x && !x.isScene; x = x.parent) path.unshift(x.name || `${x.type}${x.parent ? x.parent.children.indexOf(x) : ''}`); return `${path.slice(-4).join('/')} ${m.type}`; }, out = [];
     for (const { A, B, spots } of finds.values()) { const all = [...spots.values()].sort((a, b) => b.size - a.size), size = all.reduce((s, q) => s + q.size, 0); if (size < LEAST) continue; const spot = all.slice(0, 12).find(seen); if (spot) out.push({ size, text: `${size.toFixed(4)} squares in ${all.length} pieces, one at ${spot.where.map((x) => x.toFixed(3))} facing ${spot.n.map((x) => x.toFixed(2))}: ${name(A)} and ${name(B)}` }); }
     return { triangles: of.length, finds: out.sort((a, b) => b.size - a.size).map((f) => f.text) };
@@ -94,21 +100,26 @@ const reckon = () => {
 export default async ({ p, S, wait, ok }) => {
   if (p.viewportSize().width > 1000) return;
   const url = p.url(), boards = process.env.SIZES?.split(',').map((s, i) => [s, i % 2 ? 'mid' : 'high']) ?? [['10', 'high'], ['18', 'mid']]; await p.addInitScript(reckon);
+  /** The world as it stands there. */
+  const search = async (id, size) => {
+    const r = await S(async () => {
+      const { stage } = window.singularity; stage.paused = true; const found = window.overlaps(stage.scene);
+      // The search has to prove itself: of three sheets over the board two lie in one plane, and the third a little below.
+      const { Mesh, PlaneGeometry, MeshBasicMaterial } = await import('/@id/three'), sheets = [[0.5, 3], [0.3, 3], [0.4, 2.998]].map(([size, y], k) => { const m = new Mesh(new PlaneGeometry(size, size).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: k ? 'red' : 'blue' })); m.position.set(0.02 * k, y, 0); return m; });
+      stage.scene.add(...sheets); const sees = window.overlaps(stage.scene).finds.length - found.finds.length; stage.scene.remove(...sheets); stage.paused = false; return { ...found, sees };
+    });
+    ok(`${id}, ${size}: no two surfaces in one plane (of ${r.triangles} triangles)`, r.sees === 1 && !r.finds.length, r.sees === 1 ? r.finds.slice(0, 6).join('\n     ') : `of the sheets put there ${r.sees} pairs are found, not one`);
+  };
   for (const id of process.env.WORLDS?.split(',') ?? WORLDS) {
     const there = (cols) => p.waitForFunction(({ id, cols }) => { const g = window.singularity; return g?.session.world.value?.id === id && !g.session.loading.value && (!cols || (g.stage.layout.cols === cols && !g.session.failure.value)); }, { id, cols }, { timeout: 60000 }), load = (quality) => p.goto(url.replace(/world=\w+/, `world=${id}&quality=${process.env.QUALITY ?? quality}`));
-    await load('high'); await there();
-    for (const [size, quality] of boards) {
+    // The plain game's table is found through the front door alone.
+    const plain = id === 'lacquer'; if (plain) { const { up, go } = doors({ p, S, wait }); await up(); await go('classic'); await wait(1200); await search(id, '10'); } else { await load('high'); await there(); }
+    for (const [size, quality] of plain ? [] : boards) {
       const [cols, rows = cols] = size.split('x').map(Number), odd = Math.min(cols, rows) < 9 ? {} : { codo: 1, rayo: 1, arcoChico: cols > 12 ? 1 : 0, hombro: cols > 12 ? 1 : 0 };
       // Loaded afresh with its board: some worlds make their land in a worker, and show the old one until it's done.
       await S(({ cols, rows, odd }) => { const { session: s, settings } = window.singularity; settings.value = { ...settings.value, computer: null, first: 'light' }; s.newGame(); s.playNova({ ...settings.value.options, codo: 0, rayo: 0, arcoChico: 0, hombro: 0, ...odd, cols, rows }); }, { cols, rows, odd });
       await there(cols); await wait(400); await load(quality); await there(cols); await S(() => { const { session: s } = window.singularity; s.begin(); s.controlsHidden.value = true; }); await wait(1200);
-      const r = await S(async () => {
-        const { stage } = window.singularity; stage.paused = true; const found = window.overlaps(stage.scene);
-        // The search has to prove itself: of three sheets over the board two lie in one plane, and the third a little below.
-        const { Mesh, PlaneGeometry, MeshBasicMaterial } = await import('/@id/three'), sheets = [[0.5, 3], [0.3, 3], [0.4, 2.998]].map(([size, y], k) => { const m = new Mesh(new PlaneGeometry(size, size).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: k ? 'red' : 'blue' })); m.position.set(0.02 * k, y, 0); return m; });
-        stage.scene.add(...sheets); const sees = window.overlaps(stage.scene).finds.length - found.finds.length; stage.scene.remove(...sheets); stage.paused = false; return { ...found, sees };
-      });
-      ok(`${id}, ${size}: no two surfaces in one plane (of ${r.triangles} triangles)`, r.sees === 1 && !r.finds.length, r.sees === 1 ? r.finds.slice(0, 6).join('\n     ') : `of the sheets put there ${r.sees} pairs are found, not one`);
+      await search(id, size);
     }
     const r = await S(async () => {
       const { ORIENTATIONS } = await import('/src/core/pieces.ts'), { scene, worldScene } = window.singularity.stage, cubes = (o) => (o.vox ? o.vox.split(';').map((c) => c.split(',').map(Number)) : Array.from({ length: o.w * o.h * o.z }, (_, k) => [k % o.w, Math.floor(k / o.w) % o.h, Math.floor(k / o.w / o.h)]));
