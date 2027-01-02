@@ -680,6 +680,11 @@ first guess: a lot in Ciudad that rises from the ground after a piece has left
 it was stretched from nothing, so that its layers lay in one place for a tenth
 of a second. It begins at a tenth of its height now.
 
+All twenty worlds were searched at eight sizes of board then, from 8 x 8 to
+20 x 20 and 19 x 12, the three cities at eighteen: nothing left in any. After
+every push it's two sizes, 10 and 18, and the plain game's table besides,
+which has no address of its own and is found through the front door.
+
 ### A link for somebody else, and the game on a Mac (2027-01-01)
 
 User: "Do you have a live web link that you can give me that I can send to
@@ -748,6 +753,11 @@ link that I can give the newest version to another individual."
   workflow starts it itself when it is, as its last job; so a push to
   singularity/ is on the website some 25 minutes later, and one that fails
   never is. A push to the older game starts it as before.
+- A Mac may not be free: GitHub then gives the job up after a quarter of an hour
+  without having begun it ("The job was not acquired by Runner", no steps,
+  "cancelled"), and the website waits with it. Ask for that one job again
+  (`gh api -X POST repos/…/actions/jobs/<id>/rerun`); the website's job follows
+  by itself.
 - The older app isn't built again when nothing of the older game changed since
   (the commit in el-cabeza-app.json): its number would go up, and every phone
   that has it would be told of an update.
