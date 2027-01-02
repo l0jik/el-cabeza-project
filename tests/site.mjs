@@ -121,30 +121,33 @@ const driven = async () => {
   };
 };
 /**
- * For when a page doesn't come up in one of them (`... safari look`): each page opened through a relay on the Mac that puts a diary into it before all else: which 3-D pictures it asks for, how large they get, when one is lost
- * or given up, and what goes wrong. With less asked for in some (`less`), to see what it hangs on.
+ * For when a page doesn't come up in one of them (`... safari look`): each page opened through a relay on the Mac that puts a diary into it before all else: which 3-D pictures it asks for, when one is lost or given up, which
+ * call keeps it waiting, and what goes wrong. `how`: with less asked for ({"less":{"stencil":false}}), or its canvases helped ({"canvas":"blank"} or "memory").
  */
 const look = async () => {
   const b = await driven(), at = 8127, { run } = b; console.log(`== ${b.name}, looked at`);
-  const diary = (less) => {
-    const t0 = performance.now(), notes = (window.notes = []), note = (x) => notes.push(`${((performance.now() - t0) / 1000).toFixed(2)} ${x}`), { getContext } = HTMLCanvasElement.prototype, of = new Map(); let n = 0;
+  const diary = ({ less = {}, canvas = "as it is" }) => {
+    const t0 = performance.now(), notes = (window.notes = []), note = (x) => notes.push(`${((performance.now() - t0) / 1000).toFixed(2)} ${x}`), { getContext } = HTMLCanvasElement.prototype, of = new Map(); let n = 0, blank = 0;
+    // A canvas that can't be painted: kept in memory, or what it refuses left blank.
+    if (canvas === "blank") { const { prototype: C } = CanvasRenderingContext2D; for (const [name, or] of [["drawImage", () => {}], ["putImageData", () => {}], ["createPattern", () => null], ["getImageData", (x, y, w, h) => new ImageData(Math.max(1, Math.abs(w)), Math.max(1, Math.abs(h)))]]) { const f = C[name]; C[name] = function (...a) { try { return f.apply(this, a); } catch { blank++; return or(...a); } }; } setTimeout(() => note(`${blank} refusals of a canvas left blank`), 14000); }
     HTMLCanvasElement.prototype.getContext = function (kind, how) {
-      if (!/webgl/.test(kind)) return getContext.call(this, kind, kind === "2d" ? { ...how, willReadFrequently: true } : how); if (of.has(this)) return getContext.call(this, kind, how);
-      const g = getContext.call(this, kind, { ...how, ...less }), id = ++n; if (!g) { note(`#${id} ${kind} refused`); return g; } of.set(this, id); note(`#${id} ${kind} ${g.isContextLost() ? "LOST" : "there"}, ${Object.entries({ ...how, ...less }).filter(([, v]) => v === true || typeof v === "string").map(([k, v]) => (v === true ? k : v)).join(" ")}`);
-      this.addEventListener("webglcontextlost", () => note(`#${id} lost at ${this.width} x ${this.height}`)); const { getExtension, viewport } = g; let wide = 0;
-      g.getExtension = (name) => { const e = getExtension.call(g, name); if (name === "WEBGL_lose_context" && e) return { loseContext: () => { note(`#${id} given up`); e.loseContext(); }, restoreContext: () => e.restoreContext() }; return e; };
-      g.viewport = (x, y, w, h) => { if (w * h > wide) { wide = w * h; note(`#${id} draws ${w} x ${h}`); } return viewport.call(g, x, y, w, h); }; return g;
+      if (!/webgl/.test(kind)) return getContext.call(this, kind, kind === "2d" && canvas === "memory" ? { ...how, willReadFrequently: true } : how); if (of.has(this)) return getContext.call(this, kind, how);
+      const g = getContext.call(this, kind, { ...how, ...less }), id = ++n; if (!g) { note(`#${id} ${kind} refused`); return g; } of.set(this, id); note(`#${id} ${kind} ${g.isContextLost() ? "LOST" : "there"}`); this.addEventListener("webglcontextlost", () => note(`#${id} lost at ${this.width} x ${this.height}`));
+      // Each call timed: a slow one is the first that waits for an answer, so what was asked just before it is told too.
+      const last = [], own = {}; for (const name in g) if (typeof g[name] === "function") own[name] = g[name];
+      for (const [name, f] of Object.entries(own)) g[name] = (...a) => { const t = performance.now(), r = f.apply(g, a), d = performance.now() - t; if (d > 700) note(`#${id} ${name} took ${(d / 1000).toFixed(1)} s, after ${last.join(", ")}`); last.push(/^tex|Storage|viewport/.test(name) ? `${name}(${a.map((v) => (v?.width ? `${v.constructor.name} ${v.width} x ${v.height}` : ArrayBuffer.isView(v) ? "data" : v)).slice(-7).join(" ")})` : name); if (last.length > 7) last.shift(); return r; };
+      const { getExtension } = g; g.getExtension = (name) => { const e = getExtension(name); return name === "WEBGL_lose_context" && e ? { loseContext: () => { note(`#${id} given up`); e.loseContext(); }, restoreContext: () => e.restoreContext() } : e; }; return g;
     };
-    addEventListener("error", (e) => note(`WRONG ${e.message || e.target?.src || e.target?.localName}`), true); addEventListener("fullscreenchange", () => note(document.fullscreenElement ? "full screen" : "out of full screen")); addEventListener("visibilitychange", () => note(document.visibilityState)); setInterval(() => window.beat = performance.now(), 200);
+    addEventListener("error", (e) => note(`WRONG ${e.message || e.target?.src || e.target?.localName}`), true); addEventListener("fullscreenchange", () => note(document.fullscreenElement ? "full screen" : "out of full screen"));
   };
   const site = new URL(HOME); createServer(async (q, a) => {
-    const u = new URL(q.url, site.origin), less = u.searchParams.get("less"); u.searchParams.delete("less");
+    const u = new URL(q.url, site.origin), how = u.searchParams.get("how"); u.searchParams.delete("how");
     try {
       const r = await fetch(u, { headers: q.headers.range ? { range: q.headers.range } : {} }), body = Buffer.from(await r.arrayBuffer()), type = r.headers.get("content-type") ?? "", head = { "content-type": type, "accept-ranges": "bytes" }; if (r.headers.get("content-range")) head["content-range"] = r.headers.get("content-range");
-      const out = /html/.test(type) ? Buffer.from(body.toString().replace(/<head>/, () => `<head><script>(${diary})(${less ?? "{}"})</script>`)) : body; a.writeHead(r.status, { ...head, "content-length": out.length }); a.end(out);
+      const out = /html/.test(type) ? Buffer.from(body.toString().replace(/<head>/, () => `<head><script>(${diary})(${how ?? "{}"})</script>`)) : body; a.writeHead(r.status, { ...head, "content-length": out.length }); a.end(out);
     } catch (e) { a.writeHead(502); a.end(String(e)); }
   }).listen(at);
-  const pages = process.env.PAGES?.split(" ") ?? ["el-cabeza-nova.html?title=auto", "el-cabeza-nova.html", "el-cabeza-tienda.html", "el-cabeza-standard.html", 'el-cabeza-nova.html?less={"stencil":false}', 'el-cabeza-nova.html?less={"antialias":false}', 'el-cabeza-nova.html?less={"stencil":false,"antialias":false}', "new/?world=tienda"];
+  const pages = process.env.PAGES?.split(" ") ?? ['el-cabeza-nova.html?how={"canvas":"blank"}', 'el-cabeza-nova.html?title=auto&how={"canvas":"blank"}', 'new/?world=tienda&how={"canvas":"blank"}', "el-cabeza-nova.html", 'new/?world=tienda&how={"canvas":"memory"}', 'el-cabeza-nova.html?how={"canvas":"memory"}'];
   for (const page of pages) try {
     await b.size(1280, 900); await b.go(`http://127.0.0.1:${at}${site.pathname}${page.replace(/=(\{.*\})/, (_, j) => `=${encodeURIComponent(j)}`)}`);
     if (/title=auto/.test(page)) { for (let i = 0; i < 80 && !(await run(() => !!document.querySelector(".ec-splash.menu-on"))); i++) await pause(250); await pause(1500); const [x, y] = await run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, BEGIN); await b.click(x, y); await pause(10000); }
