@@ -762,9 +762,12 @@ link that I can give the newest version to another individual."
   tells, for what fails in it doesn't fail the run; only a Mac that was never
   found colours it red), with the commercial late in the story as
   well. It first asks on the site's first page what the machine can do at all,
-  and the story is then given what it lacks. If a page doesn't come up there:
-  `[mac look] [safari diary]`, or `node tests/site.mjs <address> safari look`,
-  a diary of its WebGL pictures, and which call keeps it waiting.
+  and the story is then given what it lacks. On 2027-01-02 all of it passed on
+  macOS 26, in Safari 27.2, Chrome 159 and Firefox 162, from the link to the
+  first game. Of the commercial in Safari only its clock is known: the sound
+  tells the time rightly there, and the film keeps to it. If a page doesn't come
+  up there: `[mac look] [safari diary]`, or `node tests/site.mjs <address>
+  safari look`, a diary of its WebGL pictures, and which call keeps it waiting.
 - **The older game in other browsers than Chrome's kin** (tools/site.mjs,
   `elsewhere`: a few lines put into the website's copies of its pages, not into
   the game, whose app would be built anew for them and tell every phone of an
